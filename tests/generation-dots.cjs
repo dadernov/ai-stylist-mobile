@@ -99,7 +99,7 @@ const engine = read('src/components/studio/skiaModule.ts');
 assert.match(engine, /try \{[\s\S]*require\('@shopify\/react-native-skia\/src\/skia\/Skia'\)[\s\S]*catch/);
 assert.doesNotMatch(engine, /require\('@shopify\/react-native-skia'\)/, 'the package root loads the Canvas renderer, which asks for reanimated');
 assert.match(read('src/components/studio/skiaModule.web.ts'), /loadDots\(\): null/);
-assert.equal(require('../package.json').dependencies['@shopify/react-native-skia'], '2.6.2', 'the version Expo Go carries');
+assert.equal(require('../package.json').dependencies['@shopify/react-native-skia'], '2.14.0', 'the version Expo Go carries');
 const matrix = read('src/components/studio/DotMatrix.tsx');
 assert.match(matrix, /!\(running \|\| revealing\)\) return;/, 'one still frame when neither');
 assert.match(matrix, /cancelAnimationFrame/);

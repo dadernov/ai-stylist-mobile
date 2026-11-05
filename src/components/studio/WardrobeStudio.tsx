@@ -84,7 +84,7 @@ const Reflection = memo(function Reflection({ id, uri, print, width, boxHeight, 
  * What stands under a piece: its reflection, from a small copy of the picture, fading in once that exists. Nothing
  * before that; the contact shadow if there can be no copy. Numbers and stable values only, so the depth changing leaves it alone.
  */
-const SlotFloor = memo(function SlotFloor({ id, uri, print, side, width, boxHeight, reflection, opacity, down, reduced, fadeIn }: { id: string; uri?: string; print: boolean; side: number; width: number; boxHeight: number; reflection: number; opacity: number; down: Animated.AnimatedMultiplication<number> | null; reduced: boolean; fadeIn: boolean }) {
+const SlotFloor = memo(function SlotFloor({ id, uri, print, side, width, boxHeight, reflection, opacity, down, reduced, fadeIn }: { id: string; uri?: string; print: boolean; side: number; width: number; boxHeight: number; reflection: number; opacity: number; down: Animated.AnimatedMultiplication | null; reduced: boolean; fadeIn: boolean }) {
   const copy = useReflectionCopy(uri);
   const fade = useRef(new Animated.Value(copy && !fadeIn ? 1 : 0)).current;
   const faded = useRef(Boolean(copy) && !fadeIn);
@@ -104,7 +104,7 @@ const SlotFloor = memo(function SlotFloor({ id, uri, print, side, width, boxHeig
 });
 
 /** The piece itself, left alone by the depth too. */
-const SlotPiece = memo(function SlotPiece({ at, item, width, height, left, top, up, onPress }: { at: number; item?: WardrobeItem; width: number; height: number; left: number; top: number; up: Animated.AnimatedMultiplication<number> | null; onPress: (at: number) => void }) {
+const SlotPiece = memo(function SlotPiece({ at, item, width, height, left, top, up, onPress }: { at: number; item?: WardrobeItem; width: number; height: number; left: number; top: number; up: Animated.AnimatedMultiplication | null; onPress: (at: number) => void }) {
   return (
     <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left, top, width, height, transform: up ? [{ translateY: up }] : [] }}>
       <AppPressable accessible={false} onPress={() => onPress(at)} style={{ width, height }}>

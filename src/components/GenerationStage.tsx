@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from 'react-native';
 import { forwardRef, ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, LayoutChangeEvent, Modal, NativeScrollEvent, NativeSyntheticEvent, ScrollView, ScrollViewProps,
   StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -99,7 +100,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
   const ink = isDark ? INK_ON_DARK : INK;
   const { height } = useWindowDimensions();
   const slide = useRef(new Animated.Value(height)).current;
-  const pager = useRef<ScrollView>(null);
+  const pager = useRef<ScrollViewInstance>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [page, setPage] = useState(Math.min(initialPage, Math.max(0, pages.length - 1)));
   const current = setup ? null : pages[Math.min(page, pages.length - 1)];
@@ -208,7 +209,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
 }
 
 /** The pages side by side; it stands still while the window follows a downward drag. */
-const Pager = forwardRef<ScrollView, ScrollViewProps>(function Pager(props, ref) {
+const Pager = forwardRef<ScrollViewInstance, ScrollViewProps>(function Pager(props, ref) {
   const locked = useSheetScrollLock();
   return <ScrollView ref={ref} horizontal scrollEnabled={!locked} {...props} />;
 });

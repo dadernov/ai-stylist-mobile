@@ -155,7 +155,7 @@ export function useSheetDrag({ onClose, threshold = 0.25, velocity = 0.8, visibl
       listeners.forEach(listener => listener());
     };
     // The touch in progress.
-    let track = startTrack(0, 0), touchId: string | undefined;
+    let track = startTrack(0, 0), touchId: number | undefined;
     let atTop: (() => boolean) | null = null, inert = false, grabbed = false, focused = false;
     // The drag in progress.
     let active = false, grabY = 0, lastY = 0, base = 0, raw = 0, drags = 0, samples: VelocitySample[] = [];

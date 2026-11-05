@@ -1,8 +1,9 @@
+import type { ScrollViewInstance } from 'react-native';
 import { forwardRef } from 'react';
 import { FlatList, FlatListProps, Keyboard, Platform, ScrollView, ScrollViewProps } from 'react-native';
 import { useSheetScroller, useSheetScrollLock } from '../studio/SheetHandle';
 
-export const FormScrollView = forwardRef<ScrollView, ScrollViewProps>(function FormScrollView({ onScrollBeginDrag, ...rest }, ref) {
+export const FormScrollView = forwardRef<ScrollViewInstance, ScrollViewProps>(function FormScrollView({ onScrollBeginDrag, ...rest }, ref) {
   const props = useSheetScroller(rest, Boolean(rest.horizontal));
   return <ScrollView ref={ref} keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
     keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}

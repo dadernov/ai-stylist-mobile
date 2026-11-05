@@ -52,7 +52,7 @@ export function PhotoCropper({ photo, visible, onDismiss, onClose, onDone }: { p
     finally { setBusy(false); }
   };
   const x = rect.x * width, y = rect.y * height, w = rect.width * width, h = rect.height * height;
-  return <Modal visible={visible} onDismiss={onDismiss} animationType={reduced ? 'none' : 'slide'} presentationStyle="fullScreen" onRequestClose={() => !busy && onClose()}>
+  return <Modal visible={visible} onDismiss={onDismiss} animationType={reduced ? 'none' : 'slide'} presentationStyle="fullScreen" onRequestClose={() => { if (!busy) onClose(); }}>
     <SafeAreaProvider style={styles.screen}>
       <SafeAreaView style={styles.screen}>
         <View style={styles.toolbar}>

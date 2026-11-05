@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from 'react-native';
 import { NAMED_COLORS } from '../domain/namedColors';
 import { darkColors } from '../constants/theme';
 import {
@@ -389,7 +390,7 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
   // The draft's detailed fields stay folded under «Изменить» until asked for; opening them scrolls to the card.
   const [draftDetailsOpen, setDraftDetailsOpen] = useState(false);
   useEffect(() => { if (isModalVisible) setDraftDetailsOpen(false); }, [isModalVisible]);
-  const draftScroll = useRef<ScrollView>(null);
+  const draftScroll = useRef<ScrollViewInstance>(null);
   const draftCardY = useRef(0);
   useEffect(() => {
     if (!draftDetailsOpen) return;

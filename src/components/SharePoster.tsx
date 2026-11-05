@@ -1,3 +1,4 @@
+import type { ViewInstance } from 'react-native';
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { Image, PixelRatio, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { WardrobeItem } from '../data/mock';
@@ -27,7 +28,7 @@ const LOAD_PATIENCE = 2500;
 const PAPER = '#F4F0EA';
 
 /** The 9:16 card, on its own paper in either theme. Everything scales with `width`: it is shown small and captured at full size. */
-export const SharePoster = forwardRef<View, { request: ShareRequest; width: number; onReady?: () => void }>(function SharePoster({ request, width, onReady }, ref) {
+export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; width: number; onReady?: () => void }>(function SharePoster({ request, width, onReady }, ref) {
   const t = useT();
   const s = width / 360;
   const aspect = useImageAspect(request.uri);
@@ -68,7 +69,7 @@ function ShareChoiceSheet({ request, visible, login, onClose }: { request: Share
   const t = useT();
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
-  const poster = useRef<View>(null);
+  const poster = useRef<ViewInstance>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState<'poster' | 'photo' | null>(null);
   const [failed, setFailed] = useState(false);
