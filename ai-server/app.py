@@ -2050,8 +2050,13 @@ async def tryon_generate_look(
                     await publish(['outfit'], stage='layers', preview_url=preview_url)
                     jobs.attempt(device, job_id, fal_tryon.units())
                     step_started = time.monotonic()
-                    layered = await _run_fal_layers(client, fal_model, current_model, garments, upper, slot_categories, seed,
-                                                    base_frame.size if base_frame is not None else None, garment_traits, slot_options)
+                    try:
+                        layered = await _run_fal_layers(client, fal_model, current_model, garments, upper, slot_categories, seed,
+                                                        base_frame.size if base_frame is not None else None, garment_traits, slot_options)
+                    except Exception as exc:
+                        # The base look is paid for and stays; only this call failed.
+                        print(f'Try-on layers failed: {type(exc).__name__}', flush=True)
+                        layered = {'error': type(exc).__name__}
                     elapsed = round(time.monotonic() - step_started, 2)
                     steps.append({'step': 'layers', 'result': layered, 'durationSeconds': elapsed})
                     print(f'Try-on timing: stage=layers; model={fal_model.key}; seconds={elapsed}; '

@@ -516,11 +516,13 @@ def layer_prompt(upper, categories, names, base_top='', traits=None, options=Non
         visible.append(f'{garment} {"around it" if index == 2 else "outside"}')
         below = garment
     count = len(upper)
+    # A fastened layer hides what is under it, so it must not be asked to stay visible.
+    closes = any((options or {}).get(slot, {}).get('fasten') == 'closed' for slot in upper)
     text = (f'Image 1 is a photo of a person. Put {"one extra layer" if count == 1 else f"{count} extra layers"} on this person '
             f'over the clothes they already wear: {"; ".join(steps)}. '
-            f'All upper layers must be clearly visible: {", ".join(visible)}. '
+            f'{"" if closes else "All upper layers must be clearly visible: " + ", ".join(visible) + ". "}'
             'Keep everything else in image 1 exactly as it is: the same person, face, hair, pose, framing and camera, '
-            'the clothes underneath with their prints, the trousers, the shoes and the background. '
+            f'{"the clothes underneath" if closes else "the clothes underneath with their prints"}, the trousers, the shoes and the background. '
             'Reproduce every new layer faithfully: exact colour, fabric, cut, length and details. '
             'Ignore backgrounds, hangers, doors and objects in the garment images. '
             f'{INSIDE_LABELS}'

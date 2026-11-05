@@ -41,7 +41,7 @@ mkdir -p "$APP_DIR"
 for f in $(cd "$SRC_DIR" && ls *.py *.npz | grep -v '^test_') requirements.txt README.md; do
   [ -f "$SRC_DIR/$f" ] && cp "$SRC_DIR/$f" "$APP_DIR/$f"
 done
-cp -r "$SRC_DIR/deploy" "$APP_DIR/deploy"
+mkdir -p "$APP_DIR/deploy" && cp -r "$SRC_DIR/deploy/." "$APP_DIR/deploy/"
 # Сравнение моделей примерки перед переключением (README, «Дешёвая примерка»).
 mkdir -p "$APP_DIR/tools" && cp "$SRC_DIR"/tools/*.py "$APP_DIR/tools/"
 

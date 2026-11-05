@@ -112,6 +112,8 @@ class JobApi(unittest.IsolatedAsyncioTestCase):
             'AI_DAILY_CREDITS': '40', 'TRYON_FAL_UNITS': '1'})
         self.env.start(); access.reset_state_for_tests()
         app._TRYON_LOOK_INFLIGHT.clear()
+        # Each test has its own event loop; a lock contended in an earlier one would refuse this one.
+        app._TRYON_LOOK_LOCK = asyncio.Lock()
         self.prepare = patch.object(app, '_prepare_identity_source', return_value='prepared'); self.prepare.start()
         self.protect = patch.object(app, '_face_locked_output_url', AsyncMock(return_value='protected')); self.protect_mock = self.protect.start()
         async def provider(*args, **kwargs):
@@ -136,7 +138,7 @@ class JobApi(unittest.IsolatedAsyncioTestCase):
 
     async def test_identical_inflight_charges_once(self):
         results = await asyncio.gather(self.generate(), self.generate())
-        self.assertTrue(all(r['outputUrl'] == 'protected' for r in results))
+        self.assertTrue(all(r.get('outputUrl') == 'protected' for r in results), results)
         self.assertEqual(self.provider.await_count, 1)
         self.assertEqual(access.spent_today('a'), 1 * FINAL)
         self.assertNotIn('private-unprotected', str(results))
