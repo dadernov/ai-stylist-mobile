@@ -43,6 +43,9 @@ export const markLanded = (queue: AddEntry[], id: string, itemId: string, review
 
 export const markFlatSettled = (queue: AddEntry[], id: string, made: boolean) => change(queue, id, entry => ({ ...entry, stage: 'done', flatMade: made }));
 
+/** This item's flat is being made in the queue: a second one from its card would be paid for twice. */
+export const flatRunningFor = (queue: AddEntry[], itemId: string) => queue.some(entry => entry.stage === 'flat' && entry.itemId === itemId);
+
 export const markFailed = (queue: AddEntry[], id: string, error: AddError) =>
   change(queue, id, entry => (entry.stage === 'analyzing' || entry.stage === 'waiting' ? { ...entry, stage: 'failed', error, askFlat: entry.askFlat && error === 'consent' } : entry));
 

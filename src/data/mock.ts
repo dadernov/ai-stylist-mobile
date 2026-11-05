@@ -36,6 +36,8 @@ export type GarmentProfile = {
 export type WardrobeItem = ClothingItem & {
   imageUri?: string;
   sourceImageUri?: string;
+  /** The cut-out a flat picture replaced, on this device only: «Вернуть прежнее фото» brings it back for free. */
+  cutoutUri?: string;
   size?: string;
   store?: string;
   material?: string;

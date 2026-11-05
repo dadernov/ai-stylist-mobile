@@ -120,7 +120,7 @@ export function useAddQueue({ login, ready, setItems, name }: { login: string; r
           made = !flat.skipped;
           if (!flat.skipped && flat.checked && alive.current && !isPurged(login)) {
             const stored = (await persistPhoto(flat.image, login)) || flat.image;
-            if (alive.current) setItems(items => items.map(other => other.id === itemId && other.imageUri === card ? { ...other, imageUri: stored, styleVec: undefined } : other));
+            if (alive.current) setItems(items => items.map(other => other.id === itemId && other.imageUri === card ? { ...other, imageUri: stored, cutoutUri: card, styleVec: undefined } : other));
           }
         } catch { /* the cut-out stays */ }
         update(queue => markFlatSettled(queue, entry.id, made));

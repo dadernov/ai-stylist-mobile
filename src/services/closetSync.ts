@@ -56,7 +56,7 @@ const stable = (value: unknown): string => Array.isArray(value) ? `[${value.map(
 const hashOf = (data: unknown) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, stable(data));
 
 const fieldsOf = (item: WardrobeItem) => {
-  const { id: _id, imageUri: _image, sourceImageUri: _source, ...fields } = item;
+  const { id: _id, imageUri: _image, sourceImageUri: _source, cutoutUri: _cutout, ...fields } = item;
   return fields;
 };
 // What a slot refers to on the server. With photos allowed, one not sent yet has no id and marks the item changed.

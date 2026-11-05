@@ -181,4 +181,26 @@ assert.match(screen, /aiConsent\.ensure\(\)\)\) \{ Alert\.alert\(t\('Нужно 
   assert.match(screen, /onPress=\{\(\) => \{ void flattenExisting\(detail\); \}\}/);
 }
 
+// Flats under way: per photo, so one finishing never frees another; the queue's flat blocks its item's button; the first cut-out is what comes back.
+{
+  const { createFlatLedger, cutoutToKeep } = require('../src/domain/flatLedger.ts');
+  const ledger = createFlatLedger();
+  assert.equal(ledger.claim('a'), true);
+  assert.equal(ledger.claim('a'), false, 'the same photo never goes twice');
+  assert.equal(ledger.claim('b'), true);
+  ledger.release('b');
+  assert.equal(ledger.claim('a'), false, "B finishing does not free A");
+  ledger.release('a');
+  assert.equal(ledger.claim('a'), true);
+  assert.equal(cutoutToKeep({ imageUri: 'cut' }), 'cut');
+  assert.equal(cutoutToKeep({ imageUri: 'flat2', cutoutUri: 'cut' }), 'cut');
+  let running = q.markAnalyzing(start(1), `e${n}`);
+  running = q.markLanded(running, `e${n}`, 'it', false, true);
+  assert.equal(q.flatRunningFor(running, 'it'), true);
+  assert.equal(q.flatRunningFor(running, 'other'), false);
+  assert.equal(q.flatRunningFor(q.markFlatSettled(running, `e${n}`, true), 'it'), false);
+  const sync = fs.readFileSync(path.join(__dirname, '../src/services/closetSync.ts'), 'utf8');
+  assert.match(sync, /cutoutUri: _cutout/, 'a device path never syncs');
+}
+
 console.log('PASS: add queue runs one photo at a time and never pays twice for a flat');

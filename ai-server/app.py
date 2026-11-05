@@ -1418,7 +1418,7 @@ async def garment_flat(file: UploadFile = File(...), section_hint: str = Form(""
     except Exception:
         raise HTTPException(422, PHOTO_UNREADABLE)
     # Counted only for a flat that is made: a skipped one costs nothing.
-    access.throttle(device, 'garment-flat', _env_int('AI_FLAT_PER_DAY', 40), 86400)
+    access.throttle(device, 'garment-flat', _env_int('AI_FLAT_PER_DAY', 40), 86400, "Лимит выравнивания фото на сегодня исчерпан. Он восстановится в течение суток.")
     model = fal_tryon.MODELS['seedream-5-flash']
     async with httpx.AsyncClient(timeout=120.0, trust_env=False) as client:
         # 1K: enough for a card, and 11-16 s instead of 18-25 s at the same price.

@@ -113,7 +113,7 @@ _RATE_LOCK = threading.Lock()
 _rate_windows: dict[tuple[str, str], list[float]] = {}
 
 
-def throttle(login: str, action: str, limit: int, window_seconds: int = 60):
+def throttle(login: str, action: str, limit: int, window_seconds: int = 60, message: str = "Слишком много запросов подряд. Подожди минуту."):
     """Per-account sliding window. nginx limits by IP are only a coarse net:
     a mobile carrier puts thousands of people behind one address."""
     now = time.time()
@@ -121,7 +121,7 @@ def throttle(login: str, action: str, limit: int, window_seconds: int = 60):
         stamps = [stamp for stamp in _rate_windows.get((login, action), []) if now - stamp < window_seconds]
         if len(stamps) >= limit:
             _rate_windows[(login, action)] = stamps
-            raise HTTPException(429, "Слишком много запросов подряд. Подожди минуту.")
+            raise HTTPException(429, message)
         stamps.append(now)
         _rate_windows[(login, action)] = stamps
         if len(_rate_windows) > 5000:

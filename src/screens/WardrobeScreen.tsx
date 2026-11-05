@@ -23,7 +23,9 @@ import { usePhotoPicker } from '../components/usePhotoPicker';
 import * as ImagePicker from 'expo-image-picker';
 import { AddQueueStrip } from '../components/studio/AddQueueStrip';
 import type { AddQueueControl } from '../components/useAddQueue';
-import { MAX_BATCH, roomInQueue } from '../domain/addQueue';
+import { flatRunningFor, MAX_BATCH, roomInQueue } from '../domain/addQueue';
+import { createFlatLedger, cutoutToKeep } from '../domain/flatLedger';
+import { persistPhoto } from '../services/photos';
 import { hasAiConsent } from '../services/aiConsent';
 import { PhotoSourcePicker, PhotoSource } from '../components/PhotoSourcePicker';
 import { useAppDialog } from '../components/AppDialog';
@@ -321,23 +323,27 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
   // Editing or deleting that item before it arrives cancels it, so it never replaces a newer photo.
   const flatTargets = useRef(new Map<number, string>());
   const forgetFlat = (id: string) => { for (const [request, target] of flatTargets.current) if (target === id) flatTargets.current.delete(request); };
-  const putFlat = (id: string, flat: string) => {
-    const current = itemsRef.current;
+  // The cut-out a flat replaces, as a file (a data URL must not reach the stored wardrobe): getting it back costs nothing.
+  const keepCutout = async (cutout?: string) => { try { return (await persistPhoto(cutout, login)) || undefined; } catch { return undefined; } };
+  const putFlat = async (id: string, flat: string) => {
+    const item = itemsRef.current.find(other => other.id === id);
+    if (!item) return;
+    const cutoutUri = await keepCutout(cutoutToKeep(item));
     // A new card picture is read for its style vector again.
-    if (current.some(item => item.id === id)) onItemsChange(latest => latest.map(item => item.id === id ? { ...item, imageUri: flat, styleVec: undefined } : item));
+    onItemsChange(latest => latest.map(other => other.id === id ? { ...other, imageUri: flat, cutoutUri, styleVec: undefined } : other));
   };
-  // Smoothing an item already in the wardrobe, from its card: the one in progress, and the picture
-  // it replaced, which the card offers back until it is closed.
+  const restoreCutout = (id: string) => onItemsChange(latest => latest.map(item => item.id === id && item.cutoutUri ? { ...item, imageUri: item.cutoutUri, cutoutUri: undefined, styleVec: undefined } : item));
+  // Smoothing an item already in the wardrobe, from its card: the one in progress.
   const [flatBusyId, setFlatBusyId] = useState<string | null>(null);
-  const [flatUndo, setFlatUndo] = useState<{ id: string; imageUri: string } | null>(null);
-  // Set synchronously before the consent await: a double tap never sends two paid flatten requests.
-  const flatBusyRef = useRef(false);
+  // Claimed synchronously before the consent await: a double tap, or a flat of the same photo still on its way, never pays twice.
+  const flatsInFlight = useRef(createFlatLedger()).current;
+  const flatAlreadyRunning = () => Alert.alert(t('Фото уже выравнивается'), t('Дождись результата: оно появится на карточке само.'));
   const flattenExisting = async (item: WardrobeItem) => {
     const photo = item.sourceImageUri || item.imageUri;
-    if (!photo || flatBusyId || flatBusyRef.current) return;
-    flatBusyRef.current = true;
+    if (!photo || flatBusyId) return;
+    if (!flatsInFlight.claim(photo)) { flatAlreadyRunning(); return; }
     let consented = false;
-    try { consented = await aiConsent.ensure(); } finally { if (!consented) flatBusyRef.current = false; }
+    try { consented = await aiConsent.ensure(); } finally { if (!consented) flatsInFlight.release(photo); }
     if (!consented) return;
     setFlatBusyId(item.id);
     try {
@@ -345,13 +351,12 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
       const flat = await flattenGarment(photo, item.section);
       // Not compared with the photo (the server's recognition was down or busy): it never replaces a card unseen.
       if (!flat.checked) { Alert.alert(t('Не удалось выровнять фото'), t('Не получилось проверить, что на ровном фото та же вещь, поэтому оставили прежнее. Попробуй позже.')); return; }
-      if (item.imageUri) setFlatUndo({ id: item.id, imageUri: item.imageUri });
       forgetFlat(item.id);
-      putFlat(item.id, flat.image);
+      await putFlat(item.id, flat.image);
     } catch (error: any) {
-      Alert.alert(t('Не удалось выровнять фото'), String(error?.message || t('Попробуй ещё раз.')));
+      Alert.alert(t('Не удалось выровнять фото'), t(String(error?.message || 'Попробуй ещё раз.')));
     } finally {
-      flatBusyRef.current = false;
+      flatsInFlight.release(photo);
       setFlatBusyId(null);
     }
   };
@@ -476,6 +481,7 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
       section: resolvedSection,
       tags: draftPalette.length ? draftPalette : [],
       imageUri: draftPhoto,
+      cutoutUri: existing?.imageUri === draftPhoto ? existing?.cutoutUri : undefined,
       sourceImageUri: sourcePhoto || draftPhoto,
       size: draftSize,
       store: draftStore,
@@ -486,6 +492,10 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
     };
     onItemsChange(latest => draftExistingId ? latest.map(item => item.id === draftExistingId ? { ...item, ...newItem, needsReview: undefined } : item) : [newItem, ...latest]);
     forgetFlat(newItem.id);
+    // Saved on the flat: the cut-out it replaced stays on offer.
+    if (draftFlat.flat && draftPhoto === draftFlat.flat && draftFlat.cutout) {
+      void keepCutout(draftFlat.cutout).then(cutoutUri => onItemsChange(latest => latest.map(item => item.id === newItem.id ? { ...item, cutoutUri } : item)));
+    }
     // The category the photo was saved under, right or corrected, teaches the recognition (no photo is sent).
     if (analysis?.analysisId && draftCategory) sendCategoryFeedback(analysis.analysisId, draftCategory);
     // Saved before the flat picture came: it goes onto the card when it does, unless the cutout was picked over it.
@@ -534,8 +544,7 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
 
   // The answer to a flat for the draft, from the automatic start or the button. Only the card shows it; the try-on goes on using the original photo.
   // `quiet`: nobody asked for this one, so a failure only leaves the cut-out and the button.
-  const receiveFlat = async (requestId: number, request: Promise<FlatGarment>, cutout: string, reading: AiResult | null, quiet: boolean) => {
-    flatBusyRef.current = true;
+  const receiveFlat = async (requestId: number, photo: string, request: Promise<FlatGarment>, cutout: string, reading: AiResult | null, quiet: boolean) => {
     setDraftFlat({ flat: null, cutout, busy: true });
     try {
       const flat = await request;
@@ -543,7 +552,7 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
       // Saved already: only its picture changes, never what it was saved as. An unchecked flat (not compared with the photo)
       // never goes onto a saved card, and in the draft it is only offered: the person picks it or not.
       const saved = flatTargets.current.get(requestId);
-      if (saved) { flatTargets.current.delete(requestId); if (flat.checked) putFlat(saved, flat.image); return; }
+      if (saved) { flatTargets.current.delete(requestId); if (flat.checked) await putFlat(saved, flat.image); return; }
       if (flatRequestRef.current !== requestId) return;
       setDraftFlat({ flat: flat.image, cutout, busy: false });
       if (flat.checked) setDraftPhoto(flat.image);
@@ -562,9 +571,9 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
       flatTargets.current.delete(requestId);
       if (flatRequestRef.current !== requestId) return;
       setDraftFlat({ flat: null, cutout, busy: false });
-      if (!quiet) Alert.alert(t('Не удалось выровнять фото'), String(error?.message || t('Попробуй ещё раз.')));
+      if (!quiet) Alert.alert(t('Не удалось выровнять фото'), t(String(error?.message || 'Попробуй ещё раз.')));
     } finally {
-      flatBusyRef.current = false;
+      flatsInFlight.release(photo);
     }
   };
 
@@ -572,19 +581,20 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
   const flattenDraft = async () => {
     const photo = sourcePhoto || draftPhoto;
     const cutout = draftPhoto;
-    if (!photo || !cutout || draftFlat.busy || flatBusyRef.current) return;
-    flatBusyRef.current = true;
+    if (!photo || !cutout || draftFlat.busy) return;
+    if (!flatsInFlight.claim(photo)) { flatAlreadyRunning(); return; }
     let consented = false;
-    try { consented = await aiConsent.ensure(); } finally { if (!consented) flatBusyRef.current = false; }
+    try { consented = await aiConsent.ensure(); } finally { if (!consented) flatsInFlight.release(photo); }
     if (!consented) return;
     const requestId = ++flatRequestRef.current;
     flatForRef.current = photo;
-    await receiveFlat(requestId, flattenGarment(photo, draftSectionRef.current), cutout, analysis, false);
+    await receiveFlat(requestId, photo, flattenGarment(photo, draftSectionRef.current), cutout, analysis, false);
   };
 
   // `newItem`: a photo of something not yet in the wardrobe, whose card gets the flat picture by itself.
   const applyAi = async (photoUri: string, sectionHint: string | undefined, newItem: boolean) => {
     const requestId = ++analysisRequestRef.current;
+    let earlyClaim: Promise<FlatGarment> | null = null;
     // Another photo: the flat of the last one is no longer on offer. The same one read again keeps it, it is paid for.
     if (flatForRef.current && flatForRef.current !== photoUri) { flatRequestRef.current++; flatForRef.current = null; setDraftFlat({ flat: null, cutout: null, busy: false }); }
     if (!(await aiConsent.ensure())) {
@@ -603,29 +613,34 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
       earlyFlatRef.current?.abort();
       const abort = new AbortController();
       earlyFlatRef.current = abort;
-      const early = newItem && flatForRef.current !== photoUri && (!sectionHint || FLAT_SECTIONS.includes(sectionHint))
+      const early = newItem && flatForRef.current !== photoUri && (!sectionHint || FLAT_SECTIONS.includes(sectionHint)) && flatsInFlight.claim(photoUri)
         ? flattenGarment(upload, sectionHint, FLAT_SECTIONS, abort.signal) : null;
       early?.catch(() => undefined);
+      // Until the answer below takes it over, the claim lasts as long as the request does.
+      earlyClaim = early;
       const result = await analyzeImage(upload, sectionHint).catch(error => { abort.abort(); throw error; });
       // From here the server has the category and may be generating (paid): closing the draft no longer drops it.
       if (earlyFlatRef.current === abort) earlyFlatRef.current = null;
       if (analysisRequestRef.current !== requestId) return; // ответ на уже неактуальное фото
       setAnalysis(result);
       applyReading(result);
-      if (result.bgRemovedBase64) {
+      // The same photo read again: the draft stays on the flat or the cut-out it shows.
+      if (result.bgRemovedBase64 && flatForRef.current !== photoUri) {
         setDraftPhoto(result.bgRemovedBase64);
       }
       if (early && result.category && FLAT_SECTIONS.includes(getSectionByCategory(result.category))) {
         const flatRequest = ++flatRequestRef.current;
         flatForRef.current = photoUri;
         // Skipped all the same (its analysis never reached the server's check): nothing was paid, so it is asked for once more.
-        void receiveFlat(flatRequest, early.then(flat => (flat.skipped ? flattenGarment(upload, sectionHint) : flat)), result.bgRemovedBase64 || photoUri, result, true);
+        earlyClaim = null;
+        void receiveFlat(flatRequest, photoUri, early.then(flat => (flat.skipped ? flattenGarment(upload, sectionHint) : flat)), result.bgRemovedBase64 || photoUri, result, true);
       }
     } catch (error: any) {
       if (analysisRequestRef.current !== requestId) return;
       const message = String(error?.message || error || t('Что-то пошло не так. Попробуй ещё раз.'));
       setAnalysisError(message);
     } finally {
+      if (earlyClaim) void earlyClaim.catch(() => undefined).then(() => flatsInFlight.release(photoUri));
       if (analysisRequestRef.current === requestId) setAnalyzing(false);
     }
   };
@@ -755,7 +770,7 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
     { key: 'season', label: draftSeason && draftSeason !== 'Не определено' ? t(draftSeason) : '', at: { right: 26, top: 0.63 } }
   ];
   const saveDisabled = isAnalyzing || !draftCategory || !categoryConfirmed;
-  const closeDetail = () => { setDetailId(null); setFlatUndo(null); };
+  const closeDetail = () => { setDetailId(null); };
 
   return (
     <View style={styles.container}>
@@ -877,13 +892,13 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
           <GarmentLabel rows={([['Категория', detail.category], ['Цвет', detail.color], ['Сезон', detail.season], ['Рисунок', detail.pattern]] as [string, string][])
             .map(([name, value]): [string, string] => [t(name), value && value !== 'Не определено' && !value.startsWith('#') ? t(value) : ''])
             .concat([[t('Размер'), detail.size || ''], [t('Материал'), detail.material || ''], [t('Магазин'), detail.store || '']])} />
-          {flatUndo?.id === detail.id ? (
-            <Pill title={t('Вернуть прежнее фото')} icon={Undo2} onPress={() => { putFlat(detail.id, flatUndo.imageUri); setFlatUndo(null); }} />
+          {detail.cutoutUri ? (
+            <Pill title={t('Вернуть прежнее фото')} icon={Undo2} onPress={() => restoreCutout(detail.id)} />
           ) : (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? (
-            <Pill title={t(flatBusyId === detail.id ? 'Выравниваем фото…' : 'Выровнять фото')} icon={Wand2}
-              disabled={Boolean(flatBusyId)} onPress={() => { void flattenExisting(detail); }} />
+            <Pill title={t(flatBusyId === detail.id || flatRunningFor(addQueue.queue, detail.id) ? 'Выравниваем фото…' : 'Выровнять фото')} icon={Wand2}
+              disabled={Boolean(flatBusyId) || flatRunningFor(addQueue.queue, detail.id)} onPress={() => { void flattenExisting(detail); }} />
           ) : null}
-          {flatUndo?.id !== detail.id && flatBusyId !== detail.id && (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text> : null}
+          {!detail.cutoutUri && flatBusyId !== detail.id && (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text> : null}
           {flatBusyId === detail.id ? <Text style={[font('regular'), styles.note]}>{t('Около 15 секунд. Для примерки останется исходное фото.')}</Text> : null}
           <View style={styles.detailActions}>
             {[

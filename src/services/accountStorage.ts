@@ -74,7 +74,7 @@ export function decodeWardrobe(value: unknown): WardrobeItem[] {
     const item = object(entry);
     return { ...item, id: string(item.id), name: string(item.name), category: string(item.category), section: string(item.section),
       color: string(item.color, 'Не определено'), season: string(item.season, 'Круглый год'), pattern: string(item.pattern, 'Не определено'),
-      tags: item.tags === undefined ? [] : strings(item.tags), imageUri: reanchorPhoto(optionalString(item.imageUri)), sourceImageUri: reanchorPhoto(optionalString(item.sourceImageUri)),
+      tags: item.tags === undefined ? [] : strings(item.tags), imageUri: reanchorPhoto(optionalString(item.imageUri)), sourceImageUri: reanchorPhoto(optionalString(item.sourceImageUri)), cutoutUri: reanchorPhoto(optionalString(item.cutoutUri)),
       size: optionalString(item.size), store: optionalString(item.store), material: optionalString(item.material), traits: decodeTraits(item.traits),
       profile: decodeGarmentProfile(item.profile), styleVec: decodeStyleVec(item.styleVec) };
   });
