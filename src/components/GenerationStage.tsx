@@ -241,7 +241,7 @@ function PageView({ page, width, active, onDone }: { page: StagePage; width: num
   return (
     <View style={{ flex: 1 }}>
       <GenerationView jobKey={key} busy={busy} label={busyLabel} stage={stage} startedAt={page.startedAt} sourceUri={sourceUri} photoUri={photoUri} resultUri={resultUri} active={active}
-        showBefore={showBefore} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около минуты. Можно свернуть окно: примерка не остановится.')}
+        showBefore={showBefore} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около полминуты. Можно свернуть окно: примерка не остановится.')}
         renderResult={fit => <DoubleTapArea enabled={done} onDoubleTap={doubleTap}><ZoomableImage uri={resultUri!} resizeMode={fit} accessibilityLabel={t('Результат')} /></DoubleTapArea>}
         overlay={done ? <>
           <HeartBurst shot={burst} />
