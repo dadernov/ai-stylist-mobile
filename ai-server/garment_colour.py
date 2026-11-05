@@ -13,12 +13,16 @@ name = argmax(log P_head + 0.5 * log P_pixels): 88% right on real photos, 77% on
 That sum alone lets the head overrule any measurement: a ΔE of 20 is worth only 1.3 nats, and the head was taught
 from English "khaki" (a tan) under the name Хаки (a grey-green), so it called caramel garments Хаки. So the measured
 colour also refuses names outright (_refused), but only when the measurement can be trusted.
+White and black are the exception: nothing but a measured contradiction decides them (_contradicted), whatever the head
+is sure of. The biggest cluster alone cannot: k-means splits a dark garment's folds over several clusters, so a patch
+of background or a print can outnumber each of them. A background left in the cut-out is dropped first (_garment_pixels).
 No head file, no answer: the fields are left out and the app names the colour as before.
 """
 import os
 from pathlib import Path
 import threading
 
+import cv2
 import numpy as np
 from PIL import Image
 
@@ -51,6 +55,22 @@ VETO_SAME_HUE_DEGREES = 45.0
 VETO_LIGHTNESS_GAP = 15.0
 VETO_PRESENT_DISTANCE = 15.0
 VETO_ABSENT_SHARE = 0.03
+# White against black, by L*: a garment is dark or light by its main colour, or by where most of its pixels are. A person
+# in the picture (white T-shirt, black trousers) leaves only the main colour to go by.
+LIGHT_NAMES = ("Белый", "Молочный", "Кремовый", "Бежевый", "Песочный", "Серебристый")
+DARK_NAMES = ("Черный", "Графит")
+DARK_L = 35.0
+LIGHT_L = 70.0
+DARK_MAIN_L = 40.0
+LIGHT_MAIN_L = 60.0
+CONTRADICTION_SHARE = 0.35
+CONTRADICTION_HEAD_CERTAIN = 0.99
+PERSON_SKIN_SHARE = 0.05
+# A cut-out that kept its background: mostly opaque frame edge, mostly of one colour.
+BACKGROUND_EDGE_OPAQUE = 0.5
+BACKGROUND_EDGE_UNIFORM = 0.6
+BACKGROUND_NEAR = 8.0
+BACKGROUND_MIN_GARMENT = 0.08
 
 
 def srgb_to_lab(rgb):
@@ -74,14 +94,34 @@ def _skin(pixels):
     return (cr > 138) & (cr < 175) & (cb > 85) & (cb < 128) & (y > 60) & (r > g) & (g > b)
 
 
+def _garment_pixels(foreground: Image.Image):
+    """The cut-out's pixels at 160 x 160, without a background that rembg left in (or the whole frame, when it found nothing).
+
+    A garment that fills the frame or is the background's own colour (white on white) leaves too little without it, and
+    keeps every pixel.
+    """
+    rgb = np.asarray(foreground.convert("RGB").resize((160, 160)))
+    alpha = np.asarray(foreground.getchannel("A").resize((160, 160), Image.Resampling.NEAREST)) > 180
+    edge = np.zeros(alpha.shape, bool)
+    edge[[0, -1], :] = True
+    edge[:, [0, -1]] = True
+    if alpha[edge].mean() >= BACKGROUND_EDGE_OPAQUE:
+        lab = srgb_to_lab(rgb)
+        near = np.linalg.norm(lab - np.median(lab[edge & alpha], axis=0), axis=2) < BACKGROUND_NEAR
+        if near[edge & alpha].mean() >= BACKGROUND_EDGE_UNIFORM:
+            _, parts = cv2.connectedComponents((near & alpha).astype(np.uint8), connectivity=4)
+            kept = alpha & ~np.isin(parts, parts[edge & near & alpha])
+            if kept.mean() >= BACKGROUND_MIN_GARMENT:
+                return rgb[kept].reshape(-1, 3)
+    return rgb[alpha].reshape(-1, 3)
+
+
 def main_colour(foreground: Image.Image):
     """The CIELAB colour of the cut-out's biggest colour cluster, or None with under 20 garment pixels.
 
-    Sampled exactly as extract_palette samples it: 160 x 160, alpha resized NEAREST, alpha > 180.
+    Sampled as extract_palette samples it (160 x 160, alpha resized NEAREST, alpha > 180), less a background left in.
     """
-    rgb = np.asarray(foreground.convert("RGB").resize((160, 160)))
-    alpha = np.asarray(foreground.getchannel("A").resize((160, 160), Image.Resampling.NEAREST))
-    pixels = rgb[alpha > 180].reshape(-1, 3)
+    pixels = _garment_pixels(foreground)
     if len(pixels) < 20:
         return None
     skin = _skin(pixels)
@@ -98,6 +138,22 @@ def main_colour(foreground: Image.Image):
         centres = np.array([lab[labels == k].mean(0) if (labels == k).any() else centres[k] for k in range(4)])
     biggest = int(np.bincount(labels, minlength=4).argmax())
     return srgb_to_lab(np.median(pixels[labels == biggest], axis=0).astype(int))
+
+
+def _contradicted(colour, foreground: Image.Image, head_certainty):
+    """White-family names on a dark garment and black-family names on a light one, as a boolean per name.
+
+    The main colour's L* applies however sure the head is (it needs no hue, and shade does not turn black white) unless
+    many pixels say otherwise: the biggest cluster of a group shot can be hair. Where
+    most pixels lie is weaker evidence (white sandals on dark soles), so a head all but certain outweighs that alone.
+    """
+    pixels = _garment_pixels(foreground)
+    lightness = srgb_to_lab(pixels)[:, 0]
+    dark, light = (lightness < DARK_L).mean(), (lightness > LIGHT_L).mean()
+    shares_count = _skin(pixels).mean() < PERSON_SKIN_SHARE and head_certainty < CONTRADICTION_HEAD_CERTAIN
+    is_dark = (colour[0] < DARK_MAIN_L and light < CONTRADICTION_SHARE) or (shares_count and dark >= CONTRADICTION_SHARE and dark > light)
+    is_light = colour[0] > LIGHT_MAIN_L and dark < CONTRADICTION_SHARE and (not shares_count or (light >= CONTRADICTION_SHARE and light > dark))
+    return np.array([(is_dark and name in LIGHT_NAMES) or (is_light and name in DARK_NAMES) for name in NAMES])
 
 
 def _refused(colour, foreground: Image.Image, head_certainty):
@@ -170,6 +226,7 @@ def name_colour(embedding, foreground: Image.Image):
     if colour is not None:
         vote = -np.linalg.norm(REFERENCE_LAB - colour[None], axis=1) / PIXEL_SOFTNESS
         score = score + PIXEL_WEIGHT * (vote - vote.max() - np.log(np.exp(vote - vote.max()).sum()))
-        score = np.where(_refused(colour, foreground, head_probabilities.max()), -np.inf, score)
+        refused = _refused(colour, foreground, head_probabilities.max()) | _contradicted(colour, foreground, head_probabilities.max())
+        score = np.where(refused, -np.inf, score)
     best = int(score.argmax())
     return {"colorName": NAMES[best], "colorConfidence": round(float(head_probabilities[best]), 3)}

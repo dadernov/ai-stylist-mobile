@@ -37,6 +37,66 @@ class UsingHead(unittest.TestCase):
         self.addCleanup(setattr, gc, '_head', None)
 
 
+class WhiteAgainstBlack(UsingHead):
+    """The measured lightness decides white against black, for any head; a real white stays white."""
+    def named(self, foreground, **sure):
+        bias = np.zeros(27)
+        for name, value in sure.items():
+            bias[gc.NAMES.index(name)] = value
+        with tempfile.TemporaryDirectory() as folder:
+            self.use(head_file(folder, bias))
+            return gc.name_colour(np.ones(768, np.float32) / np.sqrt(768), foreground)['colorName']
+
+    def folds(self, base, patch_colour=None, size=(160, 160)):
+        """A garment with folds on a transparent background: several shades, and a bright patch where the mask caught more."""
+        generator = np.random.default_rng(1)
+        pixels = np.clip(np.array(base, float) * generator.uniform(.5, 1.6, (size[1], size[0], 1)), 0, 255).astype(np.uint8)
+        alpha = np.zeros((size[1], size[0]), np.uint8)
+        alpha[20:140, 20:140] = 255
+        if patch_colour:
+            pixels[20:58, 20:140] = patch_colour
+        return Image.fromarray(np.dstack([pixels, alpha]), 'RGBA')
+
+    def test_a_certain_white_head_cannot_name_dark_pixels(self):
+        for colour in ((12, 12, 14), (40, 38, 38), (62, 54, 52)):
+            with self.subTest(colour=colour):
+                self.assertNotIn(self.named(cut(colour), Белый=20.0), gc.LIGHT_NAMES)
+
+    def test_a_bright_patch_does_not_whiten_a_dark_garment(self):
+        # The folds split over clusters and the patch became the biggest one: the head's Черный lost to the pixel vote.
+        garment = self.folds((30, 30, 32), patch_colour=(250, 250, 250))
+        self.assertGreater(gc.main_colour(garment)[0], 60)
+        self.assertEqual(self.named(garment, Черный=8.0, Белый=5.0), 'Черный')
+
+    def test_a_background_left_in_the_cut_out_is_not_the_garment(self):
+        for background in ((250, 250, 248), (235, 235, 230)):
+            frame = Image.new('RGBA', (160, 160), background + (255,))
+            frame.paste((20, 20, 22, 255), (40, 30, 120, 130))
+            with self.subTest(background=background):
+                self.assertLess(gc.main_colour(frame)[0], 20)
+                self.assertEqual(self.named(frame, Черный=1.0), 'Черный')
+
+    def test_a_certain_black_head_cannot_name_a_light_garment(self):
+        self.assertNotIn(self.named(cut((246, 246, 244)), Черный=20.0), gc.DARK_NAMES)
+
+    def test_a_white_garment_stays_white(self):
+        whole_frame = Image.new('RGBA', (160, 160), (250, 250, 250, 255))
+        on_dark = Image.new('RGBA', (160, 160), (25, 25, 25, 255))
+        on_dark.paste((246, 246, 244, 255), (40, 30, 120, 130))
+        for name, picture in (('cut out', cut((246, 246, 244))), ('white on white, nothing cut', whole_frame), ('on dark, nothing cut', on_dark),
+                              ('in folds', self.folds((215, 215, 212)))):
+            with self.subTest(name):
+                self.assertEqual(self.named(picture, Белый=4.0), 'Белый')
+
+    def test_white_sandals_on_dark_soles_stay_white_for_a_sure_head(self):
+        garment = self.folds((250, 250, 250), patch_colour=None)
+        array = np.asarray(garment).copy()
+        array[50:140, 20:140, :3] = (25, 22, 20)
+        array[20:50, 20:140, :3] = (235, 235, 235)
+        self.assertFalse(gc._contradicted(np.array([80.0, 0, 0]), Image.fromarray(array, 'RGBA'), 0.999)[gc.NAMES.index('Белый')])
+        self.assertTrue(gc._contradicted(np.array([80.0, 0, 0]), Image.fromarray(array, 'RGBA'), 0.6)[gc.NAMES.index('Белый')])
+
+
 class ColourNames(UsingHead):
     def test_the_names_are_the_apps_own_in_its_order(self):
         source = (Path(__file__).parent.parent / 'src/domain/namedColors.ts').read_text()
