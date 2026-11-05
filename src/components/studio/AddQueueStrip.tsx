@@ -27,8 +27,9 @@ export function AddQueueStrip({ queue, onCancel, onRetry, onOpen, onClose, onCon
   const note = consent ? t('Нужно согласие на обработку фото.')
     : visible.some(entry => entry.error === 'tooLarge') ? t('Фото слишком большое, выбери другое.')
     : summary.review ? t('Проверь отмеченные вещи: в них мы не уверены.')
-    : summary.active ? t('Пока приложение свёрнуто, очередь ждёт.') : '';
-  const stateLabel = (entry: AddEntry) => entry.stage === 'waiting' ? t('В очереди') : entry.stage === 'analyzing' ? t('Распознаём') : entry.stage === 'flat' ? t('Выравниваем фото…')
+    : summary.active ? t('Пока приложение свёрнуто, очередь ждёт.')
+    : summary.landed ? t('Нажми на вещь и выбери «Выровнять фото», если хочешь ровную карточку.') : '';
+  const stateLabel = (entry: AddEntry) => entry.stage === 'waiting' ? t('В очереди') : entry.stage === 'analyzing' ? t('Распознаём')
     : entry.error === 'tooLarge' ? t('Фото слишком большое, выбери другое.')
     : entry.stage === 'failed' ? t('Не вышло, нажми, чтобы повторить') : entry.review ? t('Проверь вещь') : t('Готово');
   return <Glass radius={22} style={styles.wrap}>
@@ -45,7 +46,7 @@ export function AddQueueStrip({ queue, onCancel, onRetry, onOpen, onClose, onCon
             accessibilityLabel={`${t('Фото {n} из {count}', { n: index + 1, count: visible.length })}: ${stateLabel(entry)}`} style={styles.tile}>
             <Image source={{ uri: entry.uri }} style={[styles.photo, entry.stage === 'waiting' && { opacity: 0.45 }]} />
             <View style={[styles.badge, { backgroundColor: entry.stage === 'failed' ? colors.danger : 'rgba(18,20,23,0.72)' }]}>
-              {entry.stage === 'analyzing' || entry.stage === 'flat' ? <ActivityIndicator size="small" color="#FFFFFF" style={{ transform: [{ scale: 0.6 }] }} />
+              {entry.stage === 'analyzing' ? <ActivityIndicator size="small" color="#FFFFFF" style={{ transform: [{ scale: 0.6 }] }} />
                 : entry.stage === 'failed' ? (entry.error === 'consent' || entry.error === 'tooLarge' ? <AlertCircle size={12} color="#FFFFFF" /> : <RefreshCw size={12} color="#FFFFFF" />)
                 : entry.stage === 'done' ? (entry.review ? <CircleHelp size={12} color="#FFFFFF" /> : <Check size={12} color="#FFFFFF" />) : null}
             </View>

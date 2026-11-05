@@ -292,7 +292,7 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob }
   return <>
     <Heading title={ready ? t('Вот и ты!') : t('Примеряем на тебя')} text={ready ? t('Твоя первая примерка готова. Дальше будет только интереснее.') : t('Это займёт около минуты. А пока расскажи немного о себе.')} />
     <View accessible accessibilityLabel={ready ? t('Готовая примерка') : t('Примерка готовится')}>
-      <GenerationView jobKey={jobId} busy={!ready} label={tryOnStatusLabel(job?.progress, t)} stage={job?.progress?.stage} items={[garment]} sourceUri={modelUri}
+      <GenerationView jobKey={jobId} busy={!ready} label={tryOnStatusLabel(job?.progress, t)} stage={job?.progress?.stage} startedAt={job?.createdAt} sourceUri={modelUri}
         photoUri={modelUri} resultUri={resultUri} radius={28} frameStyle={styles.frame}
         renderResult={fit => <Image source={{ uri: resultUri! }} resizeMode={fit} style={StyleSheet.absoluteFill} />} />
     </View>

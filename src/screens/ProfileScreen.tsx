@@ -145,7 +145,7 @@ export function ProfileScreen({
             <SettingsRow title={t('Язык')} value={LANGUAGES.find(item => item.code === lang)?.label} onPress={() => setLanguageOpen(true)} />
             <SettingsRow title={t('Тема оформления')} value={t(mode === 'dark' ? 'Тёмная' : 'Светлая')} onPress={() => setMode(mode === 'dark' ? 'light' : 'dark')} />
             <SettingsRow title={t('Политика конфиденциальности')} hint={t('Какие данные обрабатываются и где')} onPress={onOpenPrivacy} />
-            <SettingsRow title={t('Согласие на обработку фото ИИ')} hint={t('Отозвать разрешение на отправку фото нейросетям')} onPress={onRevokeAiConsent} />
+            <SettingsRow title={t('Согласие на обработку фото ИИ')} hint={t('Посмотреть условия или отозвать разрешение')} onPress={onRevokeAiConsent} />
             <SettingsRow danger title={t('Удалить аккаунт')} hint={t('Удалит аккаунт и все данные без возможности восстановления')} onPress={onDeleteAccount} />
           </SettingsPanel>
         </FadeInView>

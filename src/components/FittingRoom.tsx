@@ -251,6 +251,7 @@ function FittingStage({ viewport, visible, items, modelUri, onOpenHistory, onPic
   const photoHeight = resultPhotoHeight({ available: (viewport || estimatedViewport(windowHeight, insets.top)) - (result ? 26 : 0), pieces: pieces.length > 0 });
 
   return <View style={{ gap: RESULT_GAP }}>
+    {busy && current ? <GenerationStatus label={tryOnStatusLabel(current.progress, t)} stage={current.progress?.stage} startedAt={current.createdAt} active={visible && !dock.windowUp} /> : null}
     <View style={[styles.frameShadow, { height: photoHeight }]}>
       <FittedFrame aspect={frame.aspect} radius={RESULT_RADIUS} holdHeight={busy || frame.settling} style={styles.frame}>
         {modelUri ? <Animated.Image source={{ uri: beforeUri || modelUri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')}
@@ -266,7 +267,7 @@ function FittingStage({ viewport, visible, items, modelUri, onOpenHistory, onPic
         </Animated.View> : null}
         {/* The one generation picture, while it runs and until its reveal has played; then the frame's own layers, identical under it. */}
         {current && (busy || fieldOwed) ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <DevelopingImage key={current.id} revealKey={current.id} photoUri={current.progress?.previewUrl || modelUri || null} resultUri={result?.imageUri || null} developing={busy} isDark={isDark}
+          <DevelopingImage key={current.id} revealKey={current.id} photoUri={current.progress?.previewUrl || modelUri || null} resultUri={result?.imageUri || null} developing={busy} isDark={isDark} startedAt={current.createdAt} stage={current.progress?.stage}
             active={visible && !dock.windowUp} onRevealStart={() => { setRevealingId(current.id); successHaptic(); }} onRevealEnd={() => { setRevealPlayed(current.id); setRevealingId(undefined); }}>
             {result ? <Image source={{ uri: result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} /> : null}
           </DevelopingImage>
@@ -293,7 +294,6 @@ function FittingStage({ viewport, visible, items, modelUri, onOpenHistory, onPic
       <Text style={[styles.captionTitle, { flexShrink: 1 }]} numberOfLines={1}>{current.name}</Text>
       <Text style={styles.captionMeta}>{formatLookDate(result.updatedAt, localeFor(lang))}</Text>
     </View> : null}
-    {busy && current ? <GenerationStatus label={tryOnStatusLabel(current.progress, t)} stage={current.progress?.stage} items={pieces} active={visible && !dock.windowUp} /> : null}
     {busy && current ? <Pill title={t('Открыть генерацию')} onPress={() => dock.open(current.id)} />
       : current && result ? <>
         <ResultPieces items={pieces.map(item => ({ id: item.id, name: item.name, imageUri: item.imageUri }))} />
