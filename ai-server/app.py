@@ -922,7 +922,7 @@ async def _run_fal_look(client, model, person_content, garments, top_category, o
     if traits is None:
         traits = await _garment_traits(garments, {'top': top_category, 'outer': outer_category, **categories})
     if model.family == 'bria':
-        prompt = tryon_policy.bria_instruction(slots, top_category, outer_category, tuck, (traits.get('outer') or {}).get('length'))
+        prompt = tryon_policy.bria_instruction(slots, top_category, outer_category, tuck, (traits.get('outer') or {}).get('length'), options)
     else:
         prompt = tryon_policy.look_prompt(slots, top_category, outer_category, tuck, _CATEGORY_NOUNS, categories, options, traits)
     if before_submit is not None:
@@ -955,11 +955,11 @@ async def _garment_traits(garments, categories):
     return traits
 
 
-async def _run_fal_layers(client, model, base_url, garments, upper, categories, seed, frame_size=None, traits=None):
+async def _run_fal_layers(client, model, base_url, garments, upper, categories, seed, frame_size=None, traits=None, options=None):
     """Second call of a layered look: the upper layers over the finished base look."""
     garment_urls = [await asyncio.to_thread(_prepare_tryon_image_data_url, garments[slot][0], garments[slot][1],
                                             FAL_GARMENT_SIDE, FAL_JPEG_QUALITY) for slot in upper]
-    prompt = tryon_policy.layer_prompt(upper, categories, _CATEGORY_NOUNS, categories.get('top', ''), traits)
+    prompt = tryon_policy.layer_prompt(upper, categories, _CATEGORY_NOUNS, categories.get('top', ''), traits, options)
     return await fal_tryon.generate(client, model, base_url, garment_urls, prompt, seed, frame_size=frame_size)
 
 
@@ -967,7 +967,7 @@ def _look_strategy():
     return os.getenv('FASHN_LOOK_STRATEGY', tryon_policy.STRATEGY).strip().lower()
 
 
-def _plan_stages(garments, top_category, outer_category, tuck, max_side, jpeg_quality):
+def _plan_stages(garments, top_category, outer_category, tuck, max_side, jpeg_quality, options=None):
     """One provider call per garment, innermost first (tryon_policy.STAGE_ORDER).
 
     Each stage's product image is a single garment, which is what tryon-max is
@@ -978,10 +978,10 @@ def _plan_stages(garments, top_category, outer_category, tuck, max_side, jpeg_qu
         board, positions = tryon_reference.build(images)
         return [('outfit', _image_to_data_url(board), tryon_reference.prompt(positions, top_category, outer_category, tuck))]
     return [(slot, _prepare_tryon_image_data_url(content, mime, max_side, jpeg_quality), prompt)
-            for slot, content, mime, prompt in _stage_specs(garments, top_category, outer_category, tuck)]
+            for slot, content, mime, prompt in _stage_specs(garments, top_category, outer_category, tuck, options)]
 
 
-def _stage_specs(garments, top_category, outer_category, tuck):
+def _stage_specs(garments, top_category, outer_category, tuck, options=None):
     """The layer chain before any image work: (slot, content, mime, prompt).
 
     Planning and the layer cache both read the chain from here, so a cached
@@ -994,12 +994,13 @@ def _stage_specs(garments, top_category, outer_category, tuck):
         content, mime = garments[slot]
         category = outer_category if slot == 'outer' else top_category if slot == 'top' else ''
         length = read_garment(content, category).get('length') if slot == 'outer' else None
-        prompt = tryon_policy.garment_prompt(slot, category, tuck, keep_outer_open=(slot == 'outer' and 'top' in garments), length=length)
+        prompt = tryon_policy.garment_prompt(slot, category, tuck, keep_outer_open=(slot == 'outer' and 'top' in garments), length=length,
+                                               fasten=(options or {}).get(slot, {}).get('fasten'))
         specs.append((slot, content, mime, prompt))
     return specs
 
 
-def _layer_chain_keys(profile, person_content, garments, top_category, outer_category, tuck, max_side, jpeg_quality):
+def _layer_chain_keys(profile, person_content, garments, top_category, outer_category, tuck, max_side, jpeg_quality, options=None):
     """Cache keys of the layer chain, or [] when layers cannot be reused.
 
     Everything that shapes a provider frame goes into the key: the policy
@@ -1009,7 +1010,7 @@ def _layer_chain_keys(profile, person_content, garments, top_category, outer_cat
         return []
     profile_key = f'{tryon_policy.CACHE_VERSION}|{tryon_policy.MODEL}|{profile.mode}|{profile.resolution}|{max_side}|{jpeg_quality}'
     stages = [(slot, hashlib.sha256(content).hexdigest(), prompt)
-              for slot, content, _, prompt in _stage_specs(garments, top_category, outer_category, tuck)]
+              for slot, content, _, prompt in _stage_specs(garments, top_category, outer_category, tuck, options)]
     return stage_cache.chain_keys(profile_key, hashlib.sha256(person_content).hexdigest(), stages)
 
 
@@ -2255,7 +2256,7 @@ async def tryon_generate_look(
         # when the same garments are generated once more: the user wants a new
         # variant, and any of the layers may be the one they disliked.
         chain_keys = [] if fal_model else _layer_chain_keys(profile, person_content, garments, top_category.strip(), outer_category.strip(),
-                                                           tuck_mode_normalized, tryon_max_side, tryon_jpeg_quality)
+                                                           tuck_mode_normalized, tryon_max_side, tryon_jpeg_quality, slot_options)
         reuse = (fresh if isinstance(fresh, str) else '').strip().lower() not in ('1', 'true', 'yes', 'on')
         reused_depth, reused_frame = await asyncio.to_thread(stage_cache.lookup, device, chain_keys) if chain_keys and reuse else (0, None)
         # The budget is reserved in credits for exactly the layers that will run;
@@ -2295,7 +2296,7 @@ async def tryon_generate_look(
         async def _dress(started, start_identity, identity_task, prepared_identity):
             stages = ([('outfit', None, None)] + ([('layers', None, None)] if fal_layer_pass else [])) if fal_model else await asyncio.to_thread(
                 _plan_stages, garments, top_category.strip(), outer_category.strip(), tuck_mode_normalized,
-                tryon_max_side, tryon_jpeg_quality
+                tryon_max_side, tryon_jpeg_quality, slot_options
             )
             timings = {'prepareSeconds': round(time.monotonic() - started, 2), 'layersReused': reused_depth}
             steps = []
@@ -2375,7 +2376,7 @@ async def tryon_generate_look(
                         jobs.attempt(device, job_id, fal_tryon.units())
                         step_started = time.monotonic()
                         layered = await _run_fal_layers(client, fal_model, current_model, garments, upper, slot_categories, seed,
-                                                        base_frame.size if base_frame is not None else None, garment_traits)
+                                                        base_frame.size if base_frame is not None else None, garment_traits, slot_options)
                         elapsed = round(time.monotonic() - step_started, 2)
                         steps.append({'step': 'layers', 'result': layered, 'durationSeconds': elapsed})
                         print(f'Try-on timing: stage=layers; model={fal_model.key}; seconds={elapsed}; '

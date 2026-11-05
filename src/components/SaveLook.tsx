@@ -73,8 +73,8 @@ export function useSaveLook(look: GeneratedLook | null | undefined, options?: { 
 }
 
 /** «Сохранить в избранное», «В избранном» once saved. `compact` is for a narrow card. A failure is said under it: a toast can't show over a window on iOS. */
-export function SaveLookButton({ look, variant = 'glass', compact, style, onAdded }: {
-  look: GeneratedLook; variant?: 'glass' | 'primary'; compact?: boolean; style?: StyleProp<ViewStyle>; onAdded?: () => void;
+export function SaveLookButton({ look, variant = 'glass', compact, iconOnly, style, onAdded }: {
+  look: GeneratedLook; variant?: 'glass' | 'primary'; compact?: boolean; /** Only the heart, beside a main action. */ iconOnly?: boolean; style?: StyleProp<ViewStyle>; onAdded?: () => void;
 }) {
   const t = useT();
   const { colors } = useTheme();
@@ -82,7 +82,7 @@ export function SaveLookButton({ look, variant = 'glass', compact, style, onAdde
   return (
     <View style={[styles.wrap, style]}>
       <Pill variant={saved ? 'glass' : variant} size={compact ? 'sm' : 'md'} icon={Heart} iconFill={saved} loading={busy}
-        title={saved ? t('В избранном') : compact ? t('В избранное') : t('Сохранить в избранное')}
+        title={iconOnly ? undefined : saved ? t('В избранном') : compact ? t('В избранное') : t('Сохранить в избранное')}
         accessibilityLabel={saved ? t('В избранном') : t('Сохранить в избранное')} accessibilityState={{ selected: saved }}
         onPress={() => { void toggle(); }} />
       {failed ? <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: colors.danger }]}>{t('Не удалось сохранить образ. Проверь интернет и место на устройстве.')}</Text> : null}

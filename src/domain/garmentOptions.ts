@@ -21,6 +21,17 @@ export const canTuck = (item: WardrobeItem, look: WardrobeItem[]) =>
 /** Zips or buttons down the front: read from the item's own photo (a zip hoodie does); the category only for an item not read yet. */
 export const canFasten = (item: WardrobeItem) => item.traits?.opening ? item.traits.opening === 'front' : FASTENABLE.has(item.category);
 
+/** What can be chosen for this look, derived from each garment's own data: one group per choice, inner layers first as picked. */
+export type WearChoice = { item: WardrobeItem; kind: 'fasten' | 'tuck' };
+export function wearChoices(look: WardrobeItem[]): WearChoice[] {
+  // A garment without a photo takes no part in the try-on, so nothing is asked about it.
+  const worn = look.filter(item => item.imageUri);
+  return worn.flatMap(item => [
+    ...(canFasten(item) ? [{ item, kind: 'fasten' as const }] : []),
+    ...(canTuck(item, look) ? [{ item, kind: 'tuck' as const }] : []),
+  ]);
+}
+
 /** The choices that mean something for this look, without 'auto'. */
 export function effectiveOptions(look: WardrobeItem[], options: GarmentOptions = {}): GarmentOptions {
   const result: GarmentOptions = {};

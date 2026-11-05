@@ -87,7 +87,7 @@ def fit_instruction(tuck):
     return ''
 
 
-def garment_prompt(slot, category='', tuck='auto', keep_outer_open=False, length=None):
+def garment_prompt(slot, category='', tuck='auto', keep_outer_open=False, length=None, fasten=None):
     if slot == 'outer':
         inner_fit = f'For the inner top only, never the outerwear: {fit_instruction(tuck)}' if tuck in ('tucked', 'untucked') else ''
         length = ('This is a long outer garment, not a shirt. Reproduce the entire garment from collar to hem, '
@@ -98,6 +98,9 @@ def garment_prompt(slot, category='', tuck='auto', keep_outer_open=False, length
                    'with separated front panels and the selected inner top and its print clearly visible. '
                    'Do not close, button up, zip up, or belt the coat shut. ' if keep_outer_open else
                    'Match the open or closed state of the product photo; do not change its fastening state. ')
+        # The user's own choice replaces both assumptions.
+        if fasten:
+            opening = fasten_instruction(fasten, category or 'outerwear', 'the reference', under='inner top' if keep_outer_open else None).replace('from image the reference', 'from the reference').replace('Image the reference', 'The reference').replace('image the reference', 'the reference')
         return (f'{IDENTITY} Wear the reference {category or "outerwear"} as the outermost layer. {length}'
                 f'{opening}Preserve its sleeves, front opening, lapels, belt and proportions. The garment may cover the existing '
                 f'clothes and legs where its length requires. Preserve underlying clothes only where still visible. '
@@ -309,17 +312,34 @@ def fasten_instruction(state, noun, image, under=None, category=''):
         shown = f'only the neckline of the {under}' if under else 'only the neckline'
         return (f'The {noun} from image {image} is worn buttoned{over}: its front button is fastened at the waist, the two fronts '
                 f'overlap there and fall closed to the hem; above the button the lapels open in a V that shows {shown}. ')
+    photo = (f'Image {image} may show it another way, hanging open, on a hanger or lying flat: that is only how it was photographed, '
+             f'and here it is {"closed" if state == "closed" else "open"}. ')
     if state == 'closed':
-        if under:
-            # Overlapping panels describe a buttoned coat; a zipped jacket told so stayed open or half zipped.
-            return (f'The {noun} from image {image} is worn fully closed over the {under}, zipped or buttoned all the way up: '
-                    f'there is no opening down its front anywhere from the hem to the neck, the zip pull or the top button sits right '
-                    f'under its collar, and a belt, if it has one, is tied; of the {under} only the neckline shows above the collar '
-                    f'of the {noun}, any print on the {under} stays covered, and below it only what reaches past its hem. ')
-        return (f'The {noun} from image {image} is buttoned all the way down the front, its two sides closed over the body; '
-                'only the top button may stay open. ')
-    return (f'The {noun} from image {image} is worn open: every button or the zip is undone '
-            'and its front panels hang apart, showing the clothes under it. ')
+        hidden = (f'the {under} is hidden behind it, only its neckline shows above the collar of the {noun}, any print on the {under} stays covered, '
+                  'and below the hem only what reaches past it. ' if under else '')
+        # Overlapping panels alone describe a buttoned coat; a zipped jacket told so stayed half zipped, so both are named.
+        return (f'The {noun} from image {image} is worn fully closed{f" over the {under}" if under else ""}: every button is fastened or '
+                f'the zip is pulled all the way up, from the hem to the collar; its two front edges meet and overlap down the whole centre '
+                f'line with no gap anywhere; a collar or lapel folds back only above the top fastening, at the collarbones, and a belt, '
+                f'if it has one, is tied. {hidden}{photo}')
+    if under:
+        shown = f'the {under} is clearly visible down the centre, from the neckline to the hem'
+    else:
+        # With nothing named to show, an open shirt came out over a bare torso.
+        shown = ('under it the person keeps the top they wear in image 1, visible down the centre; if they wear none, a plain white '
+                 'T-shirt: never a bare chest, stomach or underwear')
+    return (f'The {noun} from image {image} is worn fully open: every button or the zip is undone from the collar to the hem, nothing '
+            f'fastened anywhere; both front panels hang fully apart, straight down each side of the body with a wide gap between them, '
+            f'and {shown}. {photo}')
+
+
+def fasten_reminder(chosen):
+    """The state said once more at the very end: the editor weighs the last words, and the photo pulls the other way. `chosen` is [(noun, image, state)]."""
+    if not chosen:
+        return ''
+    said = '; '.join(f'the {noun} from image {image} is {"fully closed, no gap down its front" if state == "closed" else "fully open, both panels apart, nothing fastened"}'
+                     for noun, image, state in chosen)
+    return f'Before finishing, check how it is worn: {said}. '
 
 
 def accessory_instruction(slots, image, bag_category=''):
@@ -425,17 +445,21 @@ def look_prompt(slots, top_category='', outer_category='', tuck='auto', names=No
         over = [other for other in layer_order[layer_order.index(slot) + 1:]] if slot in layer_order else []
         if over and PRINTS_STAY:
             cover = noun_of(over[-1])
-            worn += (f'; any print or lettering on it stays on it, at the same place on its front: where the {cover} covers it '
+            if closed_over(slot):
+                # Told what shows "between the fronts", the editor opened a closed coat to show it.
+                worn += f'; any print or lettering on it stays hidden under the closed {cover} and never appears on the {cover}'
+            else:
+              worn += (f'; any print or lettering on it stays on it, at the same place on its front: where the {cover} covers it '
                      f'that part is hidden, only the part showing between the fronts of the {cover} is seen, '
                      f'and it never appears on the {cover}')
         described.append(f'image {image[slot]} is the {role.get(slot) or LOOK_NAMES[slot]}' + (f': {noun}' if noun else '') + worn)
     # The user's fastening choices belong to the outfit itself, so they are told with it.
     stack = [slot for slot in ('top', *UPPER_LAYERS) if slot in slots]
-    fastening = ''.join(
-        fasten_instruction(options[slot]['fasten'], noun_of(slot), image[slot],
-                           under=noun_of(stack[stack.index(slot) - 1]) if stack.index(slot) > 0 else None,
-                           category=categories.get(slot, ''))
-        for slot in stack if options.get(slot, {}).get('fasten'))
+    # A layer over nothing chosen goes over what the person keeps on (keep_unworn_instruction); only a new base top has nothing under it.
+    under_of = lambda slot: (noun_of(stack[stack.index(slot) - 1]) if stack.index(slot) > 0
+                             else None if slot == 'top' else 'top the person wears in image 1')
+    fastening = ''.join(fasten_instruction(options[slot]['fasten'], noun_of(slot), image[slot], under=under_of(slot), category=categories.get(slot, ''))
+                        for slot in stack if options.get(slot, {}).get('fasten'))
     text = ('Virtual try-on. Image 1 is a full-length photo of a person. '
             f'Dress this person in the outfit from the other images: {"; ".join(described)}. {fastening}'
             'Replace the matching original clothes completely and reproduce every reference garment faithfully: '
@@ -450,7 +474,9 @@ def look_prompt(slots, top_category='', outer_category='', tuck='auto', names=No
     if 'top' in slots and categories['top'] in ONE_PIECE:
         text += 'Show the complete one-piece garment down to its hem; do not cut it off at the waist. '
     elif 'top' in slots:
-        text += 'Use only the new neckline and sleeves; no collar, cuffs or hem of the old top may remain. '
+        # An open base top shows the person's own top under it, which this sentence would take away.
+        if options.get('top', {}).get('fasten') != 'open':
+            text += 'Use only the new neckline and sleeves; no collar, cuffs or hem of the old top may remain. '
         # A crop top or a tunic: its own length, read from its photo.
         if _trait(traits, 'top', 'length') in ('cropped', 'long'):
             text += length_sentence('top', image['top'], categories, traits)
@@ -513,6 +539,7 @@ def look_prompt(slots, top_category='', outer_category='', tuck='auto', names=No
         text += 'Put the reference shoes on both feet, keeping each foot at its original position. '
     else:
         text += FOOTWEAR + ' '
+    text += fasten_reminder([(noun_of(slot), image[slot], options[slot]['fasten']) for slot in stack if options.get(slot, {}).get('fasten')])
     return text + 'The result is a photorealistic photo with the lighting and colours of image 1.'
 
 
@@ -548,7 +575,7 @@ def _bare(noun):
     return noun
 
 
-def layer_prompt(upper, categories, names, base_top='', traits=None):
+def layer_prompt(upper, categories, names, base_top='', traits=None, options=None):
     """Second call of a layered look: put the upper layers over a finished base look.
 
     `upper` lists the layers inside out; each image follows the photo in that
@@ -562,6 +589,8 @@ def layer_prompt(upper, categories, names, base_top='', traits=None):
     for index, slot in enumerate(upper, start=2):
         garment = noun(categories.get(slot, ''), 'the garment')
         how = 'unbuttoned and open over' if opens_at_front(slot, categories, traits) or not slot.startswith('top') else 'worn over'
+        if (options or {}).get(slot, {}).get('fasten'):
+            how = {'closed': 'fully closed, every button or the zip fastened from hem to collar, over', 'open': 'fully open, both panels apart, over'}[options[slot]['fasten']]
         steps.append(f'{"first" if index == 2 else "then"} {garment} from image {index}, {how} {below}')
         visible.append(f'{garment} {"around it" if index == 2 else "outside"}')
         below = garment
@@ -604,13 +633,16 @@ def natural_layers(layers, order):
 OPEN_FRONT = {'Рубашка', 'Блуза', 'Кардиган', 'Жилет'}
 
 
-def bria_instruction(slots, top_category='', outer_category='', tuck='auto', outer_length=None):
+def bria_instruction(slots, top_category='', outer_category='', tuck='auto', outer_length=None, options=None):
     """Extra direction for Bria's try-on, which has its own base instruction."""
     parts = []
     if 'top' in slots and top_category not in ONE_PIECE:
         parts.append(fit_instruction(tuck))
     if 'outer' in slots:
-        if 'top' in slots:
+        chosen = (options or {}).get('outer', {}).get('fasten')
+        if chosen:
+            parts.append('Wear the outerwear fully closed, every button or the zip fastened.' if chosen == 'closed' else 'Wear the outerwear fully open, both panels apart.')
+        elif 'top' in slots:
             parts.append('Wear the outerwear open over the top.')
         if outer_length == 'long' or (outer_length is None and outer_category in LONG_OUTER):
             parts.append('Keep the full length of the long outerwear.')

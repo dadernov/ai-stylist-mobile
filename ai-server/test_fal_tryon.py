@@ -836,12 +836,43 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
                                          top_file=photo('white'), top_category='Рубашка', top2_file=photo('black'), top2_category='Футболка',
                                          outer_file=photo('navy'), outer_category='Тренч')
         # Told with the outfit, naming what each one closes over.
-        self.assertIn('The button-up shirt from image 4 is worn fully closed over the t-shirt, zipped or buttoned all the way up', prompt)
+        self.assertIn('The button-up shirt from image 4 is worn fully closed over the t-shirt: every button is fastened or the zip is pulled all the way up', prompt)
         self.assertIn('The trench coat from image 5 is worn fully closed over the button-up shirt', prompt)
         self.assertIn('any print on the button-up shirt stays covered', prompt)
         self.assertLess(prompt.index('worn fully closed over'), prompt.index('Replace the matching original clothes'))
         self.assertIn('image 5 is the second layer, worn over the outerwear: a trench coat, worn fastened shut', prompt)
         self.assertNotIn('Wear the outerwear fully open and unfastened', prompt)
+
+    def test_the_chosen_state_is_said_positively_against_the_photo_and_again_at_the_end(self):
+        names = app._CATEGORY_NOUNS
+        for slots, slot, category in ((['top', 'outer'], 'outer', 'Пальто'), (['top', 'top2'], 'top2', 'Кардиган'), (['outer'], 'outer', 'Куртка')):
+            categories = {slot: category}
+            closed = tryon_policy.look_prompt(slots, 'Футболка', '', 'auto', names, categories, {slot: {'fasten': 'closed'}})
+            self.assertIn('from the hem to the collar', closed)
+            self.assertIn('that is only how it was photographed, and here it is closed', closed)
+            self.assertIn('fully closed, no gap down its front', closed.split('Before finishing')[-1])
+            self.assertNotIn('between the fronts', closed)
+            opened = tryon_policy.look_prompt(slots, 'Футболка', '', 'auto', names, categories, {slot: {'fasten': 'open'}})
+            self.assertIn('both front panels hang fully apart', opened)
+            self.assertIn('fully open, both panels apart', opened.split('Before finishing')[-1])
+            self.assertNotIn('fully closed', opened)
+        plain = tryon_policy.look_prompt(['top', 'outer'], 'Футболка', 'Пальто', 'auto', names, {})
+        self.assertNotIn('Before finishing', plain, 'auto reads as before')
+
+    def test_an_open_top_alone_never_bares_the_chest_and_a_coat_alone_closes_over_the_kept_top(self):
+        names = app._CATEGORY_NOUNS
+        shirt = tryon_policy.look_prompt(['top'], 'Рубашка', '', 'auto', names, {}, {'top': {'fasten': 'open'}})
+        self.assertIn('never a bare chest', shirt)
+        self.assertNotIn('no collar, cuffs or hem of the old top', shirt)
+        coat = tryon_policy.look_prompt(['outer'], '', 'Пальто', 'auto', names, {}, {'outer': {'fasten': 'closed'}})
+        self.assertIn('over the top the person wears in image 1', coat)
+        self.assertIn('Keep the upper-body garment', coat)
+
+    def test_the_older_paths_obey_the_choice_too(self):
+        self.assertIn('fully closed', tryon_policy.garment_prompt('outer', 'Пальто', keep_outer_open=True, fasten='closed'))
+        self.assertNotIn('image the', tryon_policy.garment_prompt('outer', 'Пальто', fasten='open'))
+        self.assertIn('fully closed', tryon_policy.layer_prompt(['outer'], {'outer': 'Пальто'}, {}, '', None, {'outer': {'fasten': 'closed'}}))
+        self.assertIn('fully closed', tryon_policy.bria_instruction(['top', 'outer'], options={'outer': {'fasten': 'closed'}}))
 
     async def test_a_coat_worn_open_and_a_shirt_tucked_in(self):
         prompt = await self.options_look('request_000000000082', {'top': {'tuck': 'tucked'}, 'top2': {'tuck': 'untucked'}, 'outer': {'fasten': 'open'}},
@@ -849,7 +880,7 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
                                          outer_file=photo('navy'), outer_category='Куртка')
         self.assertIn('Fully tuck the top into the trousers', prompt)
         self.assertIn('Wear the button-up shirt from image 4 untucked', prompt)
-        self.assertIn('The jacket from image 5 is worn open: every button or the zip is undone', prompt)
+        self.assertIn('The jacket from image 5 is worn fully open: every button or the zip is undone', prompt)
 
     async def test_a_tuck_under_a_closed_coat_is_not_asked_for(self):
         # It does not show, and asked for anyway it made the editor open the coat.

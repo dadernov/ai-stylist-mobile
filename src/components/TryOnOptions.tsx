@@ -1,93 +1,155 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import { Check, Plus } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
 import { ThemeColors } from '../constants/theme';
-import { useThemedStyles } from '../constants/ThemeContext';
+import { useThemedStyles, useTheme } from '../constants/ThemeContext';
 import { font } from './studio/studio';
 import { useT } from '../constants/i18n';
-import { canFasten, canTuck, FastenChoice, GarmentOption, GarmentOptions, TuckChoice } from '../domain/garmentOptions';
+import { FastenChoice, GarmentOption, GarmentOptions, TuckChoice, wearChoices } from '../domain/garmentOptions';
 import { AppPressable } from './AppPressable';
 
-const TUCK: { value: TuckChoice; label: string }[] = [
-  { value: 'auto', label: 'Авто' }, { value: 'tucked', label: 'Заправить' }, { value: 'untucked', label: 'Навыпуск' },
+type Art = 'auto-fasten' | 'closed' | 'open' | 'auto-tuck' | 'tucked' | 'untucked';
+
+const TUCK: { value: TuckChoice; label: string; art: Art }[] = [
+  { value: 'auto', label: 'Авто', art: 'auto-tuck' }, { value: 'tucked', label: 'Заправить', art: 'tucked' }, { value: 'untucked', label: 'Навыпуск', art: 'untucked' },
 ];
-const FASTEN: { value: FastenChoice; label: string }[] = [
-  { value: 'auto', label: 'Авто' }, { value: 'closed', label: 'Застегнуть' }, { value: 'open', label: 'Расстегнуть' },
+const FASTEN: { value: FastenChoice; label: string; art: Art }[] = [
+  { value: 'auto', label: 'Авто', art: 'auto-fasten' }, { value: 'closed', label: 'Застегнуть', art: 'closed' }, { value: 'open', label: 'Расстегнуть', art: 'open' },
 ];
 
-const WEARABLE = ['Верх', 'Низ', 'Обувь', 'Верхняя одежда'];
+/** The sizes that keep the whole step on one screen: the more there is to choose, the smaller the pictures. */
+export function setupSizes(windowHeight: number, groups: number) {
+  const tight = groups >= 4;
+  const strip = tight ? 52 : windowHeight < 700 ? 76 : 104;
+  // The sheet (94 %) less its handle, header, action row, safe area, name field, strip and gaps.
+  const room = windowHeight * 0.94 - 165 - 42 - strip - 24;
+  const card = Math.round(Math.max(46, Math.min(112, room / Math.max(groups, 1) - 28)));
+  return { strip, card, art: card - (card < 60 ? 22 : 28), tight };
+}
 
 /**
- * The garments of the look and how each is worn, chosen per garment where it
- * means something: a top to tuck into the trousers, a shirt or a coat to button
- * up or open. The rest are listed too, so it is clear what goes on.
+ * The step before a try-on: the photo and the garments on top, then a visual
+ * choice for what can be chosen about them. What is offered comes from each
+ * garment's own data (wearChoices), never from the item at hand.
  */
-export function TryOnOptions({ items, options, onChange, disabled }: {
-  items: WardrobeItem[]; options: GarmentOptions; onChange: (options: GarmentOptions) => void; disabled?: boolean;
+export function TryOnOptions({ photoUri, items, options, onChange, disabled }: {
+  photoUri?: string | null; items: WardrobeItem[]; options: GarmentOptions; onChange: (options: GarmentOptions) => void; disabled?: boolean;
 }) {
   const t = useT();
   const styles = useThemedStyles(makeStyles);
-  const rows = items.filter(item => WEARABLE.includes(item.section));
-  const adjustable = rows.some(item => canTuck(item, items) || canFasten(item));
+  const { colors } = useTheme();
+  const { height } = useWindowDimensions();
+  const groups = wearChoices(items);
+  const sizes = setupSizes(height, groups.length);
   const set = (item: WardrobeItem, change: GarmentOption) => onChange({ ...options, [item.id]: { ...options[item.id], ...change } });
+  const thumb = { width: Math.round(sizes.strip * 0.68), height: sizes.strip };
   return (
     <View style={styles.list}>
-      {!adjustable ? <Text style={styles.muted}>{t('Эти вещи надеваются как есть: заправлять и застёгивать здесь нечего.')}</Text> : null}
-      {rows.map(item => (
-        <View key={item.id} style={styles.row}>
-          <View style={styles.head}>
-            {item.imageUri ? <Image source={{ uri: item.imageUri }} style={styles.thumb} resizeMode="contain" /> : <View style={styles.thumb} />}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
-              <Text style={styles.muted} numberOfLines={1}>{t(item.category)}</Text>
-            </View>
-          </View>
-          {canTuck(item, items) ? <Segmented label={t('Заправка')} choices={TUCK} value={options[item.id]?.tuck || 'auto'} disabled={disabled}
-            onChange={tuck => set(item, { tuck })} /> : null}
-          {canFasten(item) ? <Segmented label={t('Застёжка')} choices={FASTEN} value={options[item.id]?.fasten || 'auto'} disabled={disabled}
-            onChange={fasten => set(item, { fasten })} /> : null}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        {photoUri ? <>
+          <Image source={{ uri: photoUri }} style={[styles.thumb, styles.photo, thumb]} resizeMode="contain" accessibilityLabel={t('Твоё фото')} />
+          <Plus size={14} strokeWidth={2} color={colors.muted} />
+        </> : null}
+        {items.map(item => item.imageUri
+          ? <Image key={item.id} source={{ uri: item.imageUri }} style={[styles.thumb, thumb]} resizeMode="contain" accessibilityLabel={item.name} />
+          : <View key={item.id} style={[styles.thumb, thumb]} />)}
+      </ScrollView>
+      {!groups.length ? <Text style={styles.muted}>{t('Эти вещи надеваются как есть: заправлять и застёгивать здесь нечего.')}</Text> : null}
+      {groups.map(({ item, kind }) => (
+        <View key={`${item.id}-${kind}`} style={styles.group}>
+          <Text style={styles.groupLabel} numberOfLines={1}>
+            <Text style={styles.groupKind}>{t(kind === 'fasten' ? 'Застёжка' : 'Заправка')}</Text>{` · ${t(item.category)}`}
+          </Text>
+          {kind === 'fasten'
+            ? <Cards label={`${t('Застёжка')}, ${item.name}`} choices={FASTEN} value={options[item.id]?.fasten || 'auto'} disabled={disabled} sizes={sizes}
+              onChange={fasten => set(item, { fasten })} />
+            : <Cards label={`${t('Заправка')}, ${item.name}`} choices={TUCK} value={options[item.id]?.tuck || 'auto'} disabled={disabled} sizes={sizes}
+              onChange={tuck => set(item, { tuck })} />}
         </View>
       ))}
     </View>
   );
 }
 
-function Segmented<T extends string>({ label, choices, value, onChange, disabled }: {
-  label: string; choices: { value: T; label: string }[]; value: T; onChange: (value: T) => void; disabled?: boolean;
+function Cards<T extends string>({ label, choices, value, onChange, disabled, sizes }: {
+  label: string; choices: { value: T; label: string; art: Art }[]; value: T; onChange: (value: T) => void; disabled?: boolean;
+  sizes: ReturnType<typeof setupSizes>;
 }) {
   const t = useT();
   const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
-    <View style={styles.segmentRow}>
-      <Text style={styles.segmentLabel}>{label}</Text>
-      <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={label}>
-        {choices.map(choice => {
-          const active = choice.value === value;
-          return (
-            <AppPressable key={choice.value} haptics accessibilityRole="radio" accessibilityState={{ checked: active, disabled }}
-              aria-checked={active} accessibilityLabel={`${label}: ${t(choice.label)}`} disabled={disabled}
-              onPress={() => onChange(choice.value)} style={[styles.choice, active && styles.choiceActive]}>
-              <Text style={[styles.choiceText, active && styles.choiceTextActive]} numberOfLines={1}>{t(choice.label)}</Text>
-            </AppPressable>
-          );
-        })}
-      </View>
+    <View style={styles.cards} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {choices.map(choice => {
+        const active = choice.value === value;
+        return (
+          <AppPressable key={choice.value} haptics accessibilityRole="radio" accessibilityState={{ checked: active, disabled }}
+            aria-checked={active} accessibilityLabel={`${label}: ${t(choice.label)}`} disabled={disabled}
+            onPress={() => onChange(choice.value)} style={[styles.card, { height: sizes.card }, active && styles.cardActive]}>
+            <WearArt art={choice.art} size={sizes.art} ink={active ? colors.background : colors.text} />
+            <Text style={[styles.cardText, sizes.tight && styles.cardTextTight, active && styles.cardTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(choice.label)}</Text>
+            {active ? <View style={styles.badge}><Check size={10} strokeWidth={3} color={colors.text} /></View> : null}
+          </AppPressable>
+        );
+      })}
     </View>
+  );
+}
+
+const JACKET = 'M25 9 L14 14 L8 41 L14 43 L20 25 L20 56 L44 56 L44 25 L50 43 L56 41 L50 14 L39 9';
+const STAR = 'M32 25 C33 30 34 31 39 32 C34 33 33 34 32 39 C31 34 30 33 25 32 C30 31 31 30 32 25 Z';
+
+/** A garment in a few lines: buttoned or hanging open, tucked into a waistband or over it. */
+function WearArt({ art, size, ink }: { art: Art; size: number; ink: string }) {
+  const line = { stroke: ink, strokeWidth: 2.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 64 64">
+      {art === 'closed' || art === 'auto-fasten' ? <>
+        <Path d={JACKET} {...line} />
+        <Path d="M25 9 L32 18 L39 9" {...line} />
+        {art === 'closed' ? <>
+          <Line x1={32} y1={18} x2={32} y2={56} {...line} />
+          {[26, 35, 44, 52].map(y => <Circle key={y} cx={35.5} cy={y} r={1.6} fill={ink} />)}
+        </> : <Path d={STAR} fill={ink} />}
+      </> : null}
+      {art === 'open' ? <>
+        <Path d={JACKET} {...line} />
+        {/* The two fronts swing apart; the top under them fills the gap. */}
+        <Path d="M27 16 L32 20 L37 16 L38 56 L26 56 Z" fill={ink} opacity={0.22} />
+        <Path d="M25 9 L28 17 L26 56" {...line} />
+        <Path d="M39 9 L36 17 L38 56" {...line} />
+        <Path d="M28 14 Q32 20 36 14" {...line} />
+      </> : null}
+      {art === 'tucked' || art === 'auto-tuck' ? <>
+        <Path d="M25 5 L14 10 L10 25 L16 27 L20 18 L21 34 L43 34 L44 18 L48 27 L54 25 L50 10 L39 5 Q32 11 25 5 Z" {...line} />
+        <Rect x={20} y={34} width={24} height={6} rx={1.5} {...line} />
+        <Path d="M20 40 L18 61 L29 61 L32 47 L35 61 L46 61 L44 40" {...line} />
+        {art === 'tucked' ? <Path d="M28 27 L27 34 M36 27 L37 34" {...line} /> : <Path d="M32 15 C33 19 33.5 20 37 21 C33.5 22 33 23 32 27 C31 23 30.5 22 27 21 C30.5 20 31 19 32 15 Z" fill={ink} />}
+      </> : null}
+      {art === 'untucked' ? <>
+        <Path d="M25 5 L14 10 L10 25 L16 27 L20 18 L19 45 Q32 48 45 45 L44 18 L48 27 L54 25 L50 10 L39 5 Q32 11 25 5 Z" {...line} />
+        <Path d="M20 47 L18 61 L29 61 L32 50 L35 61 L46 61 L44 47" {...line} />
+      </> : null}
+    </Svg>
   );
 }
 
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
   list: { gap: 10 },
-  row: { gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  thumb: { width: 44, height: 44, borderRadius: 14, backgroundColor: c.stage },
-  name: { ...font('semibold'), color: c.text, fontSize: 14 },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  thumb: { borderRadius: 14, backgroundColor: c.stage },
+  photo: { borderRadius: 16 },
+  group: { gap: 5 },
+  groupLabel: { ...font('regular'), color: c.muted, fontSize: 12, lineHeight: 16 },
+  groupKind: { ...font('semibold'), color: c.text },
   muted: { ...font('regular'), color: c.muted, fontSize: 13, lineHeight: 18 },
-  segmentRow: { gap: 8 },
-  segmentLabel: { ...font('medium'), color: c.muted, fontSize: 12 },
-  // Options as pills; the chosen one is filled.
-  segment: { flexDirection: 'row', gap: 6 },
-  choice: { flex: 1, height: 38, borderRadius: 999, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  choiceActive: { backgroundColor: c.text },
-  choiceText: { ...font('semibold'), color: c.text, fontSize: 13, opacity: 0.78 },
-  choiceTextActive: { color: c.background, opacity: 1 },
+  cards: { flexDirection: 'row', gap: 8 },
+  card: { flex: 1, borderRadius: 16, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 4 },
+  // The chosen card is the one solid thing in its row.
+  cardActive: { backgroundColor: c.text },
+  cardText: { ...font('semibold'), color: c.text, fontSize: 12.5, lineHeight: 16, opacity: 0.82 },
+  cardTextTight: { fontSize: 11, lineHeight: 14 },
+  cardTextActive: { color: c.background, opacity: 1 },
+  badge: { position: 'absolute', top: 6, right: 6, width: 16, height: 16, borderRadius: 8, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' },
 });

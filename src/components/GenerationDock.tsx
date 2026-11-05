@@ -264,7 +264,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
       pages={[]}
       onClose={close}
       banner={banner}
-      setup={{ title: setupName, items: setup.items, options: setup.options, starting, error: actionError || (journalError ? t(journalError) : null),
+      setup={{ title: setupName, photoUri: modelUri, items: setup.items, options: setup.options, starting, error: actionError || (journalError ? t(journalError) : null),
         // What stands in the way is said here: the button below stays dim until it is solved.
         warnings: [
           !modelUri ? t('Добавь фото в полный рост в профиле.') : null,
