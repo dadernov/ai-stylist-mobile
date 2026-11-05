@@ -96,7 +96,8 @@ assert.equal(p.elapsedParts(5000, 1000).total, 0);
 
 // How it is wired: lazy with a fallback, one fill a frame, stopped when out of sight, watchdog in place, every route the one view.
 const engine = read('src/components/studio/skiaModule.ts');
-assert.match(engine, /try \{[\s\S]*require\('@shopify\/react-native-skia'\)[\s\S]*catch/);
+assert.match(engine, /try \{[\s\S]*require\('@shopify\/react-native-skia\/src\/skia\/Skia'\)[\s\S]*catch/);
+assert.doesNotMatch(engine, /require\('@shopify\/react-native-skia'\)/, 'the package root loads the Canvas renderer, which asks for reanimated');
 assert.match(read('src/components/studio/skiaModule.web.ts'), /loadDots\(\): null/);
 assert.equal(require('../package.json').dependencies['@shopify/react-native-skia'], '2.6.2', 'the version Expo Go carries');
 const matrix = read('src/components/studio/DotMatrix.tsx');

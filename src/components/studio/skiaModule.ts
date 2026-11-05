@@ -15,7 +15,11 @@ let cached: DotEngine | null | undefined;
 export function loadDots(): DotEngine | null {
   if (cached !== undefined) return cached;
   try {
-    const { Skia, SkiaPictureView } = require('@shopify/react-native-skia');
+    // Not the package root: it also loads the Canvas renderer, which asks for react-native-reanimated, and in development
+    // that failure surfaces as a red error screen even inside this try. This effect needs only these two pieces.
+    require('@shopify/react-native-skia/src/skia/NativeSetup');
+    const { Skia } = require('@shopify/react-native-skia/src/skia/Skia');
+    const { SkiaPictureView } = require('@shopify/react-native-skia/src/views/SkiaPictureView');
     const api = (globalThis as { SkiaViewApi?: { setJsiProperty: (id: number, name: string, value: unknown) => void } }).SkiaViewApi;
     const effect = Skia.RuntimeEffect.Make(DOT_SKSL);
     if (!effect || !api) { cached = null; return null; }
