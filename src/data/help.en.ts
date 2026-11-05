@@ -29,7 +29,7 @@ export const helpTopicsEn: HelpTopic[] = [
     { title: 'After uploading', paragraphs: ['The analysis suggests type, colour, season and pattern and cuts the item out of the photo. If the type is uncertain, choose the right option before saving.'] },
     { title: 'Check the details', paragraphs: ['You can correct the category, section, colour, season and pattern, set a name and add size, brand or material. These details help with combinations; the size alone doesn\'t make the try-on accurate.'] },
     { title: 'If the analysis is wrong', paragraphs: ['In the item details you can edit parameters, analyse again or replace the photo. If the service fails, fill in the details manually. Generation uses the original item photo, even if the wardrobe shows the cut-out version.'] },
-    { title: 'A neat card', paragraphs: ['Right after adding, the card shows the cut-out item. The “Smooth the photo” button, when adding and in the item details, lays it flat with no creases; it never starts by itself. You can bring the previous picture back, and the try-on always uses the original photo.'] },
+    { title: 'A neat card', paragraphs: ['A new item is laid flat on its card with no creases by itself, in about 15 seconds. If that fails, the cut-out stays, and the item details have a “Smooth the photo” button. You can bring the previous picture back, and the try-on always uses the original photo.'] },
     { title: 'Search and order', paragraphs: ['Search items by name, category or colour and switch sections above the collection. Deleting an item needs confirmation and can\'t be undone with one tap.'] },
   ] },
   { id: 'fitting', title: 'One item or an outfit', summary: 'Choosing, generating, comparing and history', sections: [

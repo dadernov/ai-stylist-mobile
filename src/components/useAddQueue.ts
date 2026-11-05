@@ -3,18 +3,18 @@ import { AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { WardrobeItem } from '../data/mock';
-import { AddEntry, cancelQueue, clearFinished, decodeAddQueue, enqueue, markAnalyzing, markFailed, markInterrupted, markLanded, needsCheck, nextToRun, queueSummary, recoverQueue, requestOutcome, retryEntry, retryFailed, uploadResize } from '../domain/addQueue';
+import { AddEntry, cancelQueue, clearFinished, decodeAddQueue, enqueue, markAnalyzing, markFailed, markFlatSettled, markInterrupted, markLanded, needsCheck, nextToRun, queueSummary, recoverQueue, requestOutcome, retryEntry, retryFailed, uploadResize } from '../domain/addQueue';
 import { readingColourName } from '../domain/flatReading';
 import { decodeTraits } from '../domain/garmentTraits';
 import { suggestItemName } from '../domain/itemName';
-import { colorOptions, getClosestColorName, getSectionByCategory, normalizeHex } from '../screens/WardrobeScreen';
+import { FLAT_SECTIONS, colorOptions, getClosestColorName, getSectionByCategory, normalizeHex } from '../screens/WardrobeScreen';
 import { accountKey, isPurged } from '../services/accountStorage';
-import { analyzeImage, AiResult, prepareGarmentPhoto } from '../services/ai';
+import { analyzeImage, AiResult, flattenGarment, prepareGarmentPhoto } from '../services/ai';
 import { hasAiConsent } from '../services/aiConsent';
 import { persistPhoto, reanchorPhoto } from '../services/photos';
 import { loadValidated, saveJson } from '../services/storage';
 
-/** The wardrobe item a reading makes, its card the cut-out; a flat picture is the person's choice afterwards. */
+/** The wardrobe item a reading makes; the flat picture, when it comes, changes only its picture, as with a single item saved early. */
 function itemOf(id: string, result: AiResult, card: string, source: string, name: (key: string) => string): WardrobeItem {
   const category = result.category as string;
   const hex = normalizeHex(result.dominantColor || '');
@@ -74,6 +74,7 @@ export function useAddQueue({ login, ready, setItems, name }: { login: string; r
   const alive = useRef(true);
   const running = useRef(false);
   const away = useRef(false);
+  const abort = useRef<AbortController | null>(null);
   const nameRef = useRef(name);
   nameRef.current = name;
   const update = useCallback((next: (queue: AddEntry[]) => AddEntry[]) => {
@@ -92,22 +93,46 @@ export function useAddQueue({ login, ready, setItems, name }: { login: string; r
     try { source = await uprightCopy(entry.uri, login); }
     catch { if (stillWanted()) update(queue => markFailed(queue, entry.id, 'photo')); return; }
     if (!stillWanted()) return;
+    const controller = new AbortController();
+    abort.current = controller;
     try {
       const upload = await prepareGarmentPhoto(source);
       if (!stillWanted()) return;
-      const result = await analyzeImage(upload);
-      if (!stillWanted()) return;
-      if (!result.category) { update(queue => markFailed(queue, entry.id, 'unread')); return; }
+      // As in the single add: sent with the analysis; the server pays for it only when the category is one that gets a flat.
+      const early = entry.askFlat ? flattenGarment(upload, undefined, FLAT_SECTIONS, controller.signal) : null;
+      early?.catch(() => undefined);
+      const result = await analyzeImage(upload).catch(error => { controller.abort(); throw error; });
+      if (!stillWanted()) { controller.abort(); return; }
+      if (!result.category) { controller.abort(); update(queue => markFailed(queue, entry.id, 'unread')); return; }
       const card = (await persistPhoto(result.bgRemovedBase64 || source, login)) || source;
       if (!stillWanted()) return;
       const itemId = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
       const item = itemOf(itemId, result, card, source, nameRef.current);
       setItems(items => [item, ...items]);
-      update(queue => markLanded(queue, entry.id, itemId, Boolean(item.needsReview)));
+      const flatComing = Boolean(early) && FLAT_SECTIONS.includes(item.section);
+      update(queue => markLanded(queue, entry.id, itemId, Boolean(item.needsReview), flatComing));
+      abort.current = null; // From here the server may be generating: leaving or cancelling no longer drops it.
+      if (flatComing && early) {
+        // The next photo waits for this flat: never two paid pictures at once. A failed one leaves the cut-out on the card.
+        let made = false;
+        try {
+          const flat = await early;
+          made = !flat.skipped;
+          if (!flat.skipped && flat.checked && alive.current && !isPurged(login)) {
+            const stored = (await persistPhoto(flat.image, login)) || flat.image;
+            if (alive.current) setItems(items => items.map(other => other.id === itemId && other.imageUri === card ? { ...other, imageUri: stored, styleVec: undefined } : other));
+          }
+        } catch { /* the cut-out stays */ }
+        update(queue => markFlatSettled(queue, entry.id, made));
+      }
+      const summary = queueSummary(current.current);
+      if (!summary.active) console.log(`Batch add: ${summary.landed} items, ${summary.flats} flats, about $${summary.costUsd}`);
     } catch (error) {
       if (!stillWanted()) return;
       const outcome = requestOutcome((error as { status?: number } | null)?.status, away.current);
       update(queue => (outcome === 'interrupted' ? markInterrupted(queue, entry.id) : markFailed(queue, entry.id, outcome)));
+    } finally {
+      if (abort.current === controller) abort.current = null;
     }
   };
 
@@ -127,7 +152,7 @@ export function useAddQueue({ login, ready, setItems, name }: { login: string; r
 
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; };
+    return () => { alive.current = false; abort.current?.abort(); };
   }, []);
   useEffect(() => {
     if (!ready || loaded.current) return;
@@ -157,7 +182,7 @@ export function useAddQueue({ login, ready, setItems, name }: { login: string; r
       void pump();
       return dropped;
     },
-    cancel: () => update(cancelQueue),
+    cancel: () => { update(cancelQueue); abort.current?.abort(); },
     retry: id => { update(queue => retryEntry(queue, id)); void pump(); },
     retryConsent: () => { update(queue => retryFailed(queue, 'consent')); void pump(); },
     close: () => update(clearFinished)
