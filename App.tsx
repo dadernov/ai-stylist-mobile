@@ -617,10 +617,11 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
         }}
         onLogout={onLogout}
         onOpenPrivacy={() => { void Linking.openURL(privacyUrl()).catch(() => {}); }}
-        onRevokeAiConsent={() => Alert.alert(t('Отозвать согласие?'), t('ИИ-анализ вещей и примерка будут снова спрашивать разрешение перед отправкой фото.'), [
+        // Not given, or given to older terms: this is where to read and accept them without starting anything.
+        onRevokeAiConsent={() => { void aiConsent.allowed().then(given => { if (!given) { void aiConsent.ensure(); return; } Alert.alert(t('Отозвать согласие?'), t('ИИ-анализ вещей и примерка будут снова спрашивать разрешение перед отправкой фото.'), [
           { text: t('Отмена'), style: 'cancel' },
           { text: t('Отозвать'), style: 'destructive', onPress: () => { void aiConsent.revoke(); } }
-        ])}
+        ]); }); }}
         onDeleteAccount={() => Alert.alert(t('Удалить аккаунт?'), t('Аккаунт, история примерок на сервере и все данные приложения на этом устройстве будут удалены. Это действие нельзя отменить.'), [
           { text: t('Отмена'), style: 'cancel' },
           { text: t('Удалить'), style: 'destructive', onPress: onDeleteAccount }

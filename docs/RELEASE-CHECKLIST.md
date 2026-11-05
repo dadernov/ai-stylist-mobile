@@ -113,7 +113,7 @@ eas update --channel production --message "что изменилось"
 
 > AI Stylist is a personal wardrobe app. Users add photos of their clothes; our server classifies each item
 > and removes the background. The virtual try-on sends the user's full-body photo and selected garment photos
-> to FASHN AI (fashn.ai) to generate the user wearing the outfit. Before any photo is sent to AI processing
+> to fal.ai (ByteDance Seedream model) to generate the user wearing the outfit. Before any photo is sent to AI processing
 > the app shows an explicit consent screen (guideline 5.1.2(i)); consent can be withdrawn in Profile.
 > An account is required because AI processing is metered per user and each user's wardrobe is kept
 > separately; account deletion is available in Profile → Delete account and removes all server data.

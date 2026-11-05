@@ -1,4 +1,4 @@
-// Several photos at once: one at a time, retry per photo, cancel, and never a second paid flat for the same photo.
+// Several photos at once: one at a time, retry per photo, cancel, and nothing paid starts by itself.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,83 +20,83 @@ assert.equal(q.roomInQueue(big.queue), 0);
 const topUp = q.enqueue(big.queue, ['more'], makeId);
 assert.equal(topUp.dropped, 1);
 assert.equal(topUp.queue.length, q.MAX_BATCH);
-assert.ok(big.queue.every(entry => entry.stage === 'waiting' && entry.askFlat));
+assert.ok(big.queue.every(entry => entry.stage === 'waiting'));
 
-// One at a time, in order; the next waits for the flat too.
+// One at a time, in order.
 let queue = start(3);
 const [a, b, c] = queue.map(entry => entry.id);
 assert.equal(q.nextToRun(queue).id, a);
 queue = q.markAnalyzing(queue, a);
 assert.equal(q.nextToRun(queue), null, 'none while one is being read');
-queue = q.markLanded(queue, a, 'item-a', false, true);
-assert.equal(queue[0].stage, 'flat');
-assert.equal(q.nextToRun(queue), null, 'none while its paid flat is being made');
-assert.equal(q.queueSummary(queue).landed, 1, 'in the wardrobe before the flat');
-queue = q.markFlatSettled(queue, a, true);
+queue = q.markLanded(queue, a, 'item-a', false);
+assert.equal(queue[0].stage, 'done');
+assert.equal(q.queueSummary(queue).landed, 1);
 assert.equal(q.nextToRun(queue).id, b);
 
-// A low-confidence photo is flagged; failure is per photo, and a retry goes without a second flat.
+// A low-confidence photo is flagged; failure is per photo, with a retry.
 queue = q.markAnalyzing(queue, b);
-queue = q.markLanded(queue, b, 'item-b', true, false);
-assert.equal(queue[1].stage, 'done');
+queue = q.markLanded(queue, b, 'item-b', true);
 assert.equal(q.queueSummary(queue).review, 1);
 queue = q.markAnalyzing(queue, c);
 queue = q.markFailed(queue, c, 'network');
 assert.equal(queue[2].stage, 'failed');
-assert.equal(queue[2].askFlat, false, 'that flat may be paid for already');
 assert.equal(q.nextToRun(queue), null, 'a failed one does not run by itself');
 assert.equal(q.queueSummary(queue).active, false);
 queue = q.retryEntry(queue, c);
 assert.equal(q.nextToRun(queue).id, c);
-assert.equal(queue[2].askFlat, false);
 assert.equal(queue[2].error, undefined);
 queue = q.markAnalyzing(queue, c);
-queue = q.markLanded(queue, c, 'item-c', false, false);
+queue = q.markLanded(queue, c, 'item-c', false);
+assert.deepEqual([q.queueSummary(queue).total, q.queueSummary(queue).landed, q.queueSummary(queue).failed], [3, 3, 0]);
 
-// Counted per batch: only flats really made are paid; analysis runs on the host.
-const summary = q.queueSummary(queue);
-assert.deepEqual([summary.total, summary.landed, summary.failed, summary.flats], [3, 3, 0, 1]);
-assert.equal(summary.costUsd, 0.027);
-let full = start(10);
-for (const entry of full) { full = q.markAnalyzing(full, entry.id); full = q.markLanded(full, entry.id, `i${entry.id}`, false, true); full = q.markFlatSettled(full, entry.id, true); }
-assert.equal(q.queueSummary(full).costUsd, 0.27, 'at most 10 flats a batch');
+// The paid flat starts from its button only: not in the batch, not on a single add, not at the first look.
+{
+  const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  for (const file of ['src/components/useAddQueue.ts', 'src/domain/addQueue.ts', 'src/components/onboarding/FirstLook.tsx']) assert.ok(!/flattenGarment/.test(read(file)), file);
+  const screen = read('src/screens/WardrobeScreen.tsx');
+  assert.equal(screen.match(/flattenGarment\(/g).length, 2, 'the card and the draft');
+  assert.match(screen, /const flattenExisting = async[\s\S]*?flattenGarment\(/);
+  assert.match(screen, /const flattenDraft = async[\s\S]*?aiConsent\.ensure\(\)[\s\S]*?flattenGarment\(/);
+  const applyAi = screen.split('const applyAi = async')[1].split('const handleAnalyze')[0];
+  assert.ok(!/flattenGarment|flattenDraft\(/.test(applyAi), 'the analysis starts no flat');
+  assert.match(screen, /onPress=\{\(\) => \{ void flattenDraft\(\); \}\}/);
+  assert.match(screen, /onPress=\{\(\) => \{ void flattenExisting\(detail\); \}\}/);
+  assert.ok(!/only_for/.test(read('src/services/ai.ts')));
+  assert.match(read('src/components/studio/AddQueueStrip.tsx'), /Выровнять фото/, 'said after a batch');
+  for (const file of ['help.ts', 'help.en.ts', 'help.zh.ts']) assert.match(read(`src/data/${file}`), /Выровнять фото|Smooth the photo|整理照片/, file);
+}
 
-// Waiting for consent keeps the flat: nothing has been sent yet.
+// Waiting for consent: nothing has been sent yet, and it runs again once given.
 let consent = start(2);
 consent = q.markFailed(consent, consent[0].id, 'consent');
-assert.equal(consent[0].askFlat, true);
 consent = q.retryFailed(consent, 'consent');
 assert.equal(consent[0].stage, 'waiting');
 
-// Leaving the app: the cut-off photo runs again by itself, without a second flat; the rest wait with theirs.
+// Leaving the app: the cut-off photo runs again by itself.
 let leaving = start(2);
 leaving = q.markAnalyzing(leaving, leaving[0].id);
 leaving = q.markInterrupted(leaving, leaving[0].id);
 assert.deepEqual(stages(leaving), ['waiting', 'waiting']);
-assert.deepEqual(leaving.map(entry => entry.askFlat), [false, true]);
 
-// A closed app, read back: what was being read goes again without a flat, what waited for a flat is simply done (its card keeps the cut-out).
+// A closed app, read back: what was being read goes again; a queue written before flats went behind the button reads as landed.
 let closed = start(3);
 closed = q.markAnalyzing(closed, closed[0].id);
-closed = q.markLanded(closed, closed[0].id, 'i', false, true);
+closed = q.markLanded(closed, closed[0].id, 'i', false);
 closed = q.markAnalyzing(closed, closed[1].id);
 const reread = q.recoverQueue(q.decodeAddQueue(JSON.parse(JSON.stringify(closed))));
 assert.deepEqual(stages(reread), ['done', 'waiting', 'waiting']);
-assert.deepEqual(reread.map(entry => entry.askFlat), [true, false, true]);
 assert.equal(reread[0].itemId, 'i');
+assert.deepEqual(q.decodeAddQueue([{ id: 'old', uri: 'u', stage: 'flat', askFlat: true, itemId: 'i' }]).map(entry => [entry.stage, entry.askFlat]), [['done', undefined]]);
 assert.deepEqual(q.decodeAddQueue('junk'), []);
 assert.deepEqual(q.decodeAddQueue([{ id: 'x' }, null, { id: 'x', uri: 'u', stage: 'nonsense' }]), []);
 
-// Cancel: nothing further starts, an item in the wardrobe stays, a flat being made still finishes.
-let stop = start(4);
+// Cancel: nothing further starts, an item in the wardrobe stays.
+let stop = start(3);
 stop = q.markAnalyzing(stop, stop[0].id);
-stop = q.markLanded(stop, stop[0].id, 'kept', false, true);
-stop = q.markFlatSettled(stop, stop[0].id, true);
-stop = q.markAnalyzing(stop, stop[1].id);
-stop = q.markLanded(stop, stop[1].id, 'kept2', false, true);
+stop = q.markLanded(stop, stop[0].id, 'kept', false);
 const cancelled = q.cancelQueue(stop);
-assert.deepEqual(stages(cancelled), ['done', 'flat', 'cancelled', 'cancelled']);
-assert.equal(q.nextToRun(q.markFlatSettled(cancelled, cancelled[1].id, true)), null);
+assert.deepEqual(stages(cancelled), ['done', 'cancelled', 'cancelled']);
+assert.equal(q.nextToRun(cancelled), null);
 let reading = start(1);
 reading = q.markAnalyzing(reading, reading[0].id);
 assert.deepEqual(stages(q.cancelQueue(reading)), ['cancelled'], 'a photo being read does not land');
@@ -107,11 +107,11 @@ assert.deepEqual(stages(q.markFailed(late, late[0].id, 'network')), ['cancelled'
 assert.deepEqual(stages(q.markInterrupted(late, late[0].id)), ['cancelled']);
 
 // A finished batch: the next one starts clean; what can be retried stays and keeps its place.
-const done = q.markFlatSettled(q.markLanded(q.markAnalyzing(start(1), `e${n}`), `e${n}`, 'i', false, true), `e${n}`, false);
+const done = q.markLanded(q.markAnalyzing(start(1), `e${n}`), `e${n}`, 'i', false);
 assert.equal(q.enqueue(done, ['new'], makeId).queue.length, 1);
 let withFailed = start(2);
 withFailed = q.markFailed(withFailed, withFailed[0].id, 'network');
-withFailed = q.markLanded(q.markAnalyzing(withFailed, withFailed[1].id), withFailed[1].id, 'i', false, false);
+withFailed = q.markLanded(q.markAnalyzing(withFailed, withFailed[1].id), withFailed[1].id, 'i', false);
 const again = q.enqueue(withFailed, ['new'], makeId).queue;
 assert.deepEqual(stages(again), ['failed', 'waiting']);
 assert.equal(q.clearFinished(withFailed).length, 0, 'closing the strip empties it');
@@ -151,7 +151,7 @@ assert.match(screen, /aiConsent\.ensure\(\)\)\) \{ Alert\.alert\(t\('Нужно 
   assert.deepEqual(q.uploadResize(6000, 4000), { width: 4096 });
   assert.deepEqual(q.uploadResize(4000, 6000), { height: 4096 });
 
-  const stored = [{ id: 'a', uri: 'old/photos/a.jpg', stage: 'waiting', askFlat: true }, { id: 'b', uri: 'bad', stage: 'waiting', askFlat: true }];
+  const stored = [{ id: 'a', uri: 'old/photos/a.jpg', stage: 'waiting' }, { id: 'b', uri: 'bad', stage: 'waiting' }];
   const anchored = q.decodeAddQueue(stored, uri => uri === 'bad' ? undefined : uri.replace('old', 'new'));
   assert.deepEqual(anchored.map(entry => entry.uri), ['new/photos/a.jpg']);
   const hook = fs.readFileSync(path.join(__dirname, '../src/components/useAddQueue.ts'), 'utf8');
@@ -170,4 +170,4 @@ assert.match(screen, /aiConsent\.ensure\(\)\)\) \{ Alert\.alert\(t\('Нужно 
   calls.forEach(call => assert.match(call, /onItemsChange\(\(?latest\)? =>/, call));
 }
 
-console.log('PASS: add queue runs one photo at a time and never pays twice for a flat');
+console.log('PASS: add queue runs one photo at a time and starts nothing paid');
