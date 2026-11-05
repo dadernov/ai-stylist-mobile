@@ -4,9 +4,11 @@ Run on the server from ai-server/:
 
     FAL_KEY=... .venv/bin/python tools/tryon_bench.py CASES OUT [--models a,b] [--lock]
 
-CASES holds one folder per look: person.jpg plus any of top, bottom, outer,
+CASES holds one folder per look: person.jpg plus any of top, top2, bottom, outer,
 shoes (.jpg, .jpeg, .png or .webp) and an optional case.json such as
-{"top_category": "Футболка", "outer_category": "Тренч", "tuck": "auto"}.
+{"top_category": "Футболка", "outer_category": "Тренч", "tuck": "auto",
+ "categories": {"top2": "Кардиган"}, "options": {"top2": {"fasten": "closed"}}}.
+Options pass the same filter as the app's request (tryon_policy.garment_options).
 OUT receives every frame, results.json and index.html to compare by eye.
 
 Each look is prepared and prompted exactly as the app's request would be
@@ -35,7 +37,7 @@ import app  # noqa: E402
 import fal_tryon  # noqa: E402
 import tryon_policy  # noqa: E402
 
-SLOTS = ('top', 'bottom', 'outer', 'shoes')
+SLOTS = ('top', 'top2', 'bottom', 'outer', 'shoes')
 EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp')
 RUB_PER_USD = 84.3
 
@@ -61,7 +63,8 @@ def load_case(folder):
     meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
     return {'name': folder.name, 'person': person.read_bytes(), 'garments': garments,
             'top_category': meta.get('top_category', ''), 'outer_category': meta.get('outer_category', ''),
-            'tuck': meta.get('tuck', 'auto'), 'inputs': {'person': person, **{slot: _find(folder, slot) for slot in garments}}}
+            'tuck': meta.get('tuck', 'auto'), 'categories': meta.get('categories', {}), 'options': meta.get('options', {}),
+            'inputs': {'person': person, **{slot: _find(folder, slot) for slot in garments}}}
 
 
 def _save_data_url(data_url, path):
@@ -73,9 +76,14 @@ async def run_one(client, case, model, out, lock):
     if len(case['garments']) > model.max_garments:
         record['skipped'] = f'takes at most {model.max_garments} garments'
         return record
+    categories = {'top': case['top_category'], 'outer': case['outer_category'], **case.get('categories', {})}
+    openings = {slot: app.read_garment(case['garments'][slot][0], categories.get(slot, '')).get('opening')
+                for slot in case.get('options', {}) if slot in case['garments']}
+    options = tryon_policy.garment_options(case.get('options', {}), categories, openings)
+    record['options'] = options
     started = time.monotonic()
     result = await app._run_fal_look(client, model, case['person'], case['garments'], case['top_category'],
-                                     case['outer_category'], case['tuck'], seed=42)
+                                     case['outer_category'], case['tuck'], seed=42, categories=case.get('categories', {}), options=options)
     record['seconds'] = round(time.monotonic() - started, 1)
     if result.get('error'):
         record['error'] = result['error'] + (f": {result['detail'][:200]}" if result.get('detail') else '')
@@ -92,8 +100,7 @@ async def run_one(client, case, model, out, lock):
     raw.write_bytes(content)
     record['raw'] = raw.name
     if lock:
-        changed = sorted(tryon_policy.composite_slot(slot, case['outer_category'] if slot == 'outer' else case['top_category'])
-                         for slot in case['garments'])
+        changed = sorted({tryon_policy.composite_slot(slot.rstrip('2'), categories.get(slot, '')) for slot in case['garments']})
         try:
             prepared = await asyncio.to_thread(app._prepare_identity_source, case['person'])
             frame = await asyncio.to_thread(app._working_image, content)

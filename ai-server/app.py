@@ -767,7 +767,7 @@ async def _run_fal_look(client, model, person_content, garments, top_category, o
     if traits is None:
         traits = await _garment_traits(garments, {'top': top_category, 'outer': outer_category, **categories})
     if model.family == 'bria':
-        prompt = tryon_policy.bria_instruction(slots, top_category, outer_category, tuck, (traits.get('outer') or {}).get('length'))
+        prompt = tryon_policy.bria_instruction(slots, top_category, outer_category, tuck, (traits.get('outer') or {}).get('length'), options)
     else:
         prompt = tryon_policy.look_prompt(slots, top_category, outer_category, tuck, _CATEGORY_NOUNS, categories, options, traits)
     if before_submit is not None:
@@ -800,11 +800,11 @@ async def _garment_traits(garments, categories):
     return traits
 
 
-async def _run_fal_layers(client, model, base_url, garments, upper, categories, seed, frame_size=None, traits=None):
+async def _run_fal_layers(client, model, base_url, garments, upper, categories, seed, frame_size=None, traits=None, options=None):
     """Second call of a layered look: the upper layers over the finished base look."""
     garment_urls = [await asyncio.to_thread(_prepare_tryon_image_data_url, garments[slot][0], garments[slot][1],
                                             FAL_GARMENT_SIDE, FAL_JPEG_QUALITY) for slot in upper]
-    prompt = tryon_policy.layer_prompt(upper, categories, _CATEGORY_NOUNS, categories.get('top', ''), traits)
+    prompt = tryon_policy.layer_prompt(upper, categories, _CATEGORY_NOUNS, categories.get('top', ''), traits, options)
     return await fal_tryon.generate(client, model, base_url, garment_urls, prompt, seed, frame_size=frame_size)
 
 
@@ -2051,7 +2051,7 @@ async def tryon_generate_look(
                     jobs.attempt(device, job_id, fal_tryon.units())
                     step_started = time.monotonic()
                     layered = await _run_fal_layers(client, fal_model, current_model, garments, upper, slot_categories, seed,
-                                                    base_frame.size if base_frame is not None else None, garment_traits)
+                                                    base_frame.size if base_frame is not None else None, garment_traits, slot_options)
                     elapsed = round(time.monotonic() - step_started, 2)
                     steps.append({'step': 'layers', 'result': layered, 'durationSeconds': elapsed})
                     print(f'Try-on timing: stage=layers; model={fal_model.key}; seconds={elapsed}; '

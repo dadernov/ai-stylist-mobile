@@ -25,6 +25,8 @@ import { backdropDim, font, glassEdge, INK, INK_ON_DARK, inkSoft, sheetFill, use
 /** Before the try-on: how each garment is worn, and the button that starts it. */
 export type StageSetup = {
   title: string;
+  /** The person's photo the look goes on. */
+  photoUri?: string | null;
   items: WardrobeItem[];
   options: GarmentOptions;
   onOptions: (options: GarmentOptions) => void;
@@ -171,16 +173,15 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
               {setup ? <>
                 {/* First how each garment is worn; the try-on starts from here and plays in this same window. */}
                 <FormScrollView style={{ flex: 1 }} contentContainerStyle={styles.setup} showsVerticalScrollIndicator>
-                  <Text style={[styles.setupTitle, { color: ink }]}>{t('Как надеть')}</Text>
-                  <TryOnOptions items={setup.items} options={setup.options} onChange={setup.onOptions} disabled={setup.starting} />
+                  <TryOnOptions photoUri={setup.photoUri} items={setup.items} options={setup.options} onChange={setup.onOptions} disabled={setup.starting} />
                   <TextInput style={[styles.nameInput, { color: ink, backgroundColor: surface }]} accessibilityLabel={t('Название образа')} placeholder={setup.namePlaceholder} placeholderTextColor={inkSoft(isDark)}
-                    value={setup.name} onChangeText={setup.onName} editable={!setup.starting} multiline scrollEnabled={false} returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss} />
+                    value={setup.name} onChangeText={setup.onName} editable={!setup.starting} numberOfLines={1} returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss} />
                   {setup.warnings.map(warning => <Text key={warning} style={[styles.note, { color: inkSoft(isDark) }]}>{warning}</Text>)}
                   {setup.error ? <Text style={[styles.note, { color: danger }]}>{setup.error}</Text> : null}
                 </FormScrollView>
-                <View style={styles.actions}>
-                  <Pill variant="primary" title={t('Примерить')} icon={PersonStanding} loading={setup.starting} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
-                  <SaveLookButton look={setup.look} />
+                <View style={styles.setupActions}>
+                  <Pill style={{ flex: 1 }} variant="primary" title={t('Примерить')} icon={PersonStanding} loading={setup.starting} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
+                  <SaveLookButton look={setup.look} iconOnly />
                 </View>
               </> : (
                 <View style={{ flex: 1 }} onLayout={measure}>
@@ -288,8 +289,8 @@ const styles = StyleSheet.create({
   result: { gap: RESULT_GAP, paddingTop: RESULT_GAP, paddingBottom: 8 },
   note: { ...font('regular'), fontSize: 13, lineHeight: 18 },
   actions: { gap: 10, paddingTop: 12, paddingBottom: 8 },
-  setup: { gap: 14, paddingBottom: 16 },
-  nameInput: { ...font('regular'), borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14 },
-  setupTitle: { ...font('semibold'), fontSize: 15, lineHeight: 20 },
+  setup: { flexGrow: 1, gap: 10, paddingBottom: 4 },
+  setupActions: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingTop: 10, paddingBottom: 8 },
+  nameInput: { ...font('regular'), height: 42, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 0, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });
