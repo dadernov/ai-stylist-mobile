@@ -127,7 +127,7 @@ class QualityPolicy(unittest.TestCase):
     def test_png_cache_has_a_byte_limit(self):
         app._TRYON_LOOK_CACHE.clear()
         result = {'outputUrl': 'x' * 200, 'status': 'succeeded'}
-        with patch.dict(os.environ, {'FASHN_LOOK_CACHE_MAX_BYTES': '400'}):
+        with patch.dict(os.environ, {'TRYON_LOOK_CACHE_MAX_BYTES': '400'}):
             app._set_cached_tryon_look('first', result)
             app._set_cached_tryon_look('second', result)
         self.assertIsNone(app._get_cached_tryon_look('first'))
@@ -205,60 +205,23 @@ class ColorHandling(unittest.TestCase):
 
 
 class ProviderPolicy(unittest.TestCase):
-    def test_selected_inner_top_keeps_outerwear_open(self):
-        prompt = tryon_policy.garment_prompt('outer', 'Плащ', keep_outer_open=True)
-        self.assertIn('fully open and unfastened', prompt)
-        self.assertIn('selected inner top and its print clearly visible', prompt)
-        self.assertIn('Do not close, button up, zip up', prompt)
-        self.assertIn('Preserve every visible hand and finger', prompt)
-
-    def test_single_outerwear_uses_reference_fastening_state(self):
-        prompt = tryon_policy.garment_prompt('outer', 'Плащ')
-        self.assertIn('Match the open or closed state of the product photo', prompt)
-        self.assertNotIn('fully open and unfastened', prompt)
-
-    def test_legacy_env_never_leaks_into_provider_inputs(self):
-        # Old variables must not quietly downgrade a final: only the profile decides.
-        with patch.dict(os.environ, {'FASHN_GENERATION_MODE': 'fast', 'FASHN_RESOLUTION': '1k'}):
-            inputs = app._build_fashn_inputs('tryon-max', 'person', 'garment')
-        self.assertEqual(inputs['generation_mode'], 'quality')
-        self.assertEqual(inputs['resolution'], '2k')
-        self.assertEqual(inputs['output_format'], 'png')
-
-    def test_profile_values_reach_the_provider(self):
-        inputs = app._build_fashn_inputs('tryon-max', 'person', 'garment', generation_mode_override='fast', resolution_override='1k')
-        self.assertEqual((inputs['generation_mode'], inputs['resolution']), ('fast', '1k'))
+    def test_request_values_map_to_profiles(self):
+        for value, expected in (('fast', 'draft'), ('draft', 'draft'), ('quality', 'final'), ('final', 'final'), ('', 'final'), (None, 'final')):
+            self.assertEqual(tryon_policy.normalize_quality(value), expected)
 
     def test_long_coat_has_full_length_prompt_and_composite_zone(self):
         for category in ['Плащ', 'Тренч', 'Пальто']:
             self.assertEqual(tryon_policy.composite_slot('outer', category), 'long_outer')
-            prompt = tryon_policy.garment_prompt('outer', category)
-            self.assertIn('entire garment from collar to hem', prompt)
-            self.assertNotIn('everything underneath unchanged', prompt)
 
     def test_dress_does_not_freeze_lower_body(self):
         self.assertEqual(tryon_policy.composite_slot('top', 'Платье'), 'one_piece')
-        self.assertIn('full skirt', tryon_policy.garment_prompt('top', 'Платье'))
-
-    def test_tucked_inner_top_must_not_tuck_the_coat(self):
-        prompt = tryon_policy.garment_prompt('outer', 'Плащ', 'tucked')
-        self.assertIn('For the inner top only, never the outerwear', prompt)
-        self.assertIn('Do not tuck the outer garment', prompt)
-
-    def test_only_non_shoe_prompts_preserve_existing_footwear(self):
-        for slot in ['top', 'bottom', 'outer']:
-            prompt = tryon_policy.garment_prompt(slot)
-            self.assertIn(tryon_policy.FOOTWEAR, prompt)
-            self.assertIn('Keep bare feet bare.', prompt)
-            self.assertIn('Shoes or slippers lying on the floor are background', prompt)
-        self.assertNotIn(tryon_policy.FOOTWEAR, tryon_policy.garment_prompt('shoes'))
 
 
 class ApiFlow(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.env = patch.dict(os.environ, {'AI_QUOTA_DB': self.temp.name + '/quota.sqlite3',
-                                           'AI_STAGE_CACHE_DIR': self.temp.name + '/stages'})
+                                           })
         self.env.start()
         app.access.reset_state_for_tests()
         # Provider URLs here are fake: fetching a layer frame fails, as it would
@@ -272,93 +235,13 @@ class ApiFlow(unittest.IsolatedAsyncioTestCase):
         self.env.stop()
         self.temp.cleanup()
 
-    async def test_every_selected_garment_gets_its_own_stage_innermost_first(self):
-        for mode, instruction in [
-            ('tucked', 'Fully tuck the top'),
-            ('untucked', 'completely untucked'),
-        ]:
-            with self.subTest(mode=mode):
-                provider = AsyncMock(return_value={'status': 'succeeded', 'outputUrl': 'https://example.test/result.png'})
-                with patch.dict(os.environ, {'FASHN_API_KEY': 'test-key'}), \
-                     patch.object(app, '_prepare_identity_source', return_value='prepared'), \
-                     patch.object(app, '_run_fashn_tryon', provider), \
-                     patch.object(app, '_face_locked_output_url', AsyncMock(return_value='data:image/png;base64,protected')):
-                    result = await app.tryon_generate_look(person_file=upload(), top_file=upload(), bottom_file=upload(),
-                        shoes_file=upload(), outer_file=upload(), tuck_mode=mode, compare_mode='false', quality_mode='quality',
-                        top_category='Футболка', outer_category='Куртка', device='test')
-                self.assertEqual(result.get('status'), 'succeeded', result)
-                self.assertEqual(result['tuckModeUsed'], mode)
-                self.assertTrue(result['identityLocked'])
-                self.assertGreaterEqual(result['timings']['totalSeconds'], result['timings']['compositeSeconds'])
-                self.assertTrue(all(step['durationSeconds'] >= 0 for step in result['steps']))
-                self.assertEqual([step['step'] for step in result['steps']], ['bottom', 'shoes', 'top', 'outer'])
-                self.assertEqual(provider.await_count, 4)
-                inputs = [call.args[3] for call in provider.call_args_list]
-                for stage in inputs:
-                    self.assertEqual(stage['generation_mode'], 'quality')
-                    self.assertTrue(stage['product_image'].startswith('data:image/'))
-                self.assertIn(instruction, inputs[2]['prompt'])
-                self.assertIn('Remove the old collar', inputs[2]['prompt'])
-                self.assertNotIn('Fully tuck the top', inputs[3]['prompt'].replace('For the inner top only, never the outerwear: Fully tuck the top', ''))
-                self.assertIn('fully open and unfastened', inputs[3]['prompt'])
-                self.assertIn(tryon_policy.TROUSERS, inputs[0]['prompt'])
-                # The photo goes out on the provider canvas; later stages dress the
-                # provider's own frame instead of fitting the photo a second time.
-                self.assertTrue(inputs[0]['model_image'].startswith('data:image/jpeg'))
-                self.assertEqual([stage['model_image'] for stage in inputs[1:]], ['https://example.test/result.png'] * 3)
-
-    async def test_fast_request_is_a_draft_on_every_layer(self):
-        app._TRYON_LOOK_CACHE.clear(); app._TRYON_LOOK_INFLIGHT.clear()
-        generate = AsyncMock(return_value={'status': 'succeeded', 'outputUrl': 'https://example.test/result.png'})
-        with patch.dict(os.environ, {'FASHN_API_KEY': 'test-key'}), patch.object(app, '_prepare_identity_source', return_value='prepared'), \
-             patch.object(app, '_run_fashn_tryon_with_category_fallback', generate), \
-             patch.object(app, '_face_locked_output_url', AsyncMock(return_value='data:image/png;base64,protected')) as protect, patch.object(app.access, 'charge'):
-            result = await app.tryon_generate_look(person_file=upload(), top_file=upload(), bottom_file=None, shoes_file=upload(), outer_file=upload(),
-                tuck_mode='auto', compare_mode='false', quality_mode='fast', top_category='Рубашка', outer_category='Плащ', device='test')
-        self.assertEqual(result['status'], 'succeeded', result)
-        self.assertEqual(result['qualityModeUsed'], 'fast')
-        self.assertEqual([step['step'] for step in result['steps']], ['shoes', 'top', 'outer'])
-        self.assertEqual(generate.await_count, 3)
-        for call in generate.call_args_list:
-            self.assertEqual(call.args[2], 'tryon-max')
-            self.assertEqual(call.kwargs['generation_mode_override'], 'fast')
-            self.assertEqual(call.kwargs['resolution_override'], '1k')
-        self.assertEqual(result['creditsCharged'], 3, 'three draft layers at one credit each')
-        # The draft goes through the same identity lock as the final.
-        self.assertIn('long_outer', protect.call_args.args[3])
-
-    async def test_quality_request_is_a_final_on_every_layer(self):
-        app._TRYON_LOOK_CACHE.clear(); app._TRYON_LOOK_INFLIGHT.clear()
-        generate = AsyncMock(return_value={'status': 'succeeded', 'outputUrl': 'https://example.test/result.png'})
-        with patch.dict(os.environ, {'FASHN_API_KEY': 'test-key'}), patch.object(app, '_prepare_identity_source', return_value='prepared'), \
-             patch.object(app, '_run_fashn_tryon_with_category_fallback', generate), \
-             patch.object(app, '_face_locked_output_url', AsyncMock(return_value='data:image/png;base64,protected')):
-            result = await app.tryon_generate_look(person_file=upload(), top_file=upload(), bottom_file=upload(), shoes_file=None, outer_file=None,
-                tuck_mode='auto', compare_mode='false', quality_mode='quality', top_category='Рубашка', outer_category='', device='test')
-        self.assertEqual(result['qualityModeUsed'], 'quality')
-        for call in generate.call_args_list:
-            self.assertEqual((call.kwargs['generation_mode_override'], call.kwargs['resolution_override']), ('quality', '2k'))
-        self.assertEqual(result['creditsCharged'], 8, 'two final layers at four credits each')
-
-    async def test_collage_strategy_remains_available_as_one_call(self):
-        app._TRYON_LOOK_CACHE.clear(); app._TRYON_LOOK_INFLIGHT.clear()
-        generate = AsyncMock(return_value={'status': 'succeeded', 'outputUrl': 'https://example.test/result.png'})
-        with patch.dict(os.environ, {'FASHN_API_KEY': 'test-key', 'FASHN_LOOK_STRATEGY': 'collage'}), \
-             patch.object(app, '_prepare_identity_source', return_value='prepared'), \
-             patch.object(app, '_run_fashn_tryon_with_category_fallback', generate), \
-             patch.object(app, '_face_locked_output_url', AsyncMock(return_value='data:image/png;base64,protected')):
-            result = await app.tryon_generate_look(person_file=upload(), top_file=upload(), bottom_file=upload(), shoes_file=None, outer_file=None,
-                tuck_mode='auto', compare_mode='false', quality_mode='quality', top_category='Футболка', outer_category='', device='collage')
-        self.assertEqual([step['step'] for step in result['steps']], ['outfit'])
-        self.assertEqual(generate.await_count, 1)
-
     async def test_rejected_lock_returns_provider_frame_with_warning_not_error(self):
         app._TRYON_LOOK_CACHE.clear(); app._TRYON_LOOK_INFLIGHT.clear()
         frame = Image.new('RGB', (80, 160), (10, 200, 30))
         generate = AsyncMock(return_value={'status': 'succeeded', 'outputUrl': 'https://example.test/private.png'})
         rejected = AsyncMock(side_effect=app.AlignmentRejected(app.ALIGNMENT_MESSAGE, frame))
-        with patch.dict(os.environ, {'FASHN_API_KEY': 'test-key'}), patch.object(app, '_prepare_identity_source', return_value='prepared'), \
-             patch.object(app, '_run_fashn_tryon_with_category_fallback', generate), patch.object(app, '_face_locked_output_url', rejected):
+        with patch.dict(os.environ, {'FAL_KEY': 'test-key'}), patch.object(app, '_prepare_identity_source', return_value='prepared'), \
+             patch.object(app.fal_tryon, 'generate', generate), patch.object(app, '_face_locked_output_url', rejected):
             result = await app.tryon_generate_look(person_file=upload(), top_file=upload(), bottom_file=None, shoes_file=None, outer_file=None,
                 tuck_mode='auto', compare_mode='false', quality_mode='quality', top_category='Рубашка', outer_category='', device='fallback')
         self.assertEqual(result.get('status'), 'succeeded', result)
@@ -369,9 +252,9 @@ class ApiFlow(unittest.IsolatedAsyncioTestCase):
         content, _ = app._data_url_to_bytes(result['outputUrl'])
         self.assertEqual(Image.open(BytesIO(content)).getpixel((5, 5)), (10, 200, 30))
         app._TRYON_LOOK_INFLIGHT.clear()
-        with patch.dict(os.environ, {'FASHN_API_KEY': 'test-key', 'AI_TRYON_UNLOCKED_FALLBACK': 'false'}), \
+        with patch.dict(os.environ, {'FAL_KEY': 'test-key', 'AI_TRYON_UNLOCKED_FALLBACK': 'false'}), \
              patch.object(app, '_prepare_identity_source', return_value='prepared'), \
-             patch.object(app, '_run_fashn_tryon_with_category_fallback', generate), patch.object(app, '_face_locked_output_url', rejected):
+             patch.object(app.fal_tryon, 'generate', generate), patch.object(app, '_face_locked_output_url', rejected):
             result = await app.tryon_generate_look(person_file=upload(), top_file=upload(), bottom_file=None, shoes_file=None, outer_file=None,
                 tuck_mode='auto', compare_mode='false', quality_mode='quality', top_category='Рубашка', outer_category='', device='strict')
         self.assertEqual(result.get('error'), app.ALIGNMENT_MESSAGE)
@@ -407,8 +290,8 @@ class ApiFlow(unittest.IsolatedAsyncioTestCase):
     async def test_unusable_source_is_rejected_before_paid_generation(self):
         app._TRYON_LOOK_CACHE.clear(); app._TRYON_LOOK_INFLIGHT.clear()
         generate = AsyncMock()
-        with patch.dict(os.environ, {'FASHN_API_KEY': 'test-key'}), patch.object(app, '_prepare_identity_source', side_effect=ValueError('No face')), \
-             patch.object(app, '_run_fashn_tryon_with_category_fallback', generate):
+        with patch.dict(os.environ, {'FAL_KEY': 'test-key'}), patch.object(app, '_prepare_identity_source', side_effect=ValueError('No face')), \
+             patch.object(app.fal_tryon, 'generate', generate):
             result = await app.tryon_generate_look(person_file=upload(), top_file=upload(), bottom_file=None, shoes_file=None, outer_file=None,
                 tuck_mode='auto', compare_mode='false', quality_mode='quality', top_category='Рубашка', outer_category='', device='test')
         self.assertIn('error', result)

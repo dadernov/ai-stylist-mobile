@@ -29,7 +29,7 @@
 <tr><td>Login, display name, password hash (the password itself is not stored)</td><td>Signing in, a separate wardrobe and generation limit per user</td><td>Server, while the account exists</td></tr>
 <tr><td>Wardrobe: items (name, type, colour and other fields), their photos, your try-on photo and profile settings</td><td>So the wardrobe is not lost with the phone and is available on another device</td><td>Server, while the account exists. Photos are stored encrypted (AES-256) and re-saved without metadata or location tags (EXIF). A deleted item is kept for 30 more days, so it can be restored from another device, then removed</td></tr>
 <tr><td>Clothing photos</td><td>Detect the item type and colour, remove the background</td><td>Processed in server memory, never written to disk. The last few results stay in memory until the server restarts</td></tr>
-<tr><td>Your full-body photo and photos of the selected items</td><td>Virtual try-on</td><td>Sent to the fal.ai generation service for the duration of the generation (FASHN AI in fallback mode). fal.ai does not store the request and deletes its copy of the finished image after an hour. The finished image is kept on our server for no more than 24 hours, then deleted automatically</td></tr>
+<tr><td>Your full-body photo and photos of the selected items</td><td>Virtual try-on</td><td>Sent to the fal.ai generation service for the duration of the generation. fal.ai does not store the request and deletes its copy of the finished image after an hour. The finished image is kept on our server for no more than 24 hours, then deleted automatically</td></tr>
 <tr><td>Try-on job records without images (ID, time, status) and daily counters</td><td>Preventing double charges and the daily limit</td><td>Server, up to 90 days</td></tr>
 <tr><td>Location (only with permission)</td><td>Weather forecast when suggesting looks</td><td>Sent by the app directly to Open-Meteo; never reaches our server and is not stored</td></tr>
 <tr><td>Technical logs: IP address, time and path of requests</td><td>Security and abuse prevention</td><td>Server, up to 14 days</td></tr>
@@ -46,7 +46,6 @@
 <h2>5. Who receives data</h2>
 <ul>
   <li><b>fal.ai</b> (Features &amp; Labels, Inc., USA) — try-on photos, only during generation. The image is created by ByteDance's Seedream model; the request may be processed on ByteDance (BytePlus) servers. Their terms: <a href="https://fal.ai/legal/privacy-policy">fal.ai/legal/privacy-policy</a>, <a href="https://www.byteplus.com/en/legal/privacy-policy">byteplus.com/en/legal/privacy-policy</a>.</li>
-  <li><b>FASHN AI</b> (fashn.ai) — fallback generation service, same photos and retention. Their terms: <a href="https://fashn.ai/privacy-policy">fashn.ai/privacy-policy</a>.</li>
   <li><b>Open-Meteo</b> (open-meteo.com) — coordinates for the weather forecast, directly from the app.</li>
   <li><b>The hosting provider</b> of the app server (data centre in Austria, EU) — technical hosting.</li>
 </ul>

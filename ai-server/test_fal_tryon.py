@@ -345,12 +345,12 @@ class FalClient(unittest.IsolatedAsyncioTestCase):
 
 
 class Choice(unittest.TestCase):
-    def test_disabled_without_the_provider_or_the_key(self):
-        with patch.dict(os.environ, {'TRYON_PROVIDER': 'fal', 'FAL_KEY': ''}):
+    def test_the_key_alone_turns_it_on(self):
+        with patch.dict(os.environ, {'FAL_KEY': ''}):
             self.assertFalse(fal_tryon.enabled())
-        with patch.dict(os.environ, {'TRYON_PROVIDER': 'fashn', 'FAL_KEY': 'x'}):
+        with patch.dict(os.environ, {'FAL_KEY': 'кириллица'}):
             self.assertFalse(fal_tryon.enabled())
-        with patch.dict(os.environ, {'TRYON_PROVIDER': 'fal', 'FAL_KEY': 'x'}):
+        with patch.dict(os.environ, {'FAL_KEY': 'x', 'TRYON_PROVIDER': 'anything old'}):
             self.assertTrue(fal_tryon.enabled())
 
     def test_a_look_never_splits_into_several_calls(self):
@@ -409,9 +409,8 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         self.env = patch.dict(os.environ, {
             'AI_QUOTA_DB': self.temp.name + '/quota.sqlite3',
             'AI_ACCOUNTS_DB': self.temp.name + '/accounts.sqlite3',
-            'AI_STAGE_CACHE_DIR': self.temp.name + '/stages',
             'AI_DAILY_CREDITS': '200', 'AI_GLOBAL_DAILY_CREDITS': '1000', 'AI_MAX_ACTIVE_TRYONS': '10',
-            'TRYON_PROVIDER': 'fal', 'FAL_KEY': 'key-123', 'FASHN_API_KEY': '',
+            'FAL_KEY': 'key-123',
         })
         self.env.start()
         access.reset_state_for_tests()
@@ -419,15 +418,12 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         app._TRYON_LOOK_INFLIGHT.clear()
         self.generate = AsyncMock(return_value={'status': 'succeeded', 'outputUrl': 'https://fal.media/look.png',
                                                 'model': 'seedream-4.5', 'costUsd': 0.04})
-        self.fashn = AsyncMock(side_effect=AssertionError('FASHN must not be called'))
         self.protect = AsyncMock(return_value='data:image/png;base64,protected')
         self.published = []
         self.traits = Mock(return_value={})
         self.patches = [
             patch.object(app, '_prepare_identity_source', return_value='prepared'),
             patch.object(app.fal_tryon, 'generate', self.generate),
-            patch.object(app, '_run_fashn_tryon_with_category_fallback', self.fashn),
-            patch.object(app.fashn_credits, 'sufficient', side_effect=AssertionError('no FASHN balance check')),
             patch.object(app, '_face_locked_output_url', self.protect),
             patch.object(app, '_load_image_from_url_or_data_url', AsyncMock(return_value=Image.new('RGB', (64, 128)))),
             patch.object(app.access, 'throttle'),
@@ -1028,22 +1024,6 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         self.assertIn('image 3 is the lower-body garment; image 4 is the pair of tights', prompt)
         self.assertIn('over the feet', prompt, 'without shoes the tights cover the feet')
 
-    async def test_fashn_refuses_a_layered_look_instead_of_dropping_a_garment(self):
-        with patch.dict(os.environ, {'TRYON_PROVIDER': 'fashn', 'FASHN_API_KEY': 'key'}):
-            result = await app.tryon_generate_look(
-                person_file=photo('white'), top_file=photo('red'), bottom_file=None, shoes_file=None, outer_file=None,
-                top2_file=photo('green'), outer2_file=None, tuck_mode='auto', compare_mode='false', quality_mode='quality',
-                top_category='Футболка', outer_category='', top2_category='Лонгслив', outer2_category='',
-                request_id='request_000000000010', async_mode='false', fresh='false', device='masha')
-        self.assertEqual(result, {'error': 'Многослойные образы доступны только в новой примерке.'})
-        self.fashn.assert_not_awaited()
-        with patch.dict(os.environ, {'TRYON_PROVIDER': 'fashn', 'FASHN_API_KEY': 'key'}):
-            tights = await app.tryon_generate_look(
-                person_file=photo('white'), top_file=photo('red'), bottom_file=None, shoes_file=None, outer_file=None,
-                legwear_file=photo('gray'), tuck_mode='auto', compare_mode='false', quality_mode='quality',
-                top_category='Платье', outer_category='', request_id='request_000000000011', async_mode='false', fresh='false', device='masha')
-        self.assertEqual(tights, {'error': 'Многослойные образы доступны только в новой примерке.'}, 'tights need the new try-on too')
-
     async def test_a_narrow_photo_goes_without_side_bands(self):
         # Side bands made Seedream redraw the person larger and stretched.
         narrow = BytesIO(); Image.new('RGB', (100, 260), 'white').save(narrow, format='PNG')
@@ -1062,11 +1042,15 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('image 2', prompt)
         self.assertIn('Fully tuck the top', prompt)
 
-    async def test_fashn_stays_the_default(self):
-        with patch.dict(os.environ, {'TRYON_PROVIDER': 'fashn', 'FASHN_API_KEY': ''}):
-            result = await self.look()
-        self.assertEqual(result, {'error': 'FASHN_API_KEY is not set'})
-        self.generate.assert_not_awaited()
+    async def test_a_failed_layer_pass_gives_its_unit_back(self):
+        os.environ['TRYON_FAL_LAYER_PASS'] = 'layered'
+        self.generate.side_effect = [{'status': 'succeeded', 'outputUrl': 'https://fal.media/base.png'}, {'error': 'fal submit failed (500)'}]
+        result = await self.layered_look()
+        self.assertEqual(result['status'], 'succeeded', result)
+        self.assertEqual(result['warning'], app.LAYERS_WARNING)
+        self.assertEqual(result['creditsCharged'], 1)
+        self.assertEqual(access.spent_today('masha'), 1)
+
 
 
 

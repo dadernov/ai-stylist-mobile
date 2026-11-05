@@ -1,0 +1,17 @@
+[Unit]
+Description=Wardrobe host monitor (one check run)
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/wardrobe-monitor.env
+Environment=MONITOR_STATE=/var/lib/wardrobe-monitor/state.json
+StateDirectory=wardrobe-monitor
+ExecStart=/usr/bin/python3 /opt/wardrobe/ai-server/deploy/monitor.py
+Nice=15
+TimeoutStartSec=180
+# Root only to read the journal and systemd state; nothing else is written.
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

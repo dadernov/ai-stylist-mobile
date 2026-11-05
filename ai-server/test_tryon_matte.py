@@ -7,7 +7,6 @@ from PIL import Image
 import face_guard
 import tryon_matte
 import tryon_policy
-import tryon_reference
 from test_footwear_guard import labels
 
 
@@ -60,35 +59,3 @@ class Matte(unittest.TestCase):
                                                 generated_labels, [self.face], ['top'])
         result = np.asarray(Image.composite(source, layer, keep))
         np.testing.assert_array_equal(result[190:230, 140:153], np.asarray(generated)[190:230, 140:153])
-
-
-class References(unittest.TestCase):
-    def test_three_item_board_keeps_full_long_coat_and_print(self):
-        images = {'top': Image.new('RGB', (300, 400), 'red'), 'bottom': Image.new('RGB', (200, 500), 'blue'),
-                  'outer': Image.new('RGB', (300, 600), 'green')}
-        board, positions = tryon_reference.build(images)
-        self.assertEqual(board.size, (2048, 2048))
-        self.assertEqual(positions, {'top': 'upper left', 'bottom': 'lower left', 'outer': 'right'})
-        self.assertEqual(board.getpixel((512, 512)), (255, 0, 0))
-        self.assertEqual(board.getpixel((512, 1536)), (0, 0, 255))
-        self.assertEqual(board.getpixel((1536, 2000)), (0, 128, 0))
-
-    def test_two_and_four_items_have_distinct_positions(self):
-        for slots in [('outer', 'shoes'), ('top', 'bottom', 'outer', 'shoes')]:
-            _, positions = tryon_reference.build({slot: Image.new('RGB', (40, 80)) for slot in slots})
-            self.assertEqual(set(positions), set(slots))
-            self.assertEqual(len(set(positions.values())), len(slots))
-
-    def test_prompt_respects_tuck_open_coat_and_selected_shoes(self):
-        for tuck, expected in [('tucked', 'Fully tuck'), ('untucked', 'completely untucked')]:
-            prompt = tryon_reference.prompt({'top': 'left', 'outer': 'right'}, 'Футболка', 'Плащ', tuck)
-            self.assertIn(expected, prompt)
-            self.assertIn('fully open and unfastened', prompt)
-            self.assertIn(tryon_policy.FOOTWEAR, prompt)
-            self.assertIn('Keep bare feet bare.', prompt)
-            self.assertIn('Shoes or slippers lying on the floor are background', prompt)
-        self.assertNotIn(tryon_policy.FOOTWEAR, tryon_reference.prompt({'top': 'left', 'shoes': 'right'}))
-
-    def test_transparent_references_use_white_not_black(self):
-        board, _ = tryon_reference.build({'top': Image.new('RGBA', (40, 80), (0, 0, 0, 0)), 'bottom': Image.new('RGB', (40, 80), 'blue')})
-        self.assertEqual(board.getpixel((512, 1024)), (255, 255, 255))

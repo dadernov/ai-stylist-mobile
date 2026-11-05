@@ -31,7 +31,6 @@ import hand_guard
 import image_color
 import garment_guard
 import tryon_matte
-import tryon_reference
 import tryon_frame
 import tryon_debug
 import access
@@ -40,11 +39,9 @@ import fal_tryon
 import stylist
 import feedback
 import style_space
-import fashn_credits
 import photo_check
 import closet
 import jobs
-import stage_cache
 from request_guard import RequestGuard, BoundedFormRoute
 
 try:
@@ -108,7 +105,7 @@ app.add_middleware(
 
 # Застёгнутый слой полностью скрывает то, что под ним; открытый — нет.
 COVERING_OUTERWEAR = {"Пуховик", "Парка", "Пальто", "Шуба", "Тренч", "Плащ"}
-# У FASHN платье и комбинезон — отдельная категория: как «верх» они садятся
+# Платье и комбинезон — отдельная категория: как «верх» они садятся
 # по линии талии и обрезаются.
 ONE_PIECE_GARMENTS = {"Платье", "Сарафан", "Комбинезон"}
 
@@ -623,7 +620,7 @@ async def _face_locked_output_url(
 
 
 MAX_UPLOAD_BYTES = _env_int("AI_MAX_UPLOAD_BYTES", 15 * 1024 * 1024)
-# Every use downsizes first (_working_image: 2048 px, try-on: FASHN_IMAGE_MAX_SIDE),
+# Every use downsizes first (_working_image: 2048 px, try-on: the sides fal_tryon sends),
 # and the app already sends at most 4096 px on the long side (4096x3072 = 12.6 MP).
 # The user-facing "до 25 мегапикселей" texts stay as they are: the app translates them by key.
 MAX_IMAGE_PIXELS = min(25_000_000, _env_int("AI_MAX_IMAGE_PIXELS", 25_000_000))
@@ -693,168 +690,16 @@ def _analysis_image(content: bytes):
     return original, Image.open(BytesIO(buff.getvalue())).convert("RGB")
 
 
-def _extract_prediction_image(output):
-    if isinstance(output, str):
-        return output
-    if isinstance(output, list):
-        for item in output:
-            if isinstance(item, str):
-                return item
-            if isinstance(item, dict):
-                for key in ("url", "image", "output", "file"):
-                    value = item.get(key)
-                    if isinstance(value, str):
-                        return value
-        return None
-    if isinstance(output, dict):
-        for key in ("url", "image", "output", "file"):
-            value = output.get(key)
-            if isinstance(value, str):
-                return value
-    return None
-
-
-def _build_fashn_inputs(
-    model_name: str,
-    model_image: str,
-    garment_image: str,
-    category_value: str | None = None,
-    mode_override: str | None = None,
-    generation_mode_override: str | None = None,
-    prompt_override: str | None = None,
-    resolution_override: str | None = None
-):
-    if "max" in model_name:
-        # The profile decides: a draft is fast 1k, a final quality 2k. Without
-        # an explicit value this stays the final's quality mode.
-        generation_mode = generation_mode_override or 'quality'
-        prompt = prompt_override or os.getenv("FASHN_PROMPT", "").strip()
-        inputs = {
-            "model_image": model_image,
-            "product_image": garment_image,
-            "output_format": "png",
-            "return_base64": os.getenv("FASHN_RETURN_BASE64", "false").lower() == "true"
-        }
-        if prompt:
-            inputs["prompt"] = prompt
-        if generation_mode:
-            inputs["generation_mode"] = generation_mode
-        resolution = resolution_override or os.getenv("FASHN_QUALITY_RESOLUTION", "2k").strip()
-        if resolution:
-            inputs["resolution"] = resolution
-        seed = os.getenv("FASHN_SEED", "").strip()
-        if seed:
-            inputs["seed"] = int(seed)
-        inputs["num_images"] = 1
-        return inputs
-
-    mode_value = mode_override or os.getenv("FASHN_MODE", "balanced")
-    return {
-        "model_image": model_image,
-        "garment_image": garment_image,
-        "mode": mode_value,
-        "category": category_value or os.getenv("FASHN_CATEGORY", "auto"),
-        "garment_photo_type": os.getenv("FASHN_GARMENT_PHOTO_TYPE", "auto"),
-        "segmentation_free": _env_bool("FASHN_SEGMENTATION_FREE", True),
-        "output_format": os.getenv("FASHN_OUTPUT_FORMAT", "jpeg"),
-        "return_base64": _env_bool("FASHN_RETURN_BASE64", False),
-        "num_samples": int(os.getenv("FASHN_NUM_SAMPLES", "1")),
-        "seed": int(os.getenv("FASHN_SEED", "42"))
-    }
-
-
-async def _run_fashn_tryon(client: httpx.AsyncClient, token: str, model_name: str, inputs: dict):
-    max_wait_seconds = int(inputs.pop("_max_wait_seconds", os.getenv("FASHN_MAX_WAIT_SECONDS", "180")))
-    poll_interval_seconds = float(inputs.pop("_poll_interval_seconds", os.getenv("FASHN_POLL_INTERVAL_SECONDS", "2.0")))
-    try:
-        create_res = await client.post(
-            "https://api.fashn.ai/v1/run",
-            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-            json={"model_name": model_name, "inputs": inputs}
-        )
-    except httpx.ConnectError as exc:
-        return {"error": f"FASHN connect failed: {str(exc)}"}
-    except httpx.HTTPError as exc:
-        return {"error": f"FASHN request failed: {type(exc).__name__}: {str(exc)}"}
-    if create_res.status_code >= 400:
-        # The body can echo request headers or account details: log the status only.
-        print(f'FASHN create failed: HTTP {create_res.status_code}')
-        return {"error": f"FASHN create failed ({create_res.status_code})", "detail": "Сервис примерки отклонил запрос."}
-
-    prediction = create_res.json()
-    prediction_id = prediction.get("id")
-    status = "starting"
-    deadline = time.time() + max_wait_seconds
-    while status in ("starting", "in_queue", "processing") and prediction_id and time.time() < deadline:
-        await asyncio.sleep(max(0.5, poll_interval_seconds))
-        try:
-            get_res = await client.get(
-                f"https://api.fashn.ai/v1/status/{prediction_id}",
-                headers={"Authorization": f"Bearer {token}"}
-            )
-        except httpx.ConnectError as exc:
-            return {"error": f"FASHN poll connect failed: {str(exc)}"}
-        except httpx.HTTPError as exc:
-            return {"error": f"FASHN poll request failed: {type(exc).__name__}: {str(exc)}"}
-        if get_res.status_code >= 400:
-            print(f'FASHN poll failed: HTTP {get_res.status_code}')
-            return {"error": f"FASHN poll failed ({get_res.status_code})", "detail": "Сервис примерки не ответил на запрос статуса."}
-        prediction = get_res.json()
-        status = prediction.get("status")
-
-    if status != "completed":
-        return {
-            "status": status,
-            "error": prediction.get("error") or "FASHN prediction failed",
-            "logs": prediction.get("logs")
-        }
-
-    output_url = _extract_prediction_image(prediction.get("output"))
-    if not output_url:
-        return {"status": "succeeded", "error": "No image URL in prediction output", "output": prediction.get("output")}
-
-    return {
-        "status": "succeeded",
-        "predictionId": prediction.get("id"),
-        "outputUrl": output_url,
-        "webUrl": (prediction.get("urls") or {}).get("web")
-    }
-
-
-def _category_candidates(slot_name: str, default_values: list[str]):
-    explicit = os.getenv(f"FASHN_CATEGORY_{slot_name.upper()}_CANDIDATES", "").strip()
-    fallback_single = os.getenv(f"FASHN_CATEGORY_{slot_name.upper()}", "").strip()
-    raw_values = []
-    if explicit:
-        raw_values.extend(part.strip() for part in explicit.split(","))
-    if fallback_single:
-        raw_values.append(fallback_single)
-    raw_values.extend(default_values)
-    raw_values.append("auto")
-
-    unique_values = []
-    seen = set()
-    for value in raw_values:
-        if not value:
-            continue
-        normalized = value.lower()
-        if normalized in seen:
-            continue
-        seen.add(normalized)
-        unique_values.append(value)
-    return unique_values
-
-
 def _now_ts():
     return time.time()
 
 
 def _tryon_cache_ttl_seconds():
-    return int(os.getenv("FASHN_LOOK_CACHE_TTL_SECONDS", "21600"))
+    return int(os.getenv("TRYON_LOOK_CACHE_TTL_SECONDS", "21600"))
 
 
 def _tryon_cache_max_entries():
-    return int(os.getenv("FASHN_LOOK_CACHE_MAX_ENTRIES", "200"))
+    return int(os.getenv("TRYON_LOOK_CACHE_MAX_ENTRIES", "200"))
 
 
 def _prune_tryon_look_cache():
@@ -868,7 +713,7 @@ def _prune_tryon_look_cache():
         _TRYON_LOOK_CACHE.pop(key, None)
 
     max_entries = max(0, _tryon_cache_max_entries())
-    max_bytes = max(0, _env_int('FASHN_LOOK_CACHE_MAX_BYTES', 64 * 1024 * 1024))
+    max_bytes = max(0, _env_int('TRYON_LOOK_CACHE_MAX_BYTES', 64 * 1024 * 1024))
     total_bytes = sum(entry.get('sizeBytes', 0) for entry in _TRYON_LOOK_CACHE.values())
     oldest = sorted(_TRYON_LOOK_CACHE.items(), key=lambda item: item[1].get("createdAt", 0))
     for key, entry in oldest:
@@ -899,7 +744,7 @@ def _reason_to_skip_top(outer_category: str, look_model_name: str):
 # English nouns for the look prompt of a general editor, from the classifier.
 _CATEGORY_NOUNS = {**{name: noun for (name, _section, _description), noun in zip(CATEGORIES, SHORT_NAMES)}, **tryon_policy.PROMPT_NOUNS}
 # Inputs for fal: the model sees about 1 MP anyway, and a smaller request
-# travels faster than the 2048 px frames FASHN is sent.
+# travels faster than the full frames.
 FAL_PERSON_SIDE = 1344
 FAL_GARMENT_SIDE = 1024
 FAL_JPEG_QUALITY = 92
@@ -963,67 +808,6 @@ async def _run_fal_layers(client, model, base_url, garments, upper, categories, 
     return await fal_tryon.generate(client, model, base_url, garment_urls, prompt, seed, frame_size=frame_size)
 
 
-def _look_strategy():
-    return os.getenv('FASHN_LOOK_STRATEGY', tryon_policy.STRATEGY).strip().lower()
-
-
-def _plan_stages(garments, top_category, outer_category, tuck, max_side, jpeg_quality):
-    """One provider call per garment, innermost first (tryon_policy.STAGE_ORDER).
-
-    Each stage's product image is a single garment, which is what tryon-max is
-    built for. The legacy "collage" strategy puts every garment on one board.
-    """
-    if len(garments) > 1 and _look_strategy() == 'collage':
-        images = {slot: tryon_reference.decode(content) for slot, (content, _) in garments.items()}
-        board, positions = tryon_reference.build(images)
-        return [('outfit', _image_to_data_url(board), tryon_reference.prompt(positions, top_category, outer_category, tuck))]
-    return [(slot, _prepare_tryon_image_data_url(content, mime, max_side, jpeg_quality), prompt)
-            for slot, content, mime, prompt in _stage_specs(garments, top_category, outer_category, tuck)]
-
-
-def _stage_specs(garments, top_category, outer_category, tuck):
-    """The layer chain before any image work: (slot, content, mime, prompt).
-
-    Planning and the layer cache both read the chain from here, so a cached
-    layer can only ever be matched to exactly the instruction it was made with.
-    """
-    specs = []
-    for slot in tryon_policy.STAGE_ORDER:
-        if slot not in garments:
-            continue
-        content, mime = garments[slot]
-        category = outer_category if slot == 'outer' else top_category if slot == 'top' else ''
-        length = read_garment(content, category).get('length') if slot == 'outer' else None
-        prompt = tryon_policy.garment_prompt(slot, category, tuck, keep_outer_open=(slot == 'outer' and 'top' in garments), length=length)
-        specs.append((slot, content, mime, prompt))
-    return specs
-
-
-def _layer_chain_keys(profile, person_content, garments, top_category, outer_category, tuck, max_side, jpeg_quality):
-    """Cache keys of the layer chain, or [] when layers cannot be reused.
-
-    Everything that shapes a provider frame goes into the key: the policy
-    version, model, profile and the preparation of the photo and garments.
-    """
-    if _look_strategy() == 'collage':
-        return []
-    profile_key = f'{tryon_policy.CACHE_VERSION}|{tryon_policy.MODEL}|{profile.mode}|{profile.resolution}|{max_side}|{jpeg_quality}'
-    stages = [(slot, hashlib.sha256(content).hexdigest(), prompt)
-              for slot, content, _, prompt in _stage_specs(garments, top_category, outer_category, tuck)]
-    return stage_cache.chain_keys(profile_key, hashlib.sha256(person_content).hexdigest(), stages)
-
-
-def _frame_for_cache(image):
-    """A provider frame as it will be fed back to the provider later.
-
-    The first layer already goes out as a JPEG at this quality, so a reused
-    frame reaches the provider in the same form as a fresh one would.
-    """
-    buff = BytesIO()
-    image.convert('RGB').save(buff, format='JPEG', quality=97, optimize=True, icc_profile=image_color.SRGB_BYTES)
-    return buff.getvalue()
-
-
 def _cache_key_for_tryon_look(
     person_content: bytes,
     top_content: bytes | None,
@@ -1032,8 +816,6 @@ def _cache_key_for_tryon_look(
     outer_content: bytes | None,
     tuck_mode_normalized: str,
     look_model_name: str,
-    look_mode: str,
-    look_generation_mode: str,
     base_prompt: str,
     quality_mode: str,
     categories: str = "",
@@ -1045,10 +827,7 @@ def _cache_key_for_tryon_look(
     # Композит и раскладка по слоям поменялись — старые кадры под теми же
     # фотографиями больше не соответствуют тому, что сервер сделал бы сейчас.
     hasher.update(tryon_policy.CACHE_VERSION.encode('utf-8'))
-    hasher.update(os.getenv('FASHN_QUALITY_RESOLUTION', '2k').encode('utf-8'))
     hasher.update(look_model_name.encode("utf-8"))
-    hasher.update(look_mode.encode("utf-8"))
-    hasher.update(look_generation_mode.encode("utf-8"))
     hasher.update(base_prompt.encode("utf-8"))
     hasher.update(quality_mode.encode("utf-8"))
     hasher.update(tuck_mode_normalized.encode("utf-8"))
@@ -1074,65 +853,6 @@ def _set_cached_tryon_look(cache_key: str, result: dict):
         "result": {**result, "cached": False}
     }
     _prune_tryon_look_cache()
-
-
-async def _run_fashn_tryon_with_category_fallback(
-    client: httpx.AsyncClient,
-    token: str,
-    model_name: str,
-    model_image: str,
-    garment_image: str,
-    category_candidates: list[str],
-    mode_override: str | None = None,
-    generation_mode_override: str | None = None,
-    prompt_override: str | None = None,
-    max_wait_seconds: int | None = None,
-    poll_interval_seconds: float | None = None,
-    seed_override: int | None = None,
-    resolution_override: str | None = None
-):
-    if "max" in model_name:
-        inputs = _build_fashn_inputs(
-            model_name,
-            model_image,
-            garment_image,
-            mode_override=mode_override,
-            generation_mode_override=generation_mode_override,
-            prompt_override=prompt_override,
-            resolution_override=resolution_override
-        )
-        if max_wait_seconds is not None:
-            inputs["_max_wait_seconds"] = max_wait_seconds
-        if poll_interval_seconds is not None:
-            inputs["_poll_interval_seconds"] = poll_interval_seconds
-        if seed_override is not None:
-            inputs['seed'] = seed_override
-        return await _run_fashn_tryon(client, token, model_name, inputs)
-
-    errors = []
-    for category in category_candidates:
-        inputs = _build_fashn_inputs(
-            model_name,
-            model_image,
-            garment_image,
-            category,
-            mode_override=mode_override,
-            generation_mode_override=generation_mode_override
-        )
-        if max_wait_seconds is not None:
-            inputs["_max_wait_seconds"] = max_wait_seconds
-        if poll_interval_seconds is not None:
-            inputs["_poll_interval_seconds"] = poll_interval_seconds
-        result = await _run_fashn_tryon(client, token, model_name, inputs)
-        if not result.get("error"):
-            result["usedCategory"] = category
-            return result
-        errors.append({"category": category, "error": result.get("error")})
-
-    return {
-        "error": "FASHN generation failed for all categories",
-        "attempts": errors
-    }
 
 
 def _object_bbox(rgba: Image.Image):
@@ -1434,10 +1154,9 @@ def auth_logout(_: bool = Depends(access.require_app), x_session_token: str | No
 @app.post("/auth/delete-account")
 async def auth_delete_account(login: str = Depends(access.require_account)):
     """Account deletion required by the app stores: the user, sessions, stored
-    try-on results, cached try-on layers and usage rows are removed. Local data
+    try-on results and usage rows are removed. Local data
     is cleared by the app."""
     await asyncio.to_thread(jobs.purge_owner, login)
-    await asyncio.to_thread(stage_cache.purge_owner, login)
     await asyncio.to_thread(closet.purge_owner, login)
     _forget_identity_sources(login)
     await asyncio.to_thread(feedback.purge_owner, login)
@@ -1449,7 +1168,7 @@ async def auth_delete_account(login: str = Depends(access.require_account)):
 def auth_me(login: str = Depends(access.require_account)):
     """Приложение спрашивает это при запуске, чтобы понять, жива ли сессия."""
     return {**(accounts.profile(login) or {"login": login, "displayName": ""}),
-            # Both in FASHN credits: a draft layer costs 1, a final one 4.
+            # In the daily budget's units (TRYON_FAL_UNITS per call).
             "spentToday": access.spent_today(login), "dailyQuota": access.daily_credits()}
 
 
@@ -2105,24 +1824,13 @@ async def tryon_generate_look(
     device: str = Depends(access.require_account)
 ):
     try:
-        use_fal = fal_tryon.enabled()
-        token = os.getenv("FASHN_API_KEY", "").strip()
-        if not use_fal and not token:
-            return {"error": "FASHN_API_KEY is not set"}
-        if not use_fal and not token.isascii():
-            return {"error": "FASHN_API_KEY contains non-ASCII symbols. Set the real API key (latin letters/numbers only)."}
-        # A draft (fast 1k, 1 credit per layer) unless the app asks for the
-        # final (quality 2k, 4 credits). The app names them 'fast'/'quality'.
-        profile = tryon_policy.profile(tryon_policy.normalize_quality(quality_mode))
-        look_model_name = tryon_policy.MODEL
-        look_mode = profile.mode
-        look_generation_mode = profile.mode
+        if not fal_tryon.enabled():
+            print('Try-on unavailable: FAL_KEY is not set or is not ASCII', flush=True)
+            return {"error": fal_tryon.UNAVAILABLE_ERROR}
+        # A draft unless the app asks for the final. The app names them 'fast'/'quality'.
+        profile_name = tryon_policy.normalize_quality(quality_mode)
         base_prompt = tryon_policy.IDENTITY
-        quality_mode_normalized = 'fast' if profile.name == 'draft' else 'quality'
-        step_max_wait_seconds = _env_int('FASHN_QUALITY_MAX_WAIT_SECONDS', 240)
-        poll_interval_seconds = 1.0
-        tryon_max_side = _env_int('FASHN_IMAGE_MAX_SIDE', 2048)
-        tryon_jpeg_quality = 97
+        quality_mode_normalized = 'fast' if profile_name == 'draft' else 'quality'
         tuck_mode_normalized = (tuck_mode or "auto").strip().lower()
         if tuck_mode_normalized not in ("auto", "tucked", "untucked"):
             tuck_mode_normalized = "auto"
@@ -2190,21 +1898,16 @@ async def tryon_generate_look(
         upper_count = sum(1 for content in (top_content, top2_content, top3_content, top4_content, outer_content, outer2_content) if content)
         layered = bool(top2_content or outer2_content or top3_content or top4_content)
 
-        if accessories and not use_fal:
-            return {"error": "Аксессуары доступны только в новой примерке."}
+
         if not any((top_content, bottom_content, shoes_content, outer_content, top2_content, outer2_content, top3_content, top4_content, legwear_content)) and not accessories:
             return {"error": "Выбери хотя бы одну вещь для примерки."}
         if upper_count > tryon_policy.MAX_UPPER_LAYERS:
             return {"error": f"Можно надеть не больше {tryon_policy.MAX_UPPER_LAYERS} слоёв верха."}
-        # With TRYON_PROVIDER=fal the whole look is one call to a general editor
-        # (fal_tryon); otherwise FASHN dresses one garment per call.
-        if (layered or legwear_content) and not use_fal:
-            return {"error": "Многослойные образы доступны только в новой примерке."}
-        fal_model = fal_tryon.model_for(profile.name, sum(1 for content in (top_content, bottom_content, shoes_content, outer_content,
+        # The whole look is one call to a general editor (fal_tryon).
+        fal_model = fal_tryon.model_for(profile_name, sum(1 for content in (top_content, bottom_content, shoes_content, outer_content,
                                                                             top2_content, outer2_content, top3_content, top4_content, legwear_content)
-                                                         if content) + len(accessories)) if use_fal else None
-        if fal_model:
-            look_model_name = f'fal:{fal_model.key}'
+                                                          if content) + len(accessories))
+        look_model_name = f'fal:{fal_model.key}'
 
         cache_key = _cache_key_for_tryon_look(
             person_content,
@@ -2214,10 +1917,8 @@ async def tryon_generate_look(
             outer_content,
             tuck_mode_normalized,
             look_model_name,
-            look_mode,
-            look_generation_mode,
             base_prompt,
-            f'{profile.name}|{profile.mode}|{profile.resolution}',
+            profile_name,
             f"{top_category.strip()}|{outer_category.strip()}"
             + (f"|{top2_category.strip()}|{outer2_category.strip()}|"
                + '|'.join(hashlib.sha256(content).hexdigest() if content else '-' for content in (top2_content, outer2_content))
@@ -2249,26 +1950,16 @@ async def tryon_generate_look(
                            'top3': top3_category.strip(), 'top4': top4_category.strip(), 'bag': bag_category.strip()}
         # A hat the editor put on is the look's own: the photo's hair must not come back over it.
         keep_labels = (1,) if 'hat' in garments else ()
-        stage_total = 1 if fal_model or _look_strategy() == 'collage' else len(garments)
-        # Layers shared with an earlier look of this person are taken from the
-        # layer cache instead of being paid for again. `fresh` is set by the app
-        # when the same garments are generated once more: the user wants a new
-        # variant, and any of the layers may be the one they disliked.
-        chain_keys = [] if fal_model else _layer_chain_keys(profile, person_content, garments, top_category.strip(), outer_category.strip(),
-                                                           tuck_mode_normalized, tryon_max_side, tryon_jpeg_quality)
-        reuse = (fresh if isinstance(fresh, str) else '').strip().lower() not in ('1', 'true', 'yes', 'on')
-        reused_depth, reused_frame = await asyncio.to_thread(stage_cache.lookup, device, chain_keys) if chain_keys and reuse else (0, None)
-        # The budget is reserved in credits for exactly the layers that will run;
-        # a fal look is one call and takes TRYON_FAL_UNITS.
-        # A layered look on fal is two calls: the base look, then the upper layers over it.
-        fal_layer_pass = bool(fal_model) and fal_tryon.layer_pass(list(garments))
-        cost = fal_tryon.units() * (2 if fal_layer_pass else 1) if fal_model else (stage_total - reused_depth) * profile.credits
+        # A layered look is two calls: the base look, then the upper layers over it.
+        # Each takes TRYON_FAL_UNITS from the daily budget.
+        fal_layer_pass = fal_tryon.layer_pass(list(garments))
+        cost = fal_tryon.units() * (2 if fal_layer_pass else 1)
 
         async def _generate_look():
             started = time.monotonic()
             identity_task = None
             identity_photo = None
-            if fal_model and await asyncio.to_thread(_identity_known, person_content):
+            if await asyncio.to_thread(_identity_known, person_content):
                 # A photo read for an earlier look (its face was checked then): its kept face and
                 # parsing are copied out, the parsing while the editor works.
                 identity_photo = await asyncio.to_thread(_prepare_identity_source, person_content, None, True, True, device)
@@ -2293,18 +1984,12 @@ async def tryon_generate_look(
                         identity_task.add_done_callback(lambda task: task.cancelled() or task.exception())
 
         async def _dress(started, start_identity, identity_task, prepared_identity):
-            stages = ([('outfit', None, None)] + ([('layers', None, None)] if fal_layer_pass else [])) if fal_model else await asyncio.to_thread(
-                _plan_stages, garments, top_category.strip(), outer_category.strip(), tuck_mode_normalized,
-                tryon_max_side, tryon_jpeg_quality
-            )
-            timings = {'prepareSeconds': round(time.monotonic() - started, 2), 'layersReused': reused_depth}
+            names = ['outfit', 'layers'] if fal_layer_pass else ['outfit']
+            timings = {'prepareSeconds': round(time.monotonic() - started, 2)}
             steps = []
-            names = [name for name, _, _ in stages]
             preview_url = None
             layer_warning = None
-            # Frames this job generated, as (layer index, bytes). They reach the
-            # layer cache only after the whole look passes the identity lock.
-            fresh_frames = []
+            charged = cost
             last_frame = None
 
             async def publish(done, stage=None, preview_url=None):
@@ -2318,112 +2003,70 @@ async def tryon_generate_look(
                 except Exception as exc:
                     print(f'Try-on progress unavailable: {type(exc).__name__}', flush=True)
 
-            if reused_depth:
-                # The base layers come from an earlier look of this person;
-                # dressing continues on that frame, and the user sees it at once.
-                current_model = _bytes_to_data_url(reused_frame, 'image/jpeg')
-                steps.extend({'step': name, 'result': {'status': 'reused'}, 'durationSeconds': 0}
-                             for name in names[:reused_depth])
-                try:
-                    reused_image = await asyncio.to_thread(_working_image, reused_frame)
-                    preview_url = await asyncio.to_thread(_stage_preview_url, prepared_identity, reused_image)
-                except Exception as exc:
-                    print(f'Try-on preview unavailable: {type(exc).__name__}', flush=True)
-            elif not fal_model:
-                current_model = await asyncio.to_thread(_prepare_provider_frame, person_content, tryon_max_side, tryon_jpeg_quality)
-
             # What each garment's own photo shows (sleeves, length, opening, bulk), read once for every step below.
             garment_traits = await _garment_traits(garments, {'top': top_category.strip(), 'outer': outer_category.strip(), **slot_categories})
             async with httpx.AsyncClient(timeout=120.0, trust_env=False) as client:
-                if fal_model:
-                    upper = [slot for slot in fal_tryon.UPPER_LAYERS if slot in garments] if fal_layer_pass else []
-                    await publish([], stage='outfit')
-                    jobs.attempt(device, job_id, fal_tryon.units())
-                    step_started = time.monotonic()
+                upper = [slot for slot in fal_tryon.UPPER_LAYERS if slot in garments] if fal_layer_pass else []
+                await publish([], stage='outfit')
+                jobs.attempt(device, job_id, fal_tryon.units())
+                step_started = time.monotonic()
+                try:
                     result = await _run_fal_look(client, fal_model, person_content,
                                                  {slot: value for slot, value in garments.items() if slot not in upper},
                                                  top_category.strip(), outer_category.strip(), tuck_mode_normalized, seed, slot_categories,
                                                  slot_options, garment_traits, before_submit=start_identity)
-                    elapsed = round(time.monotonic() - step_started, 2)
-                    steps.append({'step': 'outfit', 'result': result, 'durationSeconds': elapsed})
-                    print(f'Try-on timing: stage=outfit; model={fal_model.key}; seconds={elapsed}; '
-                          f'fal_queue={result.get("queueSeconds")}; fal_run={result.get("runSeconds")}; raced={result.get("raced", 1)}; '
-                          f'usd={result.get("costUsd")}; error={result.get("error")}; '
-                          f'layers={",".join(f"{slot}:{slot_categories.get(slot) or slot}" for slot in fal_tryon.LOOK_ORDER if slot in garments)}; '
-                          f'options={json.dumps(slot_options, ensure_ascii=False, sort_keys=True) if slot_options else "-"}', flush=True)
-                    if result.get('error') or not result.get('outputUrl'):
-                        return {'error': fal_tryon.user_error(result), 'steps': steps}
-                    current_model = result['outputUrl']
-                    if prepared_identity is None:
-                        start_identity()
-                        try:
-                            prepared_identity = await identity_task()
-                        except Exception as exc:
-                            # The look is paid for: it is shown as the editor made it, with a note (below).
-                            print(f'Try-on photo protection failed after the call: {type(exc).__name__}', flush=True)
-                    if upper:
-                        # The base look is shown while the layers go on; its face and
-                        # background are the editor's until the final lock.
-                        base_frame = None
-                        try:
-                            base_frame = await _load_image_from_url_or_data_url(client, current_model)
-                            preview_url = await asyncio.to_thread(_stage_preview_url, prepared_identity, base_frame) \
-                                if base_frame and prepared_identity is not None else None
-                        except Exception as exc:
-                            print(f'Try-on preview unavailable: {type(exc).__name__}', flush=True)
-                        await publish(['outfit'], stage='layers', preview_url=preview_url)
-                        jobs.attempt(device, job_id, fal_tryon.units())
-                        step_started = time.monotonic()
-                        layered = await _run_fal_layers(client, fal_model, current_model, garments, upper, slot_categories, seed,
-                                                        base_frame.size if base_frame is not None else None, garment_traits)
-                        elapsed = round(time.monotonic() - step_started, 2)
-                        steps.append({'step': 'layers', 'result': layered, 'durationSeconds': elapsed})
-                        print(f'Try-on timing: stage=layers; model={fal_model.key}; seconds={elapsed}; '
-                              f'usd={layered.get("costUsd")}; error={layered.get("error")}', flush=True)
-                        if layered.get('outputUrl'):
-                            current_model = layered['outputUrl']
-                        else:
-                            # The base look is paid for and correct; show it and say what is missing.
-                            layer_warning = LAYERS_WARNING
+                except Exception:
+                    # No look came: it costs the person nothing, whatever the provider bills us.
+                    jobs.refund_attempt(device, job_id, fal_tryon.units())
+                    raise
+                elapsed = round(time.monotonic() - step_started, 2)
+                steps.append({'step': 'outfit', 'result': result, 'durationSeconds': elapsed})
+                print(f'Try-on timing: stage=outfit; model={fal_model.key}; seconds={elapsed}; '
+                      f'fal_queue={result.get("queueSeconds")}; fal_run={result.get("runSeconds")}; raced={result.get("raced", 1)}; '
+                      f'usd={result.get("costUsd")}; error={result.get("error")}; '
+                      f'layers={",".join(f"{slot}:{slot_categories.get(slot) or slot}" for slot in fal_tryon.LOOK_ORDER if slot in garments)}; '
+                      f'options={json.dumps(slot_options, ensure_ascii=False, sort_keys=True) if slot_options else "-"}', flush=True)
+                if result.get('error') or not result.get('outputUrl'):
+                    jobs.refund_attempt(device, job_id, fal_tryon.units())
+                    return {'error': fal_tryon.user_error(result), 'steps': steps}
+                current_model = result['outputUrl']
+                if prepared_identity is None:
+                    start_identity()
                     try:
-                        last_frame = await _load_image_from_url_or_data_url(client, current_model)
+                        prepared_identity = await identity_task()
                     except Exception as exc:
-                        print(f'Try-on frame unavailable: {type(exc).__name__}', flush=True)
-                for index in range(reused_depth, 0 if fal_model else len(stages)):
-                    step_name, reference, prompt = stages[index]
+                        # The look is paid for: it is shown as the editor made it, with a note (below).
+                        print(f'Try-on photo protection failed after the call: {type(exc).__name__}', flush=True)
+                if upper:
+                    # The base look is shown while the layers go on; its face and
+                    # background are the editor's until the final lock.
+                    base_frame = None
+                    try:
+                        base_frame = await _load_image_from_url_or_data_url(client, current_model)
+                        preview_url = await asyncio.to_thread(_stage_preview_url, prepared_identity, base_frame) \
+                            if base_frame and prepared_identity is not None else None
+                    except Exception as exc:
+                        print(f'Try-on preview unavailable: {type(exc).__name__}', flush=True)
+                    await publish(['outfit'], stage='layers', preview_url=preview_url)
+                    jobs.attempt(device, job_id, fal_tryon.units())
                     step_started = time.monotonic()
-                    await publish(names[:index], stage=step_name, preview_url=preview_url)
-                    jobs.attempt(device, job_id, profile.credits)
-                    result = await _run_fashn_tryon_with_category_fallback(
-                        client, token, look_model_name, current_model, reference, ['auto'],
-                        mode_override=look_mode, generation_mode_override=look_generation_mode,
-                        prompt_override=prompt, max_wait_seconds=step_max_wait_seconds,
-                        poll_interval_seconds=poll_interval_seconds, seed_override=seed,
-                        resolution_override=profile.resolution
-                    )
-                    elapsed = round(time.monotonic()-step_started, 2)
-                    steps.append({'step': step_name, 'result': result, 'durationSeconds': elapsed})
-                    print(f'Try-on timing: stage={step_name}; seconds={elapsed}', flush=True)
-                    if result.get('error') or not result.get('outputUrl'):
-                        return {'error': 'Не удалось сгенерировать примерку.', 'steps': steps}
-                    # The provider's frame is the model for the next garment. It is
-                    # already on the provider's canvas, so nothing is refitted.
-                    current_model = result['outputUrl']
-                    # The frame feeds the progress preview, the layer cache and the
-                    # final lock. None of them may fail the paid work.
-                    try:
-                        frame = await _load_image_from_url_or_data_url(client, current_model)
-                        if frame is not None:
-                            if chain_keys:
-                                fresh_frames.append((index, await asyncio.to_thread(_frame_for_cache, frame)))
-                            if index < len(stages) - 1:
-                                preview_url = await asyncio.to_thread(_stage_preview_url, prepared_identity, frame)
-                            else:
-                                last_frame = frame
-                    except Exception as exc:
-                        print(f'Try-on layer frame unavailable: {type(exc).__name__}', flush=True)
-                        if index < len(stages) - 1:
-                            preview_url = None
+                    layered = await _run_fal_layers(client, fal_model, current_model, garments, upper, slot_categories, seed,
+                                                    base_frame.size if base_frame is not None else None, garment_traits)
+                    elapsed = round(time.monotonic() - step_started, 2)
+                    steps.append({'step': 'layers', 'result': layered, 'durationSeconds': elapsed})
+                    print(f'Try-on timing: stage=layers; model={fal_model.key}; seconds={elapsed}; '
+                          f'usd={layered.get("costUsd")}; error={layered.get("error")}', flush=True)
+                    if layered.get('outputUrl'):
+                        current_model = layered['outputUrl']
+                    else:
+                        # The base look is paid for and correct; show it and say what is missing.
+                        layer_warning = LAYERS_WARNING
+                        jobs.refund_attempt(device, job_id, fal_tryon.units())
+                        charged -= fal_tryon.units()
+                try:
+                    last_frame = await _load_image_from_url_or_data_url(client, current_model)
+                except Exception as exc:
+                    print(f'Try-on frame unavailable: {type(exc).__name__}', flush=True)
                 await publish(names, stage='composite', preview_url=preview_url)
 
             # A second layer changes the same body region as the first one.
@@ -2432,9 +2075,9 @@ async def tryon_generate_look(
                                     for slot in garments})
 
             composite_started = time.monotonic()
-            # Only an editor's frame is refitted; FASHN keeps the body by itself.
+            # The editor redraws the body: its frame is refitted.
             fit_allowance = body_fit.allowance(list(slot_categories.values()),
-                                               [(garment_traits.get(slot) or {}).get('bulk') for slot in slot_categories]) if fal_model else None
+                                               [(garment_traits.get(slot) or {}).get('bulk') for slot in slot_categories])
             warning = None
             locked = True
             face_restored = False
@@ -2452,7 +2095,7 @@ async def tryon_generate_look(
                     print('Try-on composite: unlocked-fallback', flush=True)
                 else:
                     async with _cpu_stage():
-                        if fal_model and fal_tryon.face_only():
+                        if fal_tryon.face_only():
                             # The editor's scene is kept whole; only the face is the photo's.
                             frame = last_frame
                             restored = await asyncio.to_thread(_face_only_output_url, frame, prepared_identity, fal_tryon.MIN_ASPECT,
@@ -2484,15 +2127,6 @@ async def tryon_generate_look(
                                     warning = UNLOCKED_WARNING
                                     print('Try-on composite: unlocked-fallback', flush=True)
             timings['compositeSeconds'] = round(time.monotonic() - composite_started, 2)
-            # Only a look that passed the identity lock may seed later looks: a
-            # frame that could not be aligned would carry its defect into every
-            # look built on top of it.
-            if locked and fresh_frames:
-                try:
-                    for index, data in fresh_frames:
-                        await asyncio.to_thread(stage_cache.store, device, chain_keys[index], data)
-                except Exception as exc:
-                    print(f'Try-on layer cache unavailable: {type(exc).__name__}', flush=True)
             timings['totalSeconds'] = round(time.monotonic() - started, 2)
             print(f'Try-on timing: prepare={timings["prepareSeconds"]}; composite={timings["compositeSeconds"]}; total={timings["totalSeconds"]}', flush=True)
             response = {
@@ -2505,8 +2139,7 @@ async def tryon_generate_look(
                 "timings": timings,
                 "identityLocked": locked,
                 "faceRestored": face_restored,
-                "layersReused": reused_depth,
-                "creditsCharged": cost if fal_model else (len(stages) - reused_depth) * profile.credits,
+                "creditsCharged": charged,
             }
             warning = ' · '.join(part for part in (warning, layer_warning) if part)
             if warning:
@@ -2535,8 +2168,6 @@ async def tryon_generate_look(
             return result
 
         access.throttle(device, 'tryon', _env_int('AI_TRYON_PER_MINUTE', 6))
-        if not fal_model and not await asyncio.to_thread(fashn_credits.sufficient, token, cost):
-            return {"error": fashn_credits.ERROR}
         async with _TRYON_LOOK_LOCK:
             created, job = await asyncio.to_thread(jobs.start, device, job_id, cache_key, cost)
             if not created and job['status'] != 'running' and job['result']:

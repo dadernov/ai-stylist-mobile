@@ -1,7 +1,6 @@
 """A whole look in one call to an image editor hosted on fal.ai.
 
-tryon-max dresses one garment per call at 1-4 FASHN credits of $0.075: a
-three-piece final is 12 credits, about 76 RUB at 84 RUB/$. The editors below
+The editors below
 take the photo and every garment in one request for a few cents per look:
 
     key             model on fal                           price per look
@@ -12,10 +11,9 @@ take the photo and every garment in one request for a few cents per look:
     flux2-klein-9b  FLUX.2 [klein] 9B edit                 $0.011 per MP, inputs included
     qwen-edit-2511  Qwen-Image-Edit-2511                   $0.03 per output MP
 
-The result is trusted no more than a FASHN frame: it goes through the same
-identity lock, so the face, hair and background stay the user's own pixels.
-The provider is a server setting (TRYON_PROVIDER=fal with FAL_KEY) and can be
-switched back to FASHN without an app release.
+The result goes through the identity lock, so the face, hair and background
+stay the user's own pixels. fal.ai is the only provider: without FAL_KEY the
+try-on answers with an error and takes nothing from the budget.
 """
 import asyncio
 import contextlib
@@ -38,6 +36,7 @@ BALANCE_ERROR = 'Примерочная временно недоступна: �
 BLOCKED_ERROR = 'Генератор отклонил фото. Попробуй другое фото или другие вещи.'
 TIMEOUT_ERROR = 'Генерация заняла слишком много времени. Попробуй ещё раз.'
 FAILED_ERROR = 'Не удалось сгенерировать примерку.'
+UNAVAILABLE_ERROR = 'Примерочная временно недоступна. Попробуй позже.'
 # Sizes on the provider canvas of tryon_frame (24:43): the result is a plain
 # resize of what was sent. fal bills a megapixel as 1024x1024 and rounds up,
 # so 752x1344 is exactly one.
@@ -78,7 +77,7 @@ MIN_ASPECT = 1 / 3
 
 
 def enabled():
-    return os.getenv('TRYON_PROVIDER', 'fashn').strip().lower() == 'fal' and bool(api_key())
+    return bool(api_key())
 
 
 def api_key():
@@ -139,7 +138,7 @@ def layer_pass(slots):
 
 
 def units():
-    """What one look takes from the daily budgets, which count FASHN credits."""
+    """What one look takes from the daily budgets, which count credits."""
     try:
         return max(1, int(os.getenv('TRYON_FAL_UNITS', '1')))
     except ValueError:

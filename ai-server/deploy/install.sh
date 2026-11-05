@@ -5,7 +5,7 @@
 #   curl/scp этот репозиторий на сервер и:
 #     sudo APP_DIR=/opt/wardrobe/ai-server PORT=8000 bash deploy/install.sh
 #
-# Переменные окружения приложения (FASHN_API_KEY и т.д.) НЕ прописываются здесь —
+# Переменные окружения приложения (FAL_KEY и т.д.) НЕ прописываются здесь —
 # скопируй deploy/env.example в /etc/wardrobe-ai.env и заполни (см. DEPLOY.md).
 set -euo pipefail
 
@@ -35,7 +35,7 @@ fi
 
 mkdir -p "$APP_DIR"
 # Все модули сервера, кроме тестов. Список раньше вёлся руками и разошёлся с
-# кодом: fashn_credits.py и tryon_frame.py импортировались, но не копировались,
+# кодом: часть модулей импортировалась, но не копировались,
 # и чистая установка падала бы на старте.
 # …и обученные головы распознавания рядом с ними (category_head.npz, colour_head.npz, style_space.npz).
 for f in $(cd "$SRC_DIR" && ls *.py *.npz | grep -v '^test_') requirements.txt README.md; do
@@ -85,7 +85,7 @@ chown -R "$SERVICE_USER":"$SERVICE_USER" "$APP_DIR"
 # 5. systemd
 if [ "$INSTALL_SYSTEMD" = "1" ]; then
   [ -f "$ENV_FILE" ] || { cp "$SRC_DIR/deploy/env.example" "$ENV_FILE"; chmod 600 "$ENV_FILE"; \
-    echo "!! создан $ENV_FILE из шаблона — впиши FASHN_API_KEY"; }
+    echo "!! создан $ENV_FILE из шаблона — впиши FAL_KEY"; }
   sed -e "s#__APP_DIR__#$APP_DIR#g" -e "s#__PORT__#$PORT#g" -e "s#__ENV_FILE__#$ENV_FILE#g" \
     "$SRC_DIR/deploy/wardrobe-ai.service" > "/etc/systemd/system/${SERVICE_NAME}.service"
   systemctl daemon-reload

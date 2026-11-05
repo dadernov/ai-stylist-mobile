@@ -121,7 +121,7 @@ class Restore(unittest.TestCase):
             self.assertTrue(app._face_restored_output_url(Image.new('RGB', (W, H)), prepared, 1.0))
             self.assertLess(abs(seen[-1] - 60), 3, 'the face is placed on the refitted body')
             app._face_restored_output_url(Image.new('RGB', (W, H)), prepared)
-            self.assertEqual(seen[-1], 66, 'without an allowance (FASHN) the frame stays as made')
+            self.assertEqual(seen[-1], 66, 'without an allowance the frame stays as made')
             with patch.dict('os.environ', {'TRYON_BODY_FIT': 'off'}):
                 app._face_restored_output_url(Image.new('RGB', (W, H)), prepared, 1.0)
             self.assertEqual(seen[-1], 66, 'it can be switched off')

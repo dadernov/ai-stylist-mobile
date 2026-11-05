@@ -39,10 +39,10 @@
   venv стал заметно легче: остаются onnxruntime + Pillow, а из моделей — u2net
   для rembg (~176 МБ) и распознавание одежды (~94 МБ в рантайме, плюс ~111 МБ
   текстовой башни, которая нужна только установщику).
-  GPU не нужен: тяжёлая генерация уходит во внешний FASHN API.
-- `FASHN_API_KEY` — ключ платного API (без него `/tryon-generate*` не работают,
+  GPU не нужен: тяжёлая генерация уходит во внешний fal.ai.
+- `FAL_KEY` — ключ платного API (без него `/tryon-generate*` не работают,
   `/analyze` и `/tryon-avatar` работают).
-- Доступ наружу к `api.fashn.ai` и `cdn.fashn.ai`, к HuggingFace и GitHub (для установки).
+- Доступ наружу к `queue.fal.run` и `fal.media`, к HuggingFace и GitHub (для установки).
 
 ## Установка (10–15 минут)
 
@@ -74,12 +74,12 @@ systemd-юнит `wardrobe-ai`, ждёт 200 на `/docs`.
 Дальше вписать ключ и перезапустить:
 
 ```bash
-sudo nano /etc/wardrobe-ai.env    # FASHN_API_KEY=...
+sudo nano /etc/wardrobe-ai.env    # FAL_KEY=...
 sudo systemctl restart wardrobe-ai
 ```
 
 Все переменные окружения с их прод-значениями — в `deploy/env.example`
-(смысл каждой FASHN_* — в `README.md`).
+(смысл TRYON_FAL_* — в `README.md`).
 
 ## HTTPS
 
@@ -138,7 +138,6 @@ systemctl restart wardrobe-ai
 моделей, порт 8010, systemd-юнит `wardrobe-ai-test`) на Ubuntu 24.04 с python 3.12.
 Результат: venv 1.6 ГБ, модели скачались (u2net 176 МБ, CLIP), сервис поднялся,
 `/analyze`, `/tryon-avatar`, `/tryon-model` вернули 200 за ~1–3 c на 2 vCPU.
-Ключ FASHN живой, `api.fashn.ai/v1/credits` → 200, на балансе 160 кредитов.
 Тестовый стенд после проверки удалён, прод не трогали.
 
 По ходу проверки нашлось и починено: в `requirements.txt` был `rembg` без `[cpu]`,
@@ -164,7 +163,7 @@ systemctl restart wardrobe-ai
   теряется при рестарте, это норма.
 - `mediapipe` не установлен — определение позы работает через bbox-fallback.
   Ставится опционально: `pip install -r requirements-ml.txt`.
-- Прокси `http(s)_proxy` в юните был прописан, но мёртв; во FASHN приложение ходит
+- Прокси `http(s)_proxy` в юните был прописан, но мёртв; к генератору приложение ходит
   напрямую. На новом сервере прокси не нужен.
 - Старый сервер (Aeza) был общий: на нём же крутились `x-ui` и `light-pay` — к этому
   проекту они отношения не имеют, переносить не надо.

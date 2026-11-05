@@ -114,7 +114,7 @@ class LookCacheKey(unittest.TestCase):
     def key(self, **overrides):
         arguments = dict(person_content=b"person", top_content=b"top", bottom_content=None,
                          shoes_content=None, outer_content=b"outer", tuck_mode_normalized="auto",
-                         look_model_name="tryon-v1.6", look_mode="quality", look_generation_mode="",
+                         look_model_name="tryon-v1.6",
                          base_prompt="keep identity", quality_mode="quality", categories="Рубашка|Пуховик")
         arguments.update(overrides)
         return app._cache_key_for_tryon_look(**arguments)
@@ -149,7 +149,6 @@ class Layering(unittest.TestCase):
     def test_dresses_use_the_one_piece_category(self):
         # Как «верх» платье сажается по талии и обрезается.
         self.assertTrue(app.ONE_PIECE_GARMENTS.issubset({"Платье", "Сарафан", "Комбинезон"}))
-        self.assertIn("one-pieces", app._category_candidates("top", ["one-pieces", "auto"]))
 
 
 

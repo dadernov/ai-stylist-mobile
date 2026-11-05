@@ -14,7 +14,7 @@ import tryon_policy
 from test_tryon_quality import upload
 
 # Price of one final (quality) layer: the endpoint defaults to the final profile.
-FINAL = tryon_policy.profile('final').credits
+FINAL = 1
 
 
 class JobBudget(unittest.TestCase):
@@ -108,8 +108,8 @@ class JobBudget(unittest.TestCase):
 class JobApi(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.env = patch.dict(os.environ, {'AI_QUOTA_DB': self.temp.name + '/quota.sqlite3', 'FASHN_API_KEY': 'test',
-            'AI_DAILY_CREDITS': '40', 'AI_STAGE_CACHE_DIR': self.temp.name + '/stages'})
+        self.env = patch.dict(os.environ, {'AI_QUOTA_DB': self.temp.name + '/quota.sqlite3', 'FAL_KEY': 'test',
+            'AI_DAILY_CREDITS': '40', 'TRYON_FAL_UNITS': '1'})
         self.env.start(); access.reset_state_for_tests()
         app._TRYON_LOOK_INFLIGHT.clear()
         self.prepare = patch.object(app, '_prepare_identity_source', return_value='prepared'); self.prepare.start()
@@ -118,12 +118,13 @@ class JobApi(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(.03)
             return {'status': 'succeeded', 'outputUrl': 'https://test/private-unprotected'}
         self.provider = AsyncMock(side_effect=provider)
-        self.provider_patch = patch.object(app, '_run_fashn_tryon_with_category_fallback', self.provider); self.provider_patch.start()
+        self.provider_patch = patch.object(app.fal_tryon, 'generate', self.provider); self.provider_patch.start()
+        self.traits = patch.object(app, 'read_garment', return_value={}); self.traits.start()
         # Provider URLs here are fake: a frame fetch fails like a network error would.
         self.loader = patch.object(app, '_load_image_from_url_or_data_url', AsyncMock(return_value=None)); self.loader.start()
 
     def tearDown(self):
-        self.prepare.stop(); self.protect.stop(); self.provider_patch.stop(); self.loader.stop()
+        self.prepare.stop(); self.protect.stop(); self.provider_patch.stop(); self.loader.stop(); self.traits.stop()
         access.reset_state_for_tests(); self.env.stop(); self.temp.cleanup()
 
     async def generate(self, job_id='request_000000001', **overrides):
@@ -140,12 +141,13 @@ class JobApi(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(access.spent_today('a'), 1 * FINAL)
         self.assertNotIn('private-unprotected', str(results))
 
-    async def test_each_garment_stage_reserves_and_attempts_one_operation(self):
-        result = await self.generate(bottom_file=upload(), outer_file=upload(), outer_category='Плащ')
+    async def test_a_whole_look_is_one_call_and_one_charge(self):
+        result = await self.generate(bottom_file=upload(), outer_file=upload(), shoes_file=upload(), outer_category='Плащ')
         self.assertEqual(result['outputUrl'], 'protected')
-        self.assertEqual([step['step'] for step in result['steps']], ['bottom', 'top', 'outer'])
-        self.assertEqual(self.provider.await_count, 3)
-        self.assertEqual(access.spent_today('a'), 3 * FINAL)
+        self.assertEqual([step['step'] for step in result['steps']], ['outfit'])
+        self.assertEqual(self.provider.await_count, 1)
+        self.assertEqual(access.spent_today('a'), 1 * FINAL)
+        self.assertEqual(self.protect_mock.call_args.args[3], ['bottom', 'long_outer', 'shoes', 'top'])
 
     async def test_running_job_exposes_stage_progress_and_is_not_served_as_cached(self):
         first = self.generate(bottom_file=upload(), outer_file=upload(), async_mode='true')
@@ -159,8 +161,8 @@ class JobApi(unittest.IsolatedAsyncioTestCase):
                 break
             await asyncio.sleep(.001)
         self.assertEqual(live['status'], 'processing')
-        self.assertEqual(live['progress']['total'], 3)
-        self.assertIn(live['progress']['stage'], ['bottom', 'top', 'outer', 'composite'])
+        self.assertEqual(live['progress']['total'], 1)
+        self.assertIn(live['progress']['stage'], ['outfit', 'composite'])
         self.assertNotIn('outputUrl', live)
         # A duplicate submit while running must not hand the progress payload back as a finished result.
         again = await self.generate(bottom_file=upload(), outer_file=upload(), async_mode='true')
@@ -175,7 +177,7 @@ class JobApi(unittest.IsolatedAsyncioTestCase):
         await self.generate('request_000000002')
         self.assertTrue(cached['cached'])
         self.assertEqual(self.provider.await_count, 2)
-        self.assertNotEqual(self.provider.call_args_list[0].kwargs['seed_override'], self.provider.call_args_list[1].kwargs['seed_override'])
+        self.assertNotEqual(self.provider.call_args_list[0].args[5], self.provider.call_args_list[1].args[5])
 
     async def test_postprocessing_rejection_still_costs_provider_operation(self):
         with patch.object(app, '_face_locked_output_url', AsyncMock(side_effect=ValueError('rejected'))):
@@ -183,34 +185,35 @@ class JobApi(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['error'], 'rejected')
         self.assertEqual(access.spent_today('a'), 1 * FINAL)
 
-    async def test_four_garments_reserve_and_charge_one_operation_each(self):
-        result = await self.generate(bottom_file=upload(), outer_file=upload(), shoes_file=upload())
-        self.assertEqual(result['status'], 'succeeded')
-        self.assertEqual(self.provider.await_count, 4)
-        self.assertEqual(access.spent_today('a'), 4 * FINAL)
-        self.assertEqual(self.protect_mock.call_args.args[3], ['bottom', 'outer', 'shoes', 'top'])
-
-    async def test_stage_failure_releases_unused_reservations(self):
-        calls = []
-        async def provider(*args, **kwargs):
-            calls.append(1)
-            if len(calls) == 2:
-                return {'error': 'provider down'}
-            return {'status': 'succeeded', 'outputUrl': 'https://test/private-unprotected'}
-        self.provider.side_effect = provider
-        result = await self.generate(bottom_file=upload(), outer_file=upload())
-        self.assertIn('error', result)
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(access.spent_today('a'), 2 * FINAL, 'two attempted layers stay charged, the third is released')
-
-    async def test_failed_outfit_never_retries_paid_calls(self):
+    async def test_a_failed_call_is_an_honest_error_and_costs_nothing(self):
         self.provider.side_effect = None
-        self.provider.return_value = {'error': 'provider failed'}
-        result = await self.generate(bottom_file=upload(), outer_file=upload())
+        for answer, message in (({'error': 'fal submit failed (500)'}, app.fal_tryon.FAILED_ERROR),
+                                ({'error': 'fal submit failed (403)', 'balance': True}, app.fal_tryon.BALANCE_ERROR),
+                                ({'error': 'fal timed out', 'timeout': True}, app.fal_tryon.TIMEOUT_ERROR),
+                                ({'status': 'succeeded'}, app.fal_tryon.FAILED_ERROR)):
+            with self.subTest(answer=answer):
+                self.provider.reset_mock()
+                self.provider.return_value = answer
+                result = await self.generate(job_id='request_' + str(abs(hash(str(answer)))).rjust(16, '0'), bottom_file=upload(), outer_file=upload())
+                self.assertEqual(result['status'], 'failed')
+                self.assertEqual(result['error'], message)
+                self.assertNotIn('outputUrl', result)
+                self.assertEqual(self.provider.await_count, 1, 'a failed paid call is not retried')
+                self.assertEqual(access.spent_today('a'), 0)
+
+    async def test_a_call_that_raises_costs_nothing_either(self):
+        self.provider.side_effect = RuntimeError('connection lost')
+        result = await self.generate()
         self.assertEqual(result['status'], 'failed')
-        self.assertNotIn('outputUrl', result)
-        self.assertEqual(self.provider.await_count, 1)
-        self.assertEqual(access.spent_today('a'), 1 * FINAL)
+        self.assertNotIn('connection lost', str(result))
+        self.assertEqual(access.spent_today('a'), 0)
+
+    async def test_without_a_key_nothing_is_reserved_and_the_answer_is_honest(self):
+        with patch.dict(os.environ, {'FAL_KEY': ''}):
+            result = await self.generate()
+        self.assertEqual(result, {'error': app.fal_tryon.UNAVAILABLE_ERROR})
+        self.provider.assert_not_awaited()
+        self.assertEqual(access.spent_today('a'), 0)
 
     async def test_async_job_is_retrievable_by_owner_only(self):
         response = await self.generate(async_mode='true')

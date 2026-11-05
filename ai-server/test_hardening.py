@@ -20,35 +20,11 @@ class Response:
 
 
 class ProviderErrorsStayServerSide(unittest.IsolatedAsyncioTestCase):
-    SECRET = 'body-with-secret-key fa-XYZ'
-
-    async def test_create_failure_hides_provider_body(self):
-        client = MagicMock()
-        client.post = AsyncMock(return_value=Response(401, self.SECRET))
-        with patch('builtins.print') as log:
-            result = await app._run_fashn_tryon(client, 'token', 'tryon-v1.6', {'_poll_interval_seconds': 0})
-        self.assertNotIn(self.SECRET, repr(result))
-        self.assertIn('401', result['error'])
-        self.assertNotIn(self.SECRET, repr(log.call_args_list))
-
-    async def test_poll_failure_hides_provider_body(self):
-        client = MagicMock()
-        created = Response(200, '')
-        created.json = lambda: {'id': 'p1', 'status': 'starting'}
-        client.post = AsyncMock(return_value=created)
-        client.get = AsyncMock(return_value=Response(500, self.SECRET))
-        with patch('builtins.print'), patch.object(app.asyncio, 'sleep', AsyncMock()):
-            result = await app._run_fashn_tryon(client, 'token', 'tryon-v1.6', {'_poll_interval_seconds': 0})
-        self.assertNotIn(self.SECRET, repr(result))
-        self.assertIn('500', result['error'])
-
-    async def test_category_attempts_do_not_echo_provider_body(self):
-        run = AsyncMock(return_value={'error': 'FASHN create failed (400)', 'detail': self.SECRET})
-        with patch.object(app, '_run_fashn_tryon', run):
-            result = await app._run_fashn_tryon_with_category_fallback(
-                MagicMock(), 'token', 'tryon-v1.6', 'm', 'g', ['tops', 'auto'])
-        self.assertNotIn(self.SECRET, repr(result))
-        self.assertEqual(len(result['attempts']), 2)
+    def test_a_refused_call_keeps_the_provider_body_out_of_what_the_user_sees(self):
+        secret = 'body-with-secret-key fa-XYZ'
+        for status in (401, 500, 403):
+            message = app.fal_tryon.user_error(app.fal_tryon._failure(Response(status, secret), 'submit'))
+            self.assertNotIn(secret, message)
 
 
 class LookThrottleAndCache(unittest.TestCase):
@@ -70,8 +46,7 @@ class LookThrottleAndCache(unittest.TestCase):
 
     def test_cache_key_includes_owner(self):
         arguments = dict(person_content=b'p', top_content=b't', bottom_content=None, shoes_content=None,
-                         outer_content=None, tuck_mode_normalized='auto', look_model_name='m', look_mode='q',
-                         look_generation_mode='', base_prompt='b', quality_mode='quality')
+                         outer_content=None, tuck_mode_normalized='auto', look_model_name='m', base_prompt='b', quality_mode='quality')
         self.assertNotEqual(app._cache_key_for_tryon_look(owner='masha', **arguments),
                             app._cache_key_for_tryon_look(owner='dasha', **arguments))
 

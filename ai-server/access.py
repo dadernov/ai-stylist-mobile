@@ -1,7 +1,7 @@
 """Кто имеет право запускать платную генерацию.
 
 Эндпоинты примерки тратят деньги владельца: каждый вызов — списанный кредит
-FASHN. До сих пор они не проверяли вызывающего вообще, и любой, кто узнал
+генерацию. До сих пор они не проверяли вызывающего вообще, и любой, кто узнал
 адрес, мог выжечь баланс. Ограничение nginx по IP — это замедлитель, а не
 защита: адреса меняются.
 
@@ -37,9 +37,9 @@ def daily_quota():
 
 
 def _env_credits(name, legacy_name, legacy_default):
-    """A daily budget in FASHN credits.
+    """A daily budget in credits.
 
-    Budgets used to be counted in provider calls, each a quality-2k layer, and
+    Budgets used to be counted in provider calls, each worth four credits, and
     the deployed configuration still says so. Without the new variable the old
     value is converted at the price those calls had, so the money ceiling stays
     exactly where it was.
@@ -54,11 +54,7 @@ def _env_credits(name, legacy_name, legacy_default):
         legacy = int(os.getenv(legacy_name, str(legacy_default)))
     except ValueError:
         legacy = legacy_default
-    try:
-        per_call = max(1, int(os.getenv('FASHN_CREDITS_PER_STAGE', '4')))
-    except ValueError:
-        per_call = 4
-    return legacy * per_call if legacy >= 0 else legacy
+    return legacy * 4 if legacy >= 0 else legacy
 
 
 def daily_credits():

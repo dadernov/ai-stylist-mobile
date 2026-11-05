@@ -1,6 +1,6 @@
 """Send the provider a frame it returns unchanged, then map the result back.
 
-FASHN renders every model image on its own canvas. A full-height phone photo
+The provider renders every model image on its own canvas. A full-height phone photo
 (about 1:1.93) is narrower than the narrowest canvas the provider uses (24:43,
 measured as 768x1376, 1143x2048 and 1536x2752 for the same source), so the
 provider adds margins of its own and the person's scale and offset in the
@@ -19,7 +19,7 @@ TOLERANCE = .012
 def pad(image, ratio=PROVIDER_RATIO):
     """Return (padded, box). The untouched original occupies `box` in `padded`.
 
-    `ratio` is the narrowest canvas the provider keeps: FASHN's 24:43 by
+    `ratio` is the narrowest canvas the provider keeps: the first provider's 24:43 by
     default. A general editor keeps the photo's own aspect down to about 1:3
     and redraws a padded person at another scale, so it gets a smaller ratio.
     """

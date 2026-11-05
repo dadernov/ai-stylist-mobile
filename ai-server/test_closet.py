@@ -157,7 +157,7 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.env = patch.dict(os.environ, {'AI_CLOSET_DB': self.temp.name + '/closet.sqlite3', 'AI_CLOSET_DIR': self.temp.name + '/closet',
                                            'AI_CLOSET_KEY': KEY, 'AI_QUOTA_DB': self.temp.name + '/quota.sqlite3',
-                                           'AI_ACCOUNTS_DB': self.temp.name + '/accounts.sqlite3', 'AI_STAGE_CACHE_DIR': self.temp.name + '/stages'})
+                                           'AI_ACCOUNTS_DB': self.temp.name + '/accounts.sqlite3', })
         self.env.start()
         closet.reset_state_for_tests(); access.reset_state_for_tests(); accounts.reset_state_for_tests()
 

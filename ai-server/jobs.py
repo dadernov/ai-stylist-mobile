@@ -1,8 +1,6 @@
 """Durable, account-scoped idempotency and budget reservations for try-on jobs.
 
-Budgets are counted in FASHN credits, not in provider calls: a draft layer
-costs one credit and a final one four, and counting calls would let drafts eat
-the daily limit as if they were finals.
+Budgets are counted in credits: a provider call takes TRYON_FAL_UNITS of them.
 """
 import json
 import os
@@ -45,7 +43,7 @@ def get(owner, job_id):
         return _get(_database(), owner, job_id)
 
 
-# Four layers at the most expensive tryon-max price (quality 4k, 5 credits).
+# Far above any look (two calls), low enough to catch a wrong TRYON_FAL_UNITS.
 MAX_JOB_CREDITS = 20
 
 
@@ -102,6 +100,15 @@ def attempt(owner, job_id, credits=1):
                                  (credits, time.time(), owner, job_id, credits)).rowcount
             if not changed:
                 raise RuntimeError('Job has no reserved provider operation')
+
+
+def refund_attempt(owner, job_id, credits=1):
+    """The provider answered with a failure: the attempt no longer counts, and finish() gives its credits back."""
+    with access._DB_LOCK:
+        db = _database()
+        with db:
+            db.execute("UPDATE tryon_jobs SET attempted=MAX(0,attempted-?), updated=? WHERE owner=? AND id=? AND status='running'",
+                       (credits, time.time(), owner, job_id))
 
 
 def progress(owner, job_id, payload):
