@@ -6,7 +6,7 @@ import { ArrowUpRight, ChevronRight, Clock3, History, RefreshCw, Shirt, X } from
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WardrobeItem } from '../data/mock';
 import { lookFromJob } from '../domain/favorites';
-import { SaveLookButton, useSaveLook } from './SaveLook';
+import { useSaveLook } from './SaveLook';
 import { ResultActions, ResultPhotoControls, ResultPicture, ResultPieces, useGallerySave } from './ResultKit';
 import { useShareChoice } from './SharePoster';
 import { EmptyState } from './ui/EmptyState';
@@ -23,16 +23,20 @@ import { FittedImage } from './ui/FittedFrame';
 import { ZoomableImage } from './ui/ZoomableImage';
 import { Pill } from './studio/Glass';
 import { StudioBackdrop } from './studio/StudioBackdrop';
-import { font, hairline } from './studio/studio';
+import { font, hairline, SHEET_CLOSE_MS } from './studio/studio';
+import { GarmentOptions } from '../domain/garmentOptions';
 
 type Props = {
   items: WardrobeItem[];
   itemId?: string;
   onFilter: (id?: string) => void;
-  onOpenItem: (id: string) => void;
-  onTryOn: (ids: string[]) => void;
+  /** A garment of a try-on opened in the wardrobe; without it the pieces are only shown. */
+  onOpenItem?: (id: string) => void;
+  /** «Ещё раз» and the empty list's button: the garments to try on again, with the choices the look had. Called once the detail has gone. */
+  onTryOn: (ids: string[], preset?: { options?: GarmentOptions; name?: string }) => void;
 };
 
+/** Every try-on of the durable journal, newest first, filtered by a garment; drawn inside a screen with its own header. */
 export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn }: Props) {
   const { jobs, ready, error, store } = useTryOnJobs();
   const { colors: c, isDark } = useTheme();
@@ -64,19 +68,25 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
     return item?.imageUri && TRYON_SECTIONS.includes(item.section);
   });
   const close = () => { setExpanded(false); setSelectedId(undefined); };
+  // The detail slides away first: iOS drops the try-on window opened while it is still going.
+  const again = (job: TryOnJob) => {
+    close();
+    const name = job.name === job.itemIds.map(id => byId.get(id)?.name).join(' + ') ? undefined : job.name;
+    setTimeout(() => onTryOn(job.itemIds, { options: job.options, name }), SHEET_CLOSE_MS);
+  };
+  const openItem = onOpenItem ? (id: string) => { close(); onOpenItem(id); } : undefined;
   return <>
     <FlatList key={itemId || 'all'} data={filtered} numColumns={2} keyExtractor={job => job.id}
       style={styles.list} contentContainerStyle={styles.content} columnWrapperStyle={styles.columns}
       showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onScrollBeginDrag={Keyboard.dismiss}
       initialNumToRender={8} maxToRenderPerBatch={8} windowSize={5}
       ListHeaderComponent={<View style={styles.filters}>
-        <View style={styles.row}><Text accessibilityRole="header" style={styles.title}>{t('История примерок')}</Text>
-          <Text style={styles.muted}>{filtered.length}</Text></View>
+        {/* The screen's own header and its «Все примерки» name the list: here only the filter. */}
         <OptionPicker label="Вещь в образе" options={Object.keys(labels)} labels={labels} value={itemId || ''}
           onChange={id => onFilter(id || undefined)} />
         {error && <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text>}
       </View>}
-      ListEmptyComponent={ready ? <EmptyState icon={History} title={t(itemId ? 'С этой вещью пока нет примерок' : 'Пока нет генераций')}
+      ListEmptyComponent={ready ? <EmptyState icon={History} title={t(itemId ? 'С этой вещью пока нет примерок' : 'Пока нет примерок')}
         actionLabel={t(itemId && byId.has(itemId) ? 'Примерить вещь' : 'К примерке')} onAction={() => onTryOn(itemId && byId.has(itemId) ? [itemId] : [])} />
         : <View style={styles.empty}><ActivityIndicator color={c.text} /><Text style={styles.heading}>{t('История ещё загружается.')}</Text></View>}
       renderItem={({ item: job }) => <View style={styles.card}><AppPressable accessibilityRole="button"
@@ -88,7 +98,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
         <Text numberOfLines={2} style={styles.name}>{job.name}</Text>
         <Text style={styles.date}>{date(job)}</Text>
         <Text style={[styles.status, job.status === 'failed' && { color: c.danger }]}>{status(job)}</Text>
-      </AppPressable>{job.result ? <SaveLookButton look={lookFromJob(job)} compact /> : null}</View>} />
+      </AppPressable></View>} />
     {selected && <Modal presentationStyle="fullScreen" animationType="slide" onRequestClose={close}>
       <SafeAreaProvider>
       <StudioBackdrop>
@@ -100,7 +110,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
           <ZoomableImage uri={selected.result.imageUri} />
           <Pill title={t('К деталям')} onPress={() => setExpanded(false)} style={{ margin: 16 }} />
         </> : selected.result ? <HistoryResult job={selected} byId={byId} canRepeat={canRepeat} onExpand={() => setExpanded(true)}
-          onAgain={() => { close(); onTryOn(selected.itemIds); }} onOpenItem={id => { close(); onOpenItem(id); }} /> : <FormScrollView contentContainerStyle={styles.detail}>
+          onAgain={() => again(selected)} onOpenItem={openItem} /> : <FormScrollView contentContainerStyle={styles.detail}>
           <View style={styles.result}>
             <View style={styles.empty}>{selected.status === 'pending' && <ActivityIndicator color={c.text} />}<Text style={styles.heading}>{status(selected)}</Text></View>
           </View>
@@ -109,20 +119,21 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
           {selected.itemIds.map(id => {
             const item = byId.get(id);
             const name = item?.name || selected.garments?.find(g => g.id === id)?.name || (selected.itemIds.length === 1 ? selected.name : t('Удалённая вещь'));
-            return <AppPressable key={id} disabled={!item} accessibilityRole={item ? 'button' : undefined}
-              accessibilityLabel={item ? t('Открыть вещь: {name}', { name }) : undefined} style={[styles.garment, { borderColor: hairline(isDark) }]}
-              onPress={() => { close(); onOpenItem(id); }}>
+            const opens = Boolean(item && openItem);
+            return <AppPressable key={id} disabled={!opens} accessibilityRole={opens ? 'button' : undefined}
+              accessibilityLabel={opens ? t('Открыть вещь: {name}', { name }) : undefined} style={[styles.garment, { borderColor: hairline(isDark) }]}
+              onPress={() => openItem?.(id)}>
               {item?.imageUri ? <Image source={{ uri: item.imageUri }} resizeMode="contain" style={styles.garmentPhoto} />
                 : <View style={styles.garmentPhoto}><Shirt color={c.muted} size={22} /></View>}
               <View style={{ flex: 1, gap: 4 }}><Text style={styles.name}>{name}</Text>
                 <Text style={styles.muted}>{item ? t(item.category) : t('Удалена из гардероба')}</Text></View>
-              {item && <ChevronRight size={19} color={c.muted} />}
+              {item && openItem && <ChevronRight size={19} color={c.muted} />}
             </AppPressable>;
           })}
           {selected.status === 'retry' && <Pill title={t('Проверить результат')} icon={RefreshCw} loading={checkingId === selected.id} haptics={false}
             onPress={() => { const id = selected.id; setCheckingId(id); void store.poll(selected).finally(() => { if (mounted.current) setCheckingId(value => value === id ? null : value); }); }} />}
           {canRepeat && <Pill title={t('Примерить снова')} icon={ArrowUpRight}
-            onPress={() => { close(); onTryOn(selected.itemIds); }} />}
+            onPress={() => again(selected)} />}
         </FormScrollView>}
       </SafeAreaView>
       </StudioBackdrop>
@@ -133,7 +144,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
 
 /** A finished try-on from the history: the same photo, thumbnails and three buttons as every result. A thumbnail opens its piece. */
 function HistoryResult({ job, byId, canRepeat, onExpand, onAgain, onOpenItem }: {
-  job: TryOnJob; byId: Map<string, WardrobeItem>; canRepeat: boolean; onExpand: () => void; onAgain: () => void; onOpenItem: (id: string) => void;
+  job: TryOnJob; byId: Map<string, WardrobeItem>; canRepeat: boolean; onExpand: () => void; onAgain: () => void; onOpenItem?: (id: string) => void;
 }) {
   const t = useT();
   const styles = useThemedStyles(makeStyles);

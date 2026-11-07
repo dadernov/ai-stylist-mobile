@@ -1,7 +1,7 @@
 import { PersonStanding, Heart, Palette, Pencil, Scissors, Shirt, Trash2 } from 'lucide-react-native';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SheetStrip } from '../components/ui/FormScrollView';
-import { memo, ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
 import { Chip } from '../components/Chip';
 import { formatLookDate } from '../domain/lookDate';
@@ -28,7 +28,14 @@ import { StudioSheet } from '../components/studio/StudioSheet';
 import { PhotoViewer, ResultActions, ResultPhotoControls, ResultPicture, ResultPieces, useGallerySave } from '../components/ResultKit';
 import { useSaveLook, useFavorites } from '../components/SaveLook';
 import { useShareChoice } from '../components/SharePoster';
-import { font, INK_FAINT, studioTint } from '../components/studio/studio';
+import { font, INK_FAINT, SHEET_CLOSE_MS, studioTint } from '../components/studio/studio';
+import { GenerationHistory } from '../components/GenerationHistory';
+import { useGenerationDock } from '../components/GenerationDock';
+import { canTryOn } from '../components/onboarding/firstLookLogic';
+import { GarmentOptions } from '../domain/garmentOptions';
+
+/** The two parts of «Образы»: the saved looks, and every try-on of the journal. */
+export type FavoritesPart = 'favorites' | 'history';
 
 type FavoritesScreenProps = {
   beautyAdvice: boolean;
@@ -38,8 +45,18 @@ type FavoritesScreenProps = {
   modelUri?: string;
   onRemove: (id: string) => void;
   onEdit: (id: string, change: { title: string; itemIds: string[]; newId: string }) => void;
+  /** To the fitting room, to pick garments: the empty lists' button. */
   onGoToBuilder?: () => void;
+  /** @deprecated Try-ons start right here in the generation window (useGenerationDock); kept so older callers compile, unused. */
   onTryOn?: (itemIds: string[]) => void;
+  /** The part the screen opens on; the favourites by default. */
+  initialPart?: FavoritesPart;
+  /** «Все примерки» shows only the try-ons with this garment. */
+  historyItemId?: string;
+  /** A new value opens `initialPart` with `historyItemId` again while the screen stays on (a link followed from elsewhere). */
+  request?: number;
+  /** A garment of a try-on opened in the wardrobe. */
+  onOpenItem?: (id: string) => void;
 };
 
 type Filter = 'all' | 'tried';
@@ -102,12 +119,35 @@ const FavoriteCard = memo(function FavoriteCard({ look, height, width, index, it
   );
 });
 
-export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGoToBuilder, onTryOn, beautyAdvice }: FavoritesScreenProps) {
+export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGoToBuilder, beautyAdvice, initialPart = 'favorites', historyItemId, request, onOpenItem }: FavoritesScreenProps) {
   const Alert = useAppDialog();
   const styles = useThemedStyles(makeStyles);
   const { colors: c } = useTheme();
   const t = useT();
   const { lang } = useLanguage();
+  const dock = useGenerationDock();
+  const [part, setPart] = useState<FavoritesPart>(initialPart);
+  const [historyFilter, setHistoryFilter] = useState(historyItemId);
+  // A link followed again while the screen is on: its part and its garment. The first value is the initial state itself.
+  const lastRequest = useRef(request);
+  useEffect(() => {
+    if (request === lastRequest.current) return;
+    lastRequest.current = request;
+    setPart(initialPart);
+    setHistoryFilter(historyItemId);
+  }, [request, initialPart, historyItemId]);
+  // A glass track with the open part as a black pill sliding along it.
+  const segmentAnim = useRef(new Animated.Value(part === 'history' ? 1 : 0)).current;
+  const [segmentWidth, setSegmentWidth] = useState(0);
+  useEffect(() => {
+    Animated.spring(segmentAnim, { toValue: part === 'history' ? 1 : 0, friction: 9, tension: 90, useNativeDriver: true }).start();
+  }, [part, segmentAnim]);
+  const segmentThumbWidth = segmentWidth > 0 ? (segmentWidth - 6) / 2 : 0;
+  const segmentTab = (value: FavoritesPart, label: string) => (
+    <AppPressable haptics accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: part === value }} style={styles.segmentTab} onPress={() => setPart(value)}>
+      <Text style={[styles.segmentText, part === value && styles.segmentTextActive]}>{label}</Text>
+    </AppPressable>
+  );
   const [filter, setFilter] = useState<Filter>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -137,6 +177,18 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
   );
 
   const close = () => { setOpenId(null); setEditing(false); };
+  // A try-on starts right here, in the generation window over this tab: the user stays on «Образы» and the corner keeps the job.
+  // Nothing in this wardrobe to try on: off to the fitting room to pick.
+  const tryOn = (ids: string[], preset?: { options?: GarmentOptions; name?: string }) => {
+    const present = ids.map(id => itemsById[id]).filter(Boolean) as WardrobeItem[];
+    if (present.length) dock.prepare(present, preset); else onGoToBuilder?.();
+  };
+  // From the sheet: it slides away first, as iOS drops a window opened meanwhile.
+  const tryOnLook = (look: GeneratedLook) => {
+    const ids = look.itemIds.filter(id => itemsById[id]);
+    close();
+    setTimeout(() => tryOn(ids), SHEET_CLOSE_MS);
+  };
   const saveEdit = (look: GeneratedLook, title: string, itemIds: string[]) => {
     const changed = piecesChanged(look, itemIds);
     if (!itemIds.length) { Alert.alert(t('Нет вещей'), t('Выбери хотя бы одну вещь.')); return; }
@@ -155,14 +207,26 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
     else apply();
   };
 
-  const header = (
+  const header = <>
     <ScreenHeader
-      title={t('Избранное')}
-      right={looks.length ? <Text style={[font('regular'), styles.count]}>{t('Образов: {count}', { count: shown.length })}</Text> : undefined}
+      title={t('Образы')}
+      right={part === 'favorites' && looks.length ? <Text style={[font('regular'), styles.count]}>{t('Образов: {count}', { count: shown.length })}</Text> : undefined}
     />
-  );
+    <Glass style={styles.segmentGlass}>
+      <View accessibilityRole="tablist" style={styles.segment} onLayout={(e) => setSegmentWidth(e.nativeEvent.layout.width)}>
+        {segmentThumbWidth > 0 ? (
+          <Animated.View pointerEvents="none" style={[styles.segmentThumb, { width: segmentThumbWidth,
+            transform: [{ translateX: segmentAnim.interpolate({ inputRange: [0, 1], outputRange: [0, segmentThumbWidth] }) }] }]} />
+        ) : null}
+        {segmentTab('favorites', t('Избранное'))}
+        {segmentTab('history', t('Все примерки'))}
+      </View>
+    </Glass>
+  </>;
 
   const openItems = open ? (open.itemIds.map(id => itemsById[id]).filter(Boolean) as WardrobeItem[]) : [];
+  // «Примерить» only where the look still has a garment the try-on can put on.
+  const openTryable = openItems.some(canTryOn);
   const openTryOn = open ? reanchorTryOnUri(open.tryOnImageUri) : undefined;
   const meta = open
     ? [t(open.event), t(open.style).toLocaleLowerCase(), open.weather?.toLocaleLowerCase(), open.tryOnUpdatedAt ? formatLookDate(open.tryOnUpdatedAt, localeFor(lang)) : ''].filter(Boolean)
@@ -196,11 +260,13 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
     <View style={styles.container}>
       {header}
 
-      {!looks.length ? (
+      {part === 'history' ? (
+        <GenerationHistory items={items} itemId={historyFilter} onFilter={setHistoryFilter} onOpenItem={onOpenItem} onTryOn={tryOn} />
+      ) : !looks.length ? (
         <EmptyState
           icon={Heart}
           title={t('Здесь будут образы, которые запали в душу')}
-          hint={t('Нажми на сердце в «Идеях», и образ останется здесь.')}
+          hint={t('Нажми на сердце у образа в «Идеях» или у готовой примерки, и он останется здесь.')}
           actionLabel={onGoToBuilder ? t('Собрать образ') : undefined}
           onAction={onGoToBuilder}
         />
@@ -235,12 +301,10 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
         ) : open && openTryOn ? (
           <FavoriteResult look={open} uri={openTryOn} items={openItems} meta={meta.join(', ')} beauty={beautyPanel}
             onPreview={uri => setPreviewUri(uri)} onRemove={() => handleRemove(open.id)} onEdit={() => setEditing(true)}
-            onTryOn={onTryOn ? () => { setOpenId(null); onTryOn(open.itemIds.filter(id => itemsById[id])); } : undefined} />
+            onTryOn={openTryable ? () => tryOnLook(open) : undefined} />
         ) : open ? (
           <>
             <Text style={[font('regular'), styles.meta]}>{meta.join(', ')}</Text>
-
-            {!onTryOn ? <Text style={[font('regular'), styles.meta]}>{t('Сначала сгенерируй образ в «Конструкторе», затем добавь в избранное.')}</Text> : null}
 
             {openItems.length ? (
               <SheetStrip showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.pieces}>
@@ -258,9 +322,8 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
             {beautyPanel}
 
             <View style={styles.actions}>
-              {onTryOn ? (
-                <Pill variant="primary" icon={PersonStanding} title={t('Примерить')}
-                  onPress={() => { setOpenId(null); onTryOn(open.itemIds.filter(id => itemsById[id])); }} />
+              {openTryable ? (
+                <Pill variant="primary" icon={PersonStanding} title={t('Примерить')} onPress={() => tryOnLook(open)} />
               ) : null}
               <Pill icon={Pencil} title={t('Изменить')} onPress={() => setEditing(true)} />
               <Pill icon={Trash2} title={t('Удалить')} iconColor={c.danger} onPress={() => handleRemove(open.id)} />
@@ -314,6 +377,12 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   resultPhoto: { flex: 1, minHeight: 150 },
   container: { flex: 1 },
   count: { fontSize: 13, color: c.muted },
+  segmentGlass: { marginBottom: 14 },
+  segment: { flexDirection: 'row', padding: 3, height: 44 },
+  segmentThumb: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 999, backgroundColor: c.text },
+  segmentTab: { flex: 1, flexBasis: 0, minWidth: 0, borderRadius: 999, justifyContent: 'center', alignItems: 'center' },
+  segmentText: { ...font('semibold'), fontSize: 13, color: c.text, opacity: 0.78 },
+  segmentTextActive: { color: c.background, opacity: 1 },
   filters: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   word: { fontSize: 13, lineHeight: 18, color: c.muted },
   scroll: { paddingBottom: 32 },

@@ -22,8 +22,8 @@ const FASTEN: { value: FastenChoice; label: string; art: Art }[] = [
 export function setupSizes(windowHeight: number, groups: number) {
   const tight = groups >= 4;
   const strip = tight ? 52 : windowHeight < 700 ? 76 : 104;
-  // The sheet (94 %) less its handle, header, action row, safe area, name field, strip and gaps.
-  const room = windowHeight * 0.94 - 165 - 42 - strip - 24;
+  // The sheet (94 %) less its handle, header, action row, safe area, strip and gaps.
+  const room = windowHeight * 0.94 - 165 - strip - 24;
   const card = Math.round(Math.max(46, Math.min(112, room / Math.max(groups, 1) - 28)));
   return { strip, card, art: card - (card < 60 ? 22 : 28), tight };
 }

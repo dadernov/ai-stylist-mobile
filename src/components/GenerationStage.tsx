@@ -1,7 +1,7 @@
 import type { ScrollViewInstance } from 'react-native';
 import { forwardRef, ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Keyboard, LayoutChangeEvent, Modal, NativeScrollEvent, NativeSyntheticEvent, ScrollView, ScrollViewProps,
-  StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, LayoutChangeEvent, Modal, NativeScrollEvent, NativeSyntheticEvent, ScrollView, ScrollViewProps,
+  StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { PersonStanding, ChevronDown, RefreshCw, X } from 'lucide-react-native';
@@ -12,7 +12,7 @@ import { GenerationView } from './studio/GenerationView';
 import { TryOnOptions } from './TryOnOptions';
 import { WardrobeItem } from '../data/mock';
 import { GeneratedLook } from '../types/looks';
-import { SaveLookButton, useSaveLook } from './SaveLook';
+import { useSaveLook } from './SaveLook';
 import { DoubleTapArea, HeartBurst, ResultActions, ResultPhotoControls, ResultPieces, useGallerySave } from './ResultKit';
 import { RESULT_GAP } from './studio/resultLayout';
 import { tapHaptic } from '../services/haptics';
@@ -37,12 +37,6 @@ export type StageSetup = {
   /** What keeps the look from being tried on, or from being tried on whole. */
   warnings: string[];
   canGenerate: boolean;
-  /** The look's name, kept with the try-on; the placeholder says what it is called without one. */
-  name: string;
-  namePlaceholder: string;
-  onName: (name: string) => void;
-  /** These pieces as a favourite, to keep them without a try-on. */
-  look: GeneratedLook;
 };
 
 /** One try-on in the window: running, finished or failed. */
@@ -95,7 +89,7 @@ type Props = {
  */
 export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange, onClose, setup, banner }: Props) {
   const t = useT();
-  const { colors: { danger, surface }, isDark } = useTheme();
+  const { colors: { danger }, isDark } = useTheme();
   const reduced = useReducedMotion();
   const ink = isDark ? INK_ON_DARK : INK;
   const { height } = useWindowDimensions();
@@ -175,14 +169,11 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
                 {/* First how each garment is worn; the try-on starts from here and plays in this same window. */}
                 <FormScrollView style={{ flex: 1 }} contentContainerStyle={styles.setup} showsVerticalScrollIndicator>
                   <TryOnOptions photoUri={setup.photoUri} items={setup.items} options={setup.options} onChange={setup.onOptions} disabled={setup.starting} />
-                  <TextInput style={[styles.nameInput, { color: ink, backgroundColor: surface }]} accessibilityLabel={t('Название образа')} placeholder={setup.namePlaceholder} placeholderTextColor={inkSoft(isDark)}
-                    value={setup.name} onChangeText={setup.onName} editable={!setup.starting} numberOfLines={1} returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss} />
                   {setup.warnings.map(warning => <Text key={warning} style={[styles.note, { color: inkSoft(isDark) }]}>{warning}</Text>)}
                   {setup.error ? <Text style={[styles.note, { color: danger }]}>{setup.error}</Text> : null}
                 </FormScrollView>
                 <View style={styles.setupActions}>
                   <Pill style={{ flex: 1 }} variant="primary" title={t('Примерить')} icon={PersonStanding} loading={setup.starting} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
-                  <SaveLookButton look={setup.look} iconOnly />
                 </View>
               </> : (
                 <View style={{ flex: 1 }} onLayout={measure}>
@@ -292,6 +283,5 @@ const styles = StyleSheet.create({
   actions: { gap: 10, paddingTop: 12, paddingBottom: 8 },
   setup: { flexGrow: 1, gap: 10, paddingBottom: 4 },
   setupActions: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingTop: 10, paddingBottom: 8 },
-  nameInput: { ...font('regular'), height: 42, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 0, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

@@ -60,7 +60,7 @@ function ActionCell({ icon: Icon, label, a11y, onPress, disabled, loading, fille
 }
 
 /**
- * The three buttons beside every finished try-on, the same words everywhere: to the gallery, into the favourites, once again.
+ * The three buttons beside every finished try-on, the same words everywhere: download to the gallery, into the favourites, once again.
  * The visible words are short, so three fit a row on the narrowest phone; a screen reader hears them in full.
  * `onUnsave`: where unsaving is destructive, the screen asks first instead of the heart removing at once.
  */
@@ -73,7 +73,7 @@ export function ResultActions({ gallery, save, onAgain, againDisabled, onUnsave 
   return (
     <View style={styles.actions}>
       <View style={styles.row}>
-        <ActionCell icon={gallery.status === 'saved' ? Check : Download} loading={gallery.status === 'saving'} label={t(gallery.status === 'saved' ? 'Сохранено' : 'В галерею')}
+        <ActionCell icon={gallery.status === 'saved' ? Check : Download} loading={gallery.status === 'saving'} label={t(gallery.status === 'saved' ? 'Сохранено' : 'Скачать')}
           a11y={t(gallery.status === 'saved' ? 'Сохранено в галерею' : gallery.draft ? 'Сохранить черновик в галерею' : 'Сохранить в галерею')} onPress={() => { void gallery.save(); }} />
         <ActionCell icon={Heart} filled={save.saved} selected={save.saved} loading={save.busy} label={t(save.saved ? 'Сохранён' : 'Сохранить')}
           a11y={t(save.saved ? 'В избранном' : 'Сохранить образ')} onPress={() => { if (save.saved && onUnsave) onUnsave(); else void save.toggle(); }} />

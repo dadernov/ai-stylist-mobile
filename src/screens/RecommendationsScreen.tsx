@@ -33,16 +33,19 @@ import { hasAiConsent } from '../services/aiConsent';
 import { DailyLookHero } from '../components/DailyLookHero';
 import { lookName } from '../domain/lookName';
 import { buildTaste, LookVote, lookExact, stylistAvoid } from '../domain/lookTaste';
-import { LookVoteButtons, VoteHandler, VoteNote } from '../components/LookVote';
+import { VoteHandler } from '../components/LookVote';
+import { useGenerationDock } from '../components/GenerationDock';
 
 type Props = {
   items: WardrobeItem[]; gender: Gender; beautyAdvice: boolean;
-  onTryOn: (ids: string[]) => void; onWardrobe: () => void;
+  /** No longer called: «Примерить» opens the try-on window over this screen (useGenerationDock). */
+  onTryOn?: (ids: string[]) => void;
+  onWardrobe: () => void;
   // Set from a garment's card: the ideas are then built around that garment.
   anchorRequest?: { id: string; at: number };
   // Looks put aside with "Not now" in the last weeks sink in the ideas.
   dismissed?: string[]; onDismiss?: (core: string) => void;
-  // Thumbs on looks: a small nudge from the next visit; a disliked look leaves at once.
+  // Likes (the heart) and old dislikes: a small nudge from the next visit; a disliked look leaves at once.
   votes?: LookVote[]; onVote?: VoteHandler;
   // The account the stylist model is asked for; without it only the rule-based ideas are shown.
   login?: string;
@@ -76,8 +79,11 @@ function describeLook(look: GeneratedLook, ids: string[], index: number, items: 
   return { selection, advice, match, swaps, savedId, palette, tips, title, main };
 }
 
-export function RecommendationsScreen({ items, gender, beautyAdvice, onTryOn, onWardrobe, anchorRequest, dismissed, onDismiss, login, initialStyle, initialEvent, displayName, onContext, votes = [], onVote }: Props) {
+export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe, anchorRequest, dismissed, onDismiss, login, initialStyle, initialEvent, displayName, onContext, votes = [], onVote }: Props) {
   const t = useT();
+  // «Примерить» opens the try-on window over the ideas; the person stays here.
+  const dock = useGenerationDock();
+  const tryOn = (pieces: WardrobeItem[]) => { if (pieces.length) dock.prepare(pieces); };
   const { lang } = useLanguage();
   const styles = useThemedStyles(makeStyles);
   const { colors: c, isDark } = useTheme();
@@ -89,7 +95,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onTryOn, on
   useEffect(() => { onContext?.({ style, event }); }, [style, event]);
   const [weather, setWeather] = useState('');
   const [precipitationChoice, setPrecipitationChoice] = useState<PrecipitationChoice>('auto');
-  // Погода подставляется сама, поэтому уточнения живут в листе под кнопкой погоды: образ виден сразу.
+  // Погода подставляется сама, поэтому уточнения (и стиль) живут в листе под кнопкой погоды в заголовке: образ виден сразу.
   const [tuning, setTuning] = useState(false);
   const { weather: live, error: weatherError, loading: weatherLoading, reload } = useWeather();
   const [hidden, setHidden] = useState<string[]>([]);
@@ -108,8 +114,6 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onTryOn, on
   const [taste] = useState(() => buildTaste(votes, Date.now()));
   const [avoidAtStart] = useState(() => stylistAvoid(votes, dismissed || []));
   const favoriteColors = useFavoriteColors(login);
-  // A sideways swipe of the hero's card holds the page still.
-  const [heroSwiping, setHeroSwiping] = useState(false);
   const manualTemperature = weather.trim() && Number.isFinite(Number(weather.replace(',', '.'))) && Math.abs(Number(weather.replace(',', '.'))) <= 60 ? Number(weather.replace(',', '.')) : null;
   // Ручной ввод главнее, иначе — реальная погода рядом.
   const temperature = manualTemperature ?? (live ? Math.round(live.temperature) : null);
@@ -184,13 +188,8 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onTryOn, on
     onDismiss?.(core);
   };
 
-  // A thumb: the look stays or leaves, the word stays a moment with its way back.
-  const [voteNote, setVoteNote] = useState<{ id: number; text: string; undo: () => void } | null>(null);
-  const vote: VoteHandler = (pieces, kind) => {
-    onVote?.(pieces, kind);
-    if (!kind) { setVoteNote(null); return; }
-    setVoteNote({ id: Date.now(), text: t(kind === 'like' ? 'Учту' : 'Учту, этот образ больше не покажу'), undo: () => onVote?.(pieces, null) });
-  };
+  // The heart keeps the look and counts as a like.
+  const saved = () => { told('favorite'); if (about) onVote?.(about.selection, 'like'); };
 
   // Changing the look: the composition slides out to one side and the next comes in from the other, as in the wardrobe.
   const slide = useRef(new Animated.Value(0)).current;
@@ -259,35 +258,19 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onTryOn, on
   const alternatives = selectedForSwap ? items.filter(item => item.section === selectedForSwap.section && !ids.includes(item.id) && onePiece(item) === onePiece(selectedForSwap)) : [];
   const textFade = { opacity: fade };
 
-  return <FormScrollView contentContainerStyle={styles.content} scrollEnabled={!heroSwiping}>
-    <ScreenHeader title={t('Идеи')} />
+  return <FormScrollView contentContainerStyle={styles.content}>
+    {/* The weather the looks are chosen for, as a small glass pill; it opens the weather, the style and the piece to build around. */}
+    <ScreenHeader title={t('Идеи')} right={<Pill size="sm" icon={WeatherIcon} title={degrees || undefined}
+      accessibilityLabel={degrees ? `${t('Погода и основа образа')}: ${degrees}` : t('Погода и основа образа')} onPress={() => { Keyboard.dismiss(); setTuning(true); }} />} />
 
     <DailyLookHero items={items} gender={gender} beautyAdvice={beautyAdvice} favoriteItemIds={favoriteItemIds} dismissed={dismissedAtStart} login={login} displayName={displayName}
-      weather={live} weatherSettled={Boolean((live && !weatherLoading) || weatherError)} precipitation={heroPrecipitation} about={dailyAbout} onTryOn={onTryOn} taste={taste} votes={votes} onVote={onVote || (() => {})} onSkip={skipDaily} onSwiping={setHeroSwiping} />
+      weather={live} weatherSettled={Boolean((live && !weatherLoading) || weatherError)} precipitation={heroPrecipitation} about={dailyAbout}
+      onTryOn={heroIds => tryOn(heroIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[])} taste={taste} votes={votes} onVote={onVote || (() => {})} onSkip={skipDaily} />
 
-    {/* Occasion, then the style as quieter words */}
+    {/* The occasion; the style lives with the weather */}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chipRow} keyboardShouldPersistTaps="handled">
       {EVENTS.map(value => <ChoicePill key={value} label={t(value)} active={event === value} onPress={() => { setEvent(value); fresh(); }} />)}
     </ScrollView>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.bleed, { marginTop: 12 }]} contentContainerStyle={styles.wordRow} keyboardShouldPersistTaps="handled">
-      {STYLES.map(value => <AppPressable key={value} accessibilityRole="button" accessibilityLabel={`${t('Стиль')}: ${t(value)}`} accessibilityState={{ selected: style === value }}
-        onPress={() => { setStyle(value); fresh(); }} hitSlop={8}>
-        <Text style={[font(style === value ? 'semibold' : 'regular'), styles.word, style === value && { color: c.text }]}>{t(value)}</Text>
-      </AppPressable>)}
-    </ScrollView>
-    {/* The weather the looks are chosen for; the card opens what can be changed about it. */}
-    <AppPressable accessibilityRole="button" accessibilityLabel={`${t('Погода и основа образа')}: ${degrees}`} onPress={() => { Keyboard.dismiss(); setTuning(true); }} style={{ marginTop: 14 }}>
-      <Glass radius={24}>
-        <View style={styles.weatherCard}>
-          <WeatherIcon size={24} strokeWidth={1.5} color={c.text} />
-          {degrees ? <Text style={[font('semibold'), styles.weatherDegrees]}>{degrees}</Text> : null}
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[font('semibold'), styles.link]}>{t('Погода рядом с тобой')}</Text>
-            <Text style={[font('regular'), styles.muted]} numberOfLines={2}>{liveText}</Text>
-          </View>
-        </View>
-      </Glass>
-    </AppPressable>
     {anchor ? <View style={styles.anchor}>
       <Text style={[font('regular'), styles.muted, { flex: 1 }]} numberOfLines={1}>{t('Образы вокруг «{name}»', { name: anchor.name })}</Text>
       <Pill icon={X} size="icon" accessibilityLabel={t('Без привязки к вещи')} onPress={() => { setAnchorId('any'); fresh(); }} />
@@ -333,23 +316,20 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onTryOn, on
       </View> : null}
 
       <Animated.View style={textFade}>
-        <View style={styles.titleRow}>
-          <Text style={[font('semibold'), styles.lookTitle, { flex: 1 }]} numberOfLines={2}>{about.title}</Text>
-          {onVote ? <LookVoteButtons selection={about.selection} votes={votes} onVote={vote} /> : null}
-        </View>
+        <Text style={[font('semibold'), styles.lookTitle]} numberOfLines={2}>{about.title}</Text>
         <Text style={[font('regular'), styles.why]} numberOfLines={3}>{why}</Text>
         <AppPressable accessibilityRole="button" onPress={() => setDetailsOpen(true)} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 6 }}>
           <Text style={[font('semibold'), styles.link]}>{t('Подробнее')}</Text>
         </AppPressable>
       </Animated.View>
 
+      {/* The same row as the look of the day: try it on, keep it, not now */}
       <View style={styles.actions}>
-        <Pill variant="primary" icon={PersonStanding} title={t('Примерить образ')} style={{ flex: 1 }} onPress={() => { told('tryon'); onTryOn(ids); }} />
+        <Pill variant="primary" icon={PersonStanding} title={t('Примерить')} style={{ flex: 1 }} onPress={() => { told('tryon'); tryOn(about.selection); }} />
+        {toSave ? <SaveLookButton look={toSave} iconOnly onAdded={saved} /> : null}
+        <Pill icon={X} accessibilityLabel={t('Не сейчас')} onPress={hide} />
       </View>
-      {toSave ? <SaveLookButton look={toSave} onAdded={() => told('favorite')} /> : null}
     </> : null}
-
-    {voteNote ? <View style={{ marginTop: 8 }}><VoteNote note={voteNote} onUndo={() => { voteNote.undo(); setVoteNote(null); }} /></View> : null}
 
     {gaps.length && items.length ? <Glass radius={24} style={styles.gaps}>
       <View style={styles.gapsInner}>
@@ -361,8 +341,9 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onTryOn, on
       </View>
     </Glass> : null}
 
-    {/* Weather, precipitation and the piece to build around */}
+    {/* Weather, precipitation, the style and the piece to build around, from the pill in the header */}
     <StudioSheet visible={tuning} title={t('Погода и основа образа')} onClose={() => { Keyboard.dismiss(); setTuning(false); }}>
+      <Text style={[font('semibold'), styles.sheetLabel]}>{t('Погода рядом с тобой')}</Text>
       <Glass radius={22}>
         <View style={styles.sheetRow}>
           <MapPin size={16} color={c.muted} />
@@ -388,12 +369,15 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onTryOn, on
       <View style={styles.wrap}>{([['auto', live ? t('По погоде: {value}', { value: t(live.precipitation === 'rain' ? 'дождь' : live.precipitation === 'snow' ? 'снег' : 'без осадков') }) : t('По погоде')],
         ['none', t('Без осадков')], ['rain', t('Дождь')], ['snow', t('Снег')]] as [PrecipitationChoice, string][]).map(([value, label]) =>
         <ChoicePill key={value} label={label} active={precipitationChoice === value} onPress={() => { setPrecipitationChoice(value); fresh(); }} />)}</View>
+      <Text style={[font('semibold'), styles.sheetLabel]}>{t('Стиль')}</Text>
+      <View style={styles.wrap}>{STYLES.map(value =>
+        <ChoicePill key={value} label={t(value)} active={style === value} onPress={() => { setStyle(value); fresh(); }} />)}</View>
       <Text style={[font('semibold'), styles.sheetLabel]}>{t('Вокруг какой вещи')}</Text>
       <OptionPicker options={['any', ...items.map(item => item.id)]} value={anchor?.id || 'any'} labels={Object.fromEntries([['any', t('Без привязки к вещи')], ...items.map(item => [item.id, item.name])])}
         onChange={value => { setAnchorId(value); fresh(); }} label={t('Основа образа')} />
     </StudioSheet>
 
-    {/* The look in detail: its pieces (each can be swapped), how well it fits, the advice, putting it aside */}
+    {/* The look in detail: its pieces (each can be swapped), how well it fits, the advice; ✕ under the look puts it aside */}
     {look && about ? <StudioSheet visible={detailsOpen} title={about.title} onClose={() => { setDetailsOpen(false); setReplaceId(null); }}>
       {/* The pieces; tapping one offers what could replace it (the anchor piece stays) */}
       <SheetStrip showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={styles.pieces}>
@@ -435,7 +419,6 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onTryOn, on
         <Text style={[font('semibold'), styles.link]}>{t(expanded ? 'Свернуть' : 'Почему сочетается')}</Text>
         {expanded ? <ChevronUp size={16} color={c.text} /> : <ChevronDown size={16} color={c.text} />}
       </AppPressable>
-      <Pill title={t('Не сейчас')} onPress={hide} />
     </StudioSheet> : null}
   </FormScrollView>;
 }
@@ -447,21 +430,16 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   content: { paddingBottom: 24, width: '100%', maxWidth: 720, alignSelf: 'center' },
   bleed: { marginHorizontal: -16, flexGrow: 0 },
   chipRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
-  wordRow: { flexDirection: 'row', alignItems: 'center', gap: 18, paddingHorizontal: 18 },
-  word: { fontSize: 13, lineHeight: 18, color: c.muted },
-  weatherCard: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  weatherDegrees: { color: c.text, fontSize: 20, lineHeight: 26 },
   anchor: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   stage: { marginHorizontal: -16, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
   arrow: { position: 'absolute', top: '50%', marginTop: -19 },
   pager: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4, marginBottom: 10 },
   page: { minWidth: 28, height: 28, paddingHorizontal: 8, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   pageNumber: { fontSize: 12, lineHeight: 16 },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   lookTitle: { color: c.text, fontSize: 26, lineHeight: 30, letterSpacing: -0.7 },
   why: { color: c.muted, fontSize: 14, lineHeight: 20, marginTop: 6 },
   link: { color: c.text, fontSize: 13, lineHeight: 18 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
   gaps: { marginTop: 16 },
   gapsInner: { flexDirection: 'row', gap: 10, padding: 14 },
   muted: { color: c.muted, fontSize: 13, lineHeight: 19 },

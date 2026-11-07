@@ -174,7 +174,15 @@ assert.match(screen, /aiConsent\.ensure\(\)\)\) \{ Alert\.alert\(t\('Нужно 
 {
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/WardrobeScreen.tsx'), 'utf8');
   assert.match(screen, /const early = newItem && flatForRef\.current !== photoUri/);
-  assert.match(screen, /void applyAi\(photo, activeFilter === 'Все' \? undefined : activeFilter, true\)/);
+  // One way in for a new piece, one photo or several, camera or gallery: the consent, then the queue (its flat once per photo,
+  // askFlat on the first run). The draft is only the fallback by hand when the consent is declined: nothing is read or made there.
+  const add = screen.slice(screen.indexOf('const handleAdd = '), screen.indexOf('const retryConsent'));
+  assert.match(add, /launchCameraAsync/);
+  assert.match(add, /addQueue\.add\(result\.assets/);
+  assert.ok(add.indexOf('aiConsent.ensure()') < add.indexOf('launchCameraAsync'), 'the consent comes before the camera');
+  const byHand = screen.slice(screen.indexOf('const handleAddByHand'), screen.indexOf('const handleSaveItem'));
+  assert.ok(byHand.length > 0 && !/applyAi|flattenGarment|analyzeImage/.test(byHand), 'a piece added by hand starts nothing paid');
+  assert.ok(!/onSelectMany/.test(screen), 'one gallery row: several photos or one go the same way');
   assert.match(screen, /setModalVisible\(true\); void applyAi\(photo, undefined, false\)/);
   assert.match(screen, /result\.bgRemovedBase64 \|\| photoUri, result, true\)/);
   assert.match(screen, /if \(!quiet\) Alert\.alert/);
