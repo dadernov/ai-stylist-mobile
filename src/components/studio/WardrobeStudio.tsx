@@ -4,7 +4,7 @@ import { Animated, Easing, FlatList, Image, PanResponder, Platform, ScrollView, 
 import { SheetFlatList } from '../ui/FormScrollView';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, G, Image as SvgImage, LinearGradient as SvgLinearGradient, Mask, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { CircleHelp, Layers, LayoutGrid, PersonStanding, Plus, Search } from 'lucide-react-native';
+import { Layers, LayoutGrid, PersonStanding, Plus, Search } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
 import { useT } from '../../constants/i18n';
 import { useTheme } from '../../constants/ThemeContext';
@@ -14,7 +14,8 @@ import { Glass, Pill } from './Glass';
 import { FloorShadow, GarmentImage, PRINT_RADIUS } from './Garment';
 import { centreTick, copyOffset, depthKeyframes, ECHO_DISCARD_MS, echoCounts, fitBox, mod, nearestCopy, nearestPlace, neighbourIndex, offsetToCopy, printRect, railBounds, railWindow, recentred, rubberBand, shortestDelta, showcaseGeometry, showsReflection, snapTarget, nextSpinPhase, SpinPhase, stageFollow, stageSkip, stripLoops, stripMiddle, stripReturn, stripRun, stripShift, stripTick, STRIP_GLIDE_BACK, THUMB_PITCH, WINDOW_RADIUS, windowIndices } from './railMotion';
 import { prepareReflectionCopy, useReflectionCopy } from './reflectionCopy';
-import { font, INK, INK_FAINT, INK_ON_DARK, inkSoft, isCutout, studioTint, useReducedMotion, useScreenReader } from './studio';
+import { font, INK, INK_FAINT, INK_ON_DARK, inkSoft, isCutout, SHEET_CLOSE_MS, studioTint, useReducedMotion, useScreenReader } from './studio';
+import { canTryOn } from '../onboarding/firstLookLogic';
 import { StudioSheet } from './StudioSheet';
 import { useAspects } from './useAspects';
 
@@ -251,8 +252,9 @@ type Props = {
   onAdd: () => void;
   onTryOn: (item: WardrobeItem) => void;
   onStyleWith?: (item: WardrobeItem) => void;
-  onHelp?: () => void;
   addDisabled?: boolean;
+  /** A piece just added (the add queue): it comes into the key light, as one picked from «Все вещи» does. */
+  focusItemId?: string;
   /** Something covers the showcase (the piece's card): it stops breathing meanwhile. */
   paused?: boolean;
 };
@@ -260,12 +262,13 @@ type Props = {
 /**
  * The wardrobe as a lit showcase: the piece in focus stands frontal on a glossy floor over its own reflection,
  * its neighbours turn away and recede behind it, and the light behind takes the colour of whichever piece is
- * coming in as you swipe. Tap the row below to go to one. «Все вещи» opens everything as a grid with search.
+ * coming in as you swipe. Tap the row below to go to one. «Все вещи» opens everything as a grid with search; a piece
+ * tapped there opens its card.
  *
  * The rail's position is one number in pieces on the native side. `rail.center` is the whole place nearest to
  * it, moved on only when another piece becomes nearest; that and nothing else re-renders this screen in motion.
  */
-export function WardrobeStudio({ items, sections, onOpen, onAdd, onTryOn, onStyleWith, onHelp, addDisabled, paused }: Props) {
+export function WardrobeStudio({ items, sections, onOpen, onAdd, onTryOn, onStyleWith, addDisabled, paused, focusItemId }: Props) {
   const t = useT();
   const { isDark } = useTheme();
   const { width } = useWindowDimensions();
@@ -430,6 +433,15 @@ export function WardrobeStudio({ items, sections, onOpen, onAdd, onTryOn, onStyl
   };
   const listKey = useMemo(() => list.map(entry => entry.id).join('|'), [list]);
   useLayoutEffect(settle, [listKey]);
+  /** That piece in the key light, among everything: nothing flies across the stage to it. */
+  const bringIn = (id: string) => { setSection('Все'); settle(); setRail(current => ({ ...current, id })); };
+  // A piece the queue just put in the wardrobe, once it is in the list; only once, the rail is the person's again after it.
+  const broughtIn = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!focusItemId || broughtIn.current === focusItemId || !items.some(entry => entry.id === focusItemId)) return;
+    broughtIn.current = focusItemId;
+    bringIn(focusItemId);
+  }, [focusItemId, items]);
 
   const clearStripTimer = () => { if (live.stripTimer) { clearTimeout(live.stripTimer); live.stripTimer = null; } };
   const endSpin = () => {
@@ -719,7 +731,6 @@ export function WardrobeStudio({ items, sections, onOpen, onAdd, onTryOn, onStyl
       <View style={styles.header}>
         <Text style={[font('semibold'), { fontSize: 15, color: ink }]}>{t('Гардероб')} <Text style={[font('regular'), { color: soft, fontSize: 13 }]}>{items.length}</Text></Text>
         <View style={styles.headerActions}>
-          {onHelp ? <Pill icon={CircleHelp} size="icon" onPress={onHelp} accessibilityLabel={t('Открыть справку')} /> : null}
           <Pill icon={LayoutGrid} title={t('Все вещи')} size="sm" onPress={() => setAllOpen(true)} />
           <Pill icon={Plus} variant="primary" size="icon" onPress={onAdd} disabled={addDisabled} accessibilityLabel={t('Добавить вещь')} />
         </View>
@@ -754,9 +765,9 @@ export function WardrobeStudio({ items, sections, onOpen, onAdd, onTryOn, onStyl
         {count > 1 ? <View pointerEvents="none" style={styles.position}><Text style={[font('regular'), { fontSize: 12, color: soft }]}>{placeText}</Text></View> : null}
       </View>
 
-      {/* Actions for the piece in focus */}
-      {item ? <View style={styles.actions}>
-        <Pill title={t('Примерить')} icon={PersonStanding} variant="primary" style={{ flex: 1 }} onPress={() => onTryOn(item)} />
+      {/* Actions for the piece in focus; a try-on only for what the try-on can dress */}
+      {item && (canTryOn(item) || onStyleWith) ? <View style={styles.actions}>
+        {canTryOn(item) ? <Pill title={t('Примерить')} icon={PersonStanding} variant="primary" style={{ flex: 1 }} onPress={() => onTryOn(item)} /> : null}
         {onStyleWith ? <Pill title={t('С чем носить')} icon={Layers} style={{ flex: 1 }} onPress={() => onStyleWith(item)} /> : null}
       </View> : null}
 
@@ -798,7 +809,12 @@ export function WardrobeStudio({ items, sections, onOpen, onAdd, onTryOn, onStyl
           keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           renderItem={({ item: entry }) => (
             <AppPressable accessibilityRole="button" accessibilityLabel={entry.name} style={{ flex: 1 / 3 }}
-              onPress={() => { setSection('Все'); settle(); setRail(current => ({ ...current, id: entry.id })); setAllOpen(false); }}>
+              onPress={() => {
+                bringIn(entry.id);
+                setAllOpen(false);
+                // Its card, once this sheet is gone: iOS drops a window opened while another slides away.
+                setTimeout(() => onOpen(entry), SHEET_CLOSE_MS);
+              }}>
               <LinearGradient colors={isDark ? ['#2A2D32', `${studioTint(entry) || '#22252A'}33`] : ['#FFFFFF', studioTint(entry) || '#F0F0EE']} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={styles.tile}>
                 <GarmentImage item={entry} style={{ width: '100%', height: 84 }} />
                 <Text style={[font('medium'), { fontSize: 12, lineHeight: 15, color: ink, marginTop: 6 }]} numberOfLines={2}>{entry.name}</Text>

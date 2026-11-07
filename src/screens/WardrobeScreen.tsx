@@ -5,19 +5,18 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
-  FlatList,
   Image,
   Keyboard,
+  Linking,
   Modal,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
   useWindowDimensions
 } from 'react-native';
-import { ReactNode, useCallback, useMemo, useRef, useState, useEffect } from 'react';
+import { ReactNode, useCallback, useRef, useState, useEffect } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { usePhotoPicker } from '../components/usePhotoPicker';
@@ -32,14 +31,12 @@ import { PhotoSourcePicker, PhotoSource } from '../components/PhotoSourcePicker'
 import { useAppDialog } from '../components/AppDialog';
 import { FormScrollView } from '../components/ui/FormScrollView';
 import { OptionPicker } from '../components/ui/OptionPicker';
-import { Chip } from '../components/Chip';
 import { AppPressable } from '../components/AppPressable';
 import { isAutoItemName, suggestItemName } from '../domain/itemName';
 import { useAiConsent } from '../components/AiConsentContext';
 import { OverlayOutlet } from '../components/OverlayHost';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { EmptyState } from '../components/ui/EmptyState';
-import { FadeInView } from '../components/ui/FadeInView';
 import { SHADOWS, ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
@@ -51,20 +48,21 @@ import { WardrobeStudio } from '../components/studio/WardrobeStudio';
 import { ChoicePill, Glass, Pill } from '../components/studio/Glass';
 import { FloorShadow, GarmentImage } from '../components/studio/Garment';
 import { StudioBackdrop, useStudioTint } from '../components/studio/StudioBackdrop';
-import { font, INK, INK_FAINT, INK_ON_DARK, inkSoft, isCutout, studioTint, useReducedMotion } from '../components/studio/studio';
+import { font, INK, INK_FAINT, INK_ON_DARK, inkSoft, isCutout, SHEET_CLOSE_MS, studioTint, useReducedMotion } from '../components/studio/studio';
 import { StudioSheet } from '../components/studio/StudioSheet';
 import { decodeTraits } from '../domain/garmentTraits';
-import { Check, ImagePlus, Shirt, Pencil, Plus, Search, Trash2, X, ScanLine, CircleHelp, History, ChevronRight, Layers, PersonStanding, SwitchCamera, Wand2, Undo2 } from 'lucide-react-native';
+import { Check, ImagePlus, Shirt, Pencil, Plus, Trash2, X, ScanLine, History, ChevronRight, Layers, PersonStanding, SwitchCamera, Wand2, Undo2 } from 'lucide-react-native';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
-import { GarmentTile } from '../components/GarmentTile';
-import { ProductHelp } from '../components/ProductHelp';
+import { useGenerationDock } from '../components/GenerationDock';
+import { canTryOn } from '../components/onboarding/firstLookLogic';
 
 type WardrobeScreenProps = {
   addQueue: AddQueueControl;
   login: string;
   items: WardrobeItem[];
   onItemsChange: (change: (current: WardrobeItem[]) => WardrobeItem[]) => void;
-  onTryOn: (item: WardrobeItem) => void;
+  /** No longer called: «Примерить» opens the try-on window over this screen (useGenerationDock). */
+  onTryOn?: (item: WardrobeItem) => void;
   onOpenHistory: (item: WardrobeItem) => void;
   // Opens the ideas built around this garment.
   onStyleWith?: (item: WardrobeItem) => void;
@@ -72,7 +70,6 @@ type WardrobeScreenProps = {
 };
 
 const sectionOptions = ['Верх', 'Низ', 'Обувь', 'Сумки', 'Аксессуары', 'Верхняя одежда'];
-const categoryFilters = ['Все', ...sectionOptions];
 
 const categoryOptions = [
   'Футболка',
@@ -271,7 +268,10 @@ function AtelierInput({ value, onChangeText, placeholder }: AtelierInputProps) {
 // Clothes crease; shoes, bags and accessories do not, and are not smoothed.
 export const FLAT_SECTIONS = ['Верх', 'Низ', 'Верхняя одежда'];
 
-export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, onStyleWith, initialDetailId, addQueue, login }: WardrobeScreenProps) {
+// What the photo source card was opened for: a new piece (into the queue), the draft's photo, or a piece in the wardrobe.
+type PhotoFor = { kind: 'add' } | { kind: 'draft' } | { kind: 'existing'; id: string };
+
+export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWith, initialDetailId, addQueue, login }: WardrobeScreenProps) {
   const Alert = useAppDialog();
   const aiConsent = useAiConsent();
   const styles = useThemedStyles(makeStyles);
@@ -281,16 +281,13 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
   const ink = isDark ? INK_ON_DARK : INK;
   const soft = inkSoft(isDark);
   const danger = colors.danger;
-  const [activeFilter, setActiveFilter] = useState('Все');
-  const [search, setSearch] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(initialDetailId || null);
+  // «Примерить» opens the try-on window over this screen; the person stays in the wardrobe.
+  const dock = useGenerationDock();
   const { jobs } = useTryOnJobs();
   const historyCount = jobs.filter(job => job.itemIds.includes(detailId || '')).length;
   const detail = items.find(item => item.id === detailId);
   const { width, height } = useWindowDimensions();
-  const columns = width >= 720 ? 3 : 2;
 
   const [draftPhoto, setDraftPhoto] = useState<string | null>(null);
   // The smoothed card picture (garment-flat) and the cutout it replaces; the user may keep either.
@@ -387,9 +384,11 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
   const [editMaterial, setEditMaterial] = useState('');
   const [isEditModalVisible, setEditModalVisible] = useState(false);
 
-  // The draft's detailed fields stay folded under «Изменить» until asked for; opening them scrolls to the card.
+  // The draft's detailed fields stay folded under «Подробнее» until asked for; opening them scrolls to the card.
+  // A piece added by hand has nothing read to show: its fields open with it.
   const [draftDetailsOpen, setDraftDetailsOpen] = useState(false);
-  useEffect(() => { if (isModalVisible) setDraftDetailsOpen(false); }, [isModalVisible]);
+  const detailsOnOpen = useRef(false);
+  useEffect(() => { if (isModalVisible) { setDraftDetailsOpen(detailsOnOpen.current); detailsOnOpen.current = false; } }, [isModalVisible]);
   const draftScroll = useRef<ScrollViewInstance>(null);
   const draftCardY = useRef(0);
   useEffect(() => {
@@ -401,37 +400,60 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
   const detailFloat = useFloat(reduced, Boolean(detail));
   const draftStageHeight = Math.round(Math.min(460, Math.max(300, height * 0.5)));
 
-  const filteredItems = useMemo(() => {
-    if (activeFilter === 'Все') return items;
-    return items.filter((item) => item.section === activeFilter);
-  }, [items, activeFilter]);
-
   const { pickPhoto: requestPhoto, cropModal, isPicking } = usePhotoPicker();
   const [photoSourceOpen, setPhotoSourceOpen] = useState(false);
-  const openPhotoSources = () => { if (!isPicking) { Keyboard.dismiss(); setPhotoSourceOpen(true); } };
-  const showHelp = !helpOpen && !detailId && !isModalVisible && !isEditModalVisible && !isPicking && !photoSourceOpen && !searchFocused && !Alert.visible;
+  // Kept apart from the source card's visibility: on iOS the choice comes after that card has closed.
+  const photoFor = useRef<PhotoFor>({ kind: 'add' });
+  // A new piece on its way to the queue (the consent, the gallery or the camera): the add button waits for it.
+  const adding = useRef(false);
+  const [isAdding, setAdding] = useState(false);
+  const openPhotoSources = (target: PhotoFor = { kind: 'add' }) => { if (!isPicking && !adding.current) { Keyboard.dismiss(); photoFor.current = target; setPhotoSourceOpen(true); } };
 
-  // Several photos at once: the consent first, nothing is uploaded without it; then the queue above the screens does the rest.
-  const handleAddMany = async () => {
+  // A new piece, from the camera or one or more from the gallery: the consent first, nothing is uploaded without it; then the
+  // queue above the screens reads each photo, puts it in the wardrobe and makes its flat picture once (useAddQueue).
+  // Declined, one piece can still go in by hand through the draft.
+  const handleAdd = async (source: PhotoSource) => {
+    if (adding.current) return;
     const room = roomInQueue(addQueue.queue);
     if (!room) { Alert.alert(t('Очередь заполнена'), t('За раз можно добавить до {count} фото. Подожди, пока эти обработаются.', { count: MAX_BATCH })); return; }
-    const asked = !(await hasAiConsent(login));
-    if (!(await aiConsent.ensure())) { Alert.alert(t('Нужно согласие'), t('Без него не получится распознать вещи. Одну вещь можно добавить и заполнить вручную.')); return; }
-    // iOS presents the gallery only after the consent window has gone.
-    if (asked) await new Promise(resolve => setTimeout(resolve, 450));
+    adding.current = true; setAdding(true);
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: room, quality: 1,
-        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible });
-      if (result.canceled || !result.assets.length) return;
-      const dropped = await addQueue.add(result.assets.map(asset => asset.uri));
-      if (dropped) Alert.alert(t('Взяли не все фото'), t('Не вошло в очередь: {count}. За раз можно добавить до {max} фото.', { count: dropped, max: MAX_BATCH }));
-    } catch { Alert.alert(t('Не удалось открыть фото'), t('Попробуй выбрать изображение ещё раз.')); }
+      const asked = !(await hasAiConsent(login));
+      if (!(await aiConsent.ensure())) { Alert.alert(t('Нужно согласие'), t('Без него не получится распознать вещи. Одну вещь можно добавить и заполнить вручную.'), [
+        { text: t('Отмена'), style: 'cancel' },
+        { text: t('Заполнить вручную'), onPress: () => { setTimeout(() => { void handleAddByHand(source); }, SHEET_CLOSE_MS); } }
+      ]); return; }
+      // iOS presents the gallery or the camera only after the consent window has gone.
+      if (asked) await new Promise(resolve => setTimeout(resolve, 450));
+      try {
+        const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1,
+          preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible };
+        let result: ImagePicker.ImagePickerResult;
+        if (source === 'camera') {
+          const permission = await ImagePicker.requestCameraPermissionsAsync();
+          if (!permission.granted) { Alert.alert(t('Нет доступа к камере'), t('Разреши доступ в настройках устройства.'), [{ text: t('Отмена'), style: 'cancel' }, { text: t('Открыть настройки'), onPress: () => { void Linking.openSettings().catch(() => {}); } }]); return; }
+          result = await ImagePicker.launchCameraAsync(options);
+        } else result = await ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: true, selectionLimit: room });
+        if (result.canceled || !result.assets.length) return;
+        const dropped = await addQueue.add(result.assets.map(asset => asset.uri));
+        if (dropped) Alert.alert(t('Взяли не все фото'), t('Не вошло в очередь: {count}. За раз можно добавить до {max} фото.', { count: dropped, max: MAX_BATCH }));
+      } catch { Alert.alert(t('Не удалось открыть фото'), t('Попробуй выбрать изображение ещё раз.')); }
+    } finally { adding.current = false; setAdding(false); }
   };
   const retryConsent = async () => { if (await aiConsent.ensure()) addQueue.retryConsent(); };
 
-  const lastSource = useRef<PhotoSource>('gallery');
-  const handleAddItem = async (source: PhotoSource) => {
-    lastSource.current = source;
+  // A piece the queue has just put in the wardrobe comes into the key light; the ones it had landed before the screen opened stay put.
+  const [landedIds] = useState(() => new Set(addQueue.queue.map(entry => entry.itemId).filter(Boolean) as string[]));
+  const [arrivedId, setArrivedId] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const fresh = addQueue.queue.filter(entry => entry.itemId && !landedIds.has(entry.itemId));
+    if (!fresh.length) return;
+    fresh.forEach(entry => landedIds.add(entry.itemId as string));
+    setArrivedId(fresh[fresh.length - 1].itemId);
+  }, [addQueue.queue]);
+
+  // One piece by hand, the consent declined: its photo, cropped, and the draft's fields; nothing is read or made from it.
+  const handleAddByHand = async (source: PhotoSource) => {
     const photo = await requestPhoto(source);
     if (!photo) return;
     setDraftPhoto(photo);
@@ -447,11 +469,13 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
     setDraftSize('');
     setDraftStore('');
     setDraftMaterial('');
-    setDraftSection(activeFilter === 'Все' ? sectionOptions[0] : activeFilter);
+    setDraftSection(sectionOptions[0]);
     manualFields.current.clear();
     setCategoryConfirmed(false);
+    setAnalysis(null);
+    setAnalysisError(t('ИИ-анализ не запускался: нужно согласие на обработку фото. Заполни поля вручную или нажми «AI-анализ».'));
+    detailsOnOpen.current = true;
     setModalVisible(true);
-    void applyAi(photo, activeFilter === 'Все' ? undefined : activeFilter, true);
   };
 
   // Пока человек не ввёл имя сам, поле показывает то, что определил анализ,
@@ -461,7 +485,7 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
     setDraftName(suggestItemName({ category: draftCategory, color: draftColor, pattern: draftPattern }));
   }, [draftCategory, draftColor, draftPattern]);
 
-  const handleSaveItem = (addAnother = false) => {
+  const handleSaveItem = () => {
     if (!draftPhoto || isAnalyzing || !draftCategory || !categoryConfirmed) return;
     const resolvedSection = draftSection || getSectionByCategory(draftCategory);
     // What the photo shows (sleeves, length, opening, bulk) stays with the item; a new photo without
@@ -502,12 +526,11 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
     // Saved before the flat picture came: it goes onto the card when it does, unless the cutout was picked over it.
     if (draftFlat.busy && draftPhoto === draftFlat.cutout) flatTargets.current.set(flatRequestRef.current, newItem.id);
     closeDraft();
-    // Гардероб обычно заполняют пачкой: сразу следующая вещь из того же источника.
-    if (addAnother && !draftExistingId) setTimeout(() => { void handleAddItem(lastSource.current); }, 350);
   };
 
-  const handleRetake = async () => {
-      const photo = await requestPhoto();
+  // The draft's photo again, from the camera or the gallery (the source card drawn in the draft's own window).
+  const handleRetake = async (source: PhotoSource) => {
+    const photo = await requestPhoto(source);
     if (photo) {
       setDraftPhoto(photo);
       setSourcePhoto(photo);
@@ -695,7 +718,13 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
           : item
       )
     );
+    closeEditor();
+  };
+  // Saved or not, the editor hands back to the piece's card, once it has slid away.
+  const closeEditor = () => {
+    const id = editItemId;
     setEditModalVisible(false);
+    if (id) setTimeout(() => setDetailId(id), SHEET_CLOSE_MS);
   };
 
   const handleDeleteItem = useCallback(
@@ -712,8 +741,8 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
     [onItemsChange, t]
   );
 
-  const handleRetakeExisting = async (id: string) => {
-    const photo = await requestPhoto();
+  const handleRetakeExisting = async (id: string, source: PhotoSource) => {
+    const photo = await requestPhoto(source);
     if (!photo) return;
     const item = items.find(item => item.id === id);
     if (item) reanalyzeExisting(item, photo);
@@ -772,97 +801,40 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
   ];
   const saveDisabled = isAnalyzing || !draftCategory || !categoryConfirmed;
   const closeDetail = () => { setDetailId(null); };
+  // From the card: the window opens once the card has slid away (iOS drops a window opened meanwhile).
+  const fromCard = (action: () => void) => { closeDetail(); setTimeout(action, SHEET_CLOSE_MS); };
+  const choosePhoto = (source: PhotoSource) => {
+    const target = photoFor.current;
+    if (target.kind === 'draft') void handleRetake(source);
+    else if (target.kind === 'existing') void handleRetakeExisting(target.id, source);
+    else void handleAdd(source);
+  };
+  // One card for every photo: drawn in the draft's window while it is open, else over the screen.
+  const photoSources = <PhotoSourcePicker visible={photoSourceOpen} onClose={() => setPhotoSourceOpen(false)} onSelect={choosePhoto} />;
 
   return (
     <View style={styles.container}>
       {!isModalVisible && cropModal}
-      <PhotoSourcePicker visible={photoSourceOpen} onClose={() => setPhotoSourceOpen(false)} onSelect={source => void handleAddItem(source)} onSelectMany={() => void handleAddMany()} />
+      {!isModalVisible && photoSources}
       <AddQueueStrip queue={addQueue.queue} onCancel={addQueue.cancel} onRetry={addQueue.retry} onClose={addQueue.close} onConsent={() => void retryConsent()}
         onOpen={id => { if (items.some(item => item.id === id)) setDetailId(id); }} />
       {items.length ? (
         // The wardrobe as a studio: one piece at a time in the key light (components/studio/WardrobeStudio).
-        <WardrobeStudio items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={openPhotoSources} paused={Boolean(detailId)}
-          addDisabled={isPicking || photoSourceOpen} onTryOn={onTryOn} onStyleWith={onStyleWith}
-          onHelp={showHelp ? () => { Keyboard.dismiss(); setHelpOpen(true); } : undefined} />
+        <WardrobeStudio items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
+          addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId} />
       ) : (
-      <View style={{ flex: 1 }}>
-      <View style={styles.collectionHeader}>
-        <View style={{ flex: 1 }}><ScreenHeader title={t('Гардероб')} /></View>
-        <View style={styles.helpSlot}>
-          {showHelp && <Pill size="icon" icon={CircleHelp} accessibilityLabel={t('Открыть справку')} onPress={() => { Keyboard.dismiss(); setHelpOpen(true); }} />}
+        // Nothing yet: the title, the way to the first piece, and the queue above while it runs.
+        <View style={{ flex: 1 }}>
+          <View style={styles.collectionHeader}>
+            <View style={{ flex: 1 }}><ScreenHeader title={t('Гардероб')} /></View>
+            <AppPressable accessibilityRole="button" accessibilityLabel={t('Добавить вещь')} disabled={isPicking || photoSourceOpen || isAdding} haptics style={styles.addButton} onPress={() => openPhotoSources()}>
+              <Plus size={23} strokeWidth={1.6} color={colors.buttonPrimaryText} />
+            </AppPressable>
+          </View>
+          <EmptyState icon={Shirt} title={t('Гардероб ждёт первую вещь')} hint={t('Сфотографируй любимую вещь, а категорию, цвет и сезон мы определим сами.')}
+            actionLabel={t('Добавить вещь')} onAction={() => openPhotoSources()} />
         </View>
-        <AppPressable accessibilityRole="button" accessibilityLabel={t('Добавить вещь')} disabled={isPicking || photoSourceOpen} haptics style={styles.addButton} onPress={openPhotoSources}>
-          <Plus size={23} strokeWidth={1.6} color={colors.buttonPrimaryText} />
-        </AppPressable>
-      </View>
-      <View style={styles.searchBar}>
-        <Search size={18} color={colors.muted} strokeWidth={1.5} />
-        <TextInput style={styles.searchInput} placeholder={t('Найти в гардеробе')} accessibilityLabel={t('Найти в гардеробе')}
-          placeholderTextColor={colors.muted} value={search} onChangeText={setSearch} returnKeyType="done" onSubmitEditing={Keyboard.dismiss}
-          onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} />
-        {search.length > 0 && <AppPressable accessibilityRole="button" accessibilityLabel={t('Очистить поиск')} onPress={() => setSearch('')} style={{ padding: 8 }}><X size={16} color={colors.muted} /></AppPressable>}
-      </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[styles.filterRow, Platform.OS === 'android' && styles.filterRowAndroid]}
-        style={styles.filterScroll}
-      >
-        {categoryFilters.map((filter) => (
-          <Chip
-            key={filter}
-            label={t(filter)}
-            active={filter === activeFilter}
-            onPress={() => setActiveFilter(filter)}
-          />
-        ))}
-      </ScrollView>
-
-      <View style={styles.collectionMeta}>
-        <Text style={styles.collectionCount}>{t('Вещей: {count}', { count: filteredItems.filter(item => `${item.name} ${item.category} ${item.color}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).length })}</Text>
-      </View>
-
-      <FlatList
-        key={columns}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        onScrollBeginDrag={Keyboard.dismiss}
-        numColumns={columns}
-        columnWrapperStyle={{ gap: 4 }}
-        data={filteredItems.filter(item => `${item.name} ${item.category} ${item.color}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.itemsWrap}
-        // Рендерим только видимые карточки + небольшой запас — раньше ScrollView
-        // держал в памяти и декодировал фото ВСЕХ вещей гардероба сразу.
-        initialNumToRender={6}
-        windowSize={7}
-        removeClippedSubviews
-        renderItem={({ item, index }) => (
-          <FadeInView delay={Math.min(index, 5) * 40} style={{ flex: 1, maxWidth: columns === 3 ? '32.6%' : '49.2%' }}>
-            <GarmentTile item={item} onPress={() => setDetailId(item.id)} />
-          </FadeInView>
-        )}
-        ListEmptyComponent={
-          <EmptyState
-            icon={Shirt}
-            title={t(items.length === 0 ? 'Гардероб ждёт первую вещь' : 'В этом разделе пока пусто')}
-            hint={
-              items.length === 0
-                ? t('Сфотографируй любимую вещь, а категорию, цвет и сезон мы определим сами.')
-                : t('Загляни в другой раздел или добавь что-нибудь новое.')
-            }
-            actionLabel={items.length === 0 ? t('Добавить вещь') : undefined}
-            onAction={items.length === 0 ? openPhotoSources : undefined}
-          />
-        }
-      />
-
-      </View>
       )}
-
-      {helpOpen && <ProductHelp onClose={() => setHelpOpen(false)} />}
 
       {/* The item's card: the piece floating in its own light, its label, what can be done with it. */}
       <StudioSheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
@@ -886,8 +858,8 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
               </View>
             </View>
           </Glass> : null}
-          {detail.imageUri && ['Верх', 'Низ', 'Обувь', 'Верхняя одежда'].includes(detail.section)
-            ? <Pill variant="primary" title={t('Примерить')} icon={PersonStanding} onPress={() => { setDetailId(null); onTryOn(detail); }} /> : null}
+          {/* The try-on window opens over the wardrobe; only for what the try-on can dress. */}
+          {canTryOn(detail) ? <Pill variant="primary" title={t('Примерить')} icon={PersonStanding} onPress={() => fromCard(() => dock.prepare([detail]))} /> : null}
           {onStyleWith ? <Pill title={t('С чем носить')} icon={Layers} onPress={() => { setDetailId(null); onStyleWith(detail); }} /> : null}
           {/* The facts as on the label sewn into the garment; unknown ones are left out. */}
           <GarmentLabel rows={([['Категория', detail.category], ['Цвет', detail.color], ['Сезон', detail.season], ['Рисунок', detail.pattern]] as [string, string][])
@@ -904,8 +876,7 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
           <View style={styles.detailActions}>
             {[
               { icon: Pencil, label: 'Изменить', onPress: () => { setDetailId(null); handleEditItem(detail); } },
-              { icon: ScanLine, label: 'Распознать', a11y: 'Распознать вещь заново', onPress: () => { setDetailId(null); reanalyzeExisting(detail); } },
-              { icon: ImagePlus, label: 'Новое фото', a11y: 'Заменить фото', onPress: () => { setDetailId(null); handleRetakeExisting(detail.id); } },
+              { icon: ImagePlus, label: 'Новое фото', a11y: 'Заменить фото', onPress: () => fromCard(() => openPhotoSources({ kind: 'existing', id: detail.id })) },
               { icon: Trash2, label: 'Удалить', danger: true, onPress: () => handleDeleteItem(detail.id) },
             ].map(({ icon: Icon, label, a11y, danger: isDanger, onPress }) => (
               <AppPressable key={label} haptics accessibilityRole="button" accessibilityLabel={t(a11y || label)} onPress={onPress} style={styles.detailAction}>
@@ -943,7 +914,7 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
             <View style={styles.draftHeader}>
               <Pill icon={X} size="icon" onPress={closeDraft} accessibilityLabel={t('Закрыть')} />
               <Text style={[font('semibold'), styles.draftTitle, { color: ink }]} numberOfLines={1}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</Text>
-              <Pill icon={SwitchCamera} size="icon" onPress={handleRetake} disabled={isPicking} accessibilityLabel={t('Заменить фото')} />
+              <Pill icon={SwitchCamera} size="icon" onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} accessibilityLabel={t('Заменить фото')} />
             </View>
 
             <View style={[styles.draftStage, { height: draftStageHeight }]}>
@@ -1029,7 +1000,7 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
                   <View style={styles.draftActions}>
                     <Pill variant="primary" title={t(draftExistingId ? 'Сохранить' : 'В гардероб')} style={{ flex: 1 }}
                       onPress={() => handleSaveItem()} disabled={saveDisabled} />
-                    <Pill title={t(draftDetailsOpen ? 'Свернуть' : 'Изменить')} onPress={() => { Keyboard.dismiss(); setDraftDetailsOpen(open => !open); }} />
+                    <Pill title={t(draftDetailsOpen ? 'Свернуть' : 'Подробнее')} onPress={() => { Keyboard.dismiss(); setDraftDetailsOpen(open => !open); }} />
                   </View>
 
                   {draftDetailsOpen ? (
@@ -1043,7 +1014,6 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
                       {renderField(t('Размер'), <AtelierInput placeholder={t('Например, M')} value={draftSize} onChangeText={setDraftSize} />)}
                       {renderField(t('Бренд / магазин'), <AtelierInput placeholder={t('Например, Zara')} value={draftStore} onChangeText={setDraftStore} />)}
                       {renderField(t('Материал'), <AtelierInput placeholder={t('Например, хлопок')} value={draftMaterial} onChangeText={setDraftMaterial} />)}
-                      {!draftExistingId ? <Pill title={t('Сохранить и добавить ещё')} icon={Plus} onPress={() => handleSaveItem(true)} disabled={saveDisabled} style={{ marginTop: 6 }} /> : null}
                     </View>
                   ) : null}
                 </View>
@@ -1051,13 +1021,14 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
             </View>
           </FormScrollView>
           </SafeAreaView>
+          {isModalVisible && photoSources}
           {isModalVisible && cropModal}
         </StudioBackdrop>
         </SafeAreaProvider>
         <OverlayOutlet />
       </Modal>
 
-      <StudioSheet visible={isEditModalVisible} onClose={() => setEditModalVisible(false)} title={t('Редактировать параметры')} height="88%"
+      <StudioSheet visible={isEditModalVisible} onClose={closeEditor} title={t('Редактировать параметры')} height="88%"
         dismissOnBackdrop={!editDirty}>
         {renderField(t('Название вещи'), <AtelierInput placeholder={t('Например, Белая футболка')} value={editName} onChangeText={setEditName} />)}
         {renderField(t('Категория'), renderChips(categoryOptions, editCategory, handleEditCategoryChange))}
@@ -1070,7 +1041,7 @@ export function WardrobeScreen({ items, onItemsChange, onTryOn, onOpenHistory, o
         {renderField(t('Материал'), <AtelierInput placeholder={t('Например, хлопок')} value={editMaterial} onChangeText={setEditMaterial} />)}
         <View style={styles.draftActions}>
           <Pill variant="primary" title={t('Сохранить')} style={{ flex: 1 }} onPress={handleSaveEdit} />
-          <Pill title={t('Отмена')} onPress={() => setEditModalVisible(false)} />
+          <Pill title={t('Отмена')} onPress={closeEditor} />
         </View>
       </StudioSheet>
     </View>
@@ -1181,16 +1152,7 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
     alignSelf: 'center'
   },
   collectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  helpSlot: { width: 44, height: 44, marginBottom: 18, zIndex: 3 },
   addButton: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.buttonPrimaryBg, marginBottom: 18, ...SHADOWS.button },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 4, backgroundColor: c.surface, paddingHorizontal: 14, height: 46, marginBottom: 16 },
-  searchInput: { flex: 1, minWidth: 0, color: c.text, fontSize: 14, height: '100%' },
-  collectionMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 10, marginBottom: 12 },
-  collectionCount: { color: c.muted, fontSize: 13 },
-  filterRow: { paddingBottom: 6, marginBottom: 0, paddingRight: 12 },
-  filterRowAndroid: { paddingBottom: 6, marginBottom: 0 },
-  filterScroll: { minHeight: 40, maxHeight: 40 },
-  itemsWrap: { gap: 24, paddingBottom: 24 },
 
   // The item's card
   detailStage: { height: 340, borderRadius: 30, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
