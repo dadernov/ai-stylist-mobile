@@ -1,0 +1,69 @@
+:root {
+  color-scheme: light dark;
+
+  /* Colour: light */
+  --bg: #ffffff;
+  --text: #000000;
+  --muted: #5c6068;
+  --stage: #f2f2f2;
+  --hairline: #e5e5e5;
+  --btn-bg: #000000;
+  --btn-text: #ffffff;
+  --glass-fill: rgba(255, 255, 255, 0.62);
+  --glass-edge: rgba(0, 0, 0, 0.12);
+  --focus: #000000;
+
+  /* Type */
+  --font-text: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Onest', 'Manrope', system-ui, sans-serif;
+  --font-label: 'Tenor Sans', 'Manrope', sans-serif;
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.9375rem;
+  --fs-base: 1.0625rem;
+  --fs-lg: clamp(1.25rem, 1.1rem + 0.7vw, 1.5rem);
+  --fs-xl: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
+  --fs-2xl: clamp(2.25rem, 1.6rem + 3vw, 4rem);
+  --fs-hero: clamp(2.75rem, 1.8rem + 5vw, 6.5rem);
+
+  /* Spacing */
+  --gutter: 16px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 72px;
+  --sp-9: 112px;
+  --section-y: clamp(64px, 12vw, 128px);
+  --maxw: 1200px;
+
+  /* Radii */
+  --r-stage: 28px;
+  --r-card: 20px;
+  --r-pill: 999px;
+
+  /* Glass */
+  --glass-blur: blur(18px) saturate(1.4);
+  --header-h: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --text: #ffffff;
+    --muted: #a0a0a0;
+    --stage: #ededed; /* photo stages stay light in dark mode */
+    --hairline: #2a2a2a;
+    --btn-bg: #ffffff;
+    --btn-text: #000000;
+    --glass-fill: rgba(30, 30, 30, 0.6);
+    --glass-edge: rgba(255, 255, 255, 0.14);
+    --focus: #ffffff;
+  }
+}
+
+@media (min-width: 768px) {
+  :root { --gutter: 32px; --header-h: 76px; }
+}

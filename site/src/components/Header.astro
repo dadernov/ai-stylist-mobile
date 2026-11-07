@@ -1,0 +1,64 @@
+---
+const nav = [
+  { href: '/#how', label: 'Как это работает' },
+  { href: '/pricing', label: 'Тарифы' },
+  { href: '/#faq', label: 'Вопросы' },
+];
+---
+
+<header class="site-header glass">
+  <div class="container bar">
+    <a class="logo" href="/" aria-label="TryLook, на главную">TryLook</a>
+    <nav class="nav-desktop" aria-label="Основная навигация">
+      {nav.map((n) => <a href={n.href}>{n.label}</a>)}
+    </nav>
+    <a class="btn btn--sm download" href="/#download">Скачать</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Меню">
+      <span></span><span></span>
+    </button>
+  </div>
+  <nav id="mobile-menu" class="nav-mobile" aria-label="Мобильная навигация" hidden>
+    <div class="container">
+      {nav.map((n) => <a href={n.href}>{n.label}</a>)}
+      <a class="btn" href="/#download">Скачать</a>
+    </div>
+  </nav>
+</header>
+
+<style>
+  .site-header { position: sticky; top: 0; z-index: 50; border-width: 0 0 1px 0; }
+  .bar { display: flex; align-items: center; gap: var(--sp-4); height: var(--header-h); }
+  .logo { font-family: var(--font-display); font-weight: 900; font-size: 1.375rem; letter-spacing: -0.03em; text-decoration: none; margin-right: auto; }
+  .nav-desktop { display: none; gap: var(--sp-6); margin-right: var(--sp-4); }
+  .nav-desktop a, .nav-mobile a:not(.btn) { text-decoration: none; font-weight: 500; font-size: var(--fs-sm); }
+  .nav-desktop a:hover { text-decoration: underline; }
+  .btn--sm { min-height: 40px; padding: 0 var(--sp-5); }
+  .menu-btn { width: 44px; height: 44px; display: grid; place-content: center; gap: 6px; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }
+  .menu-btn span { display: block; width: 22px; height: 2px; background: currentColor; transition: transform 0.25s ease; }
+  .menu-btn[aria-expanded='true'] span:first-child { transform: translateY(4px) rotate(45deg); }
+  .menu-btn[aria-expanded='true'] span:last-child { transform: translateY(-4px) rotate(-45deg); }
+  .nav-mobile { border-top: 1px solid var(--hairline); background: var(--bg); }
+  .nav-mobile .container { display: flex; flex-direction: column; gap: var(--sp-2); padding-block: var(--sp-4) var(--sp-5); }
+  .nav-mobile a:not(.btn) { padding: var(--sp-3) 0; font-size: var(--fs-lg); border-bottom: 1px solid var(--hairline); }
+  .nav-mobile .btn { margin-top: var(--sp-3); }
+  .download { display: none; }
+  @media (min-width: 560px) { .download { display: inline-flex; } }
+  @media (min-width: 900px) {
+    .nav-desktop { display: flex; }
+    .menu-btn, .nav-mobile { display: none !important; }
+  }
+</style>
+
+<script>
+  const btn = document.querySelector<HTMLButtonElement>('.menu-btn');
+  const menu = document.getElementById('mobile-menu');
+  if (btn && menu) {
+    const set = (open: boolean) => {
+      btn.setAttribute('aria-expanded', String(open));
+      menu.hidden = !open;
+    };
+    btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+    menu.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) set(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { set(false); btn.focus(); } });
+  }
+</script>
