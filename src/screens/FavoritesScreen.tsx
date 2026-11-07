@@ -47,8 +47,6 @@ type FavoritesScreenProps = {
   onEdit: (id: string, change: { title: string; itemIds: string[]; newId: string }) => void;
   /** To the fitting room, to pick garments: the empty lists' button. */
   onGoToBuilder?: () => void;
-  /** @deprecated Try-ons start right here in the generation window (useGenerationDock); kept so older callers compile, unused. */
-  onTryOn?: (itemIds: string[]) => void;
   /** The part the screen opens on; the favourites by default. */
   initialPart?: FavoritesPart;
   /** «Все примерки» shows only the try-ons with this garment. */

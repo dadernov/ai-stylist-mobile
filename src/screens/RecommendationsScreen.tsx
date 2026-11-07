@@ -38,8 +38,6 @@ import { useGenerationDock } from '../components/GenerationDock';
 
 type Props = {
   items: WardrobeItem[]; gender: Gender; beautyAdvice: boolean;
-  /** No longer called: «Примерить» opens the try-on window over this screen (useGenerationDock). */
-  onTryOn?: (ids: string[]) => void;
   onWardrobe: () => void;
   // Set from a garment's card: the ideas are then built around that garment.
   anchorRequest?: { id: string; at: number };

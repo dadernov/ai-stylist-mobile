@@ -23,7 +23,7 @@ import { usePhotoPicker } from '../components/usePhotoPicker';
 import * as ImagePicker from 'expo-image-picker';
 import { AddQueueStrip } from '../components/studio/AddQueueStrip';
 import type { AddQueueControl } from '../components/useAddQueue';
-import { flatRunningFor, MAX_BATCH, roomInQueue } from '../domain/addQueue';
+import { flatRunningFor, MAX_BATCH, queueActive, roomInQueue } from '../domain/addQueue';
 import { createFlatLedger, cutoutToKeep } from '../domain/flatLedger';
 import { persistPhoto } from '../services/photos';
 import { hasAiConsent } from '../services/aiConsent';
@@ -61,8 +61,6 @@ type WardrobeScreenProps = {
   login: string;
   items: WardrobeItem[];
   onItemsChange: (change: (current: WardrobeItem[]) => WardrobeItem[]) => void;
-  /** No longer called: «Примерить» opens the try-on window over this screen (useGenerationDock). */
-  onTryOn?: (item: WardrobeItem) => void;
   onOpenHistory: (item: WardrobeItem) => void;
   // Opens the ideas built around this garment.
   onStyleWith?: (item: WardrobeItem) => void;
@@ -442,14 +440,16 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   };
   const retryConsent = async () => { if (await aiConsent.ensure()) addQueue.retryConsent(); };
 
-  // A piece the queue has just put in the wardrobe comes into the key light; the ones it had landed before the screen opened stay put.
+  // The first piece a batch puts in the wardrobe comes into the key light, once: the rest land without moving the showcase
+  // under the person's eyes. The ones it had landed before the screen opened stay put; a new batch may bring one in again.
   const [landedIds] = useState(() => new Set(addQueue.queue.map(entry => entry.itemId).filter(Boolean) as string[]));
   const [arrivedId, setArrivedId] = useState<string | undefined>(undefined);
+  const batchFocused = useRef(false);
   useEffect(() => {
     const fresh = addQueue.queue.filter(entry => entry.itemId && !landedIds.has(entry.itemId));
-    if (!fresh.length) return;
     fresh.forEach(entry => landedIds.add(entry.itemId as string));
-    setArrivedId(fresh[fresh.length - 1].itemId);
+    if (fresh.length && !batchFocused.current) { batchFocused.current = true; setArrivedId(fresh[0].itemId); }
+    if (!queueActive(addQueue.queue)) batchFocused.current = false;
   }, [addQueue.queue]);
 
   // One piece by hand, the consent declined: its photo, cropped, and the draft's fields; nothing is read or made from it.

@@ -1061,4 +1061,10 @@ export const en: Record<string, string> = {
   'Образы': 'Looks',
   'Тёмная тема': 'Dark theme',
   'Укажи пол, так идеи будут точнее': 'Tell us your gender for more accurate ideas',
+  'Все примерки': 'All try-ons',
+  'Пока нет примерок': 'No try-ons yet',
+  'Скачать': 'Download',
+  'Открыть примерку': 'Open try-on',
+  'Нажми на сердце у образа в «Идеях» или у готовой примерки, и он останется здесь.': 'Tap the heart on a look in Ideas or on a finished try-on to keep it here.',
+  'Заполнить вручную': 'Fill in by hand',
 };

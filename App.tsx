@@ -18,7 +18,7 @@ import { applyVote, decodeLookVotes, LookVote } from './src/domain/lookTaste';
 import storage from './src/services/keyValueStorage';
 import { FittingScreen } from './src/screens/FittingScreen';
 import { RecommendationsScreen } from './src/screens/RecommendationsScreen';
-import { FavoritesScreen } from './src/screens/FavoritesScreen';
+import { FavoritesPart, FavoritesScreen } from './src/screens/FavoritesScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { deleteAccount, readStoredSession, signOut, verifySession, forgetStoredSession, Session } from './src/services/auth';
@@ -240,13 +240,17 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
   const [activeTab, setActiveTab] = useState<TabKey>('wardrobe');
   // The first try-on the user chose to wait for in the app: the small window takes it over.
   const [firstLookJob, setFirstLookJob] = useState<string | undefined>();
-  const [tryOnItemId, setTryOnItemId] = useState<string | undefined>();
-  const [tryOnItemIds, setTryOnItemIds] = useState<string[] | undefined>();
   // A garment card asks the ideas to be built around that garment.
   const [ideasAnchor, setIdeasAnchor] = useState<{ id: string; at: number } | undefined>();
-  const [builderEntry, setBuilderEntry] = useState<'fitting' | 'history'>('fitting');
-  const [historyItemId, setHistoryItemId] = useState<string>();
+  // «Образы»: the part it opens on, the garment «Все примерки» is filtered by, and a token so a link followed again reopens it.
+  const [looksPart, setLooksPart] = useState<FavoritesPart>('favorites');
+  const [looksItemId, setLooksItemId] = useState<string>();
+  const [looksRequest, setLooksRequest] = useState(0);
   const [wardrobeDetailId, setWardrobeDetailId] = useState<string>();
+  // «Все» beside the recent try-ons and a card's «История примерок»: every try-on, with this garment when one is given.
+  const openLooksHistory = (itemId?: string) => {
+    setLooksPart('history'); setLooksItemId(itemId); setLooksRequest(request => request + 1); setActiveTab('favorites');
+  };
   const { store: jobsStore, ready: jobsReady } = useTryOnJobs();
   const [displayName, setDisplayName] = useState(session.displayName || session.login);
   const alive = useRef(true);
@@ -567,8 +571,7 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
     const tryOnModelUri = modelUri || avatarUri;
     if (activeTab === 'wardrobe') {
       return <WardrobeScreen items={items} onItemsChange={handleItemsChange} initialDetailId={wardrobeDetailId} addQueue={addQueue} login={session.login}
-        onOpenHistory={item => { setTryOnItemId(undefined); setTryOnItemIds(undefined); setHistoryItemId(item.id); setBuilderEntry('history'); setActiveTab('fitting'); }}
-        onTryOn={item => { setTryOnItemIds(undefined); setTryOnItemId(item.id); setBuilderEntry('fitting'); setActiveTab('fitting'); }}
+        onOpenHistory={item => openLooksHistory(item.id)}
         onStyleWith={item => { setIdeasAnchor({ id: item.id, at: Date.now() }); setActiveTab('recommendations'); }} />;
     }
     if (activeTab === 'fitting')
@@ -576,11 +579,7 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
         <FittingScreen
           items={items}
           modelUri={tryOnModelUri}
-          initialItemId={tryOnItemId}
-          initialItemIds={tryOnItemIds}
-          initialTab={builderEntry}
-          initialHistoryItemId={historyItemId}
-          onOpenItem={id => { setWardrobeDetailId(id); setActiveTab('wardrobe'); }}
+          onOpenHistory={openLooksHistory}
           onProfile={() => setActiveTab('profile')}
           onModelChange={uri => {
             setModelUri(uri);
@@ -594,7 +593,7 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
         dismissed={dismissedCores} votes={lookVotes} onVote={(selection, vote) => setLookVotes(previous => applyVote(previous, selection, vote, Date.now()))}
         onContext={({ style, event }) => setLastContext(current => current.style === style && current.event === event ? current : { ...current, style, event })}
         onDismiss={core => setDismissedLooks(previous => [{ core, at: Date.now() }, ...previous.filter(entry => entry.core !== core)].slice(0, 60))}
-        onWardrobe={() => setActiveTab('wardrobe')} onTryOn={ids => { setTryOnItemId(undefined); setTryOnItemIds(ids); setBuilderEntry('fitting'); setActiveTab('fitting'); }} />;
+        onWardrobe={() => setActiveTab('wardrobe')} />;
     if (activeTab === 'favorites')
       return (
         <FavoritesScreen
@@ -604,8 +603,11 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
           modelUri={tryOnModelUri}
           onRemove={(id) => setFavoriteLooks((prev) => removeFavorite(prev, id))}
           onEdit={(id, change) => setFavoriteLooks((prev) => editFavorite(prev, id, change))}
-          onGoToBuilder={() => { setTryOnItemId(undefined); setTryOnItemIds(undefined); setBuilderEntry('fitting'); setActiveTab('fitting'); }}
-          onTryOn={ids => { setTryOnItemId(undefined); setTryOnItemIds(ids); setBuilderEntry('fitting'); setActiveTab('fitting'); }}
+          onGoToBuilder={() => setActiveTab('fitting')}
+          initialPart={looksPart}
+          historyItemId={looksItemId}
+          request={looksRequest}
+          onOpenItem={id => { setWardrobeDetailId(id); setActiveTab('wardrobe'); }}
         />
       );
     return (
@@ -692,7 +694,7 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
                   accessibilityRole="tab"
                   accessibilityLabel={t(tab.label)}
                   accessibilityState={{ selected: isActive }}
-                  onPress={() => { setTryOnItemId(undefined); setTryOnItemIds(undefined); setHistoryItemId(undefined); setWardrobeDetailId(undefined); setBuilderEntry('fitting'); setActiveTab(tab.key); }}
+                  onPress={() => { setLooksPart('favorites'); setLooksItemId(undefined); setWardrobeDetailId(undefined); setActiveTab(tab.key); }}
                 >
                   <TabIcon size={isActive ? 19 : 22} strokeWidth={1.8} color={isActive ? (isDark ? INK : '#FFFFFF') : (isDark ? '#A0A0A0' : '#4A4F57')} />
                   {isActive ? <Text style={[styles.tabLabelActive, isDark && { color: INK }]} numberOfLines={1}>{t(tab.label)}</Text> : null}

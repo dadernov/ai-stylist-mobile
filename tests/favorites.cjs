@@ -189,6 +189,12 @@ const run = async () => {
   // On the favourites screen the heart asks first, and trash and heart agree.
   assert.match(read('screens/FavoritesScreen.tsx'), /<ResultActions[^>]*onUnsave=\{onRemove\}/);
   assert.match(fs.readFileSync(path.join(src, '../App.tsx'), 'utf8'), /removeFavorite\(prev, id\)/);
+  // Every way to the journal lands in «Образы» → «Все примерки», filtered by the garment when there is one.
+  const appSource = fs.readFileSync(path.join(src, '../App.tsx'), 'utf8');
+  assert.match(appSource, /onOpenHistory=\{item => openLooksHistory\(item\.id\)\}/);
+  assert.match(appSource, /onOpenHistory=\{openLooksHistory\}/);
+  assert.match(appSource, /initialPart=\{looksPart\}\s*historyItemId=\{looksItemId\}\s*request=\{looksRequest\}/);
+  assert.ok(!/builderEntry|initialHistoryItemId|setTryOnItemIds/.test(appSource), 'no route through the fitting tab left');
   // The burst on a double tap waits for the save; a gallery error is said in the user's language.
   assert.match(read('components/GenerationStage.tsx'), /save\.save\(\)\.then\(added => \{ if \(added\) bloom\(\)/);
   assert.match(read('components/ResultKit.tsx'), /message: t\(error\?\.message \|\|/);

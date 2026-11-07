@@ -21,12 +21,6 @@ type Props = {
   onWardrobe: () => void;
   initialItemId?: string;
   initialItemIds?: string[];
-  /** @deprecated The journal of try-ons lives in «Образы» now (FavoritesScreen): kept so older callers compile, unused. */
-  initialTab?: 'fitting' | 'history';
-  /** @deprecated As `initialTab`: the garment filter goes to FavoritesScreen's `historyItemId`. */
-  initialHistoryItemId?: string;
-  /** @deprecated Opened garments from the journal, which is no longer here. */
-  onOpenItem?: (id: string) => void;
   /** «Все» beside «Недавние примерки»: every try-on, in «Образы», filtered by a garment when one is given. */
   onOpenHistory?: (itemId?: string) => void;
 };
