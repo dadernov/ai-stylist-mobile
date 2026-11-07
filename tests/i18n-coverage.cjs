@@ -40,6 +40,8 @@ for (const file of files) {
   // Labels in data that the UI passes through t(): options, crop handles, storage section names.
   for (const literal of source.matchAll(/\blabel: '([^']*[А-Яа-яЁё][^']*)'/g)) keys.add(literal[1]);
 }
+// The first-minute questions are shown through t(question.title).
+for (const literal of fs.readFileSync(path.join(root, 'src/components/onboarding/firstLookLogic.ts'), 'utf8').matchAll(/\btitle: '([^']+)'/g)) keys.add(literal[1]);
 for (const literal of fs.readFileSync(path.join(root, 'App.tsx'), 'utf8').matchAll(/persist\([^,]+, [^,]+, '([^']+)'\)/g)) keys.add(literal[1]);
 const placeholders = text => new Set([...text.matchAll(/\{\w+\}/g)].map(m => m[0]));
 for (const [name, dictionary] of [['en', en], ['zh', zh]]) {

@@ -45,6 +45,10 @@ assert.equal(magicView({ status: 'succeeded' }, false), 'failed');
 // Answers must be values the ideas understand.
 for (const option of QUESTIONS.find(q => q.id === 'style').options) assert.ok(STYLES.includes(option.value), option.value);
 for (const option of QUESTIONS.find(q => q.id === 'event').options) assert.ok(EVENTS.includes(option.value), option.value);
+// The gender is the first question, with the values the profile keeps; App sets it, the rest go to the ideas' context.
+const { isGender } = require('../src/types/profile.ts');
+assert.equal(QUESTIONS[0].id, 'gender');
+for (const option of QUESTIONS[0].options) assert.ok(isGender(option.value), option.value);
 
 // The flow lives behind the session and asks consent before any try-on; the old pre-login card is gone.
 const app = fs.readFileSync(path.join(__dirname, '../App.tsx'), 'utf8');
@@ -69,4 +73,28 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
   assert.match(app, /accountKey\(stored\.login, ONBOARDING_SEEN\), 'true'/, 'the old device flag goes to the signed-in account');
   assert.ok(storage.includes("'onboardingSeen'"), 'deleting the account deletes the flag');
   console.log('PASS: first try-on reaches the dock; onboarding is per account');
+}
+
+{
+  // First run is sign-up, photo, garment, try-on: no language screen, no screen of preferences, no name to type.
+  assert.ok(!app.includes('LanguageChooser') && !fs.existsSync(path.join(__dirname, '../src/components/LanguageChooser.tsx')), 'no language screen');
+  assert.ok(!app.includes('PreferencesScreen') && !/if \(!gender\)/.test(app), 'no gender gate before the app');
+  assert.match(app, /if \(field === 'gender'\) \{ if \(isGender\(value\)\) setGender\(value\); \}/, 'the gender answer reaches the profile');
+  assert.match(app, /<AuthScreen initialMode=\{authMode\}/);
+  assert.match(app, /setAuthMode\('signIn'\);\s*setSession\(null\)/, 'after a sign-out the screen opens on sign-in');
+  const auth = fs.readFileSync(path.join(__dirname, '../src/screens/AuthScreen.tsx'), 'utf8');
+  assert.ok(!auth.includes("t('Имя')"), 'no name field');
+  assert.match(auth, /initialMode = 'register'/, 'a new phone opens on registration');
+  assert.match(auth, /<ChoiceSheet[^>]*title=\{t\('Язык'\)\}/, 'the language can be changed before signing up');
+  // Step 1 asks the consent before the picker, which waits for the window to close; step 2 has no cropper and no dead end.
+  const you = flow.slice(flow.indexOf('function YouStep'), flow.indexOf('function GarmentStep'));
+  assert.ok(you.indexOf('consentFirst(aiConsent)') > -1 && you.indexOf('consentFirst(aiConsent)') < you.indexOf('pickPhoto(source)'), 'step 1: consent, then the picker');
+  assert.match(flow, /await aiConsent\.ensure\(\);\s*await new Promise\(resolve => setTimeout\(resolve, SHEET_CLOSE_MS\)\)/);
+  const garment = flow.slice(flow.indexOf('function GarmentStep'), flow.indexOf('function MagicStep'));
+  assert.ok(garment.indexOf('consentFirst(aiConsent)') < garment.indexOf("pickPhoto(source, { crop: false })"), 'step 2: consent, then the picker without the cropper');
+  assert.ok(!garment.includes('Да, верно'), 'an unsure reading is saved, not asked about');
+  assert.match(garment, /needsReview: unsure \|\| undefined/);
+  const picker = fs.readFileSync(path.join(__dirname, '../src/components/usePhotoPicker.tsx'), 'utf8');
+  assert.match(picker, /\{ crop = true \}: \{ crop\?: boolean \} = \{\}/, 'the cropper stays on by default');
+  console.log('PASS: first run is three steps after sign-up; consent before the picker; no garment cropper');
 }

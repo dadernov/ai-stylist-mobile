@@ -26,7 +26,6 @@ import { privacyUrl } from './src/constants/ai';
 import { DISPLAY, RADII, SERIF, SHADOWS, TYPE, ThemeColors } from './src/constants/theme';
 import { ThemeProvider, useTheme, useThemedStyles } from './src/constants/ThemeContext';
 import { LanguageProvider, localeFor, translate, useLanguage, useT } from './src/constants/i18n';
-import { LanguageChooser } from './src/components/LanguageChooser';
 import { isAutoItemName, suggestItemName } from './src/domain/itemName';
 import { WardrobeItem } from './src/data/mock';
 import { loadJson, loadRaw, saveJson, loadValidated } from './src/services/storage';
@@ -39,9 +38,8 @@ import { GeneratedLook } from './src/types/looks';
 import { AppPressable } from './src/components/AppPressable';
 import { FadeInView } from './src/components/ui/FadeInView';
 import { Skeleton } from './src/components/ui/Skeleton';
-import { AlertCircle, Check, Shirt, PersonStanding, Layers, Heart, UserRound, Lightbulb, LucideIcon } from 'lucide-react-native';
-import { Gender } from './src/types/profile';
-import { PreferencesScreen } from './src/screens/PreferencesScreen';
+import { AlertCircle, Check, Shirt, PersonStanding, Sparkles, Heart, UserRound, LucideIcon } from 'lucide-react-native';
+import { Gender, isGender } from './src/types/profile';
 import { TryOnJobsProvider, useTryOnJobs } from './src/components/TryOnJobsContext';
 import { GenerationDockProvider } from './src/components/GenerationDock';
 import { FavoritesProvider } from './src/components/SaveLook';
@@ -63,8 +61,8 @@ const PROFILED_SECTIONS = new Set(['Верх', 'Низ', 'Обувь', 'Верх
 const TABS: Array<{ key: TabKey; icon: LucideIcon; label: string }> = [
   { key: 'wardrobe', icon: Shirt, label: 'Гардероб' },
   { key: 'fitting', icon: PersonStanding, label: 'Примерка' },
-  { key: 'recommendations', icon: Layers, label: 'Идеи' },
-  { key: 'favorites', icon: Heart, label: 'Избранное' },
+  { key: 'recommendations', icon: Sparkles, label: 'Идеи' },
+  { key: 'favorites', icon: Heart, label: 'Образы' },
   { key: 'profile', icon: UserRound, label: 'Профиль' }
 ];
 
@@ -124,6 +122,14 @@ function LoadingScreen() {
   );
 }
 
+// Someone has signed in on this phone before: every account marks its storage here, and a deleted one loses the mark.
+async function accountUsedHere(except?: string) {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    return keys.some(key => key.startsWith('account:') && key.endsWith(':storageVersion') && (!except || key !== accountKey(except, 'storageVersion')));
+  } catch { return false; }
+}
+
 function SessionGate() {
   const language = useLanguage();
   const { isDark, colors } = useTheme();
@@ -134,6 +140,8 @@ function SessionGate() {
   const [onboarding, setOnboarding] = useState(false);
   const [claim, setClaim] = useState<Session | null>(null);
   const [error, setError] = useState('');
+  // A new phone opens on registration; after a sign-out, or with an account used here before, on sign-in.
+  const [authMode, setAuthMode] = useState<'signIn' | 'register'>('register');
   const activate = async (next: Session, confirmed = false) => {
     setReady(false); setError('');
     try {
@@ -148,7 +156,8 @@ function SessionGate() {
     finally { setReady(true); }
   };
   useEffect(() => {
-    void Promise.all([readStoredSession(), loadRaw(ONBOARDING_SEEN)]).then(async ([stored, legacy]) => {
+    void Promise.all([readStoredSession(), loadRaw(ONBOARDING_SEEN), accountUsedHere()]).then(async ([stored, legacy, used]) => {
+      if (used) setAuthMode('signIn');
       // The old flag was one per device: it now belongs to the account signed in when it is met, once.
       if (legacy.value === 'true') {
         if (stored) await AsyncStorage.setItem(accountKey(stored.login, ONBOARDING_SEEN), 'true').catch(() => {});
@@ -179,6 +188,7 @@ function SessionGate() {
       const leaving = session?.login;
       await signOut(session);
       setError('');
+      setAuthMode('signIn');
       setSession(null);
       // The batch under way ends with the session: it does not start up by itself at the next sign-in.
       if (leaving) { await new Promise(resolve => setTimeout(resolve, 100)); await storage.removeItem(accountKey(leaving, 'addQueue')).catch(() => {}); }
@@ -189,14 +199,15 @@ function SessionGate() {
     try {
       await deleteAccount(session);
       setError('');
+      setAuthMode(await accountUsedHere(session.login) ? 'signIn' : 'register');
       // The screens go first, with their try-on polling: one still running would write its journal back after the purge.
       setSession(null);
       await new Promise(resolve => setTimeout(resolve, 100));
       await purgeAccountData(session.login);
     } catch (e: any) { setError(e?.message || t('Не удалось удалить аккаунт. Проверь соединение и попробуй ещё раз.')); }
   };
+  // No language screen: the phone's language is on from the start, and the sign-in screen has its own switch.
   if (!ready || !language.ready) return <LoadingScreen />;
-  if (!language.chosen) return <LanguageChooser />;
   const finishFirstLook = () => {
     setOnboarding(false);
     if (session) void AsyncStorage.setItem(accountKey(session.login, ONBOARDING_SEEN), 'true').catch(() => {});
@@ -213,7 +224,7 @@ function SessionGate() {
       <Pill title={t('Начать без переноса')} haptics={false} onPress={() => {
         void startWithoutLegacy(claim.login).then(() => activate(claim)).catch(() => setError(t('Не удалось сохранить выбор. Попробуй ещё раз.')));
       }} />
-    </View> : <AuthScreen onAuthenticated={next => void activate(next)} />}
+    </View> : <AuthScreen initialMode={authMode} onAuthenticated={next => void activate(next)} />}
     {error ? <Text accessibilityRole="alert" style={[font('regular'), { padding: 20, color: colors.danger }]}>{error}</Text> : null}
   </SafeAreaView></StudioBackdrop>;
 }
@@ -610,7 +621,6 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
         morning={morning}
         onGenderChange={setGender}
         onBeautyChange={setBeautyAdvice}
-        onAvatarChange={changeAvatar}
         onModelChange={(uri) => {
           setModelUri(uri);
           storeProfilePhoto(uri, (stored) => setModelUri((current) => (current === uri ? stored : current)));
@@ -639,20 +649,18 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
     );
   }
 
-  if (!gender) {
-    return <SafeAreaView style={[styles.container, { paddingTop: insets.top }]} edges={['left', 'right']}>
-      <PreferencesScreen onComplete={preferences => { setGender(preferences.gender); setBeautyAdvice(preferences.beautyAdvice); }} />
-      <StatusBar style={isDark ? 'light' : 'dark'} />
-    </SafeAreaView>;
-  }
-
+  // No screen of preferences before the app: the gender is the first question while the first try-on runs, and Profile
+  // has it; makeup tips stay off until switched on there. Unset, the ideas treat it as unspecified.
   if (firstLook === 'checking' && firstLookPending) {
     return <SafeAreaView style={styles.container} edges={['left', 'right']}><LoadingScreen /></SafeAreaView>;
   }
   if (firstLook === 'show') {
     return <FavoritesProvider value={favoritesApi}><FirstLook login={session.login} items={items} modelUri={modelUri || avatarUri} onProfilePhoto={changeAvatar}
       onAddItem={item => handleItemsChange(current => [item, ...current])}
-      onPreference={(field, value) => setLastContext(current => ({ ...current, [field]: value }))}
+      onPreference={(field, value) => {
+        if (field === 'gender') { if (isGender(value)) setGender(value); }
+        else setLastContext(current => ({ ...current, [field]: value }));
+      }}
       onLateJob={setFirstLookJob}
       onDone={(exit, jobId) => { setActiveTab(exit); if (jobId) setFirstLookJob(jobId); onFirstLookDone(); }} /></FavoritesProvider>;
   }

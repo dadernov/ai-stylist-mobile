@@ -1,5 +1,6 @@
 import { WardrobeItem } from '../../data/mock';
 import { accessorySlot, TRYON_SECTIONS } from '../../domain/accessories';
+import { genderOptions } from '../../types/profile';
 
 /** The account already lives in the app: anything on this device. */
 export const hasLocalHistory = (data: { items: number; photo: boolean; jobs: number; looks: number }) =>
@@ -42,10 +43,12 @@ export function magicView(job: { status: string; result?: { imageUri?: string } 
   return startFailed ? 'failed' : 'starting';
 }
 
-export type QuestionId = 'style' | 'event' | 'colors';
+export type QuestionId = 'gender' | 'style' | 'event' | 'colors';
 export type Question = { id: QuestionId; title: string; options: { value: string; label: string }[] };
-// Style and event values are keys of STYLES and EVENTS (domain/outfits), which the ideas read.
+// Style and event values are keys of STYLES and EVENTS (domain/outfits), which the ideas read. The gender, asked first
+// while the try-on runs, replaces the screen of preferences before the app; skipped, it stays unset and Profile has it.
 export const QUESTIONS: Question[] = [
+  { id: 'gender', title: 'Укажи пол, так идеи будут точнее', options: genderOptions },
   { id: 'style', title: 'Что тебе ближе?', options: [
     { value: 'Кэжуал', label: 'Кэжуал' }, { value: 'Минимализм', label: 'Минимализм' },
     { value: 'Классика', label: 'Классика' }, { value: 'Стритвир', label: 'Стритвир' }] },

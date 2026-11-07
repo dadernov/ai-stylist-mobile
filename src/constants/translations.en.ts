@@ -1058,4 +1058,7 @@ export const en: Record<string, string> = {
   'Фото {n} из {count}': 'Photo {n} of {count}',
   'Мы не уверены, что распознали вещь верно. Проверь категорию ниже.': 'We\'re not sure we recognised this item correctly. Check the category below.',
   'Всё верно': 'All correct',
+  'Образы': 'Looks',
+  'Тёмная тема': 'Dark theme',
+  'Укажи пол, так идеи будут точнее': 'Tell us your gender for more accurate ideas',
 };

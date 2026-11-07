@@ -3,13 +3,14 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PhotoViewer } from '../components/ResultKit';
 import { PersonStanding } from 'lucide-react-native';
 import { usePhotoPicker } from '../components/usePhotoPicker';
+import { PhotoSource, PhotoSourcePicker } from '../components/PhotoSourcePicker';
 import { useTheme } from '../constants/ThemeContext';
 import { LANGUAGES, useLanguage, useT } from '../constants/i18n';
 import { AppPressable } from '../components/AppPressable';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { FadeInView } from '../components/ui/FadeInView';
 import { Gender } from '../types/profile';
-import { StylePreferencesFields } from '../components/StylePreferencesFields';
+import { SettingSwitch, StylePreferencesFields } from '../components/StylePreferencesFields';
 import { ChoiceSheet, SettingsPanel, SettingsRow } from '../components/SettingsRows';
 import { MorningLookSettings } from '../components/MorningLookSettings';
 import { MorningControl } from '../components/useMorningLook';
@@ -23,10 +24,10 @@ type ProfileScreenProps = {
   displayName: string;
   contact: string;
   authMethod: string;
+  /** Kept for the sync; the circle shows the try-on photo, which an old account may have only as its avatar. */
   avatarUri?: string;
   modelUri?: string;
   favoritesCount: number;
-  onAvatarChange: (uri: string) => void;
   onModelChange: (uri: string) => void;
   onLogout: () => void;
   onDeleteAccount: () => void;
@@ -45,7 +46,6 @@ export function ProfileScreen({
   authMethod,
   avatarUri,
   modelUri,
-  onAvatarChange,
   onModelChange,
   onLogout,
   onDeleteAccount,
@@ -64,20 +64,19 @@ export function ProfileScreen({
   const [languageOpen, setLanguageOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
-  const { pickPhoto: pickImageFromGallery, cropModal } = usePhotoPicker();
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const { pickPhoto, cropModal } = usePhotoPicker();
 
-  const handlePickAvatar = async () => {
-    const uri = await pickImageFromGallery();
-    if (uri) onAvatarChange(uri);
-  };
-
-  const handlePickModel = async () => {
-    const uri = await pickImageFromGallery();
+  // Camera or gallery, then the cropper: the person's photo keeps its framing step.
+  const handlePickModel = async (source: PhotoSource) => {
+    const uri = await pickPhoto(source);
     if (uri) onModelChange(uri);
   };
 
   const name = t(displayName);
   const onInk = isDark ? INK : '#FFFFFF';
+  // One photo of the person: the try-on photo is also the circle by the name (no separate avatar to pick).
+  const portrait = modelUri || avatarUri;
 
   return (
     <View style={styles.container}>
@@ -87,20 +86,21 @@ export function ProfileScreen({
       <ChoiceSheet visible={languageOpen} title={t('Язык')} options={LANGUAGES.map(item => ({ value: item.code, label: item.label }))} value={lang}
         onChoose={code => { setLang(code); setLanguageOpen(false); }} onClose={() => setLanguageOpen(false)} />
       {helpOpen ? <ProductHelp onClose={() => setHelpOpen(false)} /> : null}
+      <PhotoSourcePicker visible={sourceOpen} onClose={() => setSourceOpen(false)} onSelect={source => void handlePickModel(source)} />
       {cropModal}
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <FadeInView delay={0}>
           <View style={styles.account}>
-            <AppPressable haptics accessibilityRole="button" accessibilityLabel={t('Фото профиля')} style={styles.avatar} onPress={handlePickAvatar}>
-              {avatarUri ? (
-                <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
+            <View style={styles.avatar}>
+              {portrait ? (
+                <Image source={{ uri: portrait }} style={styles.avatarImage} accessibilityLabel={t('Фото профиля')} />
               ) : (
                 <View style={[styles.avatarImage, styles.avatarInitial, { backgroundColor: isDark ? '#FFFFFF' : INK }]}>
                   <Text style={[font('semibold'), { fontSize: 24, color: onInk }]}>{name.trim().charAt(0).toUpperCase() || '?'}</Text>
                 </View>
               )}
-            </AppPressable>
+            </View>
             <View style={styles.accountInfo}>
               <Text style={[font('semibold'), styles.userName, { color: c.text }]} numberOfLines={1}>{name}</Text>
               <Text style={[font('regular'), styles.userMeta, { color: c.muted }]} numberOfLines={1}>{contact || t('Контакт не указан')}</Text>
@@ -112,7 +112,7 @@ export function ProfileScreen({
           <Glass radius={28} style={styles.tryOn}>
             <View style={styles.tryOnRow}>
               {/* The try-on photo is the person every look is put on; the full-length picture opens on tap. */}
-              <AppPressable style={styles.photo} onPress={() => (modelUri ? setPreviewUri(modelUri) : handlePickModel())}
+              <AppPressable style={styles.photo} onPress={() => (modelUri ? setPreviewUri(modelUri) : setSourceOpen(true))}
                 accessibilityRole={modelUri ? 'imagebutton' : 'button'} accessibilityLabel={t(modelUri ? 'Фото для примерки' : '+ Добавить фото модели')}>
                 {modelUri ? (
                   <Image source={{ uri: modelUri }} style={styles.photoImage} resizeMode="contain" />
@@ -127,7 +127,7 @@ export function ProfileScreen({
                 <Text style={[font('regular'), styles.tryOnHint, { color: c.muted }]}>
                   {t('Встань в полный рост, лицом к камере, руки чуть в стороны. Лучше всего — облегающая одежда: лосины или шорты и топ, спортивная форма. Тогда примерка точно повторит твою фигуру.')}
                 </Text>
-                <Pill variant="primary" size="sm" title={t(modelUri ? 'Заменить фото' : 'Выбрать из галереи')} onPress={handlePickModel} style={styles.replace} />
+                <Pill variant="primary" size="sm" title={t(modelUri ? 'Заменить фото' : 'Добавить фото')} onPress={() => setSourceOpen(true)} style={styles.replace} />
               </View>
             </View>
             {modelUri ? null : <View style={styles.guide}><PhotoGuide /></View>}
@@ -140,10 +140,12 @@ export function ProfileScreen({
 
         <FadeInView delay={120}>
           <SettingsPanel>
-            <StylePreferencesFields bare gender={gender} beautyAdvice={beautyAdvice} onGenderChange={onGenderChange} onBeautyChange={onBeautyChange} />
+            <StylePreferencesFields gender={gender} beautyAdvice={beautyAdvice} onGenderChange={onGenderChange} onBeautyChange={onBeautyChange} />
             <MorningLookSettings morning={morning} />
             <SettingsRow title={t('Язык')} value={LANGUAGES.find(item => item.code === lang)?.label} onPress={() => setLanguageOpen(true)} />
-            <SettingsRow title={t('Тема оформления')} value={t(mode === 'dark' ? 'Тёмная' : 'Светлая')} onPress={() => setMode(mode === 'dark' ? 'light' : 'dark')} />
+            <SettingsRow title={t('Тёмная тема')} right={
+              <SettingSwitch accessibilityLabel={t('Тёмная тема')} value={mode === 'dark'} onValueChange={on => setMode(on ? 'dark' : 'light')} />
+            } />
             <SettingsRow title={t('Политика конфиденциальности')} hint={t('Какие данные обрабатываются и где')} onPress={onOpenPrivacy} />
             <SettingsRow title={t('Согласие на обработку фото ИИ')} hint={t('Посмотреть условия или отозвать разрешение')} onPress={onRevokeAiConsent} />
             <SettingsRow danger title={t('Удалить аккаунт')} hint={t('Удалит аккаунт и все данные без возможности восстановления')} onPress={onDeleteAccount} />

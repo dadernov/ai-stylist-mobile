@@ -14,6 +14,7 @@ import { Session } from '../../services/auth';
 import { askReadyNotificationPermission } from '../../services/readyNotification';
 import { tryOnContext } from '../../services/tryOnJobs';
 import { suggestItemName } from '../../domain/itemName';
+import { needsCheck } from '../../domain/addQueue';
 import { readingColourName } from '../../domain/flatReading';
 import { colorOptions, getClosestColorName, getSectionByCategory, normalizeHex } from '../../screens/WardrobeScreen';
 import { useAiConsent } from '../AiConsentContext';
@@ -29,11 +30,23 @@ import { FittedImage } from '../ui/FittedFrame';
 import { ChoicePill, Glass, Pill } from '../studio/Glass';
 import { SaveLookButton } from '../SaveLook';
 import { lookFromJob } from '../../domain/favorites';
-import { font, INK, INK_ON_DARK, inkSoft, useReducedMotion } from '../studio/studio';
+import { font, INK, INK_ON_DARK, inkSoft, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
 import { canTryOn, firstLookDecision, FirstLookStep, magicView, nextStep, QUESTIONS, QuestionId } from './firstLookLogic';
 
 export type FirstLookExit = 'wardrobe' | 'recommendations';
 type Source = 'camera' | 'gallery';
+export type FirstLookPreference = 'gender' | 'style' | 'event';
+
+/**
+ * The AI consent before the camera or gallery opens: iOS shows one window at a time, and the photo goes to the server
+ * right after. When the window was on screen, the picker waits for it to close.
+ */
+async function consentFirst(aiConsent: { allowed: () => Promise<boolean>; ensure: () => Promise<boolean> }) {
+  if (await aiConsent.allowed()) return true;
+  const granted = await aiConsent.ensure();
+  await new Promise(resolve => setTimeout(resolve, SHEET_CLOSE_MS));
+  return granted;
+}
 
 /**
  * Whether the flow opens for this account (firstLookDecision). Decided once and kept: the flow's own photo and
@@ -64,7 +77,7 @@ export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, o
   modelUri?: string;
   onProfilePhoto: (uri: string) => void;
   onAddItem: (item: WardrobeItem) => void;
-  onPreference: (field: 'style' | 'event', value: string) => void;
+  onPreference: (field: FirstLookPreference, value: string) => void;
   /** `jobId`: the try-on still running that the small window should show in the app. */
   onDone: (exit: FirstLookExit, jobId?: string) => void;
   /** «Wait in the app» was tapped before the try-on had its id: here it is. */
@@ -120,20 +133,28 @@ function YouStep({ modelUri, onPhoto, onNext }: { modelUri?: string; onPhoto: (u
   const t = useT();
   const aiConsent = useAiConsent();
   const { pickPhoto, cropModal, isPicking } = usePhotoPicker();
-  // The photo check sends the photo to the server, so the advice waits for the consent.
+  // The photo check sends the photo to the server, so the advice waits for the consent. Declined, the photo is still
+  // taken: it stays on the phone, and the try-on asks again.
   const [adviceAllowed, setAdviceAllowed] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const askingNow = useRef(false);
   const pick = async (source: Source) => {
-    const uri = await pickPhoto(source);
-    if (!uri) return;
-    onPhoto(uri);
-    setAdviceAllowed(await aiConsent.ensure());
+    if (askingNow.current) return;
+    askingNow.current = true; setAsking(true);
+    try {
+      const granted = await consentFirst(aiConsent);
+      const uri = await pickPhoto(source);
+      if (!uri) return;
+      onPhoto(uri);
+      setAdviceAllowed(granted);
+    } finally { askingNow.current = false; setAsking(false); }
   };
   return <>
     <Heading title={t('Начнём с тебя')} text={t('Нужно фото в полный рост: на нём ты будешь примерять вещи. Подойдёт и снимок из галереи.')} />
     {modelUri ? <FittedImage uri={modelUri} radius={24} style={styles.preview} accessibilityLabel={t('Твоё фото')} /> : <PhotoGuide />}
     {adviceAllowed ? <PhotoAdvice uri={modelUri} /> : null}
     {modelUri ? <Pill variant="primary" title={t('Дальше')} haptics={false} onPress={onNext} /> : null}
-    <SourceButtons onPick={source => void pick(source)} disabled={isPicking} secondary={Boolean(modelUri)} />
+    <SourceButtons onPick={source => void pick(source)} disabled={isPicking || asking} secondary={Boolean(modelUri)} />
     {!modelUri ? <Pill title={t('Пропустить')} haptics={false} onPress={onNext} /> : null}
     {cropModal}
   </>;
@@ -147,16 +168,13 @@ function GarmentStep({ hasPhoto, garment, onAddItem, onNext, onSkip }: {
   const { pickPhoto, cropModal, isPicking } = usePhotoPicker();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const [review, setReview] = useState<{ photo: string; result: AiResult; category: string } | null>(null);
   const request = useRef(0);
   useEffect(() => () => { request.current = -1; }, []);
-  // A double tap on «Да, верно» lands before the card is gone: one reading makes one item.
-  const savedReading = useRef<AiResult | null>(null);
 
-  // As the wardrobe's draft saves it, from the same reading (WardrobeScreen: applyReading, handleSaveItem).
+  // As the wardrobe's draft saves it, from the same reading (WardrobeScreen: applyReading, handleSaveItem). A reading the
+  // server is unsure of is saved as well, marked to check on its card as a batch-added item is: the flow goes on.
   const save = (photo: string, result: AiResult, category: string) => {
-    if (savedReading.current === result) return;
-    savedReading.current = result;
+    const unsure = needsCheck(result);
     const hex = normalizeHex(result.dominantColor || '');
     const color = readingColourName({ colorName: result.colorName, dominantColor: hex }, getClosestColorName, colorOptions);
     const palette = [color, ...(result.palette || []).map(normalizeHex).filter(Boolean).map(getClosestColorName)]
@@ -168,32 +186,32 @@ function GarmentStep({ hasPhoto, garment, onAddItem, onNext, onSkip }: {
       category, color: color || 'Не определено', season: result.season || 'Не определено', pattern: pattern || 'Не определено',
       section: getSectionByCategory(category), tags: Array.from(new Set(palette)).slice(0, 5),
       imageUri: result.bgRemovedBase64 || photo, sourceImageUri: photo, size: '', store: '', material: '',
-      traits: result.traits ? decodeTraits(result.traits) : undefined,
+      traits: result.traits ? decodeTraits(result.traits) : undefined, needsReview: unsure || undefined,
     };
-    if (result.analysisId) sendCategoryFeedback(result.analysisId, category);
+    // Only a confident reading counts as confirmed; an unsure one waits for the person's check on the card.
+    if (result.analysisId && !unsure) sendCategoryFeedback(result.analysisId, category);
     onAddItem(item);
-    setReview(null);
     if (canTryOn(item)) onNext();
     else setNote(t('Вещь уже в гардеробе, но такое пока нельзя примерить. Сними что-то из одежды или обуви, или загляни в приложение.'));
   };
 
+  // No cropper here: the server cuts the garment out of its background itself.
   const add = async (source: Source) => {
-    setNote(''); setReview(null);
-    const photo = await pickPhoto(source);
-    if (!photo) return;
+    setNote('');
     const id = ++request.current;
-    if (!(await aiConsent.ensure())) {
+    if (!(await consentFirst(aiConsent))) {
       if (request.current === id) setNote(t('Без согласия не получится распознать вещь и примерить её. Можно передумать или пойти дальше без этого.'));
       return;
     }
     if (request.current !== id) return;
+    const photo = await pickPhoto(source, { crop: false });
+    if (!photo || request.current !== id) return;
     setBusy(true);
     try {
       const upload = await prepareGarmentPhoto(photo);
       const result = await analyzeImage(upload);
       if (request.current !== id) return;
       if (!result.category) setNote(t('Не получилось разглядеть вещь. Попробуй снять её при свете, на однотонном фоне.'));
-      else if (result.needsReview) setReview({ photo, result, category: result.category });
       else save(photo, result, result.category);
     } catch {
       if (request.current === id) setNote(t('Не получилось обработать фото. Проверь интернет и попробуй ещё раз.'));
@@ -208,18 +226,14 @@ function GarmentStep({ hasPhoto, garment, onAddItem, onNext, onSkip }: {
     {garment?.imageUri ? <Image source={{ uri: garment.imageUri }} resizeMode="contain" style={styles.garment} accessibilityLabel={garment.name} /> : null}
     {busy ? <Pill loading title={t('Разглядываем вещь…')} haptics={false} /> : null}
     {note ? <Note>{note}</Note> : null}
-    {review ? <Glass radius={24}><View style={styles.card}>
-      <Note>{t('Похоже, это {category}. Всё верно?', { category: t(review.category) })}</Note>
-      <Pill variant="primary" title={t('Да, верно')} haptics={false} onPress={() => save(review.photo, review.result, review.category)} />
-    </View></Glass> : null}
-    {!busy ? <SourceButtons onPick={source => void add(source)} disabled={isPicking} secondary={Boolean(review || garment)} /> : null}
+    {!busy ? <SourceButtons onPick={source => void add(source)} disabled={isPicking} secondary={Boolean(garment)} /> : null}
     <Pill title={garment ? t('В приложение') : t('Сейчас нечего снять, пойдём дальше')} haptics={false} onPress={() => { request.current++; onSkip(); }} />
     {cropModal}
   </>;
 }
 
 function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob }: {
-  login: string; modelUri: string; garment: WardrobeItem; onPreference: (field: 'style' | 'event', value: string) => void;
+  login: string; modelUri: string; garment: WardrobeItem; onPreference: (field: FirstLookPreference, value: string) => void;
   onDone: (exit: FirstLookExit, jobId?: string) => void; onLateJob: (jobId: string) => void;
 }) {
   const t = useT();
