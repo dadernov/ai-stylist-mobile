@@ -125,7 +125,7 @@ assert.equal(q.needsCheck({}), false);
 const picker = fs.readFileSync(path.join(__dirname, '../src/components/usePhotoPicker.tsx'), 'utf8');
 assert.ok(!picker.includes('allowsMultipleSelection'));
 const screen = fs.readFileSync(path.join(__dirname, '../src/screens/WardrobeScreen.tsx'), 'utf8');
-assert.match(screen, /aiConsent\.ensure\(\)\)\) \{ Alert\.alert\(t\('Нужно согласие'\)[\s\S]*allowsMultipleSelection: true, selectionLimit: room/, 'the consent comes before the gallery');
+assert.match(screen, /aiConsent\.ensure\(\)\)\) \{\s*\/\/[^\n]*\n\s*if \(asked\) await new Promise\(resolve => setTimeout\(resolve, SHEET_CLOSE_MS\)\);\s*Alert\.alert\(t\('Нужно согласие'\)[\s\S]*allowsMultipleSelection: true, selectionLimit: room/, 'the consent comes before the gallery; its by-hand offer waits for the consent window to go');
 // A batch brings only its first landed piece into the spotlight; the showcase stays put for the rest, until the queue is idle.
 assert.match(screen, /if \(fresh\.length && !batchFocused\.current\) \{ batchFocused\.current = true; setArrivedId\(fresh\[0\]\.itemId\); \}\s*if \(!queueActive\(addQueue\.queue\)\) batchFocused\.current = false;/, 'one spotlight per batch');
 

@@ -22,6 +22,13 @@ export const canTuck = (item: WardrobeItem, look: WardrobeItem[]) =>
 export const canFasten = (item: WardrobeItem) => item.traits?.opening ? item.traits.opening === 'front' : FASTENABLE.has(item.category);
 
 /** What can be chosen for this look, derived from each garment's own data: one group per choice, inner layers first as picked. */
+/**
+ * A look asked for again by the ids it was saved with, some of them gone from the wardrobe since: what is left would be
+ * another look, paid for under the old one's name. The dock then opens its setup step instead of starting at once.
+ */
+export const piecesMissing = (lookIds: string[] | undefined, present: { id: string }[]) =>
+  Boolean(lookIds?.some(id => !present.some(item => item.id === id)));
+
 export type WearChoice = { item: WardrobeItem; kind: 'fasten' | 'tuck' };
 export function wearChoices(look: WardrobeItem[]): WearChoice[] {
   // A garment without a photo takes no part in the try-on, so nothing is asked about it.

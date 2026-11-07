@@ -417,10 +417,15 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
     adding.current = true; setAdding(true);
     try {
       const asked = !(await hasAiConsent(login));
-      if (!(await aiConsent.ensure())) { Alert.alert(t('Нужно согласие'), t('Без него не получится распознать вещи. Одну вещь можно добавить и заполнить вручную.'), [
-        { text: t('Отмена'), style: 'cancel' },
-        { text: t('Заполнить вручную'), onPress: () => { setTimeout(() => { void handleAddByHand(source); }, SHEET_CLOSE_MS); } }
-      ]); return; }
+      if (!(await aiConsent.ensure())) {
+        // The dialog after the consent window has gone: iOS takes down one window at a time and would drop this one.
+        if (asked) await new Promise(resolve => setTimeout(resolve, SHEET_CLOSE_MS));
+        Alert.alert(t('Нужно согласие'), t('Без него не получится распознать вещи. Одну вещь можно добавить и заполнить вручную.'), [
+          { text: t('Отмена'), style: 'cancel' },
+          { text: t('Заполнить вручную'), onPress: () => { setTimeout(() => { void handleAddByHand(source); }, SHEET_CLOSE_MS); } }
+        ]);
+        return;
+      }
       // iOS presents the gallery or the camera only after the consent window has gone.
       if (asked) await new Promise(resolve => setTimeout(resolve, 450));
       try {
@@ -473,7 +478,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
     manualFields.current.clear();
     setCategoryConfirmed(false);
     setAnalysis(null);
-    setAnalysisError(t('ИИ-анализ не запускался: нужно согласие на обработку фото. Заполни поля вручную или нажми «AI-анализ».'));
+    setAnalysisError(t('ИИ-анализ не запускался: нужно согласие на обработку фото. Заполни поля вручную или нажми «Распознать».'));
     detailsOnOpen.current = true;
     setModalVisible(true);
   };
@@ -622,7 +627,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
     // Another photo: the flat of the last one is no longer on offer. The same one read again keeps it, it is paid for.
     if (flatForRef.current && flatForRef.current !== photoUri) { flatRequestRef.current++; flatForRef.current = null; setDraftFlat({ flat: null, cutout: null, busy: false }); }
     if (!(await aiConsent.ensure())) {
-      if (analysisRequestRef.current === requestId) setAnalysisError(t('ИИ-анализ не запускался: нужно согласие на обработку фото. Заполни поля вручную или нажми «AI-анализ».'));
+      if (analysisRequestRef.current === requestId) setAnalysisError(t('ИИ-анализ не запускался: нужно согласие на обработку фото. Заполни поля вручную или нажми «Распознать».'));
       return;
     }
     if (analysisRequestRef.current !== requestId) return;

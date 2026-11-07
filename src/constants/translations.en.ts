@@ -223,7 +223,7 @@ export const en: Record<string, string> = {
   "Загружай только свои фото или фото людей, которые на это согласились.": "Upload only your own photos or photos of people who agreed to it.",
   "Данные не используются для рекламы и не продаются. Согласие можно отозвать в профиле: новые фото перестанут уходить на сервер, а уже загруженные останутся там, пока ты не удалишь аккаунт.": "Data isn't used for advertising and isn't sold. You can withdraw consent in your profile: new photos will stop going to the server, but those already uploaded stay there until you delete your account.",
   "Даю согласие": "I agree, continue",
-  "ИИ-анализ не запускался: нужно согласие на обработку фото. Заполни поля вручную или нажми «AI-анализ».": "AI analysis didn't run: consent to photo processing is needed. Fill in the fields manually or tap “AI analysis”.",
+  "ИИ-анализ не запускался: нужно согласие на обработку фото. Заполни поля вручную или нажми «Распознать».": "AI analysis didn't run: consent to photo processing is needed. Fill in the fields manually or tap “Recognise”.",
   "Отозвать согласие?": "Withdraw consent?",
   "ИИ-анализ вещей и примерка будут снова спрашивать разрешение перед отправкой фото.": "Item analysis and try-ons will ask for permission again before sending photos.",
   "Отозвать": "Withdraw",

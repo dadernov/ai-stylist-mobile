@@ -145,7 +145,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
           if (!present.length) return;
           setSelectedIds(present.map(item => item.id));
           const name = job.name === present.map(item => item.name).join(' + ') ? undefined : job.name;
-          setTimeout(() => dock.prepare(present, { options: job.options, name }), SHEET_CLOSE_MS);
+          setTimeout(() => dock.prepare(present, { options: job.options, name, itemIds: job.itemIds }), SHEET_CLOSE_MS);
         }} />
       <PhotoAdvice uri={modelUri} />
       <View style={styles.row}>

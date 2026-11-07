@@ -82,6 +82,7 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
   assert.match(app, /if \(field === 'gender'\) \{ if \(isGender\(value\)\) setGender\(value\); \}/, 'the gender answer reaches the profile');
   assert.match(app, /<AuthScreen initialMode=\{authMode\}/);
   assert.match(app, /setAuthMode\('signIn'\);\s*setSession\(null\)/, 'after a sign-out the screen opens on sign-in');
+  assert.match(app, /if \(active\) \{ setAuthMode\('signIn'\); setSession\(current =>/, 'an expired session also comes back to sign-in');
   const auth = fs.readFileSync(path.join(__dirname, '../src/screens/AuthScreen.tsx'), 'utf8');
   assert.ok(!auth.includes("t('Имя')"), 'no name field');
   assert.match(auth, /initialMode = 'register'/, 'a new phone opens on registration');

@@ -195,6 +195,7 @@ const run = async () => {
   assert.match(appSource, /onOpenHistory=\{openLooksHistory\}/);
   assert.match(appSource, /initialPart=\{looksPart\}\s*historyItemId=\{looksItemId\}\s*request=\{looksRequest\}/);
   assert.ok(!/builderEntry|initialHistoryItemId|setTryOnItemIds/.test(appSource), 'no route through the fitting tab left');
+  assert.match(appSource, /if \(activeTab === 'wardrobe' && wardrobeDetailId\) setWardrobeDetailId\(undefined\)/, 'a card asked for from «Образы» opens once');
   // The burst on a double tap waits for the save; a gallery error is said in the user's language.
   assert.match(read('components/GenerationStage.tsx'), /save\.save\(\)\.then\(added => \{ if \(added\) bloom\(\)/);
   assert.match(read('components/ResultKit.tsx'), /message: t\(error\?\.message \|\|/);

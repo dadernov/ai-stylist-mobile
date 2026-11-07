@@ -173,7 +173,7 @@ function SessionGate() {
     void verifySession(session).then(async live => {
       if (!active || live) return;
       await forgetStoredSession(session);
-      if (active) setSession(current => current?.token === session.token ? null : current);
+      if (active) { setAuthMode('signIn'); setSession(current => current?.token === session.token ? null : current); }
     }).catch(() => {});
     return () => { active = false; };
   }, [session?.token]);
@@ -247,6 +247,8 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
   const [looksItemId, setLooksItemId] = useState<string>();
   const [looksRequest, setLooksRequest] = useState(0);
   const [wardrobeDetailId, setWardrobeDetailId] = useState<string>();
+  // The card asked for from «Образы» opens once: the wardrobe reads it as it mounts, and a later visit opens on the showcase.
+  useEffect(() => { if (activeTab === 'wardrobe' && wardrobeDetailId) setWardrobeDetailId(undefined); }, [activeTab, wardrobeDetailId]);
   // «Все» beside the recent try-ons and a card's «История примерок»: every try-on, with this garment when one is given.
   const openLooksHistory = (itemId?: string) => {
     setLooksPart('history'); setLooksItemId(itemId); setLooksRequest(request => request + 1); setActiveTab('favorites');

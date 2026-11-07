@@ -30,9 +30,8 @@ import { useSaveLook, useFavorites } from '../components/SaveLook';
 import { useShareChoice } from '../components/SharePoster';
 import { font, INK_FAINT, SHEET_CLOSE_MS, studioTint } from '../components/studio/studio';
 import { GenerationHistory } from '../components/GenerationHistory';
-import { useGenerationDock } from '../components/GenerationDock';
+import { TryOnPreset, useGenerationDock } from '../components/GenerationDock';
 import { canTryOn } from '../components/onboarding/firstLookLogic';
-import { GarmentOptions } from '../domain/garmentOptions';
 
 /** The two parts of «Образы»: the saved looks, and every try-on of the journal. */
 export type FavoritesPart = 'favorites' | 'history';
@@ -177,13 +176,14 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
   const close = () => { setOpenId(null); setEditing(false); };
   // A try-on starts right here, in the generation window over this tab: the user stays on «Образы» and the corner keeps the job.
   // Nothing in this wardrobe to try on: off to the fitting room to pick.
-  const tryOn = (ids: string[], preset?: { options?: GarmentOptions; name?: string }) => {
+  // `ids` are the look's own, gone pieces included: the dock then shows what is left instead of starting it (piecesMissing).
+  const tryOn = (ids: string[], preset?: TryOnPreset) => {
     const present = ids.map(id => itemsById[id]).filter(Boolean) as WardrobeItem[];
-    if (present.length) dock.prepare(present, preset); else onGoToBuilder?.();
+    if (present.length) dock.prepare(present, { ...preset, itemIds: ids }); else onGoToBuilder?.();
   };
   // From the sheet: it slides away first, as iOS drops a window opened meanwhile.
   const tryOnLook = (look: GeneratedLook) => {
-    const ids = look.itemIds.filter(id => itemsById[id]);
+    const ids = look.itemIds;
     close();
     setTimeout(() => tryOn(ids), SHEET_CLOSE_MS);
   };

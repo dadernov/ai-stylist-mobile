@@ -8,7 +8,7 @@ import { useTheme } from '../constants/ThemeContext';
 import { SHADOWS } from '../constants/theme';
 import { TryOnJob, tryOnContext } from '../services/tryOnJobs';
 import { TuckMode } from '../services/ai';
-import { GarmentOptions, wearChoices } from '../domain/garmentOptions';
+import { GarmentOptions, piecesMissing, wearChoices } from '../domain/garmentOptions';
 import { isRemoteUri, reanchorTryOnUri } from '../services/tryOnPhotos';
 import { useShareChoice } from './SharePoster';
 import { askReadyNotificationPermission, notifyLookReady } from '../services/readyNotification';
@@ -28,14 +28,20 @@ import { font, glassEdge, glassFill, useReducedMotion, SHEET_CLOSE_MS } from './
 import { tryOnStatusLabel } from './tryOnStatus';
 
 /** A look about to be tried on: the window asks how to wear each garment, when there is something to choose. */
-type TryOnSetup = { items: WardrobeItem[]; context: string | null; fresh: boolean; options: GarmentOptions; name: string };
+/** `missing`: asked for as a saved look some of whose pieces are gone; said on the step, and never started on the tap. */
+type TryOnSetup = { items: WardrobeItem[]; context: string | null; fresh: boolean; options: GarmentOptions; name: string; missing?: boolean };
+/**
+ * What a caller knows of the look beyond its garments. `itemIds`: the look's ids as saved (a favourite, a try-on of the
+ * journal), passed by every caller that tries a saved look again, so the dock itself sees what is gone from the wardrobe.
+ */
+export type TryOnPreset = { options?: GarmentOptions; name?: string; itemIds?: string[]; missing?: boolean };
 type DockApi = {
   open: (jobId: string) => void;
   /**
    * Called from a «Примерить» the user tapped, never on its own: the try-on of these garments already running, else the
    * setup step when they can be worn more than one way (or something stands in the way), else the try-on itself, started by that tap.
    */
-  prepare: (items: WardrobeItem[], preset?: { options?: GarmentOptions; name?: string }) => void;
+  prepare: (items: WardrobeItem[], preset?: TryOnPreset) => void;
   /** A finished look was looked at elsewhere (the recent try-ons): it leaves the small window. */
   viewed: (jobId: string) => void;
   /** The big window is up: what is under it is out of sight, its sweep pauses and its reveal waits. */
@@ -121,7 +127,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   const asking = useRef(false);
   // The latest `begin`, for the stable `prepare`: it reads the photo and the journal of this render.
   const beginRef = useRef<(look: TryOnSetup) => Promise<void>>(async () => {});
-  const prepare = useCallback((garments: WardrobeItem[], preset?: { options?: GarmentOptions; name?: string }) => {
+  const prepare = useCallback((garments: WardrobeItem[], preset?: TryOnPreset) => {
     if (asking.current) return;
     asking.current = true;
     void (async () => {
@@ -139,7 +145,10 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
         setWindowOpen(false);
         setActionError(null);
         // Tried on before: the server is asked for a new variant, not the layers it kept.
-        await beginRef.current({ items: garments, context, fresh: known.some(job => job.status === 'succeeded'), options: preset?.options || {}, name: preset?.name || '' });
+        // Pieces gone since the look was saved: the step shows what is left, without the old name, and waits for its button.
+        const missing = Boolean(preset?.missing) || piecesMissing(preset?.itemIds, garments);
+        await beginRef.current({ items: garments, context, fresh: known.some(job => job.status === 'succeeded'), options: preset?.options || {},
+          name: missing ? '' : preset?.name || '', missing });
       } finally {
         asking.current = false;
       }
@@ -205,6 +214,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   // What stands in the way of a look, said on its setup step: the button there stays dim until it is solved.
   const warningsOf = (look: TryOnSetup) => [
     !modelUri ? t('Добавь фото в полный рост в профиле.') : null,
+    look.missing ? t('Некоторых вещей из этого образа уже нет в гардеробе.') : null,
     !look.items.some(fits) ? t('Выбери вещь с фото для примерки.') : null,
     look.items.some(item => !item.imageUri) ? t('Вещи без фото не участвуют в примерке.') : null,
     look.items.some(item => item.imageUri && !fits(item)) ? t('Эту вещь пока нельзя примерить.') : null
@@ -261,9 +271,9 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     if (!setup || !setup.context || !modelUri || starting) return;
     // Withdrawn since the step opened: the consent window can't show beside this one, so it steps aside and comes back after the answer.
     if (!(await hasAiConsent(login))) {
-      const { items: garments, options, name } = setup;
+      const { items: garments, options, name, missing } = setup;
       setSetup(null);
-      setTimeout(() => prepare(garments, { options, name }), SHEET_CLOSE_MS);
+      setTimeout(() => prepare(garments, { options, name, missing }), SHEET_CLOSE_MS);
       return;
     }
     setStarting(true);
