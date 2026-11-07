@@ -25,6 +25,7 @@ import { FittedFrame } from './ui/FittedFrame';
 import { revealLedger } from './studio/generationReveal';
 import { successHaptic } from '../services/haptics';
 import { useShareChoice } from './SharePoster';
+import { PhotoSource, PhotoSourcePicker } from './PhotoSourcePicker';
 import { PhotoViewer, ResultActions, ResultPhotoControls, ResultPieces, useGallerySave } from './ResultKit';
 import { estimatedViewport, RESULT_GAP, RESULT_RADIUS, resultPhotoHeight } from './studio/resultLayout';
 import { TryOnJob } from '../services/tryOnJobs';
@@ -39,7 +40,11 @@ type Props = {
   onProfile: () => void;
   onModelChange?: (uri: string) => void;
   onWardrobe: () => void;
-  onOpenHistory: () => void;
+  /** «Все» beside «Недавние примерки»: every try-on, where the screen keeps them. Without it the link is not shown. */
+  onOpenHistory?: () => void;
+  /** A try-on picked down in «Недавние примерки» takes the stage at the top: the screen brings it into view. */
+  onShowStage?: () => void;
+  /** Garments to start with, picked already. Nothing is sent until «Примерить» is tapped. */
   initialItemId?: string;
   initialItemIds?: string[];
   // The screen shows "Try on" as a floating button, always in reach while picking.
@@ -51,6 +56,8 @@ type Props = {
 };
 
 const supportedSections = TRYON_SECTIONS;
+// Before a result the photo takes about this much of the screen, so the garments to pick show under it.
+const STAGE_SHARE = 0.55;
 const onePiece = new Set(['Платье', 'Сарафан', 'Комбинезон']);
 
 // How many garments of a section one look can layer, and how many the upper
@@ -59,13 +66,14 @@ const LAYERS: Record<string, number> = { 'Верх': 4, 'Верхняя одеж
 const UPPER = ['Верх', 'Верхняя одежда'];
 const MAX_UPPER = 4;
 
-export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardrobe, onOpenHistory, initialItemId, initialItemIds, onSelectionCta, visible = true, viewport }: Props) {
-  // Фото для примерки выбирается прямо здесь, без перехода в профиль.
+export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardrobe, onOpenHistory, onShowStage, initialItemId, initialItemIds, onSelectionCta, visible = true, viewport }: Props) {
+  // Фото для примерки выбирается прямо здесь, без перехода в профиль: с камеры или из галереи.
   const { pickPhoto, cropModal } = usePhotoPicker();
-  const pickModel = async () => {
-    if (!onModelChange) { onProfile(); return; }
-    const uri = await pickPhoto();
-    if (uri) onModelChange(uri);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const askModel = () => { if (onModelChange) setSourceOpen(true); else onProfile(); };
+  const pickModel = async (source: PhotoSource) => {
+    const uri = await pickPhoto(source);
+    if (uri) onModelChange?.(uri);
   };
   const styles = useThemedStyles(makeStyles);
   const t = useT();
@@ -82,13 +90,22 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
     onSelectionCta(selection.length ? { count: selection.length, open: () => dock.prepare(chosen.current) } : null);
   }, [selection.length, onSelectionCta, dock.prepare]);
   useEffect(() => () => onSelectionCta(null), [onSelectionCta]);
-  // Come here with garments (a card, a look, the history): their setup step opens. Nothing starts before its «Примерить».
-  // The sheet that sent us here is still sliding away, and iOS drops a window opened meanwhile.
-  useEffect(() => {
-    if (!selection.length || !(initialItemId || initialItemIds?.length)) return;
-    const timer = setTimeout(() => dock.prepare(selection), SHEET_CLOSE_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  // Garments brought here (initialItemIds) are only picked: the dock may start a paid try-on at once, so it is asked
+  // only by a «Примерить» the user taps, never on arrival.
+
+  // The try-on in the stage: the newest, or the one picked in «Недавние примерки».
+  const { jobs } = useTryOnJobs();
+  const recent = jobs.slice(0, 12);
+  const [currentId, setCurrentId] = useState<string>();
+  // A newly started try-on takes the frame, so its veil shows.
+  const newest = recent[0]?.id;
+  useEffect(() => { setCurrentId(undefined); }, [newest]);
+  const current: TryOnJob | undefined = recent.find(job => job.id === currentId) || recent[0];
+  // A finished try-on brought into the frame has been looked at: it no longer waits in the small window.
+  const show = (job: TryOnJob) => {
+    setCurrentId(job.id);
+    if (job.result) dock.viewed(job.id);
+  };
   const visibleItems = items.filter(item => (section === 'Все' || item.section === section)
     && `${item.name} ${item.category} ${item.color}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   // Stable while the wardrobe is unchanged, so a tile redraws only when its own state does.
@@ -120,9 +137,9 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
 
   return (
     <View style={styles.content}>
-      <FittingStage viewport={viewport} visible={visible} items={items} modelUri={modelUri} onOpenHistory={onOpenHistory}
-        onPickModel={() => { void pickModel(); }}
-        // «Ещё раз»: the look's pieces go back into the picker and its setup step opens on them, with the choices it had.
+      <FittingStage viewport={viewport} visible={visible} items={items} modelUri={modelUri} current={current} onShow={show}
+        onPickModel={askModel}
+        // «Ещё раз»: the look's pieces go back into the picker and go to the dock with the choices it had: its setup step, or the try-on itself when there is nothing to choose.
         onRedo={job => {
           const present = job.itemIds.flatMap(id => items.filter(item => item.id === id));
           if (!present.length) return;
@@ -181,6 +198,10 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
       </View>
       {!visibleItems.length ? <EmptyState icon={Shirt} title={t(items.length ? 'Ничего не найдено' : 'Гардероб пока пуст')}
         actionLabel={items.length ? undefined : t('Добавить вещи')} onAction={items.length ? undefined : onWardrobe} /> : null}
+      {/* After the picker, so «Вещи для примерки» stands right under the stage. */}
+      <RecentTryOns recent={recent} currentId={current?.id} onOpenHistory={onOpenHistory}
+        onShow={job => { show(job); onShowStage?.(); }} />
+      <PhotoSourcePicker visible={sourceOpen} onClose={() => setSourceOpen(false)} onSelect={source => { void pickModel(source); }} />
       {cropModal}
     </View>
   );
@@ -191,27 +212,22 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
  * The fitting room's picture: the person's own photo, or the try-on chosen in «Недавние примерки»
  * (the durable try-on journal), with a glass switch that fades between the two.
  */
-function FittingStage({ viewport, visible, items, modelUri, onOpenHistory, onPickModel, onRedo }: {
+function FittingStage({ viewport, visible, items, modelUri, current, onShow, onPickModel, onRedo }: {
   viewport?: number; visible: boolean;
-  items: WardrobeItem[]; modelUri?: string; onOpenHistory: () => void;
+  items: WardrobeItem[]; modelUri?: string;
+  /** The try-on in the frame, if any; `onShow` marks one looked at. */
+  current?: TryOnJob; onShow: (job: TryOnJob) => void;
   onPickModel: () => void; onRedo: (job: TryOnJob) => void;
 }) {
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const { lang } = useLanguage();
-  const { colors: c, isDark } = useTheme();
+  const { isDark } = useTheme();
   const reduced = useReducedMotion();
-  const { jobs, store, error, login } = useTryOnJobs();
-  // Looked at here, a finished look no longer waits in the small window.
+  const { store, error, login } = useTryOnJobs();
   const dock = useGenerationDock();
-  const recent = jobs.slice(0, 12);
-  const [currentId, setCurrentId] = useState<string>();
   // The try-on whose result is being checked: its pill spins and waits until the poll answers.
   const [checkingId, setCheckingId] = useState<string | null>(null);
-  // A newly started try-on takes the frame, so its veil shows.
-  const newest = recent[0]?.id;
-  useEffect(() => { setCurrentId(undefined); }, [newest]);
-  const current: TryOnJob | undefined = recent.find(job => job.id === currentId) || recent[0];
   const result = current?.result;
   const busy = current?.status === 'pending';
   const [after, setAfter] = useState(true);
@@ -225,20 +241,14 @@ function FittingStage({ viewport, visible, items, modelUri, onOpenHistory, onPic
     Animated.timing(fade, { toValue: showResult ? 1 : 0, duration: reduced ? 0 : 700, easing: Easing.bezier(0.2, 0.7, 0.2, 1), useNativeDriver: true }).start();
   }, [showResult, reduced, fade]);
   const [viewer, setViewer] = useState(false);
-  // A finished try-on brought into the frame has been looked at: it no longer waits in the small window.
-  const show = (job: TryOnJob) => {
-    setCurrentId(job.id);
-    if (job.result) dock.viewed(job.id);
-  };
   // The picture itself only zooms: its actions stand right under it.
-  const zoom = (job: TryOnJob) => { show(job); if (job.result) setViewer(true); };
+  const zoom = (job: TryOnJob) => { onShow(job); if (job.result) setViewer(true); };
   const gallery = useGallerySave(result?.imageUri);
   const favorite = useSaveLook(current && result ? lookFromJob(current) : null);
   const sharing = useShareChoice(login);
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const pieces = (current?.itemIds || []).map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
-  const ink = isDark ? '#FFFFFF' : INK;
   // A look that finished owes its reveal here until it has played, seen live or on coming back.
   const [revealPlayed, setRevealPlayed] = useState<string>();
   // The ledger settles as the reveal starts: from then on this keeps the placeholder in the frame until it has played.
@@ -248,7 +258,9 @@ function FittingStage({ viewport, visible, items, modelUri, onOpenHistory, onPic
   const frame = useFrameAspect(modelUri, result?.imageUri, busy);
   const inlineId = visible && current ? current.id : null;
   useEffect(() => { dock.showingInline(inlineId); return () => dock.showingInline(null); }, [inlineId, dock.showingInline]);
-  const photoHeight = resultPhotoHeight({ available: (viewport || estimatedViewport(windowHeight, insets.top)) - (result ? 26 : 0), pieces: pieces.length > 0 });
+  const fullHeight = resultPhotoHeight({ available: (viewport || estimatedViewport(windowHeight, insets.top)) - (result ? 26 : 0), pieces: pieces.length > 0 });
+  // A result takes the whole room with its buttons; before one, the photo leaves «Вещи для примерки» peeking above the fold.
+  const photoHeight = result ? fullHeight : Math.min(fullHeight, Math.round(windowHeight * STAGE_SHARE));
 
   return <View style={{ gap: RESULT_GAP }}>
     {busy && current ? <GenerationStatus label={tryOnStatusLabel(current.progress, t)} stage={current.progress?.stage} startedAt={current.createdAt} active={visible && !dock.windowUp} /> : null}
@@ -294,37 +306,48 @@ function FittingStage({ viewport, visible, items, modelUri, onOpenHistory, onPic
       <Text style={[styles.captionTitle, { flexShrink: 1 }]} numberOfLines={1}>{current.name}</Text>
       <Text style={styles.captionMeta}>{formatLookDate(result.updatedAt, localeFor(lang))}</Text>
     </View> : null}
-    {busy && current ? <Pill title={t('Открыть генерацию')} onPress={() => dock.open(current.id)} />
+    {busy && current ? <Pill title={t('Открыть примерку')} onPress={() => dock.open(current.id)} />
       : current && result ? <>
         <ResultPieces items={pieces.map(item => ({ id: item.id, name: item.name, imageUri: item.imageUri }))} />
         <ResultActions gallery={gallery} save={favorite} againDisabled={!pieces.length} onAgain={() => onRedo(current)} />
       </> : current && !result ? <Pill icon={RefreshCw} title={t('Попробовать снова')} disabled={!pieces.length} onPress={() => onRedo(current)} /> : null}
     {error ? <Text style={styles.error}>{t(error)}</Text> : null}
-    {recent.length ? <>
-      <View style={styles.recentHead}>
-        <Text style={styles.recentTitle}>{t('Недавние примерки')}</Text>
-        <AppPressable accessibilityRole="button" accessibilityLabel={t('Вся история')} onPress={onOpenHistory} hitSlop={8}>
-          <Text style={styles.recentAll}>{t('Все')}</Text>
-        </AppPressable>
-      </View>
-      <SheetStrip showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-        {recent.map(job => {
-          const on = job.id === current?.id;
-          return <AppPressable key={job.id} accessibilityRole="button" accessibilityLabel={t('Открыть примерку: {name}', { name: job.name })}
-            accessibilityState={{ selected: on }} onPress={() => show(job)}
-            style={[styles.thumb, { borderColor: on ? ink : 'transparent' }]}>
-            {job.result ? <Image source={{ uri: job.result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} />
-              : <Glass radius={14} style={[StyleSheet.absoluteFill, styles.thumbState]}>
-                <View style={styles.thumbCenter}>
-                  {job.status === 'pending' ? <ActivityIndicator color={ink} /> : <RefreshCw color={job.error ? c.danger : c.muted} size={20} />}
-                </View>
-              </Glass>}
-          </AppPressable>;
-        })}
-      </SheetStrip>
-    </> : null}
     <PhotoViewer uri={viewer && result ? result.imageUri : null} onClose={() => setViewer(false)} />
     {sharing.sheet}
+  </View>;
+}
+
+/** The last try-ons of the durable journal as thumbnails: one tap brings a look into the stage; «Все» opens every try-on. */
+function RecentTryOns({ recent, currentId, onShow, onOpenHistory }: {
+  recent: TryOnJob[]; currentId?: string; onShow: (job: TryOnJob) => void; onOpenHistory?: () => void;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const t = useT();
+  const { colors: c, isDark } = useTheme();
+  const ink = isDark ? '#FFFFFF' : INK;
+  if (!recent.length) return null;
+  return <View style={{ gap: RESULT_GAP }}>
+    <View style={styles.recentHead}>
+      <Text style={styles.recentTitle}>{t('Недавние примерки')}</Text>
+      {onOpenHistory ? <AppPressable accessibilityRole="button" accessibilityLabel={t('Вся история')} onPress={onOpenHistory} hitSlop={8}>
+        <Text style={styles.recentAll}>{t('Все')}</Text>
+      </AppPressable> : null}
+    </View>
+    <SheetStrip showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+      {recent.map(job => {
+        const on = job.id === currentId;
+        return <AppPressable key={job.id} accessibilityRole="button" accessibilityLabel={t('Открыть примерку: {name}', { name: job.name })}
+          accessibilityState={{ selected: on }} onPress={() => onShow(job)}
+          style={[styles.thumb, { borderColor: on ? ink : 'transparent' }]}>
+          {job.result ? <Image source={{ uri: job.result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} />
+            : <Glass radius={14} style={[StyleSheet.absoluteFill, styles.thumbState]}>
+              <View style={styles.thumbCenter}>
+                {job.status === 'pending' ? <ActivityIndicator color={ink} /> : <RefreshCw color={job.error ? c.danger : c.muted} size={20} />}
+              </View>
+            </Glass>}
+        </AppPressable>;
+      })}
+    </SheetStrip>
   </View>;
 }
 

@@ -1,5 +1,5 @@
 // «Образы» join «Избранное»: nothing lost or doubled, whatever breaks midway, and the old list stays until the move is proven.
-// Then the two ways to a try-on: nothing paid starts before the setup step's own button.
+// Then the ways to a try-on: nothing paid starts without a tap — the setup step's button, or «Примерить» for a look with nothing to choose.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -136,7 +136,7 @@ const test = async (name, body) => { await body(); console.log(`PASS: ${name}`);
   });
 
   const read = file => fs.readFileSync(path.join(src, file), 'utf8');
-  await test('a paid try-on starts only from the setup step\'s button', () => {
+  await test('a paid try-on starts only from a tap: the setup step\'s button, or «Примерить» when there is nothing to choose', () => {
     const callers = [];
     const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).forEach(entry => {
       const full = path.join(dir, entry.name);
@@ -149,9 +149,27 @@ const test = async (name, body) => { await body(); console.log(`PASS: ${name}`);
     assert.equal((dock.match(/store\.start\(/g) || []).length, 1);
     assert.match(dock, /onGenerate: \(\) => \{ void generate\(\); \}/);
     assert.match(dock.split('const generate = async')[1], /hasAiConsent\(login\)/);
-    assert.ok(!/store\.start|generate\(\)/.test(dock.split('const prepare = useCallback')[1].split('const viewed')[0]), 'opening the setup step sends nothing');
+    // The one paid call lives in `send`; besides the step's button only `begin` reaches it, and only for a look with
+    // nothing to choose and nothing in the way. Everything else opens the step, which sends nothing.
+    const sendBody = dock.split('const send = ')[1].split('const begin = ')[0];
+    assert.match(sendBody, /store\.start\(/);
+    assert.equal((dock.match(/await send\(/g) || []).length, 2, 'send is reached from generate and from begin only');
+    assert.match(dock.split('const generate = async')[1], /await send\(setup\)/);
+    assert.match(dock.split('const begin = ')[1].split('\n  };')[0],
+      /if \(!wearChoices\(look\.items\)\.length && !warningsOf\(look\)\.length && canSend\(look\) && await send\(look\)\) return;\s*setSetup\(look\);/);
+    const prepareBody = dock.split('const prepare = useCallback')[1].split('const viewed')[0];
+    assert.ok(!/store\.start|generate\(\)|send\(/.test(prepareBody), 'prepare itself sends nothing: it goes through begin');
+    // A second tap while the first is still on its way is dropped; the journal answers a later one with the running try-on.
+    assert.match(prepareBody, /if \(asking\.current\) return;\s*asking\.current = true;/);
+    assert.match(prepareBody, /finally \{\s*asking\.current = false;/);
+    assert.match(prepareBody, /if \(running\) \{ open\(running\.id\); return; \}/);
+    assert.match(dock.split('const again = async')[1].split('const generate')[0], /if \(asking\.current\) return;/);
     assert.match(read('components/GenerationStage.tsx'), /disabled=\{!setup\.canGenerate\} onPress=\{setup\.onGenerate\}/);
-    assert.ok(!/store\.start/.test(read('components/FittingRoom.tsx')));
+    const room = read('components/FittingRoom.tsx');
+    assert.ok(!/store\.start/.test(room));
+    // Garments brought to the fitting room are only picked: no try-on is asked for on arrival.
+    assert.ok(!/useEffect\(\(\) => \{[^}]*dock\.prepare\(selection\)/.test(room), 'no prepare when the room opens');
+    assert.equal((room.match(/dock\.prepare\(/g) || []).length, 2, 'the floating «Примерить» and «Ещё раз» only');
   });
 
   await test('the old surfaces are gone and every route to a result is the shared one', () => {
@@ -165,7 +183,8 @@ const test = async (name, body) => { await body(); console.log(`PASS: ${name}`);
     assert.match(read('screens/RecommendationsScreen.tsx'), /buildLooks\(/, 'the rule-based looks stay the offline fallback');
     assert.match(read('screens/RecommendationsScreen.tsx'), /Погода рядом с тобой/);
     assert.match(read('screens/FavoritesScreen.tsx'), /<LookEditor/);
-    assert.match(read('components/GenerationStage.tsx'), /<TextInput[^\n]*Название образа/);
+    // The setup step asks only how to wear the garments: no name field (the look is named after its pieces).
+    assert.ok(!/<TextInput/.test(read('components/GenerationStage.tsx')));
   });
   console.warn = warn;
   console.log('Saved looks migration tests passed.');

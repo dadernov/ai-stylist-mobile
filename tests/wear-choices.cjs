@@ -17,4 +17,19 @@ assert.deepEqual(kinds([item('zip', 'Худи', 'Верх', { opening: 'front' }
 assert.deepEqual(kinds([item('pull', 'Худи', 'Верх', { opening: 'none' })]), []);
 assert.deepEqual(kinds([item('anorak', 'Куртка', 'Верхняя одежда', { opening: 'none' })]), []);
 assert.deepEqual(kinds([{ ...item('coat', 'Пальто', 'Верхняя одежда'), imageUri: undefined }]), [], 'no photo, no try-on, no question');
+
+// No choices, no step: the dock starts such a look on the tap itself; the step stays for the rest and asks no name.
+const read = file => fs.readFileSync(`${__dirname}/../src/${file}`, 'utf8');
+const dock = read('components/GenerationDock.tsx');
+assert.match(dock, /!wearChoices\(look\.items\)\.length && !warningsOf\(look\)\.length && canSend\(look\)/);
+assert.ok(!/plainLook|namePlaceholder|onName/.test(dock), 'the step has no name field and no heart of its own');
+// The results stay where the user is: «Образы» try on through the dock, the sheet or the detail gone first.
+const favorites = read('screens/FavoritesScreen.tsx');
+assert.match(favorites, /dock\.prepare\(present, preset\)/);
+assert.match(favorites, /close\(\);\s*setTimeout\(\(\) => tryOn\(ids\), SHEET_CLOSE_MS\)/);
+assert.match(favorites, /<GenerationHistory [^>]*onTryOn=\{tryOn\}/);
+assert.ok(!/onTryOn\(open\.itemIds/.test(favorites), 'no detour through the fitting tab');
+assert.match(read('components/GenerationHistory.tsx'), /close\(\);[\s\S]{0,200}setTimeout\(\(\) => onTryOn\(job\.itemIds, \{ options: job\.options, name \}\), SHEET_CLOSE_MS\)/);
+// The fitting tab is the fitting room alone: the journal lives in «Образы».
+assert.ok(!/GenerationHistory|tablist/.test(read('screens/FittingScreen.tsx')));
 console.log('wear choices: ok');

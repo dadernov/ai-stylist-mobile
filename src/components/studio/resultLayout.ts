@@ -20,7 +20,7 @@ export const ACTION_FONT = 12;
 export const ACTION_INSET = 4;
 
 /** Every label the three buttons can show: all must fit a cell at 320 pt in every language. */
-export const RESULT_ACTION_LABELS = ['В галерею', 'Сохранено', 'Сохранить', 'Сохранён', 'Ещё раз'];
+export const RESULT_ACTION_LABELS = ['Скачать', 'Сохранено', 'Сохранить', 'Сохранён', 'Ещё раз'];
 
 /** A safe overestimate of a label's width in the app's font: wide CJK glyphs at full size, the rest at 0.62 em. */
 export const labelWidth = (text: string, fontSize = ACTION_FONT) =>

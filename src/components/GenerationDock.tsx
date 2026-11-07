@@ -8,7 +8,7 @@ import { useTheme } from '../constants/ThemeContext';
 import { SHADOWS } from '../constants/theme';
 import { TryOnJob, tryOnContext } from '../services/tryOnJobs';
 import { TuckMode } from '../services/ai';
-import { GarmentOptions } from '../domain/garmentOptions';
+import { GarmentOptions, wearChoices } from '../domain/garmentOptions';
 import { isRemoteUri, reanchorTryOnUri } from '../services/tryOnPhotos';
 import { useShareChoice } from './SharePoster';
 import { askReadyNotificationPermission, notifyLookReady } from '../services/readyNotification';
@@ -18,7 +18,7 @@ import { hasAiConsent } from '../services/aiConsent';
 import { AppPressable } from './AppPressable';
 import { GenerationStage, StagePage } from './GenerationStage';
 import { FavoritesProvider, useFavorites } from './SaveLook';
-import { lookFromJob, plainLook } from '../domain/favorites';
+import { lookFromJob } from '../domain/favorites';
 import { accessorySlot, TRYON_SECTIONS } from '../domain/accessories';
 import { ReadyBanner } from './ReadyBanner';
 import { useOverlay, useOverlayPlace } from './OverlayHost';
@@ -27,11 +27,14 @@ import { revealLedger } from './studio/generationReveal';
 import { font, glassEdge, glassFill, useReducedMotion, SHEET_CLOSE_MS } from './studio/studio';
 import { tryOnStatusLabel } from './tryOnStatus';
 
-/** A look about to be tried on: the window first asks how to wear each garment. */
+/** A look about to be tried on: the window asks how to wear each garment, when there is something to choose. */
 type TryOnSetup = { items: WardrobeItem[]; context: string | null; fresh: boolean; options: GarmentOptions; name: string };
 type DockApi = {
   open: (jobId: string) => void;
-  /** The setup step for these garments, or the try-on of them already running. Nothing is sent before its «Примерить». */
+  /**
+   * Called from a «Примерить» the user tapped, never on its own: the try-on of these garments already running, else the
+   * setup step when they can be worn more than one way (or something stands in the way), else the try-on itself, started by that tap.
+   */
   prepare: (items: WardrobeItem[], preset?: { options?: GarmentOptions; name?: string }) => void;
   /** A finished look was looked at elsewhere (the recent try-ons): it leaves the small window. */
   viewed: (jobId: string) => void;
@@ -47,6 +50,8 @@ export const useGenerationDock = () => useContext(DockContext);
 
 const MINI_WIDTH = 112;
 const MINI_HEIGHT = 168;
+// A garment the try-on can put on: with a photo, of a section it dresses, an accessory only where it has a place.
+const fits = (item: WardrobeItem) => Boolean(item.imageUri) && TRYON_SECTIONS.includes(item.section) && (item.section !== 'Аксессуары' || Boolean(accessorySlot(item)));
 const resultOf = (job?: TryOnJob) => job?.status === 'succeeded' && job.result ? reanchorTryOnUri(job.result.imageUri) || job.result.imageUri : null;
 const garmentsName = (items: { name: string }[]) => items.map(item => item.name).join(' + ');
 const titleOf = (job: TryOnJob) => job.name || garmentsName(job.garments || []);
@@ -111,22 +116,33 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     dock(id);
     openWindow(0);
   }, [dock, openWindow]);
+  // A tap still on its way (the consent, the look's fingerprint): a second one is dropped rather than sending the look twice.
+  // Once the job exists, the journal answers a repeat with the running try-on.
+  const asking = useRef(false);
+  // The latest `begin`, for the stable `prepare`: it reads the photo and the journal of this render.
+  const beginRef = useRef<(look: TryOnSetup) => Promise<void>>(async () => {});
   const prepare = useCallback((garments: WardrobeItem[], preset?: { options?: GarmentOptions; name?: string }) => {
+    if (asking.current) return;
+    asking.current = true;
     void (async () => {
-      // Asked before the window, not from its button: iOS would not show a window opened beside it, and the button would wait for ever.
-      const asked = !(await hasAiConsent(login));
-      if (!(await aiConsent.ensure())) return;
-      // The closing consent window is out of the way first: iOS takes down one modal at a time.
-      if (asked) await new Promise(resolve => setTimeout(resolve, 400));
-      const context = await tryOnContext(modelUri || '', garments).catch(() => null);
-      const known = store.getSnapshot().jobs.filter(job => job.context === context);
-      const running = known.find(job => job.status === 'pending');
-      if (running) { open(running.id); return; }
-      setWindowKey(key => key + 1);
-      setWindowOpen(false);
-      setActionError(null);
-      // Tried on before: the server is asked for a new variant, not the layers it kept.
-      setSetup({ items: garments, context, fresh: known.some(job => job.status === 'succeeded'), options: preset?.options || {}, name: preset?.name || '' });
+      try {
+        // Asked before the window, not from its button: iOS would not show a window opened beside it, and the button would wait for ever.
+        const asked = !(await hasAiConsent(login));
+        if (!(await aiConsent.ensure())) return;
+        // The closing consent window is out of the way first: iOS takes down one modal at a time.
+        if (asked) await new Promise(resolve => setTimeout(resolve, 400));
+        const context = await tryOnContext(modelUri || '', garments).catch(() => null);
+        const known = store.getSnapshot().jobs.filter(job => job.context === context);
+        const running = known.find(job => job.status === 'pending');
+        if (running) { open(running.id); return; }
+        setWindowKey(key => key + 1);
+        setWindowOpen(false);
+        setActionError(null);
+        // Tried on before: the server is asked for a new variant, not the layers it kept.
+        await beginRef.current({ items: garments, context, fresh: known.some(job => job.status === 'succeeded'), options: preset?.options || {}, name: preset?.name || '' });
+      } finally {
+        asking.current = false;
+      }
     })();
   }, [modelUri, store, open, aiConsent.ensure, login]);
   // A try-on that finished while the app slept is fetched as it wakes.
@@ -186,17 +202,59 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     else if (!starting) open(id);
   };
 
-  // "Another variant" goes back to the setup step in the same window, with the choices of this one.
+  // What stands in the way of a look, said on its setup step: the button there stays dim until it is solved.
+  const warningsOf = (look: TryOnSetup) => [
+    !modelUri ? t('Добавь фото в полный рост в профиле.') : null,
+    !look.items.some(fits) ? t('Выбери вещь с фото для примерки.') : null,
+    look.items.some(item => !item.imageUri) ? t('Вещи без фото не участвуют в примерке.') : null,
+    look.items.some(item => item.imageUri && !fits(item)) ? t('Эту вещь пока нельзя примерить.') : null
+  ].filter(Boolean) as string[];
+  const canSend = (look: TryOnSetup) => Boolean(modelUri && look.context && jobsReady && !readOnly && look.items.some(fits));
+
+  // Sends the look; the window turns into its try-on the moment the job exists. Settles then, or with false when it could
+  // not be sent (the error is set): the rest of the upload goes on in the journal, which keeps its own errors.
+  const send = (look: TryOnSetup) => new Promise<boolean>(resolve => {
+    if (!modelUri || !look.context) { resolve(false); return; }
+    void askReadyNotificationPermission(t('Готовые образы'));
+    setActionError(null);
+    const base = look.items.find(item => item.section === 'Верх' && item.imageUri);
+    const tuckMode: TuckMode = (base && look.options[base.id]?.tuck) || 'auto';
+    store.start({ modelUri, items: look.items, context: look.context, tuckMode, quality: 'quality', fresh: look.fresh,
+      options: look.options, name: look.name.trim() || undefined, onJob: id => { started(id); resolve(true); } })
+      .then(() => resolve(true), (error: any) => {
+        setActionError(error?.message ? t(String(error.message)) : t('Примерка не получилась. Попробуй ещё раз.'));
+        resolve(false);
+      });
+  });
+  // Nothing to choose and nothing in the way: the tap that asked for the try-on starts it, and the window opens on it.
+  // Otherwise the setup step opens, also to say what went wrong.
+  const begin = async (look: TryOnSetup) => {
+    if (!wearChoices(look.items).length && !warningsOf(look).length && canSend(look) && await send(look)) return;
+    setSetup(look);
+  };
+  beginRef.current = begin;
+
+  // "Another variant": the same look again, with the choices of this one, in the same window.
   const again = async (job: TryOnJob) => {
+    if (asking.current) return;
     const garments = job.itemIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
     if (!modelUri || !garments.length || garments.length !== job.itemIds.length) {
       setActionError(t('Некоторых вещей из этого образа уже нет в гардеробе.')); return;
     }
-    const context = await tryOnContext(modelUri, garments);
-    if (job.status !== 'pending') dismiss(job.id);
-    setActionError(null);
-    // A finished look asks for a new variant; a failed one is simply sent again.
-    setSetup({ items: garments, context, fresh: job.status === 'succeeded', options: job.options || {}, name: job.name === garmentsName(garments) ? '' : job.name });
+    asking.current = true;
+    try {
+      const context = await tryOnContext(modelUri, garments);
+      // Consent withdrawn meanwhile is asked for again from the step's button, which steps aside for it.
+      const consented = await hasAiConsent(login);
+      // The look leaves the dock and its new try-on joins it in one go: the window never stands empty in between.
+      if (job.status !== 'pending') dismiss(job.id);
+      setActionError(null);
+      // A finished look asks for a new variant; a failed one is simply sent again.
+      const look = { items: garments, context, fresh: job.status === 'succeeded', options: job.options || {}, name: job.name === garmentsName(garments) ? '' : job.name };
+      if (consented) await begin(look); else setSetup(look);
+    } finally {
+      asking.current = false;
+    }
   };
 
   const generate = async () => {
@@ -208,17 +266,10 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
       setTimeout(() => prepare(garments, { options, name }), SHEET_CLOSE_MS);
       return;
     }
-    void askReadyNotificationPermission(t('Готовые образы'));
     setStarting(true);
-    setActionError(null);
-    const base = setup.items.find(item => item.section === 'Верх' && item.imageUri);
-    const tuckMode: TuckMode = (base && setup.options[base.id]?.tuck) || 'auto';
     try {
       // The window stays and turns into the try-ons the moment the job exists.
-      await store.start({ modelUri, items: setup.items, context: setup.context, tuckMode, quality: 'quality', fresh: setup.fresh,
-        options: setup.options, name: setup.name.trim() || undefined, onJob: id => started(id) });
-    } catch (error: any) {
-      setActionError(error?.message ? t(String(error.message)) : t('Примерка не получилась. Попробуй ещё раз.'));
+      await send(setup);
     } finally {
       setStarting(false);
     }
@@ -257,7 +308,6 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   // The window opens over the sheet the try-on was started from (OverlayHost):
   // drawn at the app root it would never show on iOS while that sheet is up.
   const setupName = setup ? garmentsName(setup.items) : '';
-  const fits = (item: WardrobeItem) => Boolean(item.imageUri) && TRYON_SECTIONS.includes(item.section) && (item.section !== 'Аксессуары' || Boolean(accessorySlot(item)));
   const stage = setup ? (
     <FavoritesProvider value={favorites}><GenerationStage
       key={windowKey}
@@ -266,17 +316,8 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
       banner={banner}
       setup={{ title: setupName, photoUri: modelUri, items: setup.items, options: setup.options, starting, error: actionError || (journalError ? t(journalError) : null),
         // What stands in the way is said here: the button below stays dim until it is solved.
-        warnings: [
-          !modelUri ? t('Добавь фото в полный рост в профиле.') : null,
-          !setup.items.some(fits) ? t('Выбери вещь с фото для примерки.') : null,
-          setup.items.some(item => !item.imageUri) ? t('Вещи без фото не участвуют в примерке.') : null,
-          setup.items.some(item => item.imageUri && !fits(item)) ? t('Эту вещь пока нельзя примерить.') : null
-        ].filter(Boolean) as string[],
-        canGenerate: Boolean(modelUri && setup.context && jobsReady && !readOnly && setup.items.some(fits)),
-        name: setup.name, namePlaceholder: setup.items.length === 1 ? setup.items[0].name : t('Название образа'),
-        onName: name => setSetup(current => current && { ...current, name }),
-        // Saved before any try-on: the pieces alone, under the name given here.
-        look: plainLook(`fitting-${setup.items.map(item => item.id).join('-')}`, setup.name.trim() || setupName, setup.items.map(item => item.id)),
+        warnings: warningsOf(setup),
+        canGenerate: canSend(setup),
         onOptions: options => setSetup(current => current && { ...current, options }), onGenerate: () => { void generate(); } }}
     /></FavoritesProvider>
   ) : windowOpen && dockJobs.length ? (
