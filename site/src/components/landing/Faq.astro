@@ -9,7 +9,7 @@ const tryOn = ['верх', 'низ', 'верхняя одежда', 'обувь'
 const faq = [
   {
     q: 'Сколько это стоит?',
-    a: `${free.name}: ${lower(free.features)}. «${start.name}» — ${formatRub(start.monthly)} в месяц (${lower(start.features)}). «${plus.name}» — ${formatRub(plus.monthly)} в месяц (${lower(plus.features)}). ${yearlyNote}. ${appStoreNote}.`,
+    a: `${free.name}: ${lower(free.features)}. «${start.name}» — ${formatRub(start.monthly)} (${lower(start.features)}). «${plus.name}» — ${formatRub(plus.monthly)} (${lower(plus.features)}). ${yearlyNote}. ${appStoreNote}.`,
     link: { href: '/pricing', label: 'Подробнее о тарифах' },
   },
   {
@@ -23,7 +23,7 @@ const faq = [
   },
   {
     q: 'Что будет с моими фото?',
-    a: 'Фото себя и вещей передаются сервису генерации fal.ai только в момент генерации: для примерки и чтобы выровнять фото вещи на карточке. Готовый кадр fal.ai удаляет через час, мы — не позже чем через сутки. Гардероб хранится зашифрованным и виден только тебе. Аккаунт со всеми фото удаляется в профиле одной кнопкой.',
+    a: 'Фото себя и вещей передаются сервису генерации fal.ai только в момент генерации: для примерки и чтобы выровнять фото вещи на карточке. Готовый кадр fal.ai удаляет через час, мы — не позже чем через сутки. Фото гардероба хранятся зашифрованными и видны только тебе. Аккаунт со всеми фото удаляется в профиле одной кнопкой.',
     link: { href: '/privacy', label: 'Политика конфиденциальности' },
   },
   {

@@ -33,7 +33,7 @@ body {
   font-size: var(--fs-base);
   line-height: 1.55;
   font-weight: 400;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -41,7 +41,7 @@ main { flex: 1 0 auto; }
 
 img, svg, canvas, video { display: block; max-width: 100%; }
 
-h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 800; line-height: 1.04; letter-spacing: -0.02em; }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 800; line-height: 1.04; letter-spacing: -0.02em; overflow-wrap: break-word; hyphens: auto; }
 h1 { font-size: var(--fs-hero); font-weight: 900; }
 h2 { font-size: var(--fs-2xl); }
 h3 { font-size: var(--fs-lg); font-family: var(--font-text); font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }

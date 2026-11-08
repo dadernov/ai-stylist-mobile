@@ -13,7 +13,7 @@ All photos are from Pexels or Unsplash, each verified on its source page as "Fre
 | garment-jacket.jpg | https://www.pexels.com/photo/stylish-black-leather-jacket-on-white-background-6044127/ | Skylar Kang | Pexels License | Garment strip: jacket |
 | garment-jeans.jpg | https://www.pexels.com/photo/jeans-on-white-background-17630811/ | Dmitriy Steinke | Pexels License | Garment strip: jeans |
 | garment-skirt.jpg | https://www.pexels.com/photo/elegant-black-female-skirt-on-white-background-6044015/ | Skylar Kang | Pexels License | Garment strip: skirt |
-| garment-sneakers.jpg | https://www.pexels.com/photo/shoes-on-white-background-14212621/ | Luis Quintero | Pexels License | Garment strip: sneakers (no visible logos) |
+| garment-sneakers.jpg | https://www.pexels.com/photo/shoes-on-white-background-14212621/ | Luis Quintero | Pexels License | Garment strip: white sneakers |
 | mood-trench.jpg | https://www.pexels.com/photo/stylish-woman-in-urban-setting-with-trench-coat-32271695/ | nana | Pexels License | Mood shot |
 
 ## Before/after pair
@@ -23,4 +23,4 @@ All photos are from Pexels or Unsplash, each verified on its source page as "Fre
 ## Notes
 
 - Pexels/Unsplash pages state no model release for the portraits; licences do not cover implying endorsement, so do not present the people as users or reviewers.
-- Garment photos were chosen without visible third-party logos (sneakers: no marks; shirt neck label is illegible). Previous candidates with a Nike swoosh, Converse star and a possibly AI-generated dress were removed.
+- Garment photos were chosen without legible third-party logos (shirt neck label is illegible; the sneakers carry no readable marks, but the silhouette resembles a branded model, so the copy does not claim a logo-free or generic product). Previous candidates with a Nike swoosh, Converse star and a possibly AI-generated dress were removed.

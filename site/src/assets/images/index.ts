@@ -51,7 +51,7 @@ export const garments = {
   jacket: { src: garmentJacket, alt: 'Чёрная кожаная куртка на белом фоне' },
   jeans: { src: garmentJeans, alt: 'Три пары джинсов разных оттенков синего на белом фоне' },
   skirt: { src: garmentSkirt, alt: 'Чёрная юбка с воланами из лент, разложенная на белом фоне' },
-  sneakers: { src: garmentSneakers, alt: 'Пара светлых кроссовок без логотипов, вид спереди, на белом фоне' },
+  sneakers: { src: garmentSneakers, alt: 'Белые кроссовки, вид спереди, на белом фоне' },
 } satisfies Record<string, SiteImage>;
 
 /** Lifestyle / mood shots. */

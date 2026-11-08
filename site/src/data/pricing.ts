@@ -47,7 +47,7 @@ export const yearlyNote = 'При оплате за год — два месяц
 /** Shown wherever prices are; no App Store figure on purpose. */
 export const appStoreNote = 'В приложении для iPhone подписка дороже на комиссию App Store';
 
-/** 4490 → «4 490 ₽» (narrow no-break space between thousands and before ₽). */
+/** 4490 → «4 490 ₽» (U+202F narrow no-break space between thousands, U+00A0 no-break space before ₽). */
 export function formatRub(value: number): string {
   const digits = String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return `${digits} ₽`;

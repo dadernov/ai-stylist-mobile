@@ -9,6 +9,6 @@ const { title, lead, label } = Astro.props;
 </header>
 <style>
   .page-head { display: grid; gap: var(--sp-4); padding-top: clamp(40px, 8vw, 96px); padding-bottom: var(--sp-7); }
-  h1 { font-size: var(--fs-2xl); }
+  h1 { font-size: clamp(1.75rem, 1.2rem + 3vw, 4rem); }
   .lead { max-width: 52ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
 </style>
