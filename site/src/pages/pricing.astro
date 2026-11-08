@@ -4,7 +4,6 @@ import PageHead from '../components/PageHead.astro';
 import { plans, formatRub, yearlyNote, appStoreNote } from '../data/pricing';
 
 const [free, start, plus] = plans;
-const lower = (items: string[]) => items.join(', ').toLowerCase();
 
 const faq = [
   {
@@ -17,11 +16,11 @@ const faq = [
   },
   {
     q: 'Что считается примеркой?',
-    a: `Один готовый образ на вас. Лимит «${start.name}» — ${lower([start.features[0]])}, «${plus.name}» — ${lower([plus.features[0]])}; бесплатно — ${free.features[0]} в целом.`,
+    a: `Одна примерка — один готовый образ на вас. «${start.name}» — ${start.features[0].toLowerCase()}, «${plus.name}» — ${plus.features[0].toLowerCase()}; на бесплатном тарифе — ${free.features[0]}.`,
   },
   {
     q: 'Можно ли отменить подписку?',
-    a: 'Да, в любой момент. Подробности об автопродлении и возвратах — в оферте; она пока черновик и будет опубликована после регистрации ООО.',
+    a: 'Да. Условия отмены и автопродления — в оферте.',
     link: { href: '/terms', label: 'Оферта (черновик)' },
   },
   {
@@ -34,10 +33,11 @@ const faq = [
 <Base title="Тарифы — TryLook" description="Тарифы TryLook: бесплатно, «Старт» и «Плюс». Два месяца в подарок при оплате за год.">
   <PageHead label="Тарифы" title="Платите за примерки, не за гардероб" lead="Начни бесплатно. Подписка — когда примерок захочется больше." />
 
-  <section class="container plans-wrap" aria-label="Тарифы">
+  <fieldset class="container plans-wrap">
+    <legend class="sr-only">Период оплаты</legend>
     <input class="bill bill-m" type="radio" name="billing" id="bill-m" checked />
     <input class="bill bill-y" type="radio" name="billing" id="bill-y" />
-    <div class="toggle glass" role="group" aria-label="Период оплаты">
+    <div class="toggle glass">
       <label for="bill-m">В месяц</label>
       <label for="bill-y">За год</label>
     </div>
@@ -73,14 +73,14 @@ const faq = [
           {plan.monthly === 0 ? (
             <a class="btn btn--ghost" href="/#download">Скоро в App Store</a>
           ) : (
-            <span class="btn btn--ghost soon" aria-disabled="true">Скоро</span>
+            <span class="btn btn--ghost soon">Скоро</span>
           )}
         </li>
       ))}
     </ul>
 
     <p class="notes">Оплата картой или СБП появится на сайте после запуска. {appStoreNote}.</p>
-  </section>
+  </fieldset>
 
   <section class="container faq-wrap section" aria-labelledby="pf-title">
     <h2 id="pf-title">Вопросы об оплате</h2>
@@ -102,7 +102,7 @@ const faq = [
 </Base>
 
 <style>
-  .plans-wrap { display: grid; gap: var(--sp-5); justify-items: start; }
+  .plans-wrap { border: 0; margin-inline: auto; min-width: 0; display: grid; gap: var(--sp-5); justify-items: start; }
   .bill { position: absolute; opacity: 0; pointer-events: none; }
   .toggle { display: inline-flex; padding: 4px; border-radius: var(--r-pill); gap: 4px; }
   .toggle label { padding: 10px 20px; border-radius: var(--r-pill); cursor: pointer; font-size: var(--fs-sm); font-weight: 600; }
