@@ -1,15 +1,51 @@
 ---
 import Base from '../layouts/Base.astro';
+import Hero from '../components/landing/Hero.astro';
+import How from '../components/landing/How.astro';
+import BeforeAfter from '../components/landing/BeforeAfter.astro';
+import Showcase from '../components/landing/Showcase.astro';
+import Ideas from '../components/landing/Ideas.astro';
+import Privacy from '../components/landing/Privacy.astro';
+import PricingPreview from '../components/landing/PricingPreview.astro';
+import Faq from '../components/landing/Faq.astro';
+import Download from '../components/landing/Download.astro';
 ---
 
 <Base>
-  <section class="section container">
-    <p class="label">ИИ-стилист</p>
-    <h1>TryLook</h1>
-    <p class="lead">Цифровой гардероб и виртуальная примерка. Скоро здесь появится сайт.</p>
-  </section>
+  <script is:inline slot="head">document.documentElement.classList.add('js');</script>
+  <Hero />
+  <How />
+  <BeforeAfter />
+  <Showcase />
+  <Ideas />
+  <Privacy />
+  <PricingPreview />
+  <Faq />
+  <Download />
 </Base>
 
-<style>
-  .lead { margin-top: var(--sp-5); max-width: 36ch; font-size: var(--fs-lg); color: var(--muted); }
+<style is:global>
+  /* Scroll reveal: only with JS and only when motion is welcome; content is visible otherwise. */
+  @media (prefers-reduced-motion: no-preference) {
+    html.js [data-reveal] {
+      opacity: 0;
+      transform: translateY(24px) scale(0.985);
+      transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    html.js [data-reveal].is-in { opacity: 1; transform: none; }
+  }
 </style>
+
+<script>
+  const targets = document.querySelectorAll<HTMLElement>('[data-reveal]');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+      }
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    targets.forEach((t) => io.observe(t));
+  } else {
+    targets.forEach((t) => t.classList.add('is-in'));
+  }
+</script>

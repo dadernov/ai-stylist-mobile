@@ -1,0 +1,127 @@
+---
+import { Picture } from 'astro:assets';
+import { portraits, garments } from '../../assets/images';
+
+const card = '(min-width: 900px) 360px, calc(100vw - 32px)';
+const mini = '(min-width: 900px) 140px, 34vw';
+const fan = [garments.tee, garments.jeans, garments.sneakers];
+---
+
+<section id="how" class="section how" aria-labelledby="how-title">
+  <div class="container">
+    <div class="head">
+      <h2 id="how-title">Как это работает</h2>
+      <p class="intro">Одно фото себя, вещи, которые уже есть в шкафу, и полминуты ожидания.</p>
+    </div>
+
+    <ol class="steps">
+      <li class="step">
+        <div class="stage visual" data-reveal>
+          <Picture
+            class="self"
+            src={portraits.womanBlack.src}
+            alt={portraits.womanBlack.alt}
+            formats={['avif', 'webp']}
+            fallbackFormat="jpg"
+            widths={[360, 720]}
+            sizes={card}
+            loading="lazy"
+          />
+        </div>
+        <h3><span class="num" aria-hidden="true">1</span>Фото себя</h3>
+        <p>Один раз сфотографируйся в полный рост на ровном фоне. Если кадр не подойдёт, приложение подскажет, что поправить.</p>
+      </li>
+
+      <li class="step">
+        <div class="stage visual fan" data-reveal>
+          {fan.map((g, i) => (
+            <div class={`chip chip-${i}`}>
+              <Picture
+                src={g.src}
+                alt={g.alt}
+                formats={['avif', 'webp']}
+                fallbackFormat="jpg"
+                widths={[200, 400]}
+                sizes={mini}
+                loading="lazy"
+              />
+            </div>
+          ))}
+        </div>
+        <h3><span class="num" aria-hidden="true">2</span>Вещи из гардероба</h3>
+        <p>Сфотографируй вещь — TryLook определит тип и цвет, уберёт фон и положит её на ровную карточку. Потом выбери, что надеть.</p>
+      </li>
+
+      <li class="step">
+        <div class="stage visual result" data-reveal data-dots-still>
+          <Picture
+            class="result-img"
+            src={portraits.modelAfter.src}
+            alt="Девушка в стёганой куртке проступает сквозь точечную сетку: так выглядит процесс примерки"
+            formats={['avif', 'webp']}
+            fallbackFormat="jpg"
+            widths={[360, 720]}
+            sizes={card}
+            loading="lazy"
+          />
+          <canvas aria-hidden="true"></canvas>
+          <span class="timer glass">≈ 30 секунд</span>
+        </div>
+        <h3><span class="num" aria-hidden="true">3</span>Готовая примерка</h3>
+        <p>Примерно через полминуты видишь себя в образе. Сохрани его или попробуй другое сочетание.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<style>
+  .head { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-7); }
+  .intro { max-width: 36ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
+
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-7); }
+  .step h3 { display: flex; align-items: baseline; gap: var(--sp-3); margin-top: var(--sp-5); }
+  .step p { margin-top: var(--sp-3); max-width: 38ch; color: var(--muted); }
+  .num { font-family: var(--font-display); font-weight: 900; font-size: 1.75rem; line-height: 1; letter-spacing: -0.04em; min-width: 1ch; }
+
+  .visual { position: relative; aspect-ratio: 1; }
+  .visual :global(picture) { display: contents; }
+  .visual :global(img) { width: 100%; height: 100%; object-fit: cover; }
+
+  /* The source frame is tall and white with a small figure: zoom in on her. */
+  .visual :global(img.self) { object-position: 50% 62%; mix-blend-mode: multiply; }
+
+  .fan { display: grid; place-items: center; }
+  .chip { position: absolute; width: 46%; aspect-ratio: 3 / 4; border-radius: var(--r-card); overflow: hidden; background: #fff; border: 1px solid rgba(0, 0, 0, 0.06); }
+  .chip-0 { transform: translate(-48%, -6%) rotate(-7deg); }
+  .chip-1 { transform: translate(0, 4%); z-index: 1; }
+  .chip-2 { transform: translate(48%, -4%) rotate(6deg); }
+  .chip :global(img) { width: 100%; height: 100%; object-fit: cover; }
+
+  .result :global(img) { position: absolute; inset: 0; }
+  .result canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .timer { position: absolute; left: 14px; bottom: 14px; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; color: var(--text); }
+
+  @media (min-width: 900px) {
+    .head { grid-template-columns: 1fr 1fr; align-items: end; }
+    .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); }
+    .visual { aspect-ratio: 4 / 5; }
+    .step:nth-child(2) { margin-top: var(--sp-8); }
+    .step:nth-child(3) { margin-top: calc(var(--sp-8) * 2); }
+  }
+</style>
+
+<script>
+  import { dotPainter } from '../../scripts/dotField';
+
+  // A still of the try-on half-way through: the dot field opening onto the look.
+  const stage = document.querySelector<HTMLElement>('[data-dots-still]');
+  const canvas = stage?.querySelector('canvas');
+  if (stage && canvas) {
+    const paint = () => dotPainter(canvas, getComputedStyle(stage).backgroundColor, { seed: 3 }).draw(58, 0.68);
+    new IntersectionObserver((entries, io) => {
+      if (entries.some((e) => e.isIntersecting)) { io.disconnect(); paint(); }
+    }, { rootMargin: '200px' }).observe(stage);
+    let last = 0;
+    new ResizeObserver(() => { const w = stage.clientWidth; if (last && w !== last) paint(); last = w; }).observe(stage);
+  }
+</script>

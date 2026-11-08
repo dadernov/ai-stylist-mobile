@@ -1,0 +1,63 @@
+---
+const facts = [
+  {
+    title: 'Фото — только для генерации',
+    text: 'Фото себя и вещей передаются сервису fal.ai только в момент генерации: для примерки и чтобы выровнять фото вещи на карточке. Свою копию готового кадра fal.ai удаляет через час, мы храним кадр примерки не дольше суток.',
+  },
+  {
+    title: 'Сначала — твоё согласие',
+    text: 'Перед первой отправкой фото приложение покажет, куда уходят снимки, и спросит разрешения. Без него примерка не запускается, остальное работает.',
+  },
+  {
+    title: 'Гардероб видишь только ты',
+    text: 'Фото на сервере хранятся зашифрованными и без метаданных и геометок. Рекламы и трекеров в приложении нет.',
+  },
+  {
+    title: 'Удалить можно в любой момент',
+    text: 'Профиль → «Удалить аккаунт»: сразу стираются учётная запись, гардероб с фото и результаты примерок.',
+  },
+];
+---
+
+<section class="section privacy" aria-labelledby="privacy-title">
+  <div class="container">
+    <div class="panel">
+      <div class="head">
+        <h2 id="privacy-title">Твои фото — твои</h2>
+        <p class="intro">Коротко о том, что происходит со снимками. Подробно — в <a href="/privacy">политике конфиденциальности</a>.</p>
+      </div>
+      <ul class="facts">
+        {facts.map((f) => (
+          <li>
+            <h3>{f.title}</h3>
+            <p>{f.text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Inverted panel: black on white pages, white on black ones. */
+  .panel {
+    --muted-inv: color-mix(in srgb, var(--bg) 68%, var(--text));
+    background: var(--text); color: var(--bg);
+    border-radius: var(--r-stage);
+    padding: clamp(28px, 6vw, 72px) clamp(20px, 5vw, 72px);
+    display: grid; gap: var(--sp-7);
+  }
+  .intro { margin-top: var(--sp-4); max-width: 34ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted-inv); }
+  .intro a { color: var(--bg); }
+  .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-6); }
+  .facts li { border-top: 1px solid color-mix(in srgb, var(--bg) 22%, transparent); padding-top: var(--sp-4); }
+  .facts p { margin-top: var(--sp-2); color: var(--muted-inv); font-size: var(--fs-sm); line-height: 1.55; max-width: 44ch; }
+  .panel :focus-visible { outline-color: var(--bg); }
+
+  @media (min-width: 760px) {
+    .facts { grid-template-columns: 1fr 1fr; column-gap: var(--sp-7); }
+  }
+  @media (min-width: 1100px) {
+    .panel { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: var(--sp-8); }
+  }
+</style>

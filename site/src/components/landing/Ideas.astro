@@ -1,0 +1,99 @@
+---
+import { Picture } from 'astro:assets';
+import { garments, moods } from '../../assets/images';
+
+const look = [
+  { ...garments.shirt, name: 'Рубашка' },
+  { ...garments.jeans, name: 'Джинсы' },
+  { ...garments.sneakers, name: 'Кроссовки' },
+];
+---
+
+<section class="section ideas" aria-labelledby="ideas-title">
+  <div class="container grid">
+    <div class="copy">
+      <h2 id="ideas-title">Что надеть сегодня</h2>
+      <p class="intro">
+        TryLook смотрит прогноз погоды и предлагает образ из вещей, которые уже есть в твоём гардеробе. Понравился — примерь его на себе.
+      </p>
+      <p class="note">Погода — только с твоего разрешения: координаты уходят напрямую в сервис прогноза, на наш сервер не попадают.</p>
+    </div>
+
+    <div class="scene" data-reveal>
+      <div class="stage mood">
+        <Picture
+          src={moods.trench.src}
+          alt={moods.trench.alt}
+          formats={['avif', 'webp']}
+          fallbackFormat="jpg"
+          widths={[400, 700, 1000]}
+          sizes="(min-width: 900px) 460px, 78vw"
+          loading="lazy"
+        />
+      </div>
+
+      <article class="idea glass" aria-label="Пример карточки «Идея на сегодня»">
+        <header class="idea-head">
+          <p class="idea-title">Идея на сегодня</p>
+          <p class="weather">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 10.5 3.5 3.5 0 0 0 7 17Z" /><path d="M9 20l-.5 1.5M13 20l-.5 1.5M17 20l-.5 1.5" /></svg>
+            +11°, к вечеру дождь
+          </p>
+        </header>
+        <ul class="tiles">
+          {look.map((g) => (
+            <li>
+              <div class="tile">
+                <Picture src={g.src} alt={g.alt} formats={['avif', 'webp']} fallbackFormat="jpg" widths={[160, 320]} sizes="120px" loading="lazy" />
+              </div>
+              <span>{g.name}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="tip">Сверху — тренч: днём тепло, а вечером пригодится от дождя.</p>
+        <div class="idea-foot">
+          <span class="fake-btn">Примерить</span>
+          <span class="tag">пример</span>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .grid { display: grid; gap: var(--sp-7); }
+  .intro { margin-top: var(--sp-4); max-width: 36ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
+  .note { margin-top: var(--sp-5); max-width: 42ch; font-size: var(--fs-sm); color: var(--muted); }
+
+  .scene { position: relative; padding-bottom: 180px; }
+  .mood { width: 78%; aspect-ratio: 4 / 5; }
+  .mood :global(picture) { display: contents; }
+  .mood :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+
+  .idea {
+    position: absolute; right: 0; bottom: 0; width: min(86%, 360px);
+    padding: var(--sp-5); border-radius: var(--r-stage);
+    box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.35);
+  }
+  .idea-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+  .idea-title { font-weight: 700; }
+  .weather { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--muted); }
+
+  .tiles { list-style: none; margin: var(--sp-4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+  .tiles li { display: grid; gap: 6px; font-size: var(--fs-xs); color: var(--muted); }
+  .tile { aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--stage); }
+  .tile :global(picture) { display: contents; }
+  .tile :global(img) { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
+
+  .tip { margin-top: var(--sp-4); font-size: var(--fs-sm); line-height: 1.45; }
+  .idea-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--sp-4); }
+  .fake-btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--sp-5); border-radius: var(--r-pill); background: var(--btn-bg); color: var(--btn-text); font-size: var(--fs-sm); font-weight: 600; }
+  .tag { font-family: var(--font-label); font-size: var(--fs-xs); color: var(--muted); letter-spacing: 0.04em; }
+
+  @media (min-width: 900px) {
+    .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; column-gap: var(--sp-8); }
+    .copy { order: 2; }
+    .scene { padding-bottom: 64px; }
+    .mood { width: 460px; max-width: 80%; }
+  }
+</style>

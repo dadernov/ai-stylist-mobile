@@ -1,0 +1,78 @@
+---
+const stores = [
+  { name: 'App Store', note: 'скоро', primary: true },
+  { name: 'RuStore', note: 'позже' },
+  { name: 'Google Play', note: 'позже' },
+];
+---
+
+<section id="download" class="section download" aria-labelledby="download-title">
+  <div class="container">
+    <div class="panel stage">
+      <canvas class="field" aria-hidden="true" data-dots-field></canvas>
+      <div class="content">
+        <h2 id="download-title">Скоро в App Store</h2>
+        <p class="sub">Приложение готовится к публикации. Как только оно выйдет, ссылка на скачивание появится здесь.</p>
+        <ul class="stores">
+          {stores.map((s) => (
+            <li>
+              <a class:list={['btn', 'store', { 'btn--ghost': !s.primary }]} href="#download" aria-describedby={`store-${s.name.replace(/\s/g, '')}`}>
+                {s.name}
+              </a>
+              <span class="soon" id={`store-${s.name.replace(/\s/g, '')}`}>{s.note}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .panel {
+    position: relative; color: #000; text-align: center;
+    padding: clamp(56px, 12vw, 136px) clamp(20px, 5vw, 72px);
+  }
+  /* A still of the dot matrix, fading out towards the middle where the words sit. */
+  .field {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    background-image: radial-gradient(circle, rgba(26, 27, 29, 0.55) 1.6px, transparent 2.2px);
+    background-size: 18px 18px;
+    background-position: center;
+    --hole: radial-gradient(ellipse 72% 62% at 50% 50%, transparent 45%, #000 100%);
+    -webkit-mask-image: var(--hole);
+    mask-image: var(--hole);
+  }
+  @media (max-width: 699px) {
+    .field { --hole: radial-gradient(ellipse 110% 62% at 50% 48%, transparent 55%, #000 100%); }
+  }
+  .field.is-painted { background: none; }
+  .content { position: relative; display: grid; justify-items: center; }
+  h2 { font-size: clamp(2.25rem, 1.2rem + 5vw, 5.5rem); font-weight: 900; letter-spacing: -0.045em; line-height: 0.95; max-width: 13ch; text-wrap: balance; }
+  .sub { margin-top: var(--sp-5); max-width: 34ch; font-size: var(--fs-lg); line-height: 1.4; color: #4a4d53; }
+
+  .stores { list-style: none; margin: var(--sp-7) 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-4) var(--sp-3); }
+  .stores li { display: grid; justify-items: center; gap: 6px; }
+  /* Stage stays light in dark mode, so the buttons keep their light-mode colours here. */
+  .store { min-width: 148px; background: #000; color: #fff; border-color: #000; }
+  .store.btn--ghost { background: transparent; color: #000; border-color: #000; }
+  .soon { font-family: var(--font-label); font-size: var(--fs-xs); color: #4a4d53; }
+  .panel :focus-visible { outline-color: #000; }
+</style>
+
+<script>
+  import { dotPainter } from '../../scripts/dotField';
+
+  // The app's dot field as a still frame around the closing words (the CSS grid under it is the no-JS fallback).
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-dots-field]');
+  const stage = canvas?.parentElement;
+  if (canvas && stage) {
+    const paint = () => dotPainter(canvas, getComputedStyle(stage).backgroundColor, { seed: 11, pitch: 22 }).draw(24, 0);
+    canvas.classList.add('is-painted');
+    new IntersectionObserver((entries, io) => {
+      if (entries.some((e) => e.isIntersecting)) { io.disconnect(); paint(); }
+    }, { rootMargin: '200px' }).observe(stage);
+    let last = 0;
+    new ResizeObserver(() => { const w = stage.clientWidth; if (last && w !== last) paint(); last = w; }).observe(stage);
+  }
+</script>

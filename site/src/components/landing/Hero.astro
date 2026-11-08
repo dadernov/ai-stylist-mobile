@@ -1,0 +1,178 @@
+---
+import { Picture } from 'astro:assets';
+import { portraits } from '../../assets/images';
+
+const sizes = '(min-width: 1000px) 520px, (min-width: 700px) 60vw, calc(100vw - 32px)';
+const widths = [360, 520, 720, 1040];
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="container hero-grid">
+    <div class="copy">
+      <h1 id="hero-title">Примерь, прежде чем надеть</h1>
+      <p class="sub">Сфотографируй себя и свои вещи&nbsp;— TryLook покажет, как сидит образ.</p>
+      <div class="ctas">
+        <a class="btn" href="#download">Скачать</a>
+        <a class="btn btn--ghost" href="#how">Как это работает</a>
+      </div>
+    </div>
+
+    <figure class="develop" data-develop>
+      <div class="stage frame">
+        <Picture
+          class="shot shot-after"
+          src={portraits.modelAfter.src}
+          alt={portraits.modelAfter.alt}
+          formats={['avif', 'webp']}
+          fallbackFormat="jpg"
+          widths={widths}
+          sizes={sizes}
+          loading="eager"
+        />
+        <Picture
+          class="shot shot-before"
+          src={portraits.modelBefore.src}
+          alt=""
+          formats={['avif', 'webp']}
+          fallbackFormat="jpg"
+          widths={widths}
+          sizes={sizes}
+          loading="eager"
+          fetchpriority="high"
+        />
+        <canvas class="dots" aria-hidden="true"></canvas>
+        <span class="pill glass tag">пример</span>
+        <span class="pill glass status" aria-hidden="true" data-status>Стёганая куртка</span>
+        <button class="pill glass replay" type="button" data-replay hidden>Ещё раз</button>
+      </div>
+      <figcaption class="caption">
+        Фото до и после примерки стёганой куртки. Постановочный пример из двух снимков.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .hero { padding-block: clamp(28px, 6vw, 72px) var(--section-y); }
+  .hero-grid { display: grid; gap: var(--sp-7); align-items: end; }
+
+  h1 {
+    font-size: clamp(2.875rem, 1.4rem + 7vw, 7.25rem);
+    line-height: 0.9;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+  .sub { margin-top: var(--sp-5); max-width: 30ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
+  .ctas { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-6); }
+
+  .develop { margin: 0; }
+  .frame { position: relative; aspect-ratio: 3 / 4; isolation: isolate; }
+  .frame :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .frame :global(picture) { display: contents; }
+  .dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  /* Without JS (or with reduced motion) the dressed look simply shows. */
+  .frame :global(.shot-before) { opacity: 0; }
+  :global(html.js) .develop[data-phase='before'] :global(.shot-before),
+  :global(html.js) .develop[data-phase='cover'] :global(.shot-before) { opacity: 1; }
+
+  .pill { position: absolute; z-index: 2; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); font-size: var(--fs-xs); color: var(--text); }
+  .tag { top: 14px; left: 14px; font-family: var(--font-label); letter-spacing: 0.04em; }
+  .status { left: 14px; bottom: 14px; font-weight: 600; transition: opacity 0.4s ease; }
+  .develop[data-phase='before'] .status,
+  .develop[data-phase='cover'] .status { opacity: 0; }
+  .replay { right: 14px; bottom: 14px; font: 600 var(--fs-xs) var(--font-text); cursor: pointer; min-height: 40px; }
+  .replay:hover { background: var(--bg); }
+  .replay[hidden] { display: none; }
+
+  .caption { margin-top: var(--sp-3); font-family: var(--font-label); font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); max-width: 44ch; }
+
+  @media (min-width: 700px) {
+    .hero-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: var(--sp-7); }
+  }
+  @media (min-width: 1000px) {
+    .hero-grid { grid-template-columns: minmax(0, 1fr) 520px; column-gap: clamp(48px, 6vw, 96px); }
+    .copy { padding-bottom: var(--sp-8); }
+    .frame { width: clamp(400px, calc((100svh - var(--header-h) - 120px) * 0.75), 520px); margin-left: auto; }
+    .caption { margin-left: auto; max-width: none; width: clamp(400px, calc((100svh - var(--header-h) - 120px) * 0.75), 520px); }
+  }
+</style>
+
+<script>
+  import { dotPainter } from '../../scripts/dotField';
+
+  const figure = document.querySelector<HTMLElement>('[data-develop]');
+  const canvas = figure?.querySelector<HTMLCanvasElement>('canvas.dots');
+  const replay = figure?.querySelector<HTMLButtonElement>('[data-replay]');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Cover with dots, let the field drift as if generating, then open onto the dressed look.
+  const COVER = 700;
+  const HOLD = 1500;
+  const REVEAL = 1900;
+  const DRIFT = 5; // the app's blobs are unhurried; speed them up for a short demo
+
+  if (figure && canvas && replay && !reduced.matches) {
+    const stage = figure.querySelector<HTMLElement>('.frame')!;
+    const painter = dotPainter(canvas, getComputedStyle(stage).backgroundColor);
+    const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    let frame = 0;
+
+    const status = figure.querySelector<HTMLElement>('[data-status]')!;
+    const done = status.textContent;
+    const setPhase = (phase: string) => {
+      if (figure.dataset.phase === phase) return;
+      figure.dataset.phase = phase;
+      status.textContent = phase === 'generating' ? 'Примеряем…' : done;
+    };
+    setPhase('before');
+
+    const play = () => {
+      cancelAnimationFrame(frame);
+      replay.hidden = true;
+      setPhase('before');
+      const start = performance.now();
+      const tick = (now: number) => {
+        const t = now - start;
+        const seconds = 40 + (t / 1000) * DRIFT;
+        if (t < COVER) {
+          setPhase('cover');
+          painter.draw(seconds, 0, ease(t / COVER));
+        } else if (t < COVER + HOLD) {
+          setPhase('generating');
+          painter.draw(seconds, 0, 1);
+        } else if (t < COVER + HOLD + REVEAL) {
+          setPhase('reveal');
+          painter.draw(seconds, ease((t - COVER - HOLD) / REVEAL), 1);
+        } else {
+          painter.clear();
+          setPhase('done');
+          replay.hidden = false;
+          return;
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    };
+
+    const images = Array.from(stage.querySelectorAll('img'));
+    const ready = Promise.all(images.map((img) => (img.decode ? img.decode().catch(() => undefined) : Promise.resolve())));
+
+    const watch = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        watch.disconnect();
+        ready.then(() => setTimeout(play, 500));
+      }
+    }, { threshold: 0.5 });
+    watch.observe(stage);
+
+    replay.addEventListener('click', play);
+    reduced.addEventListener('change', () => {
+      if (!reduced.matches) return;
+      cancelAnimationFrame(frame);
+      painter.clear();
+      setPhase('done');
+      replay.hidden = true;
+    });
+  }
+</script>

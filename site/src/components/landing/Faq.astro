@@ -1,0 +1,82 @@
+---
+import { plans, formatRub, appStoreNote, yearlyNote } from '../../data/pricing';
+
+const lower = (items: string[]) => items.join(', ').toLowerCase();
+
+const [free, start, plus] = plans;
+const tryOn = ['верх', 'низ', 'верхняя одежда', 'обувь', 'сумки', 'головные уборы', 'шарфы', 'перчатки'];
+
+const faq = [
+  {
+    q: 'Сколько это стоит?',
+    a: `${free.name}: ${lower(free.features)}. «${start.name}» — ${formatRub(start.monthly)} в месяц (${lower(start.features)}). «${plus.name}» — ${formatRub(plus.monthly)} в месяц (${lower(plus.features)}). ${yearlyNote}. ${appStoreNote}.`,
+    link: { href: '/pricing', label: 'Подробнее о тарифах' },
+  },
+  {
+    q: 'Сколько ждать примерку?',
+    a: `Около полминуты на один образ. На тарифе «${plus.name}» примерки получают приоритет в очереди.`,
+  },
+  {
+    q: 'Какие вещи можно примерить?',
+    list: tryOn,
+    a: 'Украшения и ремни пока примерить нельзя.',
+  },
+  {
+    q: 'Что будет с моими фото?',
+    a: 'Фото себя и вещей передаются сервису генерации fal.ai только в момент генерации: для примерки и чтобы выровнять фото вещи на карточке. Готовый кадр fal.ai удаляет через час, мы — не позже чем через сутки. Гардероб хранится зашифрованным и виден только тебе. Аккаунт со всеми фото удаляется в профиле одной кнопкой.',
+    link: { href: '/privacy', label: 'Политика конфиденциальности' },
+  },
+  {
+    q: 'Это для iPhone или Android?',
+    a: 'Первой выходит версия для iPhone — скоро в App Store. Когда появится версия для Android, ссылка на неё будет на этой странице.',
+  },
+];
+---
+
+<section id="faq" class="section faq" aria-labelledby="faq-title">
+  <div class="container grid">
+    <h2 id="faq-title">Вопросы</h2>
+    <div class="list">
+      {faq.map((item) => (
+        <details>
+          <summary>
+            <span>{item.q}</span>
+            <svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </summary>
+          <div class="answer">
+            {item.list && (
+              <ul class="chips" aria-label="Можно примерить">
+                {item.list.map((x) => <li>{x}</li>)}
+              </ul>
+            )}
+            <p>{item.a}</p>
+            {item.link && <p class="more"><a href={item.link.href}>{item.link.label}</a></p>}
+          </div>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .grid { display: grid; gap: var(--sp-6); }
+  .list { border-top: 1px solid var(--hairline); }
+  details { border-bottom: 1px solid var(--hairline); }
+  summary {
+    list-style: none; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center; gap: var(--sp-4);
+    padding: var(--sp-5) 0; font-size: var(--fs-lg); font-weight: 600; line-height: 1.3;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:focus-visible { outline-offset: 2px; }
+  .chev { flex: none; transition: transform 0.25s ease; }
+  details[open] .chev { transform: rotate(180deg); }
+  .answer { padding-bottom: var(--sp-5); display: grid; gap: var(--sp-4); max-width: 60ch; color: var(--muted); }
+  .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .chips li { padding: 6px 14px; border: 1px solid var(--hairline); border-radius: var(--r-pill); color: var(--text); font-size: var(--fs-sm); }
+  .more a { color: var(--text); font-weight: 600; }
+
+  @media (min-width: 900px) {
+    .grid { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: var(--sp-8); align-items: start; }
+  }
+</style>
