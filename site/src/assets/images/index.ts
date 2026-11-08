@@ -9,7 +9,6 @@ import garmentShirt from './garment-shirt.jpg';
 import garmentJacket from './garment-jacket.jpg';
 import garmentJeans from './garment-jeans.jpg';
 import garmentSkirt from './garment-skirt.jpg';
-import garmentDress from './garment-dress.jpg';
 import garmentSneakers from './garment-sneakers.jpg';
 import moodTrench from './mood-trench.jpg';
 
@@ -20,15 +19,20 @@ export interface SiteImage {
 
 /** Portraits (single adult, plain studio background). */
 export const portraits = {
-  /** Same model as `modelAfter`: simple basics, full body. Use as "before". */
+  /**
+   * "Before" of the before/after pair. Pre-cropped to an exact 3:4 frame (1500x2000), same
+   * head scale and position as `modelAfter` (source crops 2100x2800 from the originals,
+   * head top at ~10% of frame height), so the two can be stacked in a slider with
+   * `object-fit: cover; object-position: center` and no extra alignment.
+   */
   modelBefore: {
     src: portraitABasics,
-    alt: 'Девушка в коричневом лонгсливе и белых джинсах, в полный рост, на сером студийном фоне',
+    alt: 'Девушка в коричневом лонгсливе и белых джинсах, по пояс и ниже, на сером студийном фоне',
   },
-  /** Same model as `modelBefore`, with a quilted jacket and a bucket hat added. Use as "after". */
+  /** "After" of the pair: same model, same studio, quilted jacket added. 3:4, aligned to `modelBefore`. */
   modelAfter: {
     src: portraitAJacket,
-    alt: 'Та же девушка в светлой стёганой куртке поверх лонгслива и белых джинсах на сером фоне',
+    alt: 'Та же девушка в светлой стёганой куртке поверх лонгслива и белых джинсах на том же сером фоне',
   },
   womanBlack: {
     src: portraitBBlack,
@@ -43,12 +47,11 @@ export const portraits = {
 /** Garments on plain backgrounds, for the showcase strip. */
 export const garments = {
   tee: { src: garmentTee, alt: 'Белая футболка на светло-сером фоне' },
-  shirt: { src: garmentShirt, alt: 'Белая рубашка на вешалке' },
+  shirt: { src: garmentShirt, alt: 'Синяя льняная рубашка на деревянной вешалке на светлой стене' },
   jacket: { src: garmentJacket, alt: 'Чёрная кожаная куртка на белом фоне' },
   jeans: { src: garmentJeans, alt: 'Три пары джинсов разных оттенков синего на белом фоне' },
-  skirt: { src: garmentSkirt, alt: 'Светлая юбка, разложенная на ткани' },
-  dress: { src: garmentDress, alt: 'Красное платье с пайетками на светлом фоне' },
-  sneakers: { src: garmentSneakers, alt: 'Белые высокие кеды на светлом фоне' },
+  skirt: { src: garmentSkirt, alt: 'Чёрная юбка с воланами из лент, разложенная на белом фоне' },
+  sneakers: { src: garmentSneakers, alt: 'Пара светлых кроссовок без логотипов, вид спереди, на белом фоне' },
 } satisfies Record<string, SiteImage>;
 
 /** Lifestyle / mood shots. */
@@ -61,3 +64,5 @@ export const moods = {
 
 export const portraitList: SiteImage[] = Object.values(portraits);
 export const garmentList: SiteImage[] = Object.values(garments);
+
+export const moodList: SiteImage[] = Object.values(moods);

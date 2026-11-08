@@ -4,24 +4,23 @@ All photos are from Pexels or Unsplash, each verified on its source page as "Fre
 
 | File | Source page | Author | Licence | Used for |
 |---|---|---|---|---|
-| portrait-a-basics.jpg | https://www.pexels.com/photo/fashion-woman-standing-portrait-9604191/ | Ron Lach | Pexels License | Hero portrait / "before" (basics, full body) |
-| portrait-a-jacket.jpg | https://www.pexels.com/photo/a-woman-in-a-jacket-and-white-pants-9604186/ | Ron Lach | Pexels License | "After" (same model, quilted jacket + hat added) |
+| portrait-a-basics.jpg | https://www.pexels.com/photo/a-woman-with-her-hands-in-her-pockets-9604177/ | Ron Lach | Pexels License | "Before" of the before/after pair (basics); cropped 3:4 |
+| portrait-a-jacket.jpg | https://www.pexels.com/photo/a-woman-wearing-a-jacket-and-white-trousers-9604195/ | Ron Lach | Pexels License | "After" of the pair (same model, quilted jacket); cropped 3:4 |
 | portrait-b-black.jpg | https://www.pexels.com/photo/elegant-female-model-in-stylish-black-outfit-posing-30998323/ | Jimmy Elizarraras | Pexels License | Second portrait (hero / slider) |
 | portrait-c-man.jpg | https://www.pexels.com/photo/man-wearing-white-shirt-on-white-background-7561443/ | VAZHNIK | Pexels License | Third portrait |
 | garment-tee.jpg | https://www.pexels.com/photo/white-t-shirt-on-white-surface-12039633/ | mockupbee | Pexels License | Garment strip: tee |
-| garment-shirt.jpg | https://www.pexels.com/photo/minimalist-white-shirt-hanging-on-hanger-28576622/ | Jonathan Borba | Pexels License | Garment strip: shirt |
+| garment-shirt.jpg | https://unsplash.com/photos/a-blue-shirt-hanging-on-a-white-wall-vcTKFYNZop4 | Robert Richman (LINENESE) | Unsplash License | Garment strip: shirt |
 | garment-jacket.jpg | https://www.pexels.com/photo/stylish-black-leather-jacket-on-white-background-6044127/ | Skylar Kang | Pexels License | Garment strip: jacket |
 | garment-jeans.jpg | https://www.pexels.com/photo/jeans-on-white-background-17630811/ | Dmitriy Steinke | Pexels License | Garment strip: jeans |
-| garment-skirt.jpg | https://www.pexels.com/photo/elegant-minimalist-white-skirt-display-38266547/ | Eugenia Remark | Pexels License | Garment strip: skirt |
-| garment-dress.jpg | https://unsplash.com/photos/D6LhtCqfv5I | Aman Malik | Unsplash License | Garment strip: dress (worn on a plain studio background, no person) |
-| garment-sneakers.jpg | https://unsplash.com/photos/a-pair-of-white-and-black-sneakers-on-a-white-surface-B0s90BDX9xc | Karsten Winegeart | Unsplash License | Garment strip: sneakers (cropped; visible third-party brand mark) |
+| garment-skirt.jpg | https://www.pexels.com/photo/elegant-black-female-skirt-on-white-background-6044015/ | Skylar Kang | Pexels License | Garment strip: skirt |
+| garment-sneakers.jpg | https://www.pexels.com/photo/shoes-on-white-background-14212621/ | Luis Quintero | Pexels License | Garment strip: sneakers (no visible logos) |
 | mood-trench.jpg | https://www.pexels.com/photo/stylish-woman-in-urban-setting-with-trench-coat-32271695/ | nana | Pexels License | Mood shot |
 
 ## Before/after pair
 
-`portrait-a-basics.jpg` and `portrait-a-jacket.jpg` show the same model in the same studio (Ron Lach series), second look adds a quilted jacket and bucket hat. Any demo built from them is an example, not real app output, and must be labelled «пример».
+`portrait-a-basics.jpg` (Pexels 9604177) and `portrait-a-jacket.jpg` (Pexels 9604195) are the same model in the same studio (Ron Lach series); the second look adds a quilted jacket. Both were cropped from the originals to an identical 3:4 frame (2100x2800 source window, resized to 1500x2000) with matching head scale (~500 px head in the source) and head position (top of head at ~10% of frame height), so they overlay in a slider without extra alignment. Any demo built from them is an example, not real app output, and must be labelled «пример».
 
 ## Notes
 
 - Pexels/Unsplash pages state no model release for the portraits; licences do not cover implying endorsement, so do not present the people as users or reviewers.
-- Brand logos are visible on the sneakers; keep them out of paid-ad contexts if concerned.
+- Garment photos were chosen without visible third-party logos (sneakers: no marks; shirt neck label is illegible). Previous candidates with a Nike swoosh, Converse star and a possibly AI-generated dress were removed.
