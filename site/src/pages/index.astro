@@ -12,7 +12,12 @@ import Download from '../components/landing/Download.astro';
 ---
 
 <Base>
-  <script is:inline slot="head">document.documentElement.classList.add('js');</script>
+  <script is:inline slot="head">
+    (function (root) {
+      root.classList.add('js');
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) root.classList.add('js-motion');
+    })(document.documentElement);
+  </script>
   <Hero />
   <How />
   <BeforeAfter />

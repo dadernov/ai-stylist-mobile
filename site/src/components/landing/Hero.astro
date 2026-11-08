@@ -28,6 +28,7 @@ const widths = [360, 520, 720, 1040];
           widths={widths}
           sizes={sizes}
           loading="eager"
+          fetchpriority="low"
         />
         <Picture
           class="shot shot-before"
@@ -73,8 +74,11 @@ const widths = [360, 520, 720, 1040];
 
   /* Without JS (or with reduced motion) the dressed look simply shows. */
   .frame :global(.shot-before) { opacity: 0; }
-  :global(html.js) .develop[data-phase='before'] :global(.shot-before),
-  :global(html.js) .develop[data-phase='cover'] :global(.shot-before) { opacity: 1; }
+  /* With motion welcome, the «before» photo paints first (class set in <head>, before first paint), so nothing flashes. */
+  :global(html.js-motion) .develop:not([data-phase]) :global(.shot-before),
+  :global(html.js-motion) .develop[data-phase='before'] :global(.shot-before),
+  :global(html.js-motion) .develop[data-phase='cover'] :global(.shot-before) { opacity: 1; }
+  :global(html.js-motion) .develop:not([data-phase]) .status { opacity: 0; }
 
   .pill { position: absolute; z-index: 2; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); font-size: var(--fs-xs); color: var(--text); }
   .tag { top: 14px; left: 14px; font-family: var(--font-label); letter-spacing: 0.04em; }
