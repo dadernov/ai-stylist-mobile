@@ -19,8 +19,8 @@ const mini = '(min-width: 900px) 140px, 34vw';
         <div class="stage visual" data-reveal>
           <Picture
             class="self"
-            src={portraits.womanBlack.src}
-            alt={portraits.womanBlack.alt}
+            src={portraits.modelBefore.src}
+            alt={portraits.modelBefore.alt}
             formats={['avif', 'webp']}
             fallbackFormat="jpg"
             widths={[360, 720]}
@@ -49,7 +49,7 @@ const mini = '(min-width: 900px) 140px, 34vw';
           <Picture
             class="result-img"
             src={portraits.modelAfter.src}
-            alt="Пример готовой примерки: девушка в светлой стёганой куртке и белых джинсах"
+            alt="Пример готовой примерки: девушка в изумрудном шёлковом платье, с чёрной сумкой и в туфлях на шпильке"
             formats={['avif', 'webp']}
             fallbackFormat="jpg"
             widths={[360, 720]}
@@ -79,8 +79,8 @@ const mini = '(min-width: 900px) 140px, 34vw';
   .visual :global(picture) { display: contents; }
   .visual :global(img) { width: 100%; height: 100%; object-fit: cover; }
 
-  /* The source frame is tall and white with a small figure: zoom in on her. */
-  .visual :global(img.self) { object-position: 50% 62%; mix-blend-mode: multiply; }
+  /* Full-length 3:4 frames in a square (4:5 on desktop) card: keep the head, crop at the shins. */
+  .visual :global(img.self) { object-position: 50% 18%; mix-blend-mode: multiply; }
 
   /* One evening look laid out like a flat lay: the dress, and the bag and heels beside it. */
   .chip {
@@ -93,7 +93,7 @@ const mini = '(min-width: 900px) 140px, 34vw';
   .chip :global(img) { width: 100%; height: 100%; object-fit: cover; }
   .chip :global(svg.garment-sketch) { position: absolute; inset: 10%; width: 80%; height: 80%; }
 
-  .result :global(img) { position: absolute; inset: 0; }
+  .result :global(img) { position: absolute; inset: 0; object-position: 50% 18%; }
   .tag { position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-family: var(--font-label); letter-spacing: 0.04em; color: var(--text); }
   .timer { position: absolute; left: 14px; bottom: 14px; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; color: var(--text); }
 

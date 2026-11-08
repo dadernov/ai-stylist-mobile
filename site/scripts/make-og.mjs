@@ -29,8 +29,8 @@ html,body{margin:0}body{width:1200px;height:630px;background:#fff;color:#000;fon
 `;
 const html = `<!doctype html><meta charset=utf-8><style>${css}</style>
 <div class=t><div class=w>TryLook</div><div class=h>ИИ-стилист: гардероб и виртуальная примерка</div></div>
-<div class=ph style="left:560px;background-image:url(file://${img('portrait-a-basics.jpg')})"><span class=pill style="top:14px">До</span></div>
-<div class=ph style="left:886px;background-image:url(file://${img('portrait-a-jacket.jpg')})"><span class=pill style="top:14px">После</span><span class=pill style="bottom:14px">пример</span></div>
+<div class=ph style="left:560px;background-image:url(file://${img('look-before.jpg')})"><span class=pill style="top:14px">До</span></div>
+<div class=ph style="left:886px;background-image:url(file://${img('look-after.jpg')})"><span class=pill style="top:14px">После</span><span class=pill style="bottom:14px">пример</span></div>
 <div class=cap>trylook.ru</div>`;
 const f = join(dir, 'og.html');
 writeFileSync(f, html);

@@ -3,9 +3,9 @@ import { Picture } from 'astro:assets';
 import { garments, moods } from '../../assets/images';
 
 const look = [
-  { ...garments.shirt, name: 'Рубашка' },
-  { ...garments.jeans, name: 'Джинсы' },
-  { ...garments.sneakers, name: 'Кроссовки' },
+  { ...garments.dress, name: 'Платье' },
+  { ...garments.jacket, name: 'Косуха' },
+  { ...garments.heels, name: 'Туфли' },
 ];
 ---
 
@@ -22,8 +22,8 @@ const look = [
     <div class="scene" data-reveal>
       <div class="stage mood">
         <Picture
-          src={moods.trench.src}
-          alt={moods.trench.alt}
+          src={moods.look.src}
+          alt={moods.look.alt}
           formats={['avif', 'webp']}
           fallbackFormat="jpg"
           widths={[400, 700, 1000]}
@@ -36,8 +36,8 @@ const look = [
         <header class="idea-head">
           <p class="idea-title">Идея на сегодня</p>
           <p class="weather">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 10.5 3.5 3.5 0 0 0 7 17Z" /><path d="M9 20l-.5 1.5M13 20l-.5 1.5M17 20l-.5 1.5" /></svg>
-            +11°, к вечеру дождь
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 10.5 3.5 3.5 0 0 0 7 17Z" /></svg>
+            +17°, к вечеру +10°
           </p>
         </header>
         <ul class="tiles">
@@ -50,7 +50,7 @@ const look = [
             </li>
           ))}
         </ul>
-        <p class="tip">Рубашка поверх джинсов и закрытые кроссовки: днём тепло, а к вечеру дождь.</p>
+        <p class="tip">Шёлковое платье и туфли на шпильке, а к вечеру сверху косуха: днём тепло, вечером прохладно.</p>
         <div class="idea-foot">
           <span class="fake-btn">Примерить</span>
           <span class="tag">пример</span>
