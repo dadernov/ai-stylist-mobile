@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Страница не найдена — TryLook" noindex>
+  <section class="container nf">
+    <p class="label">Ошибка 404</p>
+    <h1>Тут ничего нет</h1>
+    <p class="lead">Страница переехала или её никогда не было.</p>
+    <a class="btn" href="/">На главную</a>
+  </section>
+</Base>
+
+<style>
+  .nf { display: grid; gap: var(--sp-5); justify-items: start; padding-block: clamp(64px, 14vw, 160px); }
+  h1 { font-size: var(--fs-hero); }
+  .lead { font-size: var(--fs-lg); color: var(--muted); }
+</style>

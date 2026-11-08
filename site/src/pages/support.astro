@@ -1,0 +1,37 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+
+const items = [
+  { q: 'Как удалить аккаунт?', a: 'В приложении: Профиль → «Удалить аккаунт». Сразу удаляются учётная запись, гардероб с фото и результаты примерок на сервере, а также данные приложения на устройстве.', link: { href: '/privacy', label: 'Что мы храним и как долго' } },
+  { q: 'Сколько стоит и как оплатить?', a: 'Тарифы и условия — на странице тарифов. Оплата на сайте картой или СБП появится после запуска.', link: { href: '/pricing', label: 'Тарифы' } },
+  { q: 'Что будет с моими фото?', a: 'Фото передаются сервису генерации только в момент генерации. Подробности — в политике конфиденциальности.', link: { href: '/privacy', label: 'Политика конфиденциальности' } },
+  { q: 'Есть ли приложение для Android?', a: 'Пока только для iPhone. Приложение скоро появится в App Store.', link: { href: '/#download', label: 'Скачать' } },
+  { q: 'Остальные вопросы', a: 'Про примерки, вещи и фото — в разделе вопросов на главной.', link: { href: '/#faq', label: 'Частые вопросы' } },
+];
+---
+
+<Base title="Поддержка — TryLook" description="Напишите нам: support@trylook.ru. Ответы на частые вопросы и как удалить аккаунт.">
+  <PageHead label="Поддержка" title="Мы на связи" lead="Напишите на почту — ответим в течение рабочих дней." />
+  <div class="container wrap">
+    <a class="btn mail" href="mailto:support@trylook.ru">support@trylook.ru</a>
+    <ul class="list">
+      {items.map((i) => (
+        <li>
+          <h2>{i.q}</h2>
+          <p>{i.a}</p>
+          <p><a href={i.link.href}>{i.link.label}</a></p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</Base>
+
+<style>
+  .wrap { display: grid; gap: var(--sp-7); justify-items: start; padding-bottom: clamp(40px, 8vw, 96px); }
+  .list { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 760px; border-top: 1px solid var(--hairline); }
+  li { padding: var(--sp-5) 0; border-bottom: 1px solid var(--hairline); display: grid; gap: var(--sp-3); }
+  h2 { font-size: var(--fs-lg); font-family: var(--font-text); font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+  p { color: var(--muted); }
+  li a { color: var(--text); font-weight: 600; }
+</style>

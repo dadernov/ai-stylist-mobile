@@ -1,0 +1,14 @@
+---
+interface Props { title: string; lead?: string; label?: string }
+const { title, lead, label } = Astro.props;
+---
+<header class="page-head container">
+  {label && <p class="label">{label}</p>}
+  <h1>{title}</h1>
+  {lead && <p class="lead">{lead}</p>}
+</header>
+<style>
+  .page-head { display: grid; gap: var(--sp-4); padding-top: clamp(40px, 8vw, 96px); padding-bottom: var(--sp-7); }
+  h1 { font-size: var(--fs-2xl); }
+  .lead { max-width: 52ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
+</style>

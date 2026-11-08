@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+import body from '../content/privacy-body.html?raw';
+---
+
+<Base title="Политика конфиденциальности — TryLook" description="Какие данные обрабатывает приложение, кому они передаются, сколько хранятся и как удалить аккаунт.">
+  <div class="container doc" set:html={body} />
+</Base>
+
+<style is:global>
+  .doc { max-width: 760px; padding-block: clamp(40px, 8vw, 96px); }
+  .doc h1 { font-size: var(--fs-2xl); margin-bottom: var(--sp-3); }
+  .doc h2 { font-size: var(--fs-xl); margin: var(--sp-7) 0 var(--sp-3); }
+  .doc p, .doc li { color: var(--muted); }
+  .doc p + p, .doc ul, .doc table { margin-top: var(--sp-3); }
+  .doc .meta { font-size: var(--fs-sm); }
+  .doc ul { padding-left: 1.2em; display: grid; gap: var(--sp-2); }
+  .doc a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+  .doc b { color: var(--text); }
+  .doc table { display: block; overflow-x: auto; border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
+  .doc td, .doc th { border: 1px solid var(--hairline); padding: var(--sp-3); text-align: left; vertical-align: top; min-width: 170px; }
+  .doc th { color: var(--text); font-weight: 600; }
+  .doc td { color: var(--muted); }
+</style>
