@@ -1,0 +1,31 @@
+---
+import { Picture } from 'astro:assets';
+import type { WardrobeItem } from '../assets/images';
+import GarmentSketch from './GarmentSketch.astro';
+
+/** A wardrobe slot: its photo if there is one, otherwise its line sketch. */
+interface Props {
+  item: WardrobeItem;
+  widths: number[];
+  sizes: string;
+  /** How a sketch placeholder is framed (photos always fill their box). */
+  sketchFrame?: 'card' | 'tight';
+}
+const { item, widths, sizes, sketchFrame = 'card' } = Astro.props;
+---
+
+{item.image ? (
+  <Picture
+    class="garment-photo"
+    src={item.image.src}
+    alt={item.image.alt}
+    formats={['avif', 'webp']}
+    fallbackFormat="jpg"
+    widths={widths}
+    sizes={sizes}
+    loading="lazy"
+    style={item.fit ? `object-position: ${item.fit}` : undefined}
+  />
+) : item.sketch ? (
+  <GarmentSketch class="garment-sketch" kind={item.sketch} label={item.sketchAlt ?? item.name} frame={sketchFrame} />
+) : null}

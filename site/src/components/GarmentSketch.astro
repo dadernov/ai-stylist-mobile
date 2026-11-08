@@ -1,0 +1,70 @@
+---
+import type { SketchKind } from '../assets/images';
+
+/**
+ * Line sketch standing in for a garment photo that has not been shot yet. Drawn on a 4:5
+ * frame so it sits on the same stage as the photos; ink is fixed because stages stay light
+ * in dark mode too.
+ */
+interface Props {
+  kind: SketchKind;
+  label: string;
+  class?: string;
+  /** `card`: the piece centred in a 4:5 frame, as in the showcase; `tight`: cropped to the piece, for small collage chips. */
+  frame?: 'card' | 'tight';
+}
+const { kind, label, class: className, frame = 'card' } = Astro.props;
+const boxes: Record<'card' | 'tight', Record<SketchKind, string>> = {
+  card: { dress: '0 0 200 250', bag: '0 12 200 250', heels: '5 42 180 225' },
+  tight: { dress: '40 26 120 214', bag: '30 58 140 162', heels: '18 108 156 104' },
+};
+const floor: Record<SketchKind, { cx: number; cy: number; rx: number }> = {
+  dress: { cx: 100, cy: 229, rx: 50 },
+  bag: { cx: 100, cy: 209, rx: 58 },
+  heels: { cx: 92, cy: 201, rx: 68 },
+};
+const shadow = floor[kind];
+// Each instance gets its own gradient id: the same sketch can appear twice on a page.
+const gradientId = `sketch-floor-${Math.random().toString(36).slice(2, 9)}`;
+---
+
+<svg class:list={['sketch', className]} viewBox={boxes[frame][kind]} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <radialGradient id={gradientId}>
+      <stop offset="0" stop-color="#000" stop-opacity="0.22" />
+      <stop offset="1" stop-color="#000" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <ellipse cx={shadow.cx} cy={shadow.cy} rx={shadow.rx} ry="6" fill={`url(#${gradientId})`} />
+  <g fill="#fff" stroke="#1c1c1e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    {kind === 'dress' && (
+      <>
+        <path fill="none" d="M100 39c0-8 10-8 10-1.5 0 4-4 5.5-10 9.5M62 53l38-14 38 14" />
+        <path fill="none" d="M79 52l3 32M121 52l-3 32" />
+        <path d="M82 84Q100 97 118 84Q121 104 114 118C120 150 136 190 151 222Q125 232 100 228Q75 232 49 222C64 190 80 150 86 118Q79 104 82 84Z" />
+        <path fill="none" d="M86 118Q100 123 114 118" />
+        <path fill="none" stroke-width="1" d="M95 124C91 160 84 196 77 226M106 124C110 160 117 196 124 226M100.5 126C100.5 160 100.5 196 100 227" />
+      </>
+    )}
+    {kind === 'bag' && (
+      <>
+        <path fill="none" d="M70 112C70 66 130 66 130 112M79 112C79 78 121 78 121 112" />
+        <path d="M50 112H150L158 196Q159 206 149 206H51Q41 206 42 196Z" />
+        <path d="M50 112H150L147 148Q100 163 53 148Z" />
+        <path fill="none" stroke-width="1" stroke-dasharray="2.5 3.5" d="M56 120H144M57 141Q100 154 143 141M50 196H150" />
+        <rect x="94" y="147" width="12" height="15" rx="3" />
+      </>
+    )}
+    {kind === 'heels' && (
+      <>
+        <path d="M28 196C36 186 56 178 82 176C106 172 132 152 150 124L160 120C163 132 163 142 160 150L156 152L152 200H147L146 154C130 160 112 182 86 196C66 202 40 202 28 196Z" />
+        <path fill="none" stroke-width="1" d="M84 178C112 182 140 162 157 146M30 194C50 198 70 197 86 194" />
+      </>
+    )}
+  </g>
+</svg>
+
+<style>
+  /* Hairline ink at any size: a 140px collage chip and a 400px showcase card draw the same line. */
+  .sketch :where(path, rect) { vector-effect: non-scaling-stroke; }
+</style>

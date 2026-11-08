@@ -44,7 +44,7 @@ export const portraits = {
   },
 } satisfies Record<string, SiteImage>;
 
-/** Garments on plain backgrounds, for the showcase strip. */
+/** Garments on plain backgrounds (the showcase reads them through `wardrobe` below). */
 export const garments = {
   tee: { src: garmentTee, alt: 'Белая футболка на светло-сером фоне' },
   shirt: { src: garmentShirt, alt: 'Синяя льняная рубашка на деревянной вешалке на светлой стене' },
@@ -66,3 +66,47 @@ export const portraitList: SiteImage[] = Object.values(portraits);
 export const garmentList: SiteImage[] = Object.values(garments);
 
 export const moodList: SiteImage[] = Object.values(moods);
+
+/**
+ * The boutique wardrobe: one entry per slot, shared by the showcase grid and the collage in
+ * «Как это работает». To swap in a new photo, import the file at the top of this module and
+ * set `image: { src, alt }` on its entry; a slot without `image` renders the line sketch named
+ * in `sketch` (see components/GarmentSketch.astro) on the same studio stage.
+ *
+ * Photos work best on a plain white or very light background: the stage multiplies them onto
+ * its light-grey sweep, so a white backdrop disappears into it.
+ */
+export type SketchKind = 'dress' | 'bag' | 'heels';
+
+export interface WardrobeItem {
+  id: string;
+  /** Card title in the showcase. */
+  name: string;
+  /** Small line under the title: the wardrobe section the item lives in. */
+  kind: string;
+  image?: SiteImage;
+  /** Shown while `image` is missing. */
+  sketch?: SketchKind;
+  /** Accessible name of the sketch placeholder. */
+  sketchAlt?: string;
+  /** CSS object-position for the photo inside the 4:5 card. */
+  fit?: string;
+}
+
+export const wardrobe = {
+  // New photo: garment-dress.jpg → image: { src: garmentDress, alt: '…' }
+  dress: { id: 'dress', name: 'Платье', kind: 'Платья', sketch: 'dress', sketchAlt: 'Эскиз платья на бретелях' },
+  // New photo: garment-bag.jpg
+  bag: { id: 'bag', name: 'Сумка', kind: 'Сумки', sketch: 'bag', sketchAlt: 'Эскиз сумки с ручкой' },
+  // New photo: garment-heels.jpg
+  heels: { id: 'heels', name: 'Туфли на шпильке', kind: 'Обувь', sketch: 'heels', sketchAlt: 'Эскиз туфли на шпильке' },
+  jacket: { id: 'jacket', name: 'Кожаная куртка', kind: 'Верхняя одежда', image: garments.jacket, fit: '50% 55%' },
+  shirt: { id: 'shirt', name: 'Рубашка', kind: 'Верх', image: garments.shirt, fit: '50% 45%' },
+  jeans: { id: 'jeans', name: 'Джинсы', kind: 'Низ', image: garments.jeans, fit: '42% 50%' },
+} satisfies Record<string, WardrobeItem>;
+
+/** Showcase order: the look first (dress, bag, heels), then the everyday pieces. */
+export const wardrobeList: WardrobeItem[] = Object.values(wardrobe);
+
+/** «Как это работает», step 2: the pieces of one evening look. */
+export const lookCollage: WardrobeItem[] = [wardrobe.dress, wardrobe.bag, wardrobe.heels];

@@ -9,12 +9,13 @@ const widths = [360, 520, 720, 1040];
 <section class="hero" aria-labelledby="hero-title">
   <div class="container hero-grid">
     <div class="copy">
-      <h1 id="hero-title">Примерь, прежде чем надеть</h1>
-      <p class="sub">Сфотографируй себя и свои вещи&nbsp;— TryLook покажет, как сидит образ.</p>
+      <h1 id="hero-title">Примерь платье до&nbsp;того, как купить</h1>
+      <p class="sub">Сфотографируй себя и вещь&nbsp;— из своего шкафа или ту, что присмотрела в&nbsp;магазине. TryLook покажет, как образ сядет именно на тебе.</p>
       <div class="ctas">
-        <a class="btn" href="#download">Скачать</a>
-        <a class="btn btn--ghost" href="#how">Как это работает</a>
+        <a class="btn btn--lg" href="/pricing">Оплатить подписку</a>
+        <a class="btn btn--lg btn--ghost" href="#download">Скачать</a>
       </div>
+      <a class="how-link" href="#how">Как это работает</a>
     </div>
 
     <figure class="develop" data-develop>
@@ -64,7 +65,11 @@ const widths = [360, 520, 720, 1040];
     text-wrap: balance;
   }
   .sub { margin-top: var(--sp-5); max-width: 30ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
+  .sub { max-width: 34ch; }
   .ctas { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-6); }
+  .btn--lg { min-height: 56px; padding: 0 var(--sp-6); font-size: var(--fs-base); }
+  .how-link { display: inline-block; margin-top: var(--sp-5); font-size: var(--fs-sm); font-weight: 600; }
+  @media (max-width: 419px) { .ctas .btn { flex: 1 1 100%; } }
 
   .develop { margin: 0; }
   .frame { position: relative; aspect-ratio: 3 / 4; isolation: isolate; }

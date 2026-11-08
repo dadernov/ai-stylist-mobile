@@ -1,105 +1,79 @@
 ---
-import { Picture } from 'astro:assets';
-import { garments } from '../../assets/images';
+import { wardrobeList } from '../../assets/images';
+import WardrobeImage from '../WardrobeImage.astro';
 
-const items = [
-  { ...garments.jacket, name: 'Кожаная куртка', kind: 'Верхняя одежда', fit: '50% 55%' },
-  { ...garments.shirt, name: 'Льняная рубашка', kind: 'Верх', fit: '50% 45%' },
-  { ...garments.skirt, name: 'Юбка из лент', kind: 'Низ', fit: '50% 50%' },
-  { ...garments.sneakers, name: 'Кроссовки', kind: 'Обувь', fit: '50% 55%' },
-  { ...garments.tee, name: 'Белая футболка', kind: 'Верх', fit: '50% 50%' },
-  { ...garments.jeans, name: 'Джинсы', kind: 'Низ', fit: '42% 50%' },
-];
+const sizes = '(min-width: 1200px) 384px, (min-width: 760px) 31vw, calc(50vw - 22px)';
+const widths = [240, 400, 600, 800];
 ---
 
-<section class="section showcase" aria-labelledby="showcase-title">
-  <div class="container head">
-    <h2 id="showcase-title">Гардероб как витрина</h2>
-    <p class="intro">Каждая вещь&nbsp;— отдельной карточкой в общей ленте. Верх, низ, обувь и&nbsp;аксессуары&nbsp;— по полкам, как в магазине.</p>
-  </div>
+<section class="showcase" aria-labelledby="showcase-title">
+  <div class="band">
+    <div class="container">
+      <div class="head">
+        <h2 id="showcase-title">Гардероб как витрина</h2>
+        <p class="intro">Платье, сумка, туфли, любимая куртка&nbsp;— каждая вещь на своей карточке, как в бутике. Собери из них образ и примерь на себе.</p>
+      </div>
 
-  <div class="rail-wrap">
-    <ul class="rail" data-rail tabindex="0" aria-label="Пример гардероба, листается вбок">
-      {items.map((item) => (
-        <li class="card">
-          <div class="stage photo">
-            <Picture
-              src={item.src}
-              alt={item.alt}
-              formats={['avif', 'webp']}
-              fallbackFormat="jpg"
-              widths={[300, 600]}
-              sizes="(min-width: 900px) 300px, 68vw"
-              loading="lazy"
-              style={`object-position: ${item.fit}`}
-            />
-          </div>
-          <p class="name">{item.name}</p>
-          <p class="kind">{item.kind}</p>
-        </li>
-      ))}
-    </ul>
-  </div>
-
-  <div class="container controls">
-    <button class="arrow glass" type="button" data-rail-prev aria-label="Листать назад">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-    </button>
-    <button class="arrow glass" type="button" data-rail-next aria-label="Листать вперёд">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-    </button>
+      <ul class="grid" aria-label="Пример гардероба">
+        {wardrobeList.map((item) => (
+          <li class="card">
+            <div class="sweep">
+              <WardrobeImage item={item} widths={widths} sizes={sizes} />
+            </div>
+            <p class="name">{item.name}</p>
+            <p class="kind">{item.kind}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
   </div>
 </section>
 
 <style>
-  .head { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-7); }
-  .intro { max-width: 38ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
-
-  .rail-wrap { width: 100%; overflow: hidden; }
-  .rail {
-    --inset: max(var(--gutter), calc((100% - var(--maxw)) / 2));
-    list-style: none; margin: 0; padding: 0 var(--inset) var(--sp-4);
-    display: flex; gap: var(--sp-4);
-    overflow-x: auto; overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory; scroll-padding-inline: var(--inset);
-    scrollbar-width: none;
+  /*
+   * A boutique window after dark: a black band, and each piece lit on its own pale studio
+   * sweep, so black leather and white silk both hold their edges.
+   */
+  .band {
+    --band: #000;
+    --band-text: #fff;
+    --band-muted: #a3a3a3;
+    background:
+      radial-gradient(ellipse 70% 40% at 50% 0%, rgba(255, 255, 255, 0.09), transparent 70%),
+      var(--band);
+    color: var(--band-text);
+    padding-block: clamp(56px, 10vw, 120px);
   }
-  .rail::-webkit-scrollbar { display: none; }
-  .rail:focus-visible { outline-offset: -2px; border-radius: 0; }
+  @media (prefers-color-scheme: dark) {
+    .band { --band: #1a1a1a; }
+  }
 
-  .card { flex: 0 0 68%; max-width: 300px; scroll-snap-align: start; }
-  .photo { aspect-ratio: 4 / 5; }
-  .photo :global(picture) { display: contents; }
-  .photo :global(img) { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
-  .name { margin-top: var(--sp-4); font-weight: 600; }
-  .kind { margin-top: 2px; font-family: var(--font-label); font-size: var(--fs-xs); color: var(--muted); }
+  .head { display: grid; gap: var(--sp-4); margin-bottom: clamp(32px, 6vw, 64px); }
+  .intro { max-width: 38ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--band-muted); }
 
-  .controls { display: none; justify-content: flex-end; gap: var(--sp-3); margin-top: var(--sp-5); }
-  .arrow { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--text); cursor: pointer; }
-  .arrow:disabled { opacity: 0.35; cursor: default; }
+  .grid {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-6) var(--sp-3);
+  }
+  .card { min-width: 0; }
 
+  .sweep {
+    position: relative; isolation: isolate; overflow: hidden;
+    aspect-ratio: 4 / 5; border-radius: var(--r-card);
+    background: radial-gradient(ellipse 95% 75% at 50% 36%, #ffffff 0%, #efefef 52%, #d9d9d9 100%);
+  }
+  .sweep :global(picture) { display: contents; }
+  .sweep :global(img.garment-photo) { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
+  .sweep :global(svg.garment-sketch) { position: absolute; inset: 6% 8% 4%; width: 84%; height: 90%; }
+
+  .name { margin-top: var(--sp-4); font-family: var(--font-label); font-size: clamp(1rem, 0.92rem + 0.4vw, 1.25rem); line-height: 1.25; letter-spacing: 0.01em; }
+  .kind { margin-top: 4px; font-size: var(--fs-xs); color: var(--band-muted); }
+
+  @media (min-width: 760px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-7) var(--sp-5); }
+  }
   @media (min-width: 900px) {
     .head { grid-template-columns: 1fr 1fr; align-items: end; }
-    .card { flex-basis: 300px; }
-    :global(html.js) .controls { display: flex; }
   }
 </style>
-
-<script>
-  const rail = document.querySelector<HTMLElement>('[data-rail]');
-  const prev = document.querySelector<HTMLButtonElement>('[data-rail-prev]');
-  const next = document.querySelector<HTMLButtonElement>('[data-rail-next]');
-  if (rail && prev && next) {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const step = () => (rail.querySelector('li')?.getBoundingClientRect().width ?? 300) + 16;
-    const go = (dir: number) => rail.scrollBy({ left: dir * step(), behavior: reduced.matches ? 'auto' : 'smooth' });
-    const sync = () => {
-      prev.disabled = rail.scrollLeft < 4;
-      next.disabled = rail.scrollLeft + rail.clientWidth > rail.scrollWidth - 4;
-    };
-    prev.addEventListener('click', () => go(-1));
-    next.addEventListener('click', () => go(1));
-    rail.addEventListener('scroll', sync, { passive: true });
-    sync();
-  }
-</script>

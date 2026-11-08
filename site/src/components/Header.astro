@@ -12,7 +12,8 @@ const nav = [
     <nav class="nav-desktop" aria-label="Основная навигация">
       {nav.map((n) => <a href={n.href}>{n.label}</a>)}
     </nav>
-    <a class="btn btn--sm download" href="/#download">Скачать</a>
+    <a class="btn btn--sm btn--ghost download" href="/#download">Скачать</a>
+    <a class="btn btn--sm pay" href="/pricing">Оплатить подписку</a>
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Меню">
       <span></span><span></span>
     </button>
@@ -20,7 +21,8 @@ const nav = [
   <nav id="mobile-menu" class="nav-mobile" aria-label="Мобильная навигация" hidden>
     <div class="container">
       {nav.map((n) => <a href={n.href}>{n.label}</a>)}
-      <a class="btn" href="/#download">Скачать</a>
+      <a class="btn" href="/pricing">Оплатить подписку</a>
+      <a class="btn btn--ghost" href="/#download">Скачать</a>
     </div>
   </nav>
 </header>
@@ -41,8 +43,12 @@ const nav = [
   .nav-mobile .container { display: flex; flex-direction: column; gap: var(--sp-2); padding-block: var(--sp-4) var(--sp-5); }
   .nav-mobile a:not(.btn) { padding: var(--sp-3) 0; font-size: var(--fs-lg); border-bottom: 1px solid var(--hairline); }
   .nav-mobile .btn { margin-top: var(--sp-3); }
-  .download { display: none; }
-  @media (min-width: 560px) { .download { display: inline-flex; } }
+  .nav-mobile .btn + .btn { margin-top: 0; }
+  .bar .btn { flex: none; }
+  .download, .pay { display: none; }
+  /* Phones keep the bar to logo and menu; from 480px the subscription button joins it. */
+  @media (min-width: 480px) { .pay { display: inline-flex; } }
+  @media (min-width: 1100px) { .download { display: inline-flex; } }
   @media (min-width: 900px) {
     .nav-desktop { display: flex; }
     .menu-btn, .nav-mobile { display: none !important; }
