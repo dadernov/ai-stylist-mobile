@@ -22,6 +22,8 @@ def _database():
             day TEXT NOT NULL, reserved INTEGER NOT NULL, attempted INTEGER NOT NULL DEFAULT 0,
             status TEXT NOT NULL, result TEXT, created REAL NOT NULL, updated REAL NOT NULL,
             PRIMARY KEY(owner, id))""")
+        # Pose retries the service paid for itself, per day (app._retry_if_drifted).
+        db.execute("CREATE TABLE IF NOT EXISTS drift_retries (day TEXT PRIMARY KEY, count INTEGER NOT NULL)")
         db.commit()
         _schema_connection = db
     return db
@@ -111,6 +113,27 @@ def refund_attempt(owner, job_id, credits=1):
                        (credits, time.time(), owner, job_id))
 
 
+def take_drift_retry(limit):
+    """Count one pose retry against today's service-wide `limit`; False when the day's retries are used up."""
+    if limit <= 0:
+        return False
+    with access._DB_LOCK:
+        db = _database()
+        with db:
+            day = access._today()
+            row = db.execute('SELECT count FROM drift_retries WHERE day=?', (day,)).fetchone()
+            if row and row[0] >= limit:
+                return False
+            db.execute('INSERT INTO drift_retries(day,count) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET count=count+1', (day,))
+    return True
+
+
+def drift_retries_today():
+    with access._DB_LOCK:
+        row = _database().execute('SELECT count FROM drift_retries WHERE day=?', (access._today(),)).fetchone()
+    return row[0] if row else 0
+
+
 def progress(owner, job_id, payload):
     """Publish an intermediate state of a running job; finish() replaces it."""
     encoded = json.dumps({'status': 'processing', 'jobId': job_id, **payload}, ensure_ascii=False)
@@ -159,6 +182,7 @@ def expire(now=None):
             tombstones = db.execute("DELETE FROM tryon_jobs WHERE status!='running' AND updated<?",
                                     (now - TOMBSTONE_TTL_SECONDS,)).rowcount
             db.execute("DELETE FROM usage WHERE day<?", (time.strftime('%Y-%m-%d', time.gmtime(now - TOMBSTONE_TTL_SECONDS)),))
+            db.execute("DELETE FROM drift_retries WHERE day<?", (time.strftime('%Y-%m-%d', time.gmtime(now - TOMBSTONE_TTL_SECONDS)),))
     return images, tombstones
 
 

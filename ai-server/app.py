@@ -10,6 +10,7 @@ import time
 import threading
 import re
 from contextlib import asynccontextmanager
+from typing import NamedTuple
 
 import httpx
 import numpy as np
@@ -356,10 +357,25 @@ def _face_only_output_url(generated_image: Image.Image, prepared, ratio=tryon_fr
     return _face_restored_output_url(framed, prepared, fit_allowance, keep_labels)
 
 
-def _pose_drift(prepared, generated_image: Image.Image):
-    """How far the editor moved or resized the person (face_guard.pose_drift; above 1 the lock refuses it), or None unknown."""
+class PoseCheck(NamedTuple):
+    """What the protection would make of an editor's frame: `protected` when the user gets their own face on it.
+
+    `fit` is face_guard.transplant_fit (above 1 the face restore refuses the head), to compare two frames.
+    """
+    protected: bool
+    fit: float
+
+
+def _pose_check(prepared, generated_image: Image.Image):
+    """Would the user get their own face on this frame, or a frame without protection? None when unknown.
+
+    The default path lays the photo's face on the editor's head (transplant_face, relaxed tolerances);
+    where it refuses, the full lock may still take the frame by registering its scene to the photo first
+    (face_guard.align_to_source). A frame neither takes would reach the user unprotected: only that one
+    is worth another paid call. A frame moved, zoomed or turned as a whole within what they accept is not.
+    """
     try:
-        original, faces = prepared[0], prepared[2]
+        original, faces, labels = prepared[0], prepared[2], prepared[3]
         framed = _source_framed(prepared, generated_image, fal_tryon.MIN_ASPECT).convert('RGB')
         if framed.size != original.size:
             framed = framed.resize(original.size, Image.Resampling.LANCZOS)
@@ -368,10 +384,22 @@ def _pose_drift(prepared, generated_image: Image.Image):
             x, y, w, h = faces[0].box
             found = face_guard.detect_faces(framed, region=(max(0, int(x - 1.5 * w)), max(0, int(y - h)),
                                                             min(original.width, int(x + 2.5 * w)), min(original.height, int(y + 2 * h))))
-        return face_guard.pose_drift(faces[0], face_guard.the_person(found, faces[0]), original.size)
+        try:
+            fit = face_guard.transplant_fit(faces[0], face_guard.the_person(found, faces[0]))
+        except face_guard.AlignmentError:
+            # No face or two at the head: the restore has nothing to lay the face on.
+            fit = float('inf')
+        if fit <= fal_tryon.drift_limit():
+            return PoseCheck(True, fit)
+        try:
+            face_guard.align_to_source(original, framed, faces[0], source_labels=labels)
+            return PoseCheck(True, fit)
+        except face_guard.AlignmentError as exc:
+            print(f'Try-on pose check: unprotected; fit={fit:.2f}; lock={exc}', flush=True)
+            return PoseCheck(False, fit)
     except Exception as exc:
-        # Unknown is not drift: the look goes on as it came.
-        print(f'Try-on pose check unavailable: {type(exc).__name__}: {exc}', flush=True)
+        # Unknown is not a reason to pay again: the look goes on as it came.
+        print(f'Try-on pose check unavailable: {type(exc).__name__}', flush=True)
         return None
 
 
@@ -596,7 +624,6 @@ def _apply_identity_lock(original_content: bytes, generated_image: Image.Image, 
         aligned, scene_keep, generated_labels = tryon_matte.prepare(
             original, aligned, source_labels, generated_labels, faces, changed_slots, protect_head=False
         )
-        scene_keep = tryon_matte.require_coverage(coverage, scene_keep)
     except ValueError as exc:
         # The frame is in place but the lock cannot tell what the look changed (a garment or an
         # accessory it cannot find): the paid frame is still shown, as after a moved scene, not lost.
@@ -609,15 +636,23 @@ def _apply_identity_lock(original_content: bytes, generated_image: Image.Image, 
         # mask with fixed bounds pasted the photo's old collar under the chin and cut long hair off in
         # straight lines. The scenery outside the body stays the photo's, as before.
         try:
+            covered = tryon_matte.require_coverage(coverage, scene_keep)
             layer, alpha = face_guard.transplant_face(original, aligned, faces[0], source_labels, generated_labels, keep=hat, exact=True)
             # Where the seam left the photo whole, its pixels come from the full-resolution photo, as before.
             whole = Image.fromarray(((alpha >= .999) * 255).astype(np.uint8))
             return tryon_composite.compose(original, layer, cutout, silhouette, changed_slots, [whole], original_full=original_full,
-                                           garment_keep=scene_keep, head_in_layer=True)
-        except face_guard.AlignmentError as exc:
-            print(f'Try-on lock head seam unavailable: {exc}', flush=True)
+                                           garment_keep=covered, head_in_layer=True)
+        except Exception as exc:
+            # Whatever stops the seam (a head it cannot place, a missing face model, uncovered pixels only the
+            # head mask keeps), the paid frame still gets the head mask below rather than an error.
+            print(f'Try-on lock head seam unavailable: {type(exc).__name__}', flush=True)
     heads = [face_guard.protected_head_mask(face, original.size, source_labels, generated_labels, hat) for face in faces]
     garment_keep = Image.fromarray(np.maximum.reduce([np.asarray(scene_keep), *(np.asarray(head) for head in heads)]))
+    try:
+        garment_keep = tryon_matte.require_coverage(coverage, garment_keep)
+    except ValueError as exc:
+        print(f'Try-on lock coverage refused: {exc}', flush=True)
+        raise AlignmentRejected(ALIGNMENT_MESSAGE, framed) from exc
     return tryon_composite.compose(original, aligned, cutout, silhouette, changed_slots, heads,
                                    original_full=original_full, garment_keep=garment_keep)
 
@@ -785,8 +820,8 @@ FAL_JPEG_QUALITY = 92
 
 
 async def _run_fal_look(client, model, person_content, garments, top_category, outer_category, tuck, seed, categories=None, options=None,
-                        traits=None, before_submit=None):
-    """One call for the whole look: the photo first, then each garment.
+                        traits=None, before_submit=None, race=None):
+    """One call for the whole look: the photo first, then each garment (`race`: fal_tryon.generate).
 
     `before_submit` is called once the request is ready to go, right before
     it is sent: local work started there runs while the editor works.
@@ -806,6 +841,8 @@ async def _run_fal_look(client, model, person_content, garments, top_category, o
         prompt = tryon_policy.look_prompt(slots, top_category, outer_category, tuck, _CATEGORY_NOUNS, categories, options, traits)
     if before_submit is not None:
         before_submit()
+    if race:
+        return await fal_tryon.generate(client, model, person_url, garment_urls, prompt, seed, frame_size=frame_size, race=race)
     return await fal_tryon.generate(client, model, person_url, garment_urls, prompt, seed, frame_size=frame_size)
 
 
@@ -843,13 +880,14 @@ async def _run_fal_layers(client, model, base_url, garments, upper, categories, 
 
 
 async def _retry_if_drifted(client, model, retry_model, output_url, prepared, timings, run_retry):
-    """The look once more on `retry_model` when `model` moved or resized the person; returns (url, frame, model shown).
+    """The look once more on `retry_model` when `model`'s frame would reach the user unprotected; returns (url, frame, model shown).
 
-    Measured against the photo's own face (face_guard.pose_drift): above the
-    limit the lock would refuse the frame and the user would see another pose.
-    One retry at most, and it is the service's cost: the user's budget took
-    one look and stays at one. The retried frame is shown only when it kept
-    the photo better; if the retry fails or drifts further, the first frame stays.
+    `_pose_check` asks what the protection would make of the frame: when neither the face
+    restore nor the full lock can put the user's face on it, `run_retry()` makes the look once
+    more. One retry at most, within `fal_tryon.drift_retry_seconds()` and the service's daily
+    `fal_tryon.drift_retries_per_day()`, at the service's cost: the user's budget took one look
+    and stays at one. The retried frame is shown when it is protected, or closer to protectable;
+    if it fails, is late or drifts further, the first frame stays.
     """
     try:
         frame = await _load_image_from_url_or_data_url(client, output_url)
@@ -859,15 +897,21 @@ async def _retry_if_drifted(client, model, retry_model, output_url, prepared, ti
     if frame is None:
         return output_url, None, model
     async with _cpu_stage():
-        drift = await asyncio.to_thread(_pose_drift, prepared, frame)
-    if drift is None or drift <= fal_tryon.drift_limit():
+        first = await asyncio.to_thread(_pose_check, prepared, frame)
+    if first is None or first.protected:
+        return output_url, frame, model
+    if not await asyncio.to_thread(jobs.take_drift_retry, fal_tryon.drift_retries_per_day()):
+        print(f'Try-on pose drift: model={model.key}; fit={first.fit:.2f}; retry=none (daily cap)', flush=True)
         return output_url, frame, model
     started = time.monotonic()
     try:
-        retried = await run_retry()
+        # Cancelled on time: the wait ends here and the queue slot is not held for it (fal may still finish and bill it).
+        retried = await asyncio.wait_for(run_retry(), fal_tryon.drift_retry_seconds())
+    except asyncio.TimeoutError:
+        retried = {'error': 'retry deadline'}
     except Exception as exc:
         retried = {'error': type(exc).__name__}
-    retried_frame, retried_drift = None, None
+    second, retried_frame = None, None
     if retried.get('outputUrl'):
         try:
             retried_frame = await _load_image_from_url_or_data_url(client, retried['outputUrl'])
@@ -875,12 +919,13 @@ async def _retry_if_drifted(client, model, retry_model, output_url, prepared, ti
             print(f'Try-on retry frame unavailable: {type(exc).__name__}', flush=True)
         if retried_frame is not None:
             async with _cpu_stage():
-                retried_drift = await asyncio.to_thread(_pose_drift, prepared, retried_frame)
-    kept = retried_drift is not None and retried_drift < drift
+                second = await asyncio.to_thread(_pose_check, prepared, retried_frame)
+    kept = second is not None and (second.protected or second.fit < first.fit)
     timings['driftRetrySeconds'] = round(time.monotonic() - started, 2)
-    print(f'Try-on pose drift: model={model.key}; drift={drift:.2f}; retry={retry_model.key}; '
-          f'retry_drift={"-" if retried_drift is None else f"{retried_drift:.2f}"}; seconds={timings["driftRetrySeconds"]}; '
-          f'usd={retried.get("costUsd")}; error={retried.get("error")}; shown={"retry" if kept else "first"}', flush=True)
+    print(f'Try-on pose drift: model={model.key}; fit={first.fit:.2f}; retry={retry_model.key}; '
+          f'retry_fit={"-" if second is None else f"{second.fit:.2f}"}; retry_protected={None if second is None else second.protected}; '
+          f'seconds={timings["driftRetrySeconds"]}; usd={retried.get("costUsd")}; error={retried.get("error")}; '
+          f'shown={"retry" if kept else "first"}', flush=True)
     if kept:
         return retried['outputUrl'], retried_frame, retry_model
     return output_url, frame, model
@@ -2123,7 +2168,7 @@ async def tryon_generate_look(
                     current_model, last_frame, used_model = await _retry_if_drifted(
                         client, fal_model, retry_model, current_model, prepared_identity, timings,
                         lambda: _run_fal_look(client, retry_model, person_content, garments, top_category.strip(), outer_category.strip(),
-                                              tuck_mode_normalized, seed, slot_categories, slot_options, garment_traits))
+                                              tuck_mode_normalized, seed, slot_categories, slot_options, garment_traits, race=1))
                     look_used = f'fal:{used_model.key}'
                 if upper:
                     # The base look is shown while the layers go on; its face and

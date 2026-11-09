@@ -106,6 +106,24 @@ class Accessories(unittest.TestCase):
         keep = np.asarray(self.prepare(source, generated, ['bag']))
         self.assertTrue((keep[8:17, 8:17] == 255).all())
 
+    def test_only_a_bag_on_the_person_counts_as_found(self):
+        # A bag on a chair across the room, some five face heights from the person.
+        source = np.pad(labels(), ((0, 0), (0, 300)))
+        generated = source.copy()
+        generated[300:340, 440:490] = 16
+        image = Image.new('RGB', (500, 400), (100, 100, 100))
+        with self.assertRaises(ValueError):
+            tryon_matte.prepare(image, image, source, generated, [self.face], ['bag', 'top'])
+        generated[200:250, 145:170] = 16
+        tryon_matte.prepare(image, image, source, generated, [self.face], ['bag', 'top'])
+
+    def test_gloves_are_not_looked_for_the_hands_are_in_the_body(self):
+        # The parsing has no glove label: hands are arms with or without gloves, so nothing is checked for them.
+        source, generated = labels(), labels()
+        self.assertFalse(np.isin(generated, [14, 15]).any())
+        keep = np.asarray(self.prepare(source, generated, ['gloves', 'top']))
+        self.assertEqual(keep.shape, source.shape)
+
     def test_a_hat_is_not_covered_by_the_photos_head(self):
         source, generated = labels(), labels()
         source[10:30, 85:115] = 2

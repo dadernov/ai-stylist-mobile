@@ -106,13 +106,14 @@ def model_for(profile_name, garment_count):
 
 
 def drift_retry_model(model, garment_count):
-    """The editor a look goes to once more when `model` moved or resized the person, or None.
+    """The editor a look goes to once more when `model`'s frame would reach the user unprotected, or None.
 
-    Seedream 5 Flash sometimes redraws a full-length photo with the person moved to
-    the middle of the frame and a fifth smaller, or taller, legs uncrossed: the lock
-    then refuses the frame and the user sees another pose. Seedream 5 Lite kept those
-    photos in place. TRYON_FAL_DRIFT_RETRY_MODEL names the editor (off: no retry);
-    it is never the same editor, and it must take every garment of the look.
+    Seedream 5 Flash sometimes redraws a full-length photo with the person moved,
+    resized or turned so far that neither the face restore nor the full lock can
+    take it (app._pose_check), and the user would get the editor's frame without
+    their own face. Seedream 5 Lite kept those photos in place far more often.
+    TRYON_FAL_DRIFT_RETRY_MODEL names the editor (off: no retry); it is never the
+    same editor, and it must take every garment of the look.
     """
     name = os.getenv('TRYON_FAL_DRIFT_RETRY_MODEL', 'seedream-5-lite').strip().lower()
     retry = MODELS.get(name)
@@ -122,11 +123,31 @@ def drift_retry_model(model, garment_count):
 
 
 def drift_limit():
-    """Above this pose drift (face_guard.pose_drift, 1 = the lock's own limit) the look is retried."""
+    """The face restore's own limit is 1 (face_guard.transplant_fit); TRYON_FAL_DRIFT_LIMIT moves it for the retry."""
     try:
         return max(.5, float(os.getenv('TRYON_FAL_DRIFT_LIMIT', '1')))
     except ValueError:
         return 1.
+
+
+def drift_retry_seconds():
+    """How long a retry may take before the first frame is shown instead (TRYON_FAL_DRIFT_RETRY_SECONDS).
+
+    Lite took 43-57 s on the retried looks; a retry that is not back by then is
+    no longer waited for, and the user is not kept for it.
+    """
+    try:
+        return max(10., float(os.getenv('TRYON_FAL_DRIFT_RETRY_SECONDS', '100')))
+    except ValueError:
+        return 100.
+
+
+def drift_retries_per_day():
+    """How many retries the whole service may pay for in a day (TRYON_FAL_DRIFT_RETRY_PER_DAY, 0: none)."""
+    try:
+        return max(0, int(os.getenv('TRYON_FAL_DRIFT_RETRY_PER_DAY', '200')))
+    except ValueError:
+        return 200
 
 
 def face_only():
@@ -285,7 +306,7 @@ def hedge_seconds():
 
 
 async def generate(client, model, person_url, garment_urls, prompt, seed, max_wait_seconds=None, poll_seconds=1.0,
-                   frame_size=None):
+                   frame_size=None, race=None):
     """One look from the first of several identical requests to come back.
 
     Seedream 5.0 Lite's own run time spread from 40 to 110 seconds on the same
@@ -296,7 +317,8 @@ async def generate(client, model, person_url, garment_urls, prompt, seed, max_wa
     cannot be cancelled at fal, so each one is paid: a look costs about twice.
     A request that fails does not end the race while another still runs.
     """
-    count, hedge = race_size(), hedge_seconds()
+    # `race` fixes the number of requests and sends no hedge: a retry of our own is one request.
+    count, hedge = (race, 0.) if race else (race_size(), hedge_seconds())
     run = lambda: asyncio.ensure_future(_generate_one(client, model, person_url, garment_urls, prompt, seed, max_wait_seconds,
                                                       poll_seconds, frame_size))
     if count == 1 and not hedge:

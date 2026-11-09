@@ -571,31 +571,35 @@ class FaceTransplant(unittest.TestCase):
                 face_guard.transplant_face(original, generated, face())
 
 
-class PoseDrift(unittest.TestCase):
-    def test_an_unmoved_head_is_far_inside_the_limits(self):
-        self.assertLess(face_guard.pose_drift(face(), face(offset=(1, -1)), (400, 800)), .3)
-
-    def test_a_head_a_fifth_smaller_or_moved_is_past_them(self):
+class TransplantFit(unittest.TestCase):
+    def generated(self, scale=1., shift=(0., 0.), turn=0., mouth=0.):
         source = face()
         centre = source.landmarks.mean(0)
-        smaller = face_guard.Face(source.box, (source.landmarks - centre) * .8 + centre)
-        self.assertGreater(face_guard.pose_drift(source, smaller, (400, 800)), 1)
-        self.assertGreater(face_guard.pose_drift(source, face(offset=(0, -30)), (400, 800)), 1)
+        angle = np.radians(turn)
+        rotation = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+        points = (source.landmarks - centre) @ rotation.T * scale + centre + shift
+        points[3:, 1] += mouth  # another expression: the mouth alone moves
+        return face_guard.Face(source.box, points)
 
-    def test_it_agrees_with_the_lock(self):
-        # Wherever the lock refuses a head as moved, resized or turned the drift is above 1, and not above it elsewhere.
-        source = face()
-        centre = source.landmarks.mean(0)
-        for scale in (.84, .9, 1., 1.1, 1.18):
-            for shift in ((0, 0), (12, 0), (0, -25)):
-                generated = face_guard.Face(source.box, (source.landmarks - centre) * scale + centre + shift)
-                with self.subTest(scale=scale, shift=shift):
+    def test_a_whole_frame_moved_or_zoomed_a_little_is_inside(self):
+        self.assertLess(face_guard.transplant_fit(face(), self.generated(1.15, (30., -40.))), 1)
+
+    def test_it_agrees_with_the_face_restore(self):
+        # Above 1 exactly where transplant_face refuses the head, strict and relaxed.
+        original = Image.new('RGB', (400, 800), (40, 40, 40))
+        generated = Image.new('RGB', (400, 800), (30, 160, 60))
+        cases = [dict(scale=s) for s in (.7, .78, .85, 1., 1.2, 1.3, 1.4)] + [dict(turn=t) for t in (5, 12, 20)] + \
+            [dict(mouth=m) for m in (1., 3., 6.)]
+        for case in cases:
+            target = self.generated(**case)
+            for relaxed in (False, True):
+                with self.subTest(case=case, relaxed=relaxed), patch.object(face_guard, 'detect_faces', return_value=[target]):
                     try:
-                        face_guard.alignment_transform(source, generated, (400, 800))
+                        face_guard.transplant_face(original, generated, face(), relaxed=relaxed)
                         refused = False
                     except face_guard.AlignmentError:
                         refused = True
-                    self.assertEqual(face_guard.pose_drift(source, generated, (400, 800)) > 1, refused)
+                    self.assertEqual(face_guard.transplant_fit(face(), target, relaxed=relaxed) > 1, refused)
 
 
 class LookHeadMask(unittest.TestCase):

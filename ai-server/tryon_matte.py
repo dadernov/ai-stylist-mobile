@@ -78,8 +78,11 @@ def require_coverage(coverage, keep):
     return Image.fromarray(safe)
 
 
-# Accessories by their parsing labels (footwear_guard, ATR): a hat, a scarf, a bag; gloves are on the hands.
+# Accessories by their parsing labels (footwear_guard, ATR): a hat, a scarf, a bag. Gloves are on the hands,
+# which the parsing calls arms (14, 15) with or without gloves: they are in the body already.
 ACCESSORY_LABELS = {'hat': {1}, 'scarf': {17}, 'bag': {16}, 'gloves': {14, 15}}
+# Accessories the parsing sees as a thing of their own, so the lock can look for them.
+SEEN_ACCESSORIES = ('hat', 'scarf', 'bag')
 
 
 def labels_by_slot():
@@ -91,6 +94,12 @@ def keep_labels(slots):
     return (1,) if 'hat' in slots else ()
 
 
+def _near_person(support, face):
+    """Where an accessory of the person may be: within a face and a half of the body, not across the room."""
+    _, _, width, height = face.box
+    return footwear_guard._dilate(support, max(4, round(max(width, height) * 1.5)))
+
+
 def _with_accessories(support, generated_labels, slots, face):
     """The edit support with every accessory of the look the editor drew next to the person.
 
@@ -98,14 +107,13 @@ def _with_accessories(support, generated_labels, slots, face):
     in the parsing; left out of the support, the photo's background was laid over it
     and cut it off. Only an accessory near the person counts, not one in the room.
     """
-    worn = set().union(*(ACCESSORY_LABELS[slot] for slot in slots if slot in ACCESSORY_LABELS)) - {14, 15}
+    worn = set().union(*(ACCESSORY_LABELS[slot] for slot in slots if slot in SEEN_ACCESSORIES))
     if not worn:
         return support
-    _, _, width, height = face.box
-    near = footwear_guard._dilate(support, max(4, round(max(width, height) * 1.5)))
+    near = _near_person(support, face)
     for part, _stats in components(np.isin(generated_labels, list(worn))):
         if (part & near).any():
-            support = support | footwear_guard._dilate(part, max(2, round(width * .08)))
+            support = support | footwear_guard._dilate(part, max(2, round(face.box[2] * .08)))
     return support
 
 
@@ -126,9 +134,12 @@ def prepare(source, generated, source_labels, generated_labels, faces, slots, pr
         selected = list(set().union(*(by_slot[slot] for slot in garments)))
         if np.count_nonzero(np.isin(generated_labels, selected) & support) < max(16, support.size*.0001):
             raise ValueError('Не удалось выделить новую одежду на результате.')
-    # Each accessory must be found on the frame: one the lock cannot see it cannot keep, and the photo would cover it.
+    # A hat, scarf or bag must be found on the person: one the lock cannot see it cannot keep, and the photo
+    # would cover it. Gloves are not looked for: the parsing has no label of their own.
+    near = _near_person(support, faces[0])
     for slot in slots:
-        if slot in ACCESSORY_LABELS and np.count_nonzero(np.isin(generated_labels, list(ACCESSORY_LABELS[slot]))) < max(16, support.size*.0001):
+        if slot in SEEN_ACCESSORIES and \
+                np.count_nonzero(np.isin(generated_labels, list(ACCESSORY_LABELS[slot])) & near) < max(16, support.size*.0001):
             raise ValueError('Не удалось выделить новую вещь на результате.')
     support = _with_accessories(support, generated_labels, slots, faces[0])
 

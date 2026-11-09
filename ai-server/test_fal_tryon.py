@@ -69,6 +69,19 @@ class Race(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['costUsd'], 0.07)
         self.assertEqual(len(calls), 2)
 
+    async def test_a_fixed_race_of_one_sends_one_request_and_no_hedge(self):
+        calls = []
+
+        async def one(*args, **kwargs):
+            calls.append(1)
+            await asyncio.sleep(.1)
+            return {'status': 'succeeded', 'outputUrl': 'u', 'costUsd': 0.035}
+        with patch.dict(os.environ, {'TRYON_FAL_RACE': '3', 'TRYON_FAL_HEDGE_SECONDS': '0.01'}), \
+                patch.object(fal_tryon, '_generate_one', side_effect=one):
+            result = await fal_tryon.generate(None, fal_tryon.MODELS['seedream-5-lite'], 'p', ['g'], 'prompt', 1, race=1)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result['costUsd'], 0.035)
+
     async def test_a_third_goes_out_when_neither_is_back_in_time(self):
         ok = {'status': 'succeeded', 'outputUrl': 'u', 'costUsd': 0.035}
         result, calls = await self.race([(1., ok), (1., ok), (0.01, {**ok, 'outputUrl': 'third'})],
@@ -657,47 +670,95 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
             result = await self.look()
         self.assertEqual(result['outputUrl'], 'data:image/png;base64,restored')
 
-    async def drifting_look(self, drifts, retried=None, model='seedream-5-flash', request='request_000000000001', **env):
-        """A look whose first frame and retried frame (if any) drifted by `drifts`; returns (result, shown frame)."""
+    async def drifting_look(self, fits, retried=None, model='seedream-5-flash', request='request_000000000001', **env):
+        """A look whose first and retried frame (if any) have these transplant fits; returns (result, retry shown).
+
+        A fit above 1 stands for a frame neither the face restore nor the full lock can take, None for an unknown one.
+        """
         first, second = Image.new('RGB', (64, 128), 'red'), Image.new('RGB', (64, 128), 'blue')
         frames = {'https://fal.media/look.png': first, 'https://fal.media/retry.png': second}
-        self.generate.side_effect = [self.generate.return_value,
-                                     retried or {'status': 'succeeded', 'outputUrl': 'https://fal.media/retry.png',
-                                                 'model': 'seedream-5-lite', 'costUsd': 0.035}]
+        if callable(retried):
+            self.generate.side_effect = retried
+        else:
+            self.generate.side_effect = [self.generate.return_value,
+                                         retried or {'status': 'succeeded', 'outputUrl': 'https://fal.media/retry.png',
+                                                     'model': 'seedream-5-lite', 'costUsd': 0.035}]
+        checks = [None if fit is None else app.PoseCheck(fit <= 1, fit) for fit in fits]
         shown = []
         with patch.dict(os.environ, {'TRYON_FAL_MODEL': model, **env}), \
                 patch.object(app, '_load_image_from_url_or_data_url', AsyncMock(side_effect=lambda client, url: frames.get(url))), \
-                patch.object(app, '_pose_drift', side_effect=list(drifts)), \
+                patch.object(app, '_pose_check', side_effect=checks), \
                 patch.object(app, '_face_only_output_url', side_effect=lambda frame, *a: shown.append(frame) or 'data:image/png;base64,face'):
             result = await self.look(request=request)
         return result, (shown[0] is second if shown else None)
 
-    async def test_a_frame_that_moved_the_person_is_made_once_more_on_lite_at_no_cost_to_the_user(self):
+    async def test_an_unprotected_frame_is_made_once_more_on_lite_at_no_cost_to_the_user(self):
         result, retried_shown = await self.drifting_look([1.6, .4])
         self.assertEqual(self.generate.await_count, 2)
         self.assertEqual([call.args[1].key for call in self.generate.await_args_list], ['seedream-5-flash', 'seedream-5-lite'])
-        self.assertTrue(retried_shown, 'the frame that kept the photo is shown')
+        self.assertTrue(retried_shown, 'the protected frame is shown')
         self.assertEqual(result['modelUsed'], 'fal:seedream-5-lite')
         self.assertEqual(result['creditsCharged'], 1)
         self.assertEqual(access.spent_today('masha'), 1, 'the retry is our cost, not the user\'s')
         self.assertIn('driftRetrySeconds', result['timings'])
 
-    async def test_the_retry_has_the_same_prompt_and_garments(self):
-        await self.drifting_look([1.6, .4])
+    async def test_the_retry_is_one_request_with_the_same_prompt_and_garments(self):
+        with patch.dict(os.environ, {'TRYON_FAL_RACE': '2'}):
+            await self.drifting_look([1.6, .4])
         first, second = self.generate.await_args_list
         self.assertEqual(first.args[2:5], second.args[2:5])
+        self.assertEqual(second.kwargs.get('race'), 1, 'no race and no hedge for our own retry')
+        self.assertNotIn('race', first.kwargs, 'the user\'s look keeps the configured race')
 
-    async def test_a_frame_in_place_is_not_made_again(self):
+    async def test_a_protected_frame_is_not_made_again(self):
         result, retried_shown = await self.drifting_look([.6])
         self.assertEqual(self.generate.await_count, 1)
         self.assertFalse(retried_shown)
         self.assertEqual(result['modelUsed'], 'fal:seedream-5-flash')
 
-    async def test_a_retry_that_moved_the_person_further_is_not_shown(self):
+    async def test_a_retry_further_off_is_not_shown_and_a_closer_one_is(self):
         result, retried_shown = await self.drifting_look([1.4, 2.5])
         self.assertEqual(self.generate.await_count, 2)
         self.assertFalse(retried_shown)
         self.assertEqual(result['modelUsed'], 'fal:seedream-5-flash')
+        self.generate.reset_mock()
+        _, retried_shown = await self.drifting_look([2.5, 1.4], request='request_000000000002')
+        self.assertTrue(retried_shown, 'still unprotected, but closer to what the restore takes')
+
+    async def test_a_late_retry_is_not_waited_for(self):
+        cancelled = []
+
+        async def editor(client, model, *args, **kwargs):
+            if model.key != 'seedream-5-lite':
+                return {'status': 'succeeded', 'outputUrl': 'https://fal.media/look.png', 'model': model.key, 'costUsd': 0.027}
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                cancelled.append(True)
+                raise
+            return {'status': 'succeeded', 'outputUrl': 'https://fal.media/retry.png', 'model': model.key}
+        started = time.monotonic()
+        with patch.object(app.fal_tryon, 'drift_retry_seconds', return_value=.2):
+            result, retried_shown = await self.drifting_look([1.6], retried=editor)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(result['status'], 'succeeded')
+        self.assertFalse(retried_shown)
+        self.assertEqual(cancelled, [True], 'the late call is cancelled, not left running in the try-on slot')
+        self.assertEqual(access.spent_today('masha'), 1)
+
+    async def test_the_service_pays_for_a_limited_number_of_retries_a_day(self):
+        with patch.dict(os.environ, {'TRYON_FAL_DRIFT_RETRY_PER_DAY': '1'}):
+            await self.drifting_look([1.6, .4])
+            self.assertEqual(self.generate.await_count, 2)
+            self.generate.reset_mock()
+            result, _ = await self.drifting_look([1.6], request='request_000000000002')
+        self.assertEqual(self.generate.await_count, 1, 'over the day\'s cap: no retry')
+        self.assertEqual(result['status'], 'succeeded')
+        self.assertEqual(app.jobs.drift_retries_today(), 1)
+        self.generate.reset_mock()
+        with patch.dict(os.environ, {'TRYON_FAL_DRIFT_RETRY_PER_DAY': '0'}):
+            await self.drifting_look([1.6], request='request_000000000003')
+        self.assertEqual(self.generate.await_count, 1)
 
     async def test_a_failed_retry_keeps_the_first_look_and_the_charge_at_one(self):
         result, retried_shown = await self.drifting_look([1.4], retried={'error': 'fal timeout', 'timeout': True})

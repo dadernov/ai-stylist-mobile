@@ -185,29 +185,30 @@ def alignment_transform(source_face: Face, generated_face: Face, size):
     return matrix
 
 
-def pose_drift(source_face: Face, generated_face: Face, size):
-    """How far the editor moved, resized or turned the person's head, against the limits of `alignment_transform`.
+# What the face restore (transplant_face) accepts of the editor's head against the photo's: scale range, turn
+# in degrees and landmark residual in face widths; the second, relaxed try before the full lock is wider.
+TRANSPLANT_LIMITS = {False: (.8, 1.25, 10, .05), True: (.75, 1.33, 15, .09)}
 
-    1 is exactly at a limit: above it the lock refuses the frame as moved (large-displacement or
-    large-scale-or-rotation), and the user would see a person standing elsewhere or at another
-    size than in the photo. Comparable between two frames of the same photo, so the smaller
-    one is the frame that kept the photo better.
+
+def transplant_fit(source_face: Face, generated_face: Face, relaxed=True):
+    """How far the editor's head is from one the face restore can take: 1 is exactly at its limit.
+
+    Above 1 `transplant_face(relaxed=...)` refuses the head (face-transplant-mismatch) and the
+    user's own face cannot be laid on the frame. Measured as the restore measures it, on the
+    frame as it came: the photo's head is mapped onto the editor's, so a whole frame moved or
+    zoomed a little costs nothing here. Comparable between frames of the same photo.
     """
     source = np.asarray(source_face.landmarks, dtype=np.float64)
-    generated = np.asarray(generated_face.landmarks, dtype=np.float64)
-    if source.shape != (5, 2) or generated.shape != (5, 2) or not np.isfinite([source, generated]).all():
+    target = np.asarray(generated_face.landmarks, dtype=np.float64)
+    if source.shape != (5, 2) or target.shape != (5, 2) or not np.isfinite([source, target]).all():
         raise AlignmentError('invalid-landmarks')
-    _, _, width, height = source_face.box
-    if min(width, height) <= 0:
-        raise AlignmentError('degenerate-landmarks')
-    displacement = np.abs(source.mean(axis=0) - generated.mean(axis=0))
-    limits = np.minimum(np.array(size) * .04, np.maximum(4, np.array([width, height]) * .5))
-    matrix = _similarity(generated, source)
+    low, high, turn, spread = TRANSPLANT_LIMITS[relaxed]
+    matrix = _similarity(source, target)
     scale = np.hypot(matrix[0, 0], matrix[1, 0])
     angle = abs(np.degrees(np.arctan2(matrix[1, 0], matrix[0, 0])))
-    # The same bounds as alignment_transform: scale .88-1.14, 8 degrees.
-    zoom = np.log(scale) / (np.log(1.14) if scale >= 1 else -np.log(.88)) if scale > 0 else np.inf
-    return float(max(np.max(displacement / limits), abs(zoom), angle / 8))
+    residual = np.linalg.norm(source @ matrix[:, :2].T + matrix[:, 2] - target, axis=1).max()
+    zoom = np.log(scale) / (np.log(high) if scale >= 1 else np.log(low)) if scale > 0 else np.inf
+    return float(max(zoom, angle / turn, residual / max(3., source_face.box[2] * spread)))
 
 
 def head_agreement(source_face: Face, mapped_landmarks, size):
@@ -655,7 +656,7 @@ def transplant_face(original: Image.Image, generated: Image.Image, source_face: 
     # width. A turned head or another expression moves the landmarks apart.
     # `relaxed` is the second try before the full lock, which relights the whole
     # frame: a residual of 5.3% sent a look there and turned black tights green.
-    low, high, turn, spread = (.75, 1.33, 15, .09) if relaxed else (.8, 1.25, 10, .05)
+    low, high, turn, spread = TRANSPLANT_LIMITS[relaxed]
     if not low <= scale <= high or angle > turn or residual > max(3., width * spread):
         raise AlignmentError(f'face-transplant-mismatch scale={scale:.2f} angle={angle:.1f} residual={residual / max(width, 1):.3f}')
     if exact:

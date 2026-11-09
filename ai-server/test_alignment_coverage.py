@@ -84,6 +84,14 @@ class IntegratedCoverage(unittest.TestCase):
             self.apply(coverage)
         compose.assert_not_called()
 
+    def test_uncovered_head_pixels_are_kept_by_the_head_mask(self):
+        # Only the head mask keeps them: the lock goes there instead of refusing the frame.
+        coverage = Image.new('L', self.original.size, 255)
+        coverage.paste(0, (88, 28, 112, 60))
+        result, status = self.apply(coverage)
+        self.assertEqual(status, 'composed')
+        np.testing.assert_array_equal(np.asarray(result)[30:58, 90:110], np.asarray(self.original)[30:58, 90:110])
+
     def test_uncovered_far_background_still_composes_from_original(self):
         coverage = Image.new('L', self.original.size, 255)
         coverage.paste(0, (0, 0, 20, 400))

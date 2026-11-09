@@ -142,6 +142,35 @@ class QualityPolicy(unittest.TestCase):
         self.assertEqual(result.getpixel((185, 680)), (20, 140, 30))
         self.assertEqual(result.getpixel((200, 80)), source.getpixel((200, 80)))
 
+    def test_a_bag_the_parsing_cannot_find_hands_the_frame_to_the_fallback(self):
+        # Aligned, but no bag (16) in the parsing: the matte cannot keep it, and the paid frame goes to the
+        # face restore with the user's face rather than becoming an error.
+        cutout, _ = person()
+        source = Image.new('RGB', cutout.size, (180, 80, 60))
+        generated = Image.new('RGB', cutout.size, (20, 140, 30))
+        self.assertFalse((self.labels == 16).any())
+        with patch.object(face_guard, 'detect_faces', return_value=[face()]), patch.object(app, '_silhouette', return_value=cutout), \
+                self.assertRaises(app.AlignmentRejected) as context:
+            app._apply_identity_lock(photo_bytes(source), generated, ['bag'], (source, cutout, [face()], self.labels))
+        self.assertEqual(self.matte.call_args.args[5], ['bag'])
+        self.assertEqual(context.exception.frame.size, source.size)
+        self.assertEqual(context.exception.frame.getpixel((10, 10)), (20, 140, 30))
+        self.assertIsInstance(context.exception.__cause__, ValueError)
+
+    def test_any_failure_of_the_head_seam_falls_back_to_the_head_mask(self):
+        cutout, _ = person()
+        source = Image.new('RGB', cutout.size, (180, 80, 60))
+        generated = Image.new('RGB', cutout.size, (20, 140, 30))
+        for failure in (RuntimeError('Face protection model is not installed'), IndexError('list index out of range')):
+            with self.subTest(failure=type(failure).__name__), \
+                    patch.object(face_guard, 'detect_faces', return_value=[face()]), \
+                    patch.object(face_guard, 'transplant_face', side_effect=failure), \
+                    patch.object(app, '_silhouette', return_value=cutout):
+                result, status = app._apply_identity_lock(photo_bytes(source), generated, ['long_outer'], (source, cutout, [face()], self.labels))
+            self.assertEqual(status, 'composed')
+            protected = np.asarray(face_guard.protected_head_mask(face(), source.size, self.labels, self.labels)) == 255
+            np.testing.assert_array_equal(np.asarray(result)[protected], np.asarray(source)[protected])
+
     def test_rejected_alignment_carries_the_fitted_frame_for_the_fallback(self):
         cutout, _ = person()
         source = Image.new('RGB', cutout.size)
