@@ -358,21 +358,24 @@ def _face_only_output_url(generated_image: Image.Image, prepared, ratio=tryon_fr
 
 
 class PoseCheck(NamedTuple):
-    """What the protection would make of an editor's frame: `protected` when the user gets their own face on it.
+    """How far an editor's frame moved the person against the photo's scene (face_guard.pose_drift).
 
-    `fit` is face_guard.transplant_fit (above 1 the face restore refuses the head), to compare two frames.
+    `drift` above 1 is past the full lock's limits; `registered` tells whether it was measured
+    in the photo's registered scene or, the scene not being registrable, on the frame as it came.
     """
-    protected: bool
-    fit: float
+    drift: float
+    registered: bool
 
 
 def _pose_check(prepared, generated_image: Image.Image):
-    """Would the user get their own face on this frame, or a frame without protection? None when unknown.
+    """How far the editor moved or resized the person in the photo's scene, or None when unknown.
 
-    The default path lays the photo's face on the editor's head (transplant_face, relaxed tolerances);
-    where it refuses, the full lock may still take the frame by registering its scene to the photo first
-    (face_guard.align_to_source). A frame neither takes would reach the user unprotected: only that one
-    is worth another paid call. A frame moved, zoomed or turned as a whole within what they accept is not.
+    The background is registered first, as the full lock does (face_guard.background_transform), and
+    the editor's head is measured in the photo's scene: a frame moved or zoomed as a whole, room and
+    person together, leaves the person where they stood and measures as unmoved. Without a scene to
+    register (a plain wall, a scene redrawn too far) the head is measured on the frame as it came.
+    The scene is registered only for a head that looks moved on the frame as it came: one that does
+    not was not moved or resized by a whole-frame change either, and the SIFT pass costs a second or two.
     """
     try:
         original, faces, labels = prepared[0], prepared[2], prepared[3]
@@ -385,18 +388,21 @@ def _pose_check(prepared, generated_image: Image.Image):
             found = face_guard.detect_faces(framed, region=(max(0, int(x - 1.5 * w)), max(0, int(y - h)),
                                                             min(original.width, int(x + 2.5 * w)), min(original.height, int(y + 2 * h))))
         try:
-            fit = face_guard.transplant_fit(faces[0], face_guard.the_person(found, faces[0]))
+            head = face_guard.the_person(found, faces[0]).landmarks
         except face_guard.AlignmentError:
-            # No face or two at the head: the restore has nothing to lay the face on.
-            fit = float('inf')
-        if fit <= fal_tryon.drift_limit():
-            return PoseCheck(True, fit)
+            # No face, or two at the head: nothing the user could recognise as their photo.
+            return PoseCheck(float('inf'), False)
+        drift = face_guard.pose_drift(faces[0], head, original.size)
+        if drift <= fal_tryon.drift_limit():
+            return PoseCheck(drift, False)
         try:
-            face_guard.align_to_source(original, framed, faces[0], source_labels=labels)
-            return PoseCheck(True, fit)
-        except face_guard.AlignmentError as exc:
-            print(f'Try-on pose check: unprotected; fit={fit:.2f}; lock={exc}', flush=True)
-            return PoseCheck(False, fit)
+            matrix = face_guard.background_transform(original, framed, faces[0], labels)
+        except face_guard.AlignmentError:
+            matrix = None  # the scene itself zoomed or turned past the lock's limits: not registrable
+        if matrix is None:
+            return PoseCheck(drift, False)
+        mapped = np.asarray(head, dtype=np.float64) @ matrix[:, :2].T + matrix[:, 2]
+        return PoseCheck(face_guard.pose_drift(faces[0], mapped, original.size), True)
     except Exception as exc:
         # Unknown is not a reason to pay again: the look goes on as it came.
         print(f'Try-on pose check unavailable: {type(exc).__name__}', flush=True)
@@ -880,14 +886,15 @@ async def _run_fal_layers(client, model, base_url, garments, upper, categories, 
 
 
 async def _retry_if_drifted(client, model, retry_model, output_url, prepared, timings, run_retry):
-    """The look once more on `retry_model` when `model`'s frame would reach the user unprotected; returns (url, frame, model shown).
+    """The look once more on `retry_model` when `model` moved or resized the person; returns (url, frame, model shown).
 
-    `_pose_check` asks what the protection would make of the frame: when neither the face
-    restore nor the full lock can put the user's face on it, `run_retry()` makes the look once
-    more. One retry at most, within `fal_tryon.drift_retry_seconds()` and the service's daily
-    `fal_tryon.drift_retries_per_day()`, at the service's cost: the user's budget took one look
-    and stays at one. The retried frame is shown when it is protected, or closer to protectable;
-    if it fails, is late or drifts further, the first frame stays.
+    `_pose_check` measures the editor's head in the photo's registered scene against the full
+    lock's limits: above `fal_tryon.drift_limit()` the person stands elsewhere or at another size,
+    which the user sees as another pose even with their own face restored. A frame moved or zoomed
+    as a whole is not retried. One retry at most, one request, within `fal_tryon.drift_retry_seconds()`
+    and the service's daily `fal_tryon.drift_retries_per_day()`, at the service's cost: the user's
+    budget took one look and stays at one. The retried frame is shown only when it drifted less;
+    if it fails, is late or drifts as far or further, the first frame stays.
     """
     try:
         frame = await _load_image_from_url_or_data_url(client, output_url)
@@ -898,10 +905,10 @@ async def _retry_if_drifted(client, model, retry_model, output_url, prepared, ti
         return output_url, None, model
     async with _cpu_stage():
         first = await asyncio.to_thread(_pose_check, prepared, frame)
-    if first is None or first.protected:
+    if first is None or first.drift <= fal_tryon.drift_limit():
         return output_url, frame, model
     if not await asyncio.to_thread(jobs.take_drift_retry, fal_tryon.drift_retries_per_day()):
-        print(f'Try-on pose drift: model={model.key}; fit={first.fit:.2f}; retry=none (daily cap)', flush=True)
+        print(f'Try-on pose drift: model={model.key}; drift={first.drift:.2f}; registered={first.registered}; retry=none (daily cap)', flush=True)
         return output_url, frame, model
     started = time.monotonic()
     try:
@@ -920,10 +927,10 @@ async def _retry_if_drifted(client, model, retry_model, output_url, prepared, ti
         if retried_frame is not None:
             async with _cpu_stage():
                 second = await asyncio.to_thread(_pose_check, prepared, retried_frame)
-    kept = second is not None and (second.protected or second.fit < first.fit)
+    kept = second is not None and second.drift < first.drift
     timings['driftRetrySeconds'] = round(time.monotonic() - started, 2)
-    print(f'Try-on pose drift: model={model.key}; fit={first.fit:.2f}; retry={retry_model.key}; '
-          f'retry_fit={"-" if second is None else f"{second.fit:.2f}"}; retry_protected={None if second is None else second.protected}; '
+    print(f'Try-on pose drift: model={model.key}; drift={first.drift:.2f}; registered={first.registered}; retry={retry_model.key}; '
+          f'retry_drift={"-" if second is None else f"{second.drift:.2f}"}; '
           f'seconds={timings["driftRetrySeconds"]}; usd={retried.get("costUsd")}; error={retried.get("error")}; '
           f'shown={"retry" if kept else "first"}', flush=True)
     if kept:

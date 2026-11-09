@@ -215,6 +215,68 @@ class QualityPolicy(unittest.TestCase):
         self.assertEqual(result.info['icc_profile'], image_color.SRGB_BYTES)
 
 
+class PoseCheck(unittest.TestCase):
+    """The retry asks how far the person moved in the photo's scene, not on the frame."""
+
+    def setUp(self):
+        rng = np.random.default_rng(3)
+        pixels = np.full((800, 400, 3), 128, np.uint8)
+        for _ in range(500):
+            x, y = rng.integers(0, 400), rng.integers(0, 800)
+            w, h = rng.integers(6, 30, 2)
+            pixels[y:y + h, x:x + w] = rng.integers(0, 256, 3)
+        pixels[60:700, 165:235] = (200, 180, 160)
+        self.source = Image.fromarray(pixels)
+        self.labels = np.zeros((800, 400), np.uint8)
+        self.labels[60:700, 165:235] = 4
+        self.labels[64:114, 180:220] = 11
+        self.prepared = (self.source, None, [face()], self.labels)
+
+    def check(self, generated, landmarks):
+        moved = face_guard.Face(face().box, landmarks)
+        with patch.object(face_guard, 'detect_faces', return_value=[moved]):
+            return app._pose_check(self.prepared, generated)
+
+    def test_a_whole_frame_moved_and_zoomed_together_is_not_a_moved_person(self):
+        # Room and person zoomed 8% and shifted together, within what the lock registers: the person
+        # stands where they stood in the scene. Measured on the frame as it came, the head looks moved.
+        import cv2
+        matrix = cv2.getRotationMatrix2D((200., 400.), 0., 1.08)
+        matrix[:, 2] += (10., -8.)
+        generated = Image.fromarray(cv2.warpAffine(np.asarray(self.source), matrix, (400, 800), borderMode=cv2.BORDER_REFLECT))
+        landmarks = face().landmarks @ matrix[:, :2].T + matrix[:, 2]
+        self.assertGreater(face_guard.pose_drift(face(), landmarks, (400, 800)), 1, 'unregistered it would be retried')
+        result = self.check(generated, landmarks)
+        self.assertTrue(result.registered)
+        self.assertLess(result.drift, .5)
+
+    def test_a_person_moved_in_a_still_room_is(self):
+        pixels = np.asarray(self.source).copy()
+        person = pixels[50:700, 160:240].copy()
+        pixels[50:700, 160:240] = pixels[50:700, 60:140]
+        pixels[80:730, 200:280] = person
+        result = self.check(Image.fromarray(pixels), face().landmarks + (40., 30.))
+        self.assertTrue(result.registered)
+        self.assertGreater(result.drift, 1)
+
+    def test_a_head_in_place_needs_no_registration(self):
+        with patch.object(face_guard, 'background_transform', side_effect=AssertionError('not needed')):
+            result = self.check(self.source, face().landmarks + (1., -1.))
+        self.assertLess(result.drift, .3)
+        self.assertFalse(result.registered)
+
+    def test_a_scene_that_cannot_be_registered_is_measured_on_the_frame(self):
+        with patch.object(face_guard, 'background_transform', return_value=None):
+            result = self.check(self.source, face().landmarks * 1.0 + (0., -40.))
+        self.assertFalse(result.registered)
+        self.assertGreater(result.drift, 1)
+
+    def test_no_face_on_the_frame_counts_as_moved(self):
+        with patch.object(face_guard, 'detect_faces', return_value=[]):
+            result = app._pose_check(self.prepared, self.source)
+        self.assertEqual(result.drift, float('inf'))
+
+
 class ColorHandling(unittest.TestCase):
     def test_original_resolution_respects_camera_orientation(self):
         source = Image.new('RGB', (2600, 1200), (180, 100, 65))

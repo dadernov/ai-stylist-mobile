@@ -671,9 +671,9 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['outputUrl'], 'data:image/png;base64,restored')
 
     async def drifting_look(self, fits, retried=None, model='seedream-5-flash', request='request_000000000001', **env):
-        """A look whose first and retried frame (if any) have these transplant fits; returns (result, retry shown).
+        """A look whose first and retried frame (if any) have these pose drifts; returns (result, retry shown).
 
-        A fit above 1 stands for a frame neither the face restore nor the full lock can take, None for an unknown one.
+        A drift above 1 is past the full lock's limits in the registered scene, None an unknown one.
         """
         first, second = Image.new('RGB', (64, 128), 'red'), Image.new('RGB', (64, 128), 'blue')
         frames = {'https://fal.media/look.png': first, 'https://fal.media/retry.png': second}
@@ -683,7 +683,7 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
             self.generate.side_effect = [self.generate.return_value,
                                          retried or {'status': 'succeeded', 'outputUrl': 'https://fal.media/retry.png',
                                                      'model': 'seedream-5-lite', 'costUsd': 0.035}]
-        checks = [None if fit is None else app.PoseCheck(fit <= 1, fit) for fit in fits]
+        checks = [None if fit is None else app.PoseCheck(fit, True) for fit in fits]
         shown = []
         with patch.dict(os.environ, {'TRYON_FAL_MODEL': model, **env}), \
                 patch.object(app, '_load_image_from_url_or_data_url', AsyncMock(side_effect=lambda client, url: frames.get(url))), \
@@ -692,11 +692,11 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
             result = await self.look(request=request)
         return result, (shown[0] is second if shown else None)
 
-    async def test_an_unprotected_frame_is_made_once_more_on_lite_at_no_cost_to_the_user(self):
+    async def test_a_frame_that_moved_the_person_is_made_once_more_on_lite_at_no_cost_to_the_user(self):
         result, retried_shown = await self.drifting_look([1.6, .4])
         self.assertEqual(self.generate.await_count, 2)
         self.assertEqual([call.args[1].key for call in self.generate.await_args_list], ['seedream-5-flash', 'seedream-5-lite'])
-        self.assertTrue(retried_shown, 'the protected frame is shown')
+        self.assertTrue(retried_shown, 'the frame that kept the photo is shown')
         self.assertEqual(result['modelUsed'], 'fal:seedream-5-lite')
         self.assertEqual(result['creditsCharged'], 1)
         self.assertEqual(access.spent_today('masha'), 1, 'the retry is our cost, not the user\'s')
@@ -710,7 +710,7 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(second.kwargs.get('race'), 1, 'no race and no hedge for our own retry')
         self.assertNotIn('race', first.kwargs, 'the user\'s look keeps the configured race')
 
-    async def test_a_protected_frame_is_not_made_again(self):
+    async def test_a_frame_in_place_is_not_made_again(self):
         result, retried_shown = await self.drifting_look([.6])
         self.assertEqual(self.generate.await_count, 1)
         self.assertFalse(retried_shown)
@@ -723,7 +723,7 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['modelUsed'], 'fal:seedream-5-flash')
         self.generate.reset_mock()
         _, retried_shown = await self.drifting_look([2.5, 1.4], request='request_000000000002')
-        self.assertTrue(retried_shown, 'still unprotected, but closer to what the restore takes')
+        self.assertTrue(retried_shown, 'still moved, but less: the closer frame is shown')
 
     async def test_a_late_retry_is_not_waited_for(self):
         cancelled = []
