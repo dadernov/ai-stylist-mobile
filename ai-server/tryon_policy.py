@@ -40,6 +40,12 @@ def fit_instruction(tuck):
 
 
 def composite_slot(slot, category='', length=None):
+    """The region of the body a slot changes, for the identity lock (tryon_matte.prepare).
+
+    A further layer changes what its first one does (`top3` is a top, `outer2` outerwear);
+    accessories keep their own slot: the lock knows each one by its parsing label.
+    """
+    slot = slot.rstrip('0123456789')
     if slot == 'legwear':
         # Tights change the legs, as trousers would.
         return 'bottom'
@@ -70,11 +76,24 @@ INSIDE_LABELS = ('A brand, size or care label sewn inside a garment, at the back
 LOOK_NAMES = {'top': 'top', 'top2': 'outerwear', 'top3': 'outerwear', 'top4': 'outerwear', 'bottom': 'lower-body garment',
               'outer': 'outerwear', 'outer2': 'outermost layer, worn over the outerwear', 'shoes': 'pair of shoes',
               'legwear': 'pair of tights', 'hat': 'hat', 'scarf': 'scarf', 'gloves': 'pair of gloves', 'bag': 'bag'}
+# Where the person stands and how large they are, said in things an editor can see: told only
+# "the same position and size", the cheaper editor still centred and resized the person.
+PLACE = ('The person stays exactly where they stand in image 1, even off the middle of the frame: never moved towards '
+         'the middle, up or down. The top of the head and the soles of the feet stay at exactly the same heights in the frame: '
+         'the person is neither taller nor shorter, and the head is neither larger nor smaller than in image 1. '
+         'The legs and feet keep their stance: the feet as far apart or as close together, crossed legs still crossed, '
+         'the weight on the same leg. ')
+# The same, once more as the last thing said.
+SAME_PLACE = ('Laid over image 1, the head, shoulders, hands and feet of the result fall on exactly the same places, '
+              'at the same size. ')
 LOOK_IDENTITY = ('Keep everything else in image 1 exactly as it is: the same canvas, framing, camera angle and zoom, '
                  'pose, face, expression, hair, skin, body shape, hands and background. '
                  'Image 1 is the exact canvas of the result: the head, face and body keep exactly the same position, '
                  'size and angle in the frame, so the result can be laid over image 1 pixel for pixel. '
                  'Do not crop, zoom, move, turn, slim or retouch the person. '
+                 # Seedream 5 Flash moved a person standing left of the middle into the middle, drew them
+                 # smaller and uncrossed their legs; another came out taller, the head higher in the frame.
+                 + PLACE +
                  # A pendant from a bare-chested photo kept showing on top of every new top.
                  'Remove any necklace, chain or pendant the person wears in image 1: no jewellery is visible on the new clothes. '
                  # A T-shirt photographed from the back turned the whole body round:
@@ -461,7 +480,7 @@ def look_prompt(slots, top_category='', outer_category='', tuck='auto', names=No
     else:
         text += FOOTWEAR + ' '
     text += fasten_reminder([(noun_of(slot), image[slot], options[slot]['fasten']) for slot in stack if options.get(slot, {}).get('fasten')])
-    return text + 'The result is a photorealistic photo with the lighting and colours of image 1.'
+    return text + SAME_PLACE + 'The result is a photorealistic photo with the lighting and colours of image 1.'
 
 
 def keep_unworn_instruction(slots, top_category=''):

@@ -40,7 +40,7 @@ class Matte(unittest.TestCase):
 
     def test_unknown_slots_fail_without_guessing_a_mask(self):
         with self.assertRaises(ValueError):
-            tryon_matte.prepare(None, None, None, None, [], ['bag'])
+            tryon_matte.prepare(None, None, None, None, [], ['umbrella'])
 
     def test_old_white_cuff_is_not_reinserted_around_generated_hand(self):
         source_labels = labels()
@@ -59,3 +59,56 @@ class Matte(unittest.TestCase):
                                                 generated_labels, [self.face], ['top'])
         result = np.asarray(Image.composite(source, layer, keep))
         np.testing.assert_array_equal(result[190:230, 140:153], np.asarray(generated)[190:230, 140:153])
+
+
+class Accessories(unittest.TestCase):
+    """The lock knows accessories by their parsing labels: they are the look's, never covered by the photo."""
+
+    def setUp(self):
+        self.face = face_guard.Face((85, 25, 30, 40), np.array([[92, 37], [108, 37], [100, 45], [94, 54], [106, 54]], float))
+        self.image = Image.new('RGB', (200, 400), (100, 100, 100))
+
+    def prepare(self, source, generated, slots):
+        return tryon_matte.prepare(self.image, self.image, source, generated, [self.face], slots)[1]
+
+    def test_every_slot_of_a_look_has_a_region(self):
+        for slot in ('top', 'top2', 'top3', 'top4', 'outer', 'outer2', 'bottom', 'legwear', 'shoes', 'hat', 'scarf', 'gloves', 'bag'):
+            with self.subTest(slot=slot):
+                self.assertIn(tryon_policy.composite_slot(slot), tryon_matte.labels_by_slot())
+
+    def test_further_layers_change_what_their_first_one_does(self):
+        self.assertEqual(tryon_policy.composite_slot('top3', 'Свитшот'), 'top')
+        self.assertEqual(tryon_policy.composite_slot('top4', 'Платье'), 'one_piece')
+        self.assertEqual(tryon_policy.composite_slot('outer2', 'Плащ'), 'long_outer')
+
+    def test_a_bag_held_away_from_the_body_is_kept_from_the_frame(self):
+        source, generated = labels(), labels()
+        # Out beside the hip, parted from the body by a strip of wall.
+        generated[200:250, 160:195] = 16
+        keep = np.asarray(self.prepare(source, generated, ['bag', 'top']))
+        self.assertTrue((keep[205:245, 165:190] == 0).all(), 'the bag is the frame\'s')
+        self.assertTrue((keep[5:15, 5:15] == 255).all(), 'the far wall is the photo\'s')
+
+    def test_a_bag_alone_is_a_look_the_lock_can_keep(self):
+        source, generated = labels(), labels()
+        generated[200:250, 140:170] = 16
+        keep = np.asarray(self.prepare(source, generated, ['bag']))
+        self.assertTrue((keep[205:245, 145:165] == 0).all())
+
+    def test_an_accessory_the_parser_cannot_find_is_not_guessed(self):
+        with self.assertRaises(ValueError):
+            self.prepare(labels(), labels(), ['bag', 'top'])
+
+    def test_a_bag_across_the_room_is_not_the_looks(self):
+        source, generated = labels(), labels()
+        generated[200:250, 140:170] = 16
+        generated[5:20, 5:20] = 16
+        keep = np.asarray(self.prepare(source, generated, ['bag']))
+        self.assertTrue((keep[8:17, 8:17] == 255).all())
+
+    def test_a_hat_is_not_covered_by_the_photos_head(self):
+        source, generated = labels(), labels()
+        source[10:30, 85:115] = 2
+        generated[8:32, 82:118] = 1
+        keep = np.asarray(self.prepare(source, generated, ['hat']))
+        self.assertTrue((keep[12:24, 88:112] == 0).all())

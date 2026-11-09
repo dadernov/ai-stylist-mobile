@@ -356,6 +356,25 @@ def _face_only_output_url(generated_image: Image.Image, prepared, ratio=tryon_fr
     return _face_restored_output_url(framed, prepared, fit_allowance, keep_labels)
 
 
+def _pose_drift(prepared, generated_image: Image.Image):
+    """How far the editor moved or resized the person (face_guard.pose_drift; above 1 the lock refuses it), or None unknown."""
+    try:
+        original, faces = prepared[0], prepared[2]
+        framed = _source_framed(prepared, generated_image, fal_tryon.MIN_ASPECT).convert('RGB')
+        if framed.size != original.size:
+            framed = framed.resize(original.size, Image.Resampling.LANCZOS)
+        found = face_guard.detect_faces(framed)
+        if not found:
+            x, y, w, h = faces[0].box
+            found = face_guard.detect_faces(framed, region=(max(0, int(x - 1.5 * w)), max(0, int(y - h)),
+                                                            min(original.width, int(x + 2.5 * w)), min(original.height, int(y + 2 * h))))
+        return face_guard.pose_drift(faces[0], face_guard.the_person(found, faces[0]), original.size)
+    except Exception as exc:
+        # Unknown is not drift: the look goes on as it came.
+        print(f'Try-on pose check unavailable: {type(exc).__name__}: {exc}', flush=True)
+        return None
+
+
 def _fit_body(framed, labels, generated_labels, allowed, face=None):
     """The frame narrowed to the photo's body width (body_fit), with its labels and the refit used (None when none)."""
     if allowed is None or generated_labels is None or not body_fit.enabled():
@@ -572,20 +591,35 @@ def _apply_identity_lock(original_content: bytes, generated_image: Image.Image, 
         print(f'Try-on alignment rejected: {exc}; source={original.size}; generated={generated_image.size}', flush=True)
         raise AlignmentRejected(ALIGNMENT_MESSAGE, framed) from exc
     generated_labels = footwear_guard.parse(aligned)
-    aligned, garment_keep, generated_labels = tryon_matte.prepare(
-        original, aligned, source_labels, generated_labels, faces, changed_slots
-    )
-    garment_keep = tryon_matte.require_coverage(coverage, garment_keep)
-    return tryon_composite.compose(
-        original,
-        aligned,
-        cutout,
-        garment_guard.silhouette(aligned, generated_labels),
-        changed_slots,
-        [face_guard.protected_head_mask(face, original.size, source_labels, generated_labels) for face in faces],
-        original_full=_working_image(original_content, max_side=None),
-        garment_keep=garment_keep,
-    )
+    hat = tryon_matte.keep_labels(changed_slots)
+    try:
+        aligned, scene_keep, generated_labels = tryon_matte.prepare(
+            original, aligned, source_labels, generated_labels, faces, changed_slots, protect_head=False
+        )
+        scene_keep = tryon_matte.require_coverage(coverage, scene_keep)
+    except ValueError as exc:
+        # The frame is in place but the lock cannot tell what the look changed (a garment or an
+        # accessory it cannot find): the paid frame is still shown, as after a moved scene, not lost.
+        print(f'Try-on lock matte refused: {exc}; slots={",".join(changed_slots)}', flush=True)
+        raise AlignmentRejected(ALIGNMENT_MESSAGE, framed) from exc
+    silhouette = garment_guard.silhouette(aligned, generated_labels)
+    original_full = _working_image(original_content, max_side=None)
+    if _env_bool('AI_TRYON_LOCK_HEAD_SEAM', True):
+        # The head goes in along the seam the face restore uses (face_guard.transplant_face): the head
+        # mask with fixed bounds pasted the photo's old collar under the chin and cut long hair off in
+        # straight lines. The scenery outside the body stays the photo's, as before.
+        try:
+            layer, alpha = face_guard.transplant_face(original, aligned, faces[0], source_labels, generated_labels, keep=hat, exact=True)
+            # Where the seam left the photo whole, its pixels come from the full-resolution photo, as before.
+            whole = Image.fromarray(((alpha >= .999) * 255).astype(np.uint8))
+            return tryon_composite.compose(original, layer, cutout, silhouette, changed_slots, [whole], original_full=original_full,
+                                           garment_keep=scene_keep, head_in_layer=True)
+        except face_guard.AlignmentError as exc:
+            print(f'Try-on lock head seam unavailable: {exc}', flush=True)
+    heads = [face_guard.protected_head_mask(face, original.size, source_labels, generated_labels, hat) for face in faces]
+    garment_keep = Image.fromarray(np.maximum.reduce([np.asarray(scene_keep), *(np.asarray(head) for head in heads)]))
+    return tryon_composite.compose(original, aligned, cutout, silhouette, changed_slots, heads,
+                                   original_full=original_full, garment_keep=garment_keep)
 
 
 async def _face_locked_output_url(
@@ -806,6 +840,50 @@ async def _run_fal_layers(client, model, base_url, garments, upper, categories, 
                                             FAL_GARMENT_SIDE, FAL_JPEG_QUALITY) for slot in upper]
     prompt = tryon_policy.layer_prompt(upper, categories, _CATEGORY_NOUNS, categories.get('top', ''), traits, options)
     return await fal_tryon.generate(client, model, base_url, garment_urls, prompt, seed, frame_size=frame_size)
+
+
+async def _retry_if_drifted(client, model, retry_model, output_url, prepared, timings, run_retry):
+    """The look once more on `retry_model` when `model` moved or resized the person; returns (url, frame, model shown).
+
+    Measured against the photo's own face (face_guard.pose_drift): above the
+    limit the lock would refuse the frame and the user would see another pose.
+    One retry at most, and it is the service's cost: the user's budget took
+    one look and stays at one. The retried frame is shown only when it kept
+    the photo better; if the retry fails or drifts further, the first frame stays.
+    """
+    try:
+        frame = await _load_image_from_url_or_data_url(client, output_url)
+    except Exception as exc:
+        print(f'Try-on frame unavailable: {type(exc).__name__}', flush=True)
+        return output_url, None, model
+    if frame is None:
+        return output_url, None, model
+    async with _cpu_stage():
+        drift = await asyncio.to_thread(_pose_drift, prepared, frame)
+    if drift is None or drift <= fal_tryon.drift_limit():
+        return output_url, frame, model
+    started = time.monotonic()
+    try:
+        retried = await run_retry()
+    except Exception as exc:
+        retried = {'error': type(exc).__name__}
+    retried_frame, retried_drift = None, None
+    if retried.get('outputUrl'):
+        try:
+            retried_frame = await _load_image_from_url_or_data_url(client, retried['outputUrl'])
+        except Exception as exc:
+            print(f'Try-on retry frame unavailable: {type(exc).__name__}', flush=True)
+        if retried_frame is not None:
+            async with _cpu_stage():
+                retried_drift = await asyncio.to_thread(_pose_drift, prepared, retried_frame)
+    kept = retried_drift is not None and retried_drift < drift
+    timings['driftRetrySeconds'] = round(time.monotonic() - started, 2)
+    print(f'Try-on pose drift: model={model.key}; drift={drift:.2f}; retry={retry_model.key}; '
+          f'retry_drift={"-" if retried_drift is None else f"{retried_drift:.2f}"}; seconds={timings["driftRetrySeconds"]}; '
+          f'usd={retried.get("costUsd")}; error={retried.get("error")}; shown={"retry" if kept else "first"}', flush=True)
+    if kept:
+        return retried['outputUrl'], retried_frame, retry_model
+    return output_url, frame, model
 
 
 def _cache_key_for_tryon_look(
@@ -1991,6 +2069,8 @@ async def tryon_generate_look(
             layer_warning = None
             charged = cost
             last_frame = None
+            # The editor whose frame is shown: another one after a pose retry (_retry_if_drifted).
+            look_used = look_model_name
 
             async def publish(done, stage=None, preview_url=None):
                 # Progress is best effort: a failed write never fails the paid work.
@@ -2037,6 +2117,14 @@ async def tryon_generate_look(
                     except Exception as exc:
                         # The look is paid for: it is shown as the editor made it, with a note (below).
                         print(f'Try-on photo protection failed after the call: {type(exc).__name__}', flush=True)
+                retry_model = fal_tryon.drift_retry_model(fal_model, len(garments)) \
+                    if not upper and prepared_identity is not None else None
+                if retry_model is not None:
+                    current_model, last_frame, used_model = await _retry_if_drifted(
+                        client, fal_model, retry_model, current_model, prepared_identity, timings,
+                        lambda: _run_fal_look(client, retry_model, person_content, garments, top_category.strip(), outer_category.strip(),
+                                              tuck_mode_normalized, seed, slot_categories, slot_options, garment_traits))
+                    look_used = f'fal:{used_model.key}'
                 if upper:
                     # The base look is shown while the layers go on; its face and
                     # background are the editor's until the final lock.
@@ -2068,10 +2156,11 @@ async def tryon_generate_look(
                         layer_warning = LAYERS_WARNING
                         jobs.refund_attempt(device, job_id, fal_tryon.units())
                         charged -= fal_tryon.units()
-                try:
-                    last_frame = await _load_image_from_url_or_data_url(client, current_model)
-                except Exception as exc:
-                    print(f'Try-on frame unavailable: {type(exc).__name__}', flush=True)
+                if last_frame is None:
+                    try:
+                        last_frame = await _load_image_from_url_or_data_url(client, current_model)
+                    except Exception as exc:
+                        print(f'Try-on frame unavailable: {type(exc).__name__}', flush=True)
                 await publish(names, stage='composite', preview_url=preview_url)
 
             # A second layer changes the same body region as the first one.
@@ -2140,7 +2229,7 @@ async def tryon_generate_look(
                 "steps": steps,
                 "tuckModeUsed": tuck_mode_normalized,
                 "qualityModeUsed": quality_mode_normalized,
-                "modelUsed": look_model_name,
+                "modelUsed": look_used,
                 "timings": timings,
                 "identityLocked": locked,
                 "faceRestored": face_restored,

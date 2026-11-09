@@ -648,6 +648,78 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['warning'], app.UNLOCKED_WARNING)
         self.assertEqual((result['identityLocked'], result['faceRestored']), (False, False))
 
+    async def test_a_lock_that_cannot_find_what_the_look_changed_still_shows_the_paid_frame(self):
+        # A bag the parser cannot find on the frame: the lock refuses, but the look is not lost (it was an error before).
+        frame = Image.new('RGB', (64, 128))
+        with patch.object(app, '_face_only_output_url', return_value=None), \
+                patch.object(app, '_face_locked_output_url', AsyncMock(side_effect=app.AlignmentRejected('no bag', frame))), \
+                patch.object(app, '_face_restored_output_url', return_value='data:image/png;base64,restored'):
+            result = await self.look()
+        self.assertEqual(result['outputUrl'], 'data:image/png;base64,restored')
+
+    async def drifting_look(self, drifts, retried=None, model='seedream-5-flash', request='request_000000000001', **env):
+        """A look whose first frame and retried frame (if any) drifted by `drifts`; returns (result, shown frame)."""
+        first, second = Image.new('RGB', (64, 128), 'red'), Image.new('RGB', (64, 128), 'blue')
+        frames = {'https://fal.media/look.png': first, 'https://fal.media/retry.png': second}
+        self.generate.side_effect = [self.generate.return_value,
+                                     retried or {'status': 'succeeded', 'outputUrl': 'https://fal.media/retry.png',
+                                                 'model': 'seedream-5-lite', 'costUsd': 0.035}]
+        shown = []
+        with patch.dict(os.environ, {'TRYON_FAL_MODEL': model, **env}), \
+                patch.object(app, '_load_image_from_url_or_data_url', AsyncMock(side_effect=lambda client, url: frames.get(url))), \
+                patch.object(app, '_pose_drift', side_effect=list(drifts)), \
+                patch.object(app, '_face_only_output_url', side_effect=lambda frame, *a: shown.append(frame) or 'data:image/png;base64,face'):
+            result = await self.look(request=request)
+        return result, (shown[0] is second if shown else None)
+
+    async def test_a_frame_that_moved_the_person_is_made_once_more_on_lite_at_no_cost_to_the_user(self):
+        result, retried_shown = await self.drifting_look([1.6, .4])
+        self.assertEqual(self.generate.await_count, 2)
+        self.assertEqual([call.args[1].key for call in self.generate.await_args_list], ['seedream-5-flash', 'seedream-5-lite'])
+        self.assertTrue(retried_shown, 'the frame that kept the photo is shown')
+        self.assertEqual(result['modelUsed'], 'fal:seedream-5-lite')
+        self.assertEqual(result['creditsCharged'], 1)
+        self.assertEqual(access.spent_today('masha'), 1, 'the retry is our cost, not the user\'s')
+        self.assertIn('driftRetrySeconds', result['timings'])
+
+    async def test_the_retry_has_the_same_prompt_and_garments(self):
+        await self.drifting_look([1.6, .4])
+        first, second = self.generate.await_args_list
+        self.assertEqual(first.args[2:5], second.args[2:5])
+
+    async def test_a_frame_in_place_is_not_made_again(self):
+        result, retried_shown = await self.drifting_look([.6])
+        self.assertEqual(self.generate.await_count, 1)
+        self.assertFalse(retried_shown)
+        self.assertEqual(result['modelUsed'], 'fal:seedream-5-flash')
+
+    async def test_a_retry_that_moved_the_person_further_is_not_shown(self):
+        result, retried_shown = await self.drifting_look([1.4, 2.5])
+        self.assertEqual(self.generate.await_count, 2)
+        self.assertFalse(retried_shown)
+        self.assertEqual(result['modelUsed'], 'fal:seedream-5-flash')
+
+    async def test_a_failed_retry_keeps_the_first_look_and_the_charge_at_one(self):
+        result, retried_shown = await self.drifting_look([1.4], retried={'error': 'fal timeout', 'timeout': True})
+        self.assertEqual(result['status'], 'succeeded')
+        self.assertFalse(retried_shown)
+        self.assertEqual(access.spent_today('masha'), 1)
+
+    async def test_at_most_one_retry_and_never_on_the_same_editor(self):
+        await self.drifting_look([1.6, 1.5])
+        self.assertEqual(self.generate.await_count, 2, 'one retry, however the second frame came out')
+        self.generate.reset_mock()
+        await self.drifting_look([1.6], model='seedream-5-lite', request='request_000000000002')
+        self.assertEqual(self.generate.await_count, 1)
+
+    async def test_the_retry_can_be_switched_off(self):
+        await self.drifting_look([1.6], TRYON_FAL_DRIFT_RETRY_MODEL='off')
+        self.assertEqual(self.generate.await_count, 1)
+
+    async def test_an_unknown_drift_is_no_reason_to_pay_again(self):
+        await self.drifting_look([None])
+        self.assertEqual(self.generate.await_count, 1)
+
     async def layered_look(self, **extra):
         return await app.tryon_generate_look(
             person_file=photo('white'), top_file=photo('red'), bottom_file=photo('blue'), shoes_file=photo('black'),

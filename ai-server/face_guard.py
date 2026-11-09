@@ -82,8 +82,16 @@ def protected_head(face, size):
             min(size[0], int(x + 1.45 * w)), min(size[1], int(y + 1.18 * h)))
 
 
-def protected_head_mask(face, size, source_labels=None, generated_labels=None):
-    """Protect the head, tapering at the jaw instead of pasting back a collar."""
+# What the person wears in the parsing: upper clothes, skirt, pants, dress, belt, bag, scarf.
+WORN_LABELS = [4, 5, 6, 7, 8, 16, 17]
+
+
+def protected_head_mask(face, size, source_labels=None, generated_labels=None, keep=()):
+    """Protect the head, tapering at the jaw instead of pasting back a collar.
+
+    `keep`: labels of the generated frame that belong to the look, never the photo's
+    (1 for a hat the look put on): the photo's hair is not laid back over them.
+    """
     x, y, w, h = face.box
     mask = Image.new('L', size, 0)
     ImageDraw.Draw(mask).polygon([
@@ -105,7 +113,8 @@ def protected_head_mask(face, size, source_labels=None, generated_labels=None):
         head = np.isin(source_labels, [1, 2, 3, 11]) & (head_extent | neck_extent)
         if generated_labels is not None:
             below_chin = np.arange(size[1])[:, None] > y + h
-            head &= ~(below_chin & np.isin(generated_labels, [4, 5, 6, 7]))
+            # A scarf or a bag strap the look put round the neck lies over the photo's neck and hair, as a collar does.
+            head &= ~(below_chin & np.isin(generated_labels, WORN_LABELS))
         mask = Image.fromarray(head.astype(np.uint8) * 255)
         # Segmentation is fallible. Keep the facial features themselves even
         # when a few pixels are classified as clothing; stop at the lips.
@@ -117,6 +126,20 @@ def protected_head_mask(face, size, source_labels=None, generated_labels=None):
     upper_head = min(y + .35 * h, float(np.min(face.landmarks[:2, 1])) - .08 * h)
     if upper_head >= 0:
         ImageDraw.Draw(mask).rectangle((0, 0, size[0], upper_head), fill=255)
+    if keep and generated_labels is not None and np.asarray(generated_labels).shape == (size[1], size[0]):
+        # A hat the look put on is the frame's, with a little margin for its soft edge: the photo's hair and the
+        # upper frame were laid over it and took it off again. Eyes, nose and mouth stay the photo's.
+        yy, xx = np.ogrid[:size[1], :size[0]]
+        worn = np.isin(generated_labels, list(keep)) & (xx >= x - w) & (xx <= x + 2 * w) & (yy <= y + h)
+        if worn.any():
+            radius = max(1, round(w * .03))
+            worn = cv2.dilate(worn.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1,) * 2)).astype(bool)
+            pixels = np.asarray(mask).copy()
+            pixels[worn] = 0
+            mask = Image.fromarray(pixels)
+            hull = cv2.convexHull(np.asarray(face.landmarks, dtype=np.float32)).reshape(-1, 2)
+            centre = hull.mean(axis=0)
+            ImageDraw.Draw(mask).polygon([tuple(centre + (point - centre) * 1.15) for point in hull], fill=255)
     return mask
 
 
@@ -160,6 +183,31 @@ def alignment_transform(source_face: Face, generated_face: Face, size):
     if np.linalg.norm(mapped - source, axis=1).max() > max(2, width * .1):
         raise AlignmentError('inconsistent-landmarks')
     return matrix
+
+
+def pose_drift(source_face: Face, generated_face: Face, size):
+    """How far the editor moved, resized or turned the person's head, against the limits of `alignment_transform`.
+
+    1 is exactly at a limit: above it the lock refuses the frame as moved (large-displacement or
+    large-scale-or-rotation), and the user would see a person standing elsewhere or at another
+    size than in the photo. Comparable between two frames of the same photo, so the smaller
+    one is the frame that kept the photo better.
+    """
+    source = np.asarray(source_face.landmarks, dtype=np.float64)
+    generated = np.asarray(generated_face.landmarks, dtype=np.float64)
+    if source.shape != (5, 2) or generated.shape != (5, 2) or not np.isfinite([source, generated]).all():
+        raise AlignmentError('invalid-landmarks')
+    _, _, width, height = source_face.box
+    if min(width, height) <= 0:
+        raise AlignmentError('degenerate-landmarks')
+    displacement = np.abs(source.mean(axis=0) - generated.mean(axis=0))
+    limits = np.minimum(np.array(size) * .04, np.maximum(4, np.array([width, height]) * .5))
+    matrix = _similarity(generated, source)
+    scale = np.hypot(matrix[0, 0], matrix[1, 0])
+    angle = abs(np.degrees(np.arctan2(matrix[1, 0], matrix[0, 0])))
+    # The same bounds as alignment_transform: scale .88-1.14, 8 degrees.
+    zoom = np.log(scale) / (np.log(1.14) if scale >= 1 else -np.log(.88)) if scale > 0 else np.inf
+    return float(max(np.max(displacement / limits), abs(zoom), angle / 8))
 
 
 def head_agreement(source_face: Face, mapped_landmarks, size):
@@ -330,8 +378,9 @@ HEAD_FIT, HEAD_FIT_MAX, HEAD_FIT_BELOW, HEAD_FIT_MARGIN = True, .15, .45, .35
 # Free pixels lean to the photo down to a fifth of a face above the chin and to the frame
 # a fifth below it, passing over in between.
 LEAN_START, LEAN_LENGTH = .2, .4
-# The photo's hair is kept down to this many face heights below the chin, above the shoulders.
-HAIR_KEEP = .6
+# The photo's hair is kept down to this many face heights below the chin, above the shoulders;
+# in the full lock (transplant_face exact), whose frame is registered to the photo, this many.
+HAIR_KEEP, HAIR_KEEP_LOCK = .6, .15
 
 
 def _long_hair(labels, box):
@@ -569,8 +618,12 @@ def _match_neck(frame, face, generated_labels, photo_labels, target: Face, photo
 
 
 def transplant_face(original: Image.Image, generated: Image.Image, source_face: Face, source_labels=None, generated_labels=None,
-                    relaxed=False, keep=()):
+                    relaxed=False, keep=(), exact=False):
     """Put the photo's own face into a frame whose head moved or resized a little.
+
+    `exact`: the frame is already registered to the photo and relit to it (the full
+    lock): the photo's head stays where it is in the photo, with its own pixels and
+    light, and (image, alpha) is returned, alpha 1 where the result is the photo.
 
     A general image editor redraws the whole picture: the head comes back ~10%
     larger or a few pixels off, and the lock that restores face and background
@@ -605,10 +658,14 @@ def transplant_face(original: Image.Image, generated: Image.Image, source_face: 
     low, high, turn, spread = (.75, 1.33, 15, .09) if relaxed else (.8, 1.25, 10, .05)
     if not low <= scale <= high or angle > turn or residual > max(3., width * spread):
         raise AlignmentError(f'face-transplant-mismatch scale={scale:.2f} angle={angle:.1f} residual={residual / max(width, 1):.3f}')
+    if exact:
+        return _compose(original, generated, source_face, faces[0], np.array([[1., 0., 0.], [0., 1., 0.]]), source_labels,
+                        generated_labels, keep, exact=True)
     return _compose(original, generated, source_face, faces[0], matrix, source_labels, generated_labels, keep)
 
 
-def _compose(original, generated, source_face: Face, target: Face, matrix, source_labels=None, generated_labels=None, keep=()):
+def _compose(original, generated, source_face: Face, target: Face, matrix, source_labels=None, generated_labels=None, keep=(),
+             exact=False):
     """The photo's head laid into the frame along a seam where the two agree.
 
     Every rule for where the photo ends and the frame begins (the photo's wall
@@ -730,12 +787,14 @@ def _compose(original, generated, source_face: Face, target: Face, matrix, sourc
     face = (photo_face | oval) & (rows <= gy + gh)
     if labelled:
         face &= frame_labels == 11
-    if face.sum() > 50:
+    # In the full lock the frame was relit to the photo instead, and the photo keeps its own pixels.
+    if face.sum() > 50 and not exact:
         photo_lab[(photo_labels > 0) | oval] += np.clip(frame_lab[face].mean(axis=0) - photo_lab[face].mean(axis=0), -12, 12)
     wall = reach & (photo_labels == 0) & (frame_labels == 0) & ~oval
-    if labelled and wall.sum() > 50:
+    if labelled and wall.sum() > 50 and not exact:
         photo_lab[(photo_labels == 0) & ~oval] += np.clip(frame_lab[wall].mean(axis=0) - photo_lab[wall].mean(axis=0), -25, 25)
-    photo = cv2.cvtColor(photo_lab.clip(0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB).astype(np.float32)
+    if not exact:
+        photo = cv2.cvtColor(photo_lab.clip(0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB).astype(np.float32)
     if labelled:
         frame = _match_neck(frame, photo, frame_labels, photo_labels, target, photo_chin, np.asarray(original.convert('RGB')), source_face)
         # The editor's hair and ears beyond the photo's head are painted out with the editor's own wall:
@@ -768,7 +827,9 @@ def _compose(original, generated, source_face: Face, target: Face, matrix, sourc
     lean = np.where(photo_face & ~under, lean + 2 * SEAM_LEAN * over, lean)
     # The photo's own hair keeps its length down to the shoulders: leaning to the frame from the chin on,
     # side locks hanging past the jaw were cut at the ear and the wall drawn where they were.
-    hair_reach = np.clip((chin + HAIR_KEEP * gh - rows) / (.15 * gh), 0, 1)
+    # In the full lock the frame's hair is registered to the photo's: below the chin it is the frame's, and the
+    # photo's old clothes between its strands stay out.
+    hair_reach = np.clip((chin + (HAIR_KEEP_LOCK if exact else HAIR_KEEP) * gh - rows) / (.15 * gh), 0, 1)
     # Only beside the face: hair falling onto the shoulders brings the photo's wall between its strands.
     beside_face = (xx >= gx - .35 * gw) & (xx <= gx + 1.35 * gw)
     lean = np.where(photo_hair & beside_face, np.maximum(lean, 0) + 2 * SEAM_LEAN * hair_reach, lean)
@@ -802,7 +863,7 @@ def _compose(original, generated, source_face: Face, target: Face, matrix, sourc
     seam = taken & cv2.dilate((~taken).astype(np.uint8), kernel(1)).astype(bool)
     difference = frame - photo
     agree = seam & (np.linalg.norm(difference, axis=2) < 40)
-    if labelled and agree.sum() > 20:
+    if labelled and agree.sum() > 20 and not exact:
         field = np.zeros_like(photo)
         field[window] = _pull_push(difference[window], agree[window].astype(np.float32))
         scene = cv2.GaussianBlur(((photo_labels == 0) & ~oval).astype(np.float32), (0, 0), max(1., width * .02))
@@ -818,6 +879,11 @@ def _compose(original, generated, source_face: Face, target: Face, matrix, sourc
         band = over * (1 - over) * 4
         clear = 1 - cv2.dilate(np.isin(frame_labels, CLOTHES_LABELS).astype(np.uint8), kernel(gh * .15)).astype(np.float32)
         both = np.maximum(both, shared((photo_labels == 2) | (frame_labels == 2)) * band * clear)
+        if exact:
+            # Over the old clothes the photo's hair carries the old clothes between its strands: in the full lock,
+            # where the frame is registered and its hair lies where the photo's does, the long passing-over stops
+            # below the chin, and the seam alone decides there.
+            both *= np.clip((chin + .3 * gh - rows) / (.2 * gh), 0, 1)
         alpha = both * cv2.GaussianBlur(taken.astype(np.float32), (0, 0), max(2., gh * .07)) + (1 - both) * alpha
     if keep:
         # The soft edge never reaches into the hat: blurred across it, the photo's hair cut its band.
@@ -839,7 +905,8 @@ def _compose(original, generated, source_face: Face, target: Face, matrix, sourc
             frame = frame * (1 - weight) + cv2.GaussianBlur(frame, (0, 0), sigma) * weight
 
     blended = frame * (1 - alpha[..., None]) + photo * alpha[..., None]
-    return Image.fromarray(blended.clip(0, 255).round().astype(np.uint8))
+    result = Image.fromarray(blended.clip(0, 255).round().astype(np.uint8))
+    return (result, alpha) if exact else result
 
 
 def align_to_source(original: Image.Image, generated: Image.Image, source_face: Face,

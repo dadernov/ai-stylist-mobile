@@ -394,6 +394,28 @@ class FaceTransplant(unittest.TestCase):
         np.testing.assert_array_equal(result[700, 50], [30, 160, 60], 'hair, body and background stay the generator\'s')
         np.testing.assert_array_equal(result[20, 380], [30, 160, 60])
 
+    def test_in_the_full_lock_the_face_stays_where_and_as_it_is_in_the_photo(self):
+        # The lock has registered and relit the frame already: the photo's head is not moved onto the
+        # editor's, nor relit to it, and the caller learns where the result is the photo's own.
+        original, generated = self.scene()
+        labels = np.zeros((800, 400), np.uint8)
+        labels[64:114, 180:220] = 11
+        with patch.object(face_guard, 'detect_faces', return_value=[self.moved(1.05, (3., 2.))]):
+            result, alpha = face_guard.transplant_face(original, generated, face(), labels, labels.copy(), exact=True)
+        result = np.asarray(result)
+        np.testing.assert_array_equal(result[75:105, 190:210], np.asarray(original)[75:105, 190:210])
+        self.assertTrue((alpha[75:105, 190:210] >= .999).all())
+        self.assertEqual(alpha.shape, (800, 400))
+        np.testing.assert_array_equal(result[700, 50], [30, 160, 60])
+
+    def test_the_face_restore_itself_is_unchanged_by_the_full_locks_mode(self):
+        # The default path (face only) keeps its own light matching and hair length.
+        original, generated = self.scene()
+        with patch.object(face_guard, 'detect_faces', return_value=[self.moved()]):
+            result = face_guard.transplant_face(original, generated, face())
+        self.assertIsInstance(result, Image.Image)
+        self.assertGreater(face_guard.HAIR_KEEP, face_guard.HAIR_KEEP_LOCK)
+
     def test_a_hood_around_the_jaw_stays_the_new_garment(self):
         # The photo's white wall beside the chin came back over a black hood.
         original = np.full((800, 400, 3), 250, np.uint8)
@@ -547,3 +569,62 @@ class FaceTransplant(unittest.TestCase):
         for detections in ([], [face(), face(offset=(90, 0))]):
             with patch.object(face_guard, 'detect_faces', return_value=detections), self.assertRaises(face_guard.AlignmentError):
                 face_guard.transplant_face(original, generated, face())
+
+
+class PoseDrift(unittest.TestCase):
+    def test_an_unmoved_head_is_far_inside_the_limits(self):
+        self.assertLess(face_guard.pose_drift(face(), face(offset=(1, -1)), (400, 800)), .3)
+
+    def test_a_head_a_fifth_smaller_or_moved_is_past_them(self):
+        source = face()
+        centre = source.landmarks.mean(0)
+        smaller = face_guard.Face(source.box, (source.landmarks - centre) * .8 + centre)
+        self.assertGreater(face_guard.pose_drift(source, smaller, (400, 800)), 1)
+        self.assertGreater(face_guard.pose_drift(source, face(offset=(0, -30)), (400, 800)), 1)
+
+    def test_it_agrees_with_the_lock(self):
+        # Wherever the lock refuses a head as moved, resized or turned the drift is above 1, and not above it elsewhere.
+        source = face()
+        centre = source.landmarks.mean(0)
+        for scale in (.84, .9, 1., 1.1, 1.18):
+            for shift in ((0, 0), (12, 0), (0, -25)):
+                generated = face_guard.Face(source.box, (source.landmarks - centre) * scale + centre + shift)
+                with self.subTest(scale=scale, shift=shift):
+                    try:
+                        face_guard.alignment_transform(source, generated, (400, 800))
+                        refused = False
+                    except face_guard.AlignmentError:
+                        refused = True
+                    self.assertEqual(face_guard.pose_drift(source, generated, (400, 800)) > 1, refused)
+
+
+class LookHeadMask(unittest.TestCase):
+    def labels(self):
+        labels = np.zeros((800, 400), dtype=np.uint8)
+        labels[30:75, 160:240] = 2
+        labels[64:114, 180:220] = 11
+        labels[114:140, 191:209] = 11
+        labels[140:400, 150:250] = 4
+        return labels
+
+    def test_a_hat_the_look_put_on_is_not_covered_by_the_photos_hair(self):
+        source = self.labels()
+        generated = source.copy()
+        generated[20:72, 165:235] = 1
+        before = np.asarray(face_guard.protected_head_mask(face(), (400, 800), source, generated))
+        self.assertEqual(before[40, 200], 255, 'without the hat slot the head is the photo\'s, as before')
+        mask = np.asarray(face_guard.protected_head_mask(face(), (400, 800), source, generated, keep=(1,)))
+        self.assertTrue((mask[25:65, 170:230] == 0).all(), 'the hat is the frame\'s')
+        for x, y in face().landmarks:
+            self.assertEqual(mask[int(y), int(x)], 255, 'eyes, nose and mouth stay the photo\'s')
+        self.assertEqual(mask[10, 50], 255, 'the upper frame away from the hat stays the photo\'s')
+
+    def test_a_scarf_or_strap_under_the_chin_lies_over_the_photos_neck(self):
+        source = self.labels()
+        for label in (16, 17):
+            generated = source.copy()
+            generated[118:140, 185:215] = label
+            with self.subTest(label=label):
+                mask = np.asarray(face_guard.protected_head_mask(face(), (400, 800), source, generated))
+                self.assertTrue((mask[120:140, 192:208] == 0).all())
+                self.assertEqual(mask[90, 200], 255)

@@ -173,8 +173,11 @@ def build_keep_mask(size, original_alpha, generated_alpha, changed_slots, protec
     return Image.fromarray(np.maximum.reduce([softened, np.asarray(exact), np.asarray(background_keep)]), mode='L')
 
 
-def compose(original: Image.Image, generated: Image.Image, original_cutout, generated_cutout, changed_slots, protected_heads=(), footwear_keep=None, original_full=None, garment_keep=None, hand_keep=None):
-    """Blend the generated garments onto the untouched original person."""
+def compose(original: Image.Image, generated: Image.Image, original_cutout, generated_cutout, changed_slots, protected_heads=(), footwear_keep=None, original_full=None, garment_keep=None, hand_keep=None, head_in_layer=False):
+    """Blend the generated garments onto the untouched original person.
+
+    `head_in_layer`: the photo's head is already laid into `generated` (face_guard.transplant_face), so no head mask is needed.
+    """
     generated = generated.convert("RGB")
     original = original.convert("RGB")
     source_ratio = original.width / max(1, original.height)
@@ -189,7 +192,7 @@ def compose(original: Image.Image, generated: Image.Image, original_cutout, gene
     generated_alpha = person_alpha(generated.size, generated_cutout)
     if original_alpha is None or generated_alpha is None:
         return original, "no-silhouette"
-    if not protected_heads:
+    if not protected_heads and not head_in_layer:
         return original, 'no-face-protection'
 
     keep = build_keep_mask(generated.size, original_alpha, generated_alpha, changed_slots, protected_heads)

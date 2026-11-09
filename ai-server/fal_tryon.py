@@ -105,6 +105,30 @@ def model_for(profile_name, garment_count):
     return model
 
 
+def drift_retry_model(model, garment_count):
+    """The editor a look goes to once more when `model` moved or resized the person, or None.
+
+    Seedream 5 Flash sometimes redraws a full-length photo with the person moved to
+    the middle of the frame and a fifth smaller, or taller, legs uncrossed: the lock
+    then refuses the frame and the user sees another pose. Seedream 5 Lite kept those
+    photos in place. TRYON_FAL_DRIFT_RETRY_MODEL names the editor (off: no retry);
+    it is never the same editor, and it must take every garment of the look.
+    """
+    name = os.getenv('TRYON_FAL_DRIFT_RETRY_MODEL', 'seedream-5-lite').strip().lower()
+    retry = MODELS.get(name)
+    if retry is None or retry.key == model.key or garment_count > retry.max_garments:
+        return None
+    return retry
+
+
+def drift_limit():
+    """Above this pose drift (face_guard.pose_drift, 1 = the lock's own limit) the look is retried."""
+    try:
+        return max(.5, float(os.getenv('TRYON_FAL_DRIFT_LIMIT', '1')))
+    except ValueError:
+        return 1.
+
+
 def face_only():
     """Restore only the face from the photo, keep the editor's whole scene.
 

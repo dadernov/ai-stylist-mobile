@@ -21,6 +21,14 @@ def upload():
     return UploadFile(file=data, filename='photo.png')
 
 
+def face_core(size):
+    """Eyes, nose and mouth of test_face_guard.face(), a little inside the face: always the photo's own pixels."""
+    x, y, w, h = face().box
+    core = np.zeros((size[1], size[0]), bool)
+    core[int(y + .2 * h):int(y + .85 * h), int(x + .2 * w):int(x + .8 * w)] = True
+    return core
+
+
 def photo_bytes(image):
     data = BytesIO()
     image.save(data, format='PNG')
@@ -50,14 +58,41 @@ class QualityPolicy(unittest.TestCase):
              patch.object(app, '_silhouette', return_value=cutout):
             result, status = app._apply_identity_lock(photo_bytes(source), generated, ['long_outer'], prepared)
         self.assertEqual(status, 'composed')
-        protected = np.asarray(face_guard.protected_head_mask(face(), source.size, self.labels, self.labels)) == 255
-        np.testing.assert_array_equal(np.asarray(result)[protected], np.asarray(source)[protected])
-        x, y, w, h = map(int, face().box)
-        np.testing.assert_array_equal(np.asarray(result)[y:y+h, x:x+w], np.asarray(source)[y:y+h, x:x+w])
+        # The head is laid in along the face restore's seam: the face itself is the photo's own pixels,
+        # where it meets hair, neck and collar the seam decides.
+        core = face_core(source.size)
+        np.testing.assert_array_equal(np.asarray(result)[core], np.asarray(source)[core])
         np.testing.assert_array_equal(np.asarray(result)[:, :30], np.asarray(source)[:, :30])
         self.assertEqual(result.getpixel((200, 710)), generated.getpixel((200, 710)))
         self.assertEqual(self.matte.call_args.args[5], ['long_outer'])
         self.assertEqual(self.matte.call_args.args[3].shape, self.labels.shape)
+
+    def test_the_head_mask_is_still_there_without_the_seam(self):
+        cutout, _ = person()
+        source = Image.new('RGB', cutout.size, (180, 80, 60))
+        generated = Image.new('RGB', cutout.size, (20, 140, 30))
+        prepared = (source, cutout, [face()], self.labels)
+        with patch.dict(os.environ, {'AI_TRYON_LOCK_HEAD_SEAM': 'false'}), \
+                patch.object(face_guard, 'detect_faces', return_value=[face(offset=(10, 8))]), \
+                patch.object(app, '_silhouette', return_value=cutout):
+            result, status = app._apply_identity_lock(photo_bytes(source), generated, ['long_outer'], prepared)
+        self.assertEqual(status, 'composed')
+        protected = np.asarray(face_guard.protected_head_mask(face(), source.size, self.labels, self.labels)) == 255
+        np.testing.assert_array_equal(np.asarray(result)[protected], np.asarray(source)[protected])
+        x, y, w, h = map(int, face().box)
+        np.testing.assert_array_equal(np.asarray(result)[y:y+h, x:x+w], np.asarray(source)[y:y+h, x:x+w])
+
+    def test_a_head_the_seam_cannot_place_falls_back_to_the_head_mask(self):
+        cutout, _ = person()
+        source = Image.new('RGB', cutout.size, (180, 80, 60))
+        generated = Image.new('RGB', cutout.size, (20, 140, 30))
+        with patch.object(face_guard, 'detect_faces', return_value=[face()]), \
+                patch.object(face_guard, 'transplant_face', side_effect=face_guard.AlignmentError('face-transplant-mismatch')), \
+                patch.object(app, '_silhouette', return_value=cutout):
+            result, status = app._apply_identity_lock(photo_bytes(source), generated, ['long_outer'], (source, cutout, [face()], self.labels))
+        self.assertEqual(status, 'composed')
+        protected = np.asarray(face_guard.protected_head_mask(face(), source.size, self.labels, self.labels)) == 255
+        np.testing.assert_array_equal(np.asarray(result)[protected], np.asarray(source)[protected])
 
     def test_refined_matte_is_used_after_alignment(self):
         cutout, _ = person()
@@ -144,7 +179,7 @@ class QualityPolicy(unittest.TestCase):
             result, status = app._apply_identity_lock(photo_bytes(source), generated, ['top'], (working, cutout, [face()], self.labels))
         self.assertEqual(status, 'composed')
         self.assertEqual(result.size, source.size)
-        mask = face_guard.protected_head_mask(face(), working.size, self.labels, self.labels).resize(source.size, Image.Resampling.NEAREST)
+        mask = Image.fromarray(face_core(working.size).astype(np.uint8) * 255).resize(source.size, Image.Resampling.NEAREST)
         protected = np.asarray(mask) == 255
         np.testing.assert_array_equal(np.asarray(result)[protected], np.asarray(source)[protected])
         self.assertEqual(result.getpixel((600, 750)), (0, 128, 0))

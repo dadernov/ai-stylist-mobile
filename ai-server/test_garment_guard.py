@@ -268,8 +268,10 @@ class IntegratedComposite(unittest.TestCase):
             result, status = app._apply_identity_lock(photo_bytes(source), generated,
                 ['bottom', 'top', 'long_outer'], (source, cutout, [face], source_labels))
         self.assertEqual(status, 'composed')
-        columns = np.arange(source.width)[None, :]
-        preserved = (source_labels == 11) | (columns < 35) | (columns > 170)
+        columns, rows = np.arange(source.width)[None, :], np.arange(source.height)[:, None]
+        # The head goes in along the face restore's seam: the face is the photo's, the neck below the
+        # chin the frame's, where it meets the new collar (face_guard.transplant_face).
+        preserved = ((source_labels == 11) & (rows < 65)) | (columns < 35) | (columns > 170)
         np.testing.assert_array_equal(np.asarray(result)[preserved], pixels[preserved])
         self.assertEqual(result.getpixel((100, 150)), (35, 50, 65))
         self.assertEqual(result.getpixel((80, 300)), (35, 50, 65))

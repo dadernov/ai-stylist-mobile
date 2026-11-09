@@ -78,16 +78,59 @@ def require_coverage(coverage, keep):
     return Image.fromarray(safe)
 
 
-def prepare(source, generated, source_labels, generated_labels, faces, slots):
-    labels_by_slot = {**footwear_guard.GARMENT_LABELS, 'bottom': {5, 6, 8}, 'shoes': {9, 10}}
-    if not slots or any(slot not in labels_by_slot for slot in slots):
+# Accessories by their parsing labels (footwear_guard, ATR): a hat, a scarf, a bag; gloves are on the hands.
+ACCESSORY_LABELS = {'hat': {1}, 'scarf': {17}, 'bag': {16}, 'gloves': {14, 15}}
+
+
+def labels_by_slot():
+    return {**footwear_guard.GARMENT_LABELS, 'bottom': {5, 6, 8}, 'shoes': {9, 10}, **ACCESSORY_LABELS}
+
+
+def keep_labels(slots):
+    """Labels of the generated frame the head mask must leave to the look: a hat it put on."""
+    return (1,) if 'hat' in slots else ()
+
+
+def _with_accessories(support, generated_labels, slots, face):
+    """The edit support with every accessory of the look the editor drew next to the person.
+
+    A bag held out on its strap or carried at arm's length can be parted from the body
+    in the parsing; left out of the support, the photo's background was laid over it
+    and cut it off. Only an accessory near the person counts, not one in the room.
+    """
+    worn = set().union(*(ACCESSORY_LABELS[slot] for slot in slots if slot in ACCESSORY_LABELS)) - {14, 15}
+    if not worn:
+        return support
+    _, _, width, height = face.box
+    near = footwear_guard._dilate(support, max(4, round(max(width, height) * 1.5)))
+    for part, _stats in components(np.isin(generated_labels, list(worn))):
+        if (part & near).any():
+            support = support | footwear_guard._dilate(part, max(2, round(width * .08)))
+    return support
+
+
+def prepare(source, generated, source_labels, generated_labels, faces, slots, protect_head=True):
+    """The generated layer relit to the photo, where the photo must win (255) and the generated labels.
+
+    `protect_head=False` leaves the head out of the mask: the caller lays the photo's head into the
+    layer along a seam of its own (face_guard.transplant_face) and keeps only the scenery here.
+    """
+    by_slot = labels_by_slot()
+    if not slots or any(slot not in by_slot for slot in slots):
         raise ValueError('Не удалось определить область замены одежды.')
     if len(faces) != 1 or source_labels.shape != generated_labels.shape:
         raise ValueError('Не удалось совместить силуэты человека.')
-    selected = list(set().union(*(labels_by_slot[slot] for slot in slots)))
     support = body_support(source_labels, generated_labels, faces[0])
-    if np.count_nonzero(np.isin(generated_labels, selected) & support) < max(16, support.size*.0001):
-        raise ValueError('Не удалось выделить новую одежду на результате.')
+    garments = [slot for slot in slots if slot not in ACCESSORY_LABELS]
+    if garments:
+        selected = list(set().union(*(by_slot[slot] for slot in garments)))
+        if np.count_nonzero(np.isin(generated_labels, selected) & support) < max(16, support.size*.0001):
+            raise ValueError('Не удалось выделить новую одежду на результате.')
+    # Each accessory must be found on the frame: one the lock cannot see it cannot keep, and the photo would cover it.
+    for slot in slots:
+        if slot in ACCESSORY_LABELS and np.count_nonzero(np.isin(generated_labels, list(ACCESSORY_LABELS[slot]))) < max(16, support.size*.0001):
+            raise ValueError('Не удалось выделить новую вещь на результате.')
+    support = _with_accessories(support, generated_labels, slots, faces[0])
 
     envelope = body_envelope(support)
     # Blend only in the scenery OUTSIDE both body footprints, never across a
@@ -97,7 +140,8 @@ def prepare(source, generated, source_labels, generated_labels, faces, slots):
     distance = cv2.distanceTransform((~interior).astype(np.uint8), cv2.DIST_L2, 5)
     feather = max(2, min(12, round(faces[0].box[2] * .08)))
     keep = np.rint(np.clip(distance / feather, 0, 1)*255).astype(np.uint8)
-    head = face_guard.protected_head_mask(faces[0], source.size, source_labels, generated_labels)
-    keep = np.maximum(keep, np.asarray(head))
+    if protect_head:
+        head = face_guard.protected_head_mask(faces[0], source.size, source_labels, generated_labels, keep_labels(slots))
+        keep = np.maximum(keep, np.asarray(head))
     generated = image_color.match_source_lighting(source, generated, source_labels, generated_labels)
     return generated, Image.fromarray(keep), generated_labels.copy()
