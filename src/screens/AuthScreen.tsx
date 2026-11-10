@@ -92,7 +92,9 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
           <View style={[styles.sheet, { backgroundColor: fill }]}>
             {Platform.OS === 'ios' ? <View pointerEvents="none" style={[styles.overscroll, { backgroundColor: fill }]} /> : null}
             <View style={styles.titleRow}>
-              <Text accessibilityRole="header" style={[serif('light'), styles.title, { color: c.text }]}>{t(mode === 'register' ? 'Регистрация' : 'Вход')}</Text>
+              {/* One line: on a narrow phone (or with large text) the serif shrinks to fit beside the language pill. */}
+              <Text accessibilityRole="header" style={[serif('light'), styles.title, { color: c.text }]}
+                numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(mode === 'register' ? 'Регистрация' : 'Вход')}</Text>
               {/* The phone's language is on from the start; the small pill changes it before anything else is asked. */}
               <PillButton variant="secondary" size="sm" label={lang.toUpperCase()} accessibilityLabel={t('Язык')} onPress={() => setLanguageOpen(true)} />
             </View>

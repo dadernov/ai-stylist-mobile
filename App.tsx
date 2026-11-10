@@ -687,28 +687,29 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
         onSelect={key => { setLooksPart('favorites'); setLooksItemId(undefined); setWardrobeDetailId(undefined); setActiveTab(key); }} />
 
       {toastMessage ? (
-        <Animated.View
-          pointerEvents="none"
-          accessibilityLiveRegion="polite"
-          style={[
-            styles.toast,
-            {
-              opacity: toastAnim,
-              transform: [
-                {
-                  translateY: toastAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [8, 0]
-                  })
-                }
-              ],
-              bottom: tabBarSpace + 12
-            }
-          ]}
-        >
-          {/не удал|не читается|ошибк/i.test(toastMessage) ? <AlertCircle size={18} strokeWidth={1.8} color={colors.danger} /> : <Check size={18} strokeWidth={1.8} color={colors.toastText} />}
-          <Text style={styles.toastText}>{toastMessage}</Text>
-        </Animated.View>
+        // The lane spans the screen 24 pt in from each edge and centres the capsule: on a phone it fills the lane, on a wide screen it stops at 480 in the middle.
+        <View pointerEvents="none" style={[styles.toastLane, { bottom: tabBarSpace + 12 }]}>
+          <Animated.View
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.toast,
+              {
+                opacity: toastAnim,
+                transform: [
+                  {
+                    translateY: toastAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [8, 0]
+                    })
+                  }
+                ]
+              }
+            ]}
+          >
+            {/не удал|не читается|ошибк/i.test(toastMessage) ? <AlertCircle size={18} strokeWidth={1.8} color={colors.danger} /> : <Check size={18} strokeWidth={1.8} color={colors.toastText} />}
+            <Text style={styles.toastText}>{toastMessage}</Text>
+          </Animated.View>
+        </View>
       ) : null}
       </GenerationDockProvider>
       </FavoritesProvider>
@@ -873,11 +874,14 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
     backgroundColor: c.background
   },
   // --- Тост: an ink capsule (white in the dark theme) over the tab bar ---
-  toast: {
+  toastLane: {
     position: 'absolute',
     left: 24,
     right: 24,
-    alignSelf: 'center',
+    alignItems: 'center'
+  },
+  toast: {
+    width: '100%',
     maxWidth: 480,
     flexDirection: 'row',
     alignItems: 'center',

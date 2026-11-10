@@ -380,7 +380,7 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob }
             </> : <Text style={[font('medium'), styles.thanks, { color: colors.text }]}>{t('Спасибо! Осталось чуть-чуть.')}</Text>}
           </View> : null}
           {!ready ? <PillButton variant="secondary" label={t('Подождать в приложении')} onPress={() => { waiting.current = true; onDone('wardrobe', jobId); }} /> : null}
-          {ready && job?.result?.warning ? <Note>{String(job.result.warning).split(' · ').map(part => t(part)).join(' · ')}</Note> : null}
+          {ready && job?.result?.warning ? <Note>{String(job.result.warning).split(' · ').map(part => t(part)).join('\n')}</Note> : null}
           {ready && revealed ? <>
             {job?.result ? <SaveLookButton look={lookFromJob(job)} /> : null}
             <PillButton label={t('Добавить ещё вещи')} onPress={() => onDone('wardrobe')} />
