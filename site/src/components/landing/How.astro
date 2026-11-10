@@ -205,6 +205,8 @@ const vpStyle = `--d-vx:${BOX.d.vp[0]};--d-vy:${BOX.d.vp[1]};--m-vx:${BOX.m.vp[0
   :global(html.podium-live) .bar { display: block; position: relative; height: 1px; margin: 12px var(--gutter) max(18px, env(safe-area-inset-bottom)); background: var(--rule); }
   .bar span { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--tally); transform-origin: 0 50%; transform: scaleX(0); }
 
+  /* a note reached from the keyboard shows itself, wherever the walk is */
+  :global(html.podium-live) .exit:focus-within { opacity: 1 !important; transform: none !important; }
   /* before the script has laid the stage out: nobody on the runway yet (shown anyway after 2.5 s) */
   :global(html.podium-live) .how:not([data-ready]) :is(.fig, .exit) { opacity: 0; animation: show-anyway 0.4s 2.5s forwards; }
   @keyframes show-anyway { to { opacity: 1; } }

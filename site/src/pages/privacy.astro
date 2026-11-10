@@ -9,11 +9,14 @@ import body from '../content/privacy-body.html?raw';
 ---
 
 <Base title="Политика конфиденциальности — TryLook" description="Какие данные обрабатывает приложение, кому они передаются, сколько хранятся и как удалить аккаунт.">
-  <div class="band show" aria-hidden="true">
+  <div class="band show">
     <div class="wrap inner">
       <p class="mono"><span class="tally">Закрытый показ</span></p>
-      <p class="big">01<span>/</span>09</p>
-      <p class="mono soft">Документ / данные и&nbsp;фото</p>
+      <ul class="rules" aria-label="Коротко">
+        <li><span class="mono soft">01</span>Фото уходят на&nbsp;примерку, только когда ты разрешишь</li>
+        <li><span class="mono soft">02</span>Гардероб хранится зашифрованным</li>
+        <li><span class="mono soft">03</span>Удаляешь аккаунт&nbsp;— всё стирается сразу</li>
+      </ul>
     </div>
   </div>
   <div class="page studio">
@@ -24,8 +27,12 @@ import body from '../content/privacy-body.html?raw';
 <style>
   .band { background: var(--black); padding: clamp(110px, 13vw, 160px) 0 clamp(28px, 4vw, 44px); }
   .inner { display: grid; gap: 14px; max-width: calc(760px + 2 * var(--gutter)); }
-  .big { font: 900 clamp(4.5rem, 3rem + 7vw, 9rem)/0.8 var(--disp); letter-spacing: -0.06em; }
-  .big span { color: var(--fg-soft); margin: 0 0.06em; }
+  .rules { list-style: none; margin: 8px 0 0; padding: 0; display: grid; border-top: 1px solid var(--rule); }
+  .rules li { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 0.9375rem; color: var(--fg-body); }
+  @media (min-width: 900px) {
+    .rules { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; border-bottom: 1px solid var(--rule); }
+    .rules li { border-bottom: 0; }
+  }
   .page { background: var(--cyc); }
   .legal { max-width: calc(760px + 2 * var(--gutter)); }
 </style>
