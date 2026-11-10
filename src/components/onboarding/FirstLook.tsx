@@ -1,11 +1,10 @@
 import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { Image, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { Camera, ImagePlus } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
-import { PaperName, PAPERS, RADII, TYPE } from '../../constants/theme';
+import { RADII } from '../../constants/theme';
 import { useTheme } from '../../constants/ThemeContext';
 import { useT } from '../../constants/i18n';
 import { analyzeImage, AiResult, prepareGarmentPhoto, sendCategoryFeedback } from '../../services/ai';
@@ -24,18 +23,25 @@ import { useTryOnJobs } from '../TryOnJobsContext';
 import { usePhotoPicker } from '../usePhotoPicker';
 import { PhotoGuide } from '../PhotoGuide';
 import { PhotoAdvice } from '../PhotoAdvice';
-import { PhotoPrint } from '../PhotoPrint';
-import { AppPressable } from '../AppPressable';
 import { tryOnStatusLabel } from '../tryOnStatus';
-import { GroundProvider, PaperBackdrop, useGround } from '../studio/PaperBackdrop';
-import { paperFor } from '../studio/paper';
+import { GroundProvider } from '../studio/PaperBackdrop';
+import { usePieceAspect } from '../studio/Garment';
 import { GenerationView } from '../studio/GenerationView';
 import { REVEAL_TOTAL_MS } from '../studio/generationReveal';
-import { PillButton } from '../ui/PillButton';
+import { useImageAspect } from '../studio/useImageAspect';
 import { ChoicePill } from '../studio/Glass';
 import { SaveLookButton } from '../SaveLook';
 import { lookFromJob } from '../../domain/favorites';
-import { font, isCutout, sheetFill, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
+import { ExitNumber } from '../stage/ExitNumber';
+import { Flash } from '../stage/Flash';
+import { noteJoin, ShowNote } from '../stage/ShowNote';
+import { Spot } from '../stage/Spot';
+import { StageBackdrop, StageLight, useStageScene } from '../stage/StageBackdrop';
+import { StageButton } from '../stage/StageButton';
+import { StageTitle } from '../stage/StageTitle';
+import { useStageColors } from '../stage/tokens';
+import { STAGE_IMAGES } from '../stage/images';
+import { font, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
 import { canTryOn, firstLookDecision, FirstLookStep, magicView, nextStep, QUESTIONS, QuestionId } from './firstLookLogic';
 
 export type FirstLookExit = 'wardrobe' | 'recommendations';
@@ -76,6 +82,11 @@ export function useFirstLookGate({ pending, ready, local, unreadable, session, o
   return pending ? state : 'hide';
 }
 
+/**
+ * The first run = the rehearsal before the first exit, on the same stage as the app, one thing in the light at a time:
+ * your photo standing in the spot, then your first garment as «01», then the first exit (the try-on, a flash when it is
+ * ready). The steps, their conditions and what they save are firstLookLogic's and unchanged.
+ */
 export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, onPreference, onDone, onLateJob }: {
   login: string;
   items: WardrobeItem[];
@@ -91,93 +102,116 @@ export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, o
   const t = useT();
   const [step, setStep] = useState<FirstLookStep>('you');
   const [garment, setGarment] = useState<WardrobeItem | null>(null);
+  const [flash, setFlash] = useState(0);
   const go = (from: FirstLookStep, hasGarment: boolean) => {
     const next = nextStep(from, { hasPhoto: Boolean(modelUri), hasGarment });
     if (next === 'app') onDone('wardrobe'); else setStep(next);
   };
-  const piece = garment ? items.find(item => item.id === garment.id) || garment : null;
-  // Every step stands on a sheet of studio paper: lilac for the person, butter while there is no garment yet, then the
-  // first garment's own paper, which the try-on keeps. The colour comes from the person's clothes from the first minute.
   const { isDark } = useTheme();
-  const paper: PaperName = step === 'you' ? 'lilac' : piece ? paperFor(piece) : 'butter';
-  const counter = t('Шаг {step} из {total}', { step: step === 'you' ? 1 : step === 'garment' ? 2 : 3, total: 3 });
-  return <PaperBackdrop paper={paper}>
-    {/* The room's wall is behind every step: the status bar follows its light. */}
-    <StatusBar style={isDark ? 'light' : 'dark'} />
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <StepCounter.Provider value={counter}>
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          {step === 'you' ? <YouStep modelUri={modelUri} onPhoto={onProfilePhoto} onNext={() => go('you', false)} /> : null}
-          {step === 'garment' ? <GarmentStep hasPhoto={Boolean(modelUri)} garment={garment}
-            onAddItem={item => { onAddItem(item); setGarment(item); }} onNext={() => go('garment', true)} onSkip={() => onDone('wardrobe')} /> : null}
-          {step === 'magic' && garment && modelUri ? <MagicStep login={login} modelUri={modelUri}
-            garment={items.find(item => item.id === garment.id) || garment} onPreference={onPreference} onDone={onDone} onLateJob={onLateJob} /> : null}
-        </ScrollView>
-      </StepCounter.Provider>
-    </SafeAreaView>
-  </PaperBackdrop>;
+  const counter = noteJoin(t('Репетиция'), t('Шаг {step} из {total}', { step: step === 'you' ? 1 : step === 'garment' ? 2 : 3, total: 3 }));
+  // The photo and the garment stand in a cone of light; the first exit brings its own pool (it scrolls with the print).
+  const light: StageLight = step === 'magic' ? 'none' : 'spot';
+  return <StageBackdrop light={light} floor={0.62}>
+    <GroundProvider paper={null}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+        <StepCounter.Provider value={counter}>
+          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            {step === 'you' ? <YouStep modelUri={modelUri} onPhoto={onProfilePhoto} onNext={() => go('you', false)} /> : null}
+            {step === 'garment' ? <GarmentStep hasPhoto={Boolean(modelUri)} garment={garment}
+              onAddItem={item => { onAddItem(item); setGarment(item); }} onNext={() => go('garment', true)} onSkip={() => onDone('wardrobe')} /> : null}
+            {step === 'magic' && garment && modelUri ? <MagicStep login={login} modelUri={modelUri}
+              garment={items.find(item => item.id === garment.id) || garment} onPreference={onPreference} onDone={onDone} onLateJob={onLateJob}
+              onReveal={() => setFlash(value => value + 1)} /> : null}
+          </ScrollView>
+        </StepCounter.Provider>
+      </SafeAreaView>
+      {/* The first exit is photographed: one flash as the try-on is revealed (none under reduced motion). */}
+      <Flash fire={flash} />
+    </GroundProvider>
+  </StageBackdrop>;
 }
 
-/** «Шаг 1 из 3», above every step's title. */
+/** «Репетиция · Шаг 1 из 3», above every step's title. */
 const StepCounter = createContext('');
 
-/** A step standing on its paper: the heading, the picture and the actions, in the middle of the screen. */
+/** A step on the stage: the heading, what stands in the light, the actions. */
 function Page({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return <View style={[styles.page, { paddingBottom: 24 + insets.bottom }]}>{children}</View>;
 }
 
-/** The step's title in the display face, in the paper's ink; `written` sets it in the stylist's hand instead. */
-function Heading({ title, text, written }: { title: string; text: string; written?: boolean }) {
+/** The step's show note (with the tally: on air), its title in display capitals, one line in Golos. */
+function Heading({ title, text }: { title: string; text: string }) {
   const counter = useContext(StepCounter);
-  const { ink, soft } = useGround();
-  const narrow = useWindowDimensions().width < 360;
+  const c = useStageColors();
   return <View style={styles.heading}>
-    <Text style={[font('medium'), styles.counter, { color: soft }]}>{counter}</Text>
-    <Text accessibilityRole="header" style={[written ? [font('medium'), styles.written] : [TYPE.screenTitle, narrow && styles.titleNarrow], { color: ink }]}>{title}</Text>
-    <Text style={[font('regular'), styles.text, { color: soft }]}>{text}</Text>
+    <StageTitle eyebrow={counter} tally title={title} />
+    <Text style={[font('regular'), styles.text, { color: c.soft }]}>{text}</Text>
   </View>;
 }
 
+/** Something to say (a problem, a hint): in words, with the tally dot. */
 function Note({ children }: { children: string }) {
-  const { ink } = useGround();
-  return <Text accessibilityRole="alert" style={[font('regular'), styles.text, { color: ink }]}>{children}</Text>;
+  const c = useStageColors();
+  return <View accessibilityRole="alert" style={styles.note}>
+    <View style={[styles.noteDot, { backgroundColor: c.tally, shadowColor: c.tally }]} />
+    <Text style={[font('regular'), styles.noteText, { color: c.ink }]}>{children}</Text>
+  </View>;
 }
 
-/** A quiet way on: words in the ground's ink, no pill. */
+/** A quiet way on: words, no frame. */
 function TextAction({ label, onPress, align = 'center' }: { label: string; onPress: () => void; align?: 'center' | 'left' }) {
-  const { ink } = useGround();
-  return <AppPressable accessibilityRole="button" onPress={onPress} style={[styles.textAction, align === 'left' && styles.textActionLeft]}>
-    <Text style={[font('medium'), styles.textActionLabel, { color: ink, textAlign: align }]}>{label}</Text>
-  </AppPressable>;
+  return <StageButton variant="link" label={label} onPress={onPress} style={[styles.textAction, align === 'left' && styles.textActionLeft]} />;
 }
 
 function SourceButtons({ onPick, disabled, secondary }: { onPick: (source: Source) => void; disabled: boolean; secondary?: boolean }) {
   const t = useT();
-  return <View style={styles.actions}>
-    <PillButton variant={secondary ? 'secondary' : 'primary'} icon={Camera} label={t('Снять фото')} disabled={disabled} onPress={() => onPick('camera')} />
-    <PillButton variant="secondary" icon={ImagePlus} label={t('Из галереи')} disabled={disabled} onPress={() => onPick('gallery')} />
+  return <View style={secondary ? styles.pair : styles.actions}>
+    <StageButton variant={secondary ? 'secondary' : 'primary'} icon={Camera} label={t('Снять фото')} disabled={disabled} onPress={() => onPick('camera')}
+      compact={secondary} style={secondary ? styles.half : null} />
+    <StageButton variant="secondary" icon={ImagePlus} label={t('Из галереи')} disabled={disabled} onPress={() => onPick('gallery')}
+      compact={secondary} style={secondary ? styles.half : null} />
   </View>;
 }
 
-/** The first garment on its paper: a cut-out floats over a soft shadow in the paper's own deeper tone; a photo is a print. */
-function GarmentShot({ item }: { item: WardrobeItem }) {
-  if (!item.imageUri) return null;
-  if (!isCutout(item.imageUri)) return <PhotoPrint uri={item.imageUri} style={styles.garmentPrint} accessibilityLabel={item.name} />;
-  const shade = PAPERS[paperFor(item)].shade;
-  return <View style={styles.garmentStage} accessible accessibilityRole="image" accessibilityLabel={item.name}>
-    <View style={styles.shadow} pointerEvents="none">
-      <Svg width={150} height={26}>
-        <Defs>
-          <RadialGradient id="first-garment-floor" cx="50%" cy="50%" rx="50%" ry="50%">
-            <Stop offset="0" stopColor={shade} stopOpacity={0.42} />
-            <Stop offset="1" stopColor={shade} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse cx={75} cy={13} rx={75} ry={13} fill="url(#first-garment-floor)" />
-      </Svg>
+/** The room a subject stands in: as wide as the page, about half the screen tall, with space under it for the floor. */
+function useStageBox() {
+  const { width, height } = useWindowDimensions();
+  const boxWidth = Math.min(width - 48, 400);
+  return { width: boxWidth, height: Math.round(Math.max(220, Math.min(height * 0.36, 340))) };
+}
+
+/** Your photo standing in the light, as a framed print; none yet: the two figures of a good and a bad photo, on the floor. */
+function YouInLight({ uri }: { uri?: string }) {
+  const t = useT();
+  const box = useStageBox();
+  const aspect = useImageAspect(uri);
+  if (!uri) return <View style={[styles.subject, { width: box.width, height: box.height * 0.8 }]}>
+    <Spot width={box.width} height={box.height * 0.8 - 16} style={StyleSheet.absoluteFill} />
+    <View style={styles.guide}><PhotoGuide size="lg" /></View>
+  </View>;
+  return <View style={[styles.subject, { width: box.width, height: box.height + Math.round(box.height * 0.14) }]} accessible accessibilityRole="image" accessibilityLabel={t('Твоё фото')}>
+    {aspect === undefined ? null : <Spot uri={uri} aspect={aspect} framed width={box.width} height={box.height} />}
+  </View>;
+}
+
+/** The first garment in the light as «01»: the number behind it; until it is here, the number outlined over an empty spot. */
+function FirstGarment({ item }: { item: WardrobeItem | null }) {
+  const t = useT();
+  const c = useStageColors();
+  const box = useStageBox();
+  const aspect = usePieceAspect(item ?? undefined);
+  const numberHeight = Math.round(box.height * 0.62);
+  return <View style={{ width: box.width, alignSelf: 'center' }}>
+    <View style={[styles.subject, { width: box.width, height: box.height + Math.round(box.height * 0.14) }]}
+      accessible={Boolean(item)} accessibilityRole="image" accessibilityLabel={item ? item.name : undefined}>
+      <ExitNumber value="01" outline={!item} height={numberHeight} maxWidth={box.width * 0.9} opacity={item ? (c.show ? 0.9 : 1) : 1}
+        style={{ position: 'absolute', left: 0, top: 0 }} />
+      {item?.imageUri ? (aspect === undefined ? null : <Spot uri={item.imageUri} aspect={aspect} width={box.width} height={box.height} style={styles.spotFront} />)
+        : <Spot width={box.width} height={box.height} style={styles.spotFront} />}
     </View>
-    <Image source={{ uri: item.imageUri }} resizeMode="contain" style={styles.garment} />
+    <ShowNote tally={Boolean(item)} tone={item ? 'ink' : 'soft'} style={styles.exitNote}>{item ? noteJoin(t('Выход {n}', { n: '01' }), item.name) : t('Первый выход')}</ShowNote>
   </View>;
 }
 
@@ -203,9 +237,9 @@ function YouStep({ modelUri, onPhoto, onNext }: { modelUri?: string; onPhoto: (u
   };
   return <Page>
     <Heading title={t('Начнём с тебя')} text={t('Нужно фото в полный рост: на нём ты будешь примерять вещи. Подойдёт и снимок из галереи.')} />
-    {modelUri ? <PhotoPrint uri={modelUri} style={styles.preview} accessibilityLabel={t('Твоё фото')} /> : <PhotoGuide size="lg" />}
+    <YouInLight uri={modelUri} />
     {adviceAllowed ? <PhotoAdvice uri={modelUri} /> : null}
-    {modelUri ? <PillButton label={t('Дальше')} onPress={onNext} /> : null}
+    {modelUri ? <StageButton label={t('Дальше')} onPress={onNext} /> : null}
     <SourceButtons onPick={source => void pick(source)} disabled={isPicking || asking} secondary={Boolean(modelUri)} />
     {!modelUri ? <TextAction label={t('Пропустить')} onPress={onNext} /> : null}
     {cropModal}
@@ -276,22 +310,22 @@ function GarmentStep({ hasPhoto, garment, onAddItem, onNext, onSkip }: {
   return <Page>
     <Heading title={t('Теперь одна вещь')} text={hasPhoto ? t('Сфоткай что-нибудь рядом с тобой: футболку, джинсы, кроссовки. Мы вырежем фон и сразу примерим на тебя.')
       : t('Сфоткай что-нибудь рядом с тобой: футболку, джинсы, кроссовки. Мы вырежем фон и положим вещь в гардероб.')} />
-    {garment?.imageUri ? <GarmentShot item={garment} /> : null}
-    {busy ? <PillButton variant="secondary" busy label={t('Разглядываем вещь…')} /> : null}
+    <FirstGarment item={garment?.imageUri ? garment : null} />
+    {busy ? <StageButton variant="secondary" busy label={t('Разглядываем вещь…')} /> : null}
     {note ? <Note>{note}</Note> : null}
     {!busy ? <SourceButtons onPick={source => void add(source)} disabled={isPicking} secondary={Boolean(garment)} /> : null}
     {/* With a garment that cannot be tried on yet, the way on is the app; with none, a quiet skip. */}
-    {garment ? <PillButton label={t('В приложение')} onPress={leave} /> : <TextAction label={t('Сейчас нечего снять, пойдём дальше')} onPress={leave} />}
+    {garment ? <StageButton label={t('В приложение')} onPress={leave} /> : <TextAction label={t('Сейчас нечего снять, пойдём дальше')} onPress={leave} />}
     {cropModal}
   </Page>;
 }
 
-function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob }: {
+function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob, onReveal }: {
   login: string; modelUri: string; garment: WardrobeItem; onPreference: (field: FirstLookPreference, value: string) => void;
-  onDone: (exit: FirstLookExit, jobId?: string) => void; onLateJob: (jobId: string) => void;
+  onDone: (exit: FirstLookExit, jobId?: string) => void; onLateJob: (jobId: string) => void; onReveal: () => void;
 }) {
   const t = useT();
-  const { isDark, colors } = useTheme();
+  const c = useStageColors();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const aiConsent = useAiConsent();
@@ -337,6 +371,8 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob }
     const timer = setTimeout(() => setRevealed(true), reduced ? 0 : REVEAL_TOTAL_MS + 100);
     return () => clearTimeout(timer);
   }, [view, reduced]);
+  // Revealed: the camera flashes once over the stage.
+  useEffect(() => { if (revealed) onReveal(); }, [revealed]);
 
   const question = QUESTIONS[asked];
   const answer = (id: QuestionId, value: string) => {
@@ -347,78 +383,75 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob }
 
   if (view === 'declined') return <Page>
     <Heading title={t('Нужно твоё согласие')} text={t('Для примерки фото уходят в нейросеть, поэтому без согласия мы их не отправим. Вещь уже в гардеробе.')} />
-    <PillButton label={t('Спросить ещё раз')} disabled={starting} onPress={() => void start()} />
-    <PillButton variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
+    <StageButton label={t('Спросить ещё раз')} disabled={starting} onPress={() => void start()} />
+    <StageButton variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
   </Page>;
   if (view === 'failed') return <Page>
     <Heading title={t('Примерка не получилась')} text={t('Так бывает, и дело не в тебе. Вещь и фото уже сохранены, можно попробовать ещё раз или вернуться к этому позже.')} />
     {job?.error || startError ? <Note>{job?.error ? t(String(job.error)) : startError}</Note> : null}
-    <PillButton label={t('Попробовать ещё раз')} busy={starting} onPress={() => void start()} />
-    <PillButton variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
+    <StageButton label={t('Попробовать ещё раз')} busy={starting} onPress={() => void start()} />
+    <StageButton variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
   </Page>;
   const ready = view === 'ready';
-  // The heading stays on the paper; the try-on and the questions go on a white sheet (raised black in the dark theme),
-  // where the generation's own status line reads in the theme's colours.
-  return <>
-    <View style={styles.head}>
-      <Heading written={ready} title={ready ? t('Вот и ты!') : t('Примеряем на тебя')} text={ready ? t('Твоя первая примерка готова. Дальше будет только интереснее.') : t('Это займёт около полминуты. А пока расскажи немного о себе.')} />
-    </View>
-    <GroundProvider paper={null}>
-      <View style={[styles.sheet, { backgroundColor: sheetFill(isDark), paddingBottom: 24 + insets.bottom }]}>
-        {Platform.OS === 'ios' ? <View pointerEvents="none" style={[styles.overscroll, { backgroundColor: sheetFill(isDark) }]} /> : null}
-        <View style={styles.sheetBody}>
-          <View accessible accessibilityLabel={ready ? t('Готовая примерка') : t('Примерка готовится')}>
-            <GenerationView jobKey={jobId} busy={!ready} label={tryOnStatusLabel(job?.progress, t)} stage={job?.progress?.stage} startedAt={job?.createdAt} sourceUri={modelUri}
-              photoUri={modelUri} resultUri={resultUri} radius={RADII.print} frameStyle={styles.frame}
-              renderResult={fit => <Image source={{ uri: resultUri! }} resizeMode={fit} style={StyleSheet.absoluteFill} />} />
-          </View>
-          {!ready ? <View style={styles.questions}>
-            {question ? <>
-              <Text style={[TYPE.sectionTitle, { color: colors.text }]}>{t(question.title)}</Text>
-              <View style={styles.choices}>
-                {question.options.map(option => <ChoicePill key={option.value} label={t(option.label)} active={false} onPress={() => answer(question.id, option.value)} />)}
-              </View>
-              <TextAction align="left" label={t('Пропустить вопрос')} onPress={() => setAsked(index => index + 1)} />
-            </> : <Text style={[font('medium'), styles.thanks, { color: colors.text }]}>{t('Спасибо! Осталось чуть-чуть.')}</Text>}
-          </View> : null}
-          {!ready ? <PillButton variant="secondary" label={t('Подождать в приложении')} onPress={() => { waiting.current = true; onDone('wardrobe', jobId); }} /> : null}
-          {ready && job?.result?.warning ? <Note>{String(job.result.warning).split(' · ').map(part => t(part)).join('\n')}</Note> : null}
-          {ready && revealed ? <>
-            {job?.result ? <SaveLookButton look={lookFromJob(job)} /> : null}
-            <PillButton label={t('Добавить ещё вещи')} onPress={() => onDone('wardrobe')} />
-            <PillButton variant="secondary" label={t('Смотреть идеи')} onPress={() => onDone('recommendations')} />
-          </> : null}
-        </View>
+  // The first exit: the try-on develops in a print standing in the light (the generation's own view, untouched); the
+  // questions wait under it while it runs, and the ways on come once it is revealed.
+  return <View style={[styles.page, styles.magic, { paddingBottom: 24 + insets.bottom }]}>
+    <Heading title={ready ? t('Вот и ты!') : t('Примеряем на тебя')} text={ready ? t('Твоя первая примерка готова. Дальше будет только интереснее.') : t('Это займёт около полминуты. А пока расскажи немного о себе.')} />
+    <View>
+      <ShowNote tally={!ready} tone="ink" style={styles.exitNote}>{noteJoin(t('Выход {n}', { n: '01' }), garment.name)}</ShowNote>
+      <View style={styles.print} accessible accessibilityLabel={ready ? t('Готовая примерка') : t('Примерка готовится')}>
+        <Image source={c.show ? STAGE_IMAGES.floorPool.source : STAGE_IMAGES.contactShadow.source} resizeMode="stretch" fadeDuration={0}
+          style={c.show ? styles.printPool : styles.printShadow} />
+        <GenerationView jobKey={jobId} busy={!ready} label={tryOnStatusLabel(job?.progress, t)} stage={job?.progress?.stage} startedAt={job?.createdAt} sourceUri={modelUri}
+          photoUri={modelUri} resultUri={resultUri} radius={RADII.print} frameStyle={styles.frame}
+          renderResult={fit => <Image source={{ uri: resultUri! }} resizeMode={fit} style={StyleSheet.absoluteFill} />} />
       </View>
-    </GroundProvider>
-  </>;
+    </View>
+    {!ready ? <View style={styles.questions}>
+      {question ? <>
+        <Text style={[font('semibold'), styles.question, { color: c.ink }]}>{t(question.title)}</Text>
+        <View style={styles.choices}>
+          {question.options.map(option => <ChoicePill key={option.value} label={t(option.label)} active={false} onPress={() => answer(question.id, option.value)} />)}
+        </View>
+        <TextAction align="left" label={t('Пропустить вопрос')} onPress={() => setAsked(index => index + 1)} />
+      </> : <Text style={[font('medium'), styles.thanks, { color: c.ink }]}>{t('Спасибо! Осталось чуть-чуть.')}</Text>}
+    </View> : null}
+    {!ready ? <StageButton variant="secondary" label={t('Подождать в приложении')} onPress={() => { waiting.current = true; onDone('wardrobe', jobId); }} /> : null}
+    {ready && job?.result?.warning ? <Note>{String(job.result.warning).split(' · ').map(part => t(part)).join('\n')}</Note> : null}
+    {ready && revealed ? <>
+      {job?.result ? <SaveLookButton look={lookFromJob(job)} /> : null}
+      <StageButton label={t('Добавить ещё вещи')} onPress={() => onDone('wardrobe')} />
+      <StageButton variant="secondary" label={t('Смотреть идеи')} onPress={() => onDone('recommendations')} />
+    </> : null}
+  </View>;
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { flexGrow: 1 },
-  page: { flexGrow: 1, justifyContent: 'center', gap: 16, paddingHorizontal: 24, paddingTop: 24, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  heading: { gap: 8 },
-  counter: { fontSize: 13, lineHeight: 18 },
-  titleNarrow: { fontSize: 34, lineHeight: 38 },
-  written: { fontSize: 40, lineHeight: 52 },
+  page: { flexGrow: 1, justifyContent: 'center', gap: 16, paddingHorizontal: 24, paddingTop: 20, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  magic: { justifyContent: 'flex-start' },
+  heading: { gap: 8, marginBottom: 4 },
   text: { fontSize: 15, lineHeight: 22 },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  noteDot: { width: 6, height: 6, borderRadius: 3, marginTop: 8, shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+  noteText: { flexShrink: 1, fontSize: 15, lineHeight: 22 },
   actions: { gap: 10 },
+  pair: { flexDirection: 'row', gap: 10 },
+  half: { flex: 1 },
   textAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 12 },
   textActionLeft: { alignSelf: 'flex-start', paddingHorizontal: 0 },
-  textActionLabel: { fontSize: 15, lineHeight: 20, textDecorationLine: 'underline' },
-  preview: { width: '62%', aspectRatio: 3 / 4, alignSelf: 'center' },
-  garmentStage: { width: 200, height: 200, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
-  garment: { width: 180, height: 180 },
-  garmentPrint: { width: 170, height: 200, alignSelf: 'center' },
-  shadow: { position: 'absolute', bottom: 0 },
-  head: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 24, paddingBottom: 28 },
-  sheet: { flexGrow: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  overscroll: { position: 'absolute', left: 0, right: 0, top: '100%', height: 600 },
-  sheetBody: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 16, paddingHorizontal: 20, paddingTop: 22 },
-  // A print on the sheet, not edge to edge: the first question shows under it while the try-on runs.
-  frame: { width: '80%', aspectRatio: 3 / 4, alignSelf: 'center' },
+  subject: { alignSelf: 'center', alignItems: 'center' },
+  guide: { position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center' },
+  spotFront: { position: 'absolute', left: 0, top: 0 },
+  exitNote: { marginTop: 4, marginBottom: 10 },
+  // The try-on as a print standing in the light: the pool on the floor at its foot (a contact shadow in the studio).
+  print: { alignSelf: 'center', width: '82%' },
+  printPool: { position: 'absolute', left: '-30%', right: '-30%', bottom: -34, height: 80 },
+  printShadow: { position: 'absolute', left: '-6%', right: '-6%', bottom: -10, height: 22 },
+  frame: { width: '100%', aspectRatio: 3 / 4, alignSelf: 'center' },
   questions: { gap: 12 },
+  question: { fontSize: 19, lineHeight: 24, letterSpacing: -0.2 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   thanks: { fontSize: 15, lineHeight: 22 },
 });

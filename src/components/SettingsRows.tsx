@@ -1,14 +1,24 @@
 import { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Check, ChevronRight } from 'lucide-react-native';
-import { useTheme } from '../constants/ThemeContext';
+import { ChevronRight } from 'lucide-react-native';
 import { AppPressable } from './AppPressable';
+import { ShowNote } from './stage/ShowNote';
+import { useStageColors } from './stage/tokens';
 import { StudioSheet } from './studio/StudioSheet';
-import { font, hairline } from './studio/studio';
+import { font } from './studio/studio';
 
-/** A group of settings standing on the page, no card: every row draws a hairline above itself; space ends the group. */
-export function SettingsPanel({ children }: { children: ReactNode }) {
-  return <View>{children}</View>;
+/**
+ * A quiet group of settings standing on the stage, no card: an optional show note above, every row on a hairline, a
+ * hairline closing the group.
+ */
+export function SettingsPanel({ title, children }: { title?: string; children: ReactNode }) {
+  const c = useStageColors();
+  return (
+    <View>
+      {title ? <ShowNote tone="faint" style={styles.groupTitle}>{title}</ShowNote> : null}
+      <View style={[styles.group, { borderBottomColor: c.line }]}>{children}</View>
+    </View>
+  );
 }
 
 type RowProps = {
@@ -17,6 +27,7 @@ type RowProps = {
   value?: string;
   /** A control at the row's right edge, e.g. a switch; replaces the value and chevron. */
   right?: ReactNode;
+  /** A destructive action: the tally dot before its words (red is light, never the text). */
   danger?: boolean;
   /** The chevron of a row that opens something; off for a row that acts at once (sign out). On by default for a pressable row. */
   chevron?: boolean;
@@ -24,20 +35,23 @@ type RowProps = {
   accessibilityLabel?: string;
 };
 
-/** A row of a settings group: Jost on a hairline, the title, an optional value with a chevron, or a control. */
+/** A row of a settings group: Golos on a hairline, the title, an optional value at the right, a chevron where it leads on. */
 export function SettingsRow({ title, hint, value, right, danger, chevron, onPress, accessibilityLabel }: RowProps) {
-  const { colors: c, isDark } = useTheme();
+  const c = useStageColors();
   const opens = chevron ?? Boolean(onPress && !danger);
   const body = (
-    <View style={[styles.row, { borderTopColor: hairline(isDark) }]}>
+    <View style={[styles.row, { borderTopColor: c.line }]}>
       <View style={styles.body}>
-        <Text style={[font('regular'), styles.title, { color: danger ? c.danger : c.text }]}>{title}</Text>
-        {hint ? <Text style={[font('regular'), styles.hint, { color: c.muted }]}>{hint}</Text> : null}
+        <View style={styles.titleRow}>
+          {danger ? <View style={[styles.dot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
+          <Text style={[font('regular'), styles.title, { color: c.ink }]}>{title}</Text>
+        </View>
+        {hint ? <Text style={[font('regular'), styles.hint, { color: c.soft }, danger ? styles.hintDanger : null]}>{hint}</Text> : null}
       </View>
       {right ?? (value || opens ? (
         <View style={styles.valueWrap}>
-          {value ? <Text style={[font('regular'), styles.value, { color: c.muted }]} numberOfLines={1}>{value}</Text> : null}
-          {opens ? <ChevronRight size={16} strokeWidth={1.6} color={c.muted} /> : null}
+          {value ? <Text style={[font('regular'), styles.value, { color: c.soft }]} numberOfLines={1}>{value}</Text> : null}
+          {opens ? <ChevronRight size={16} strokeWidth={1.6} color={c.soft} /> : null}
         </View>
       ) : null)}
     </View>
@@ -46,22 +60,46 @@ export function SettingsRow({ title, hint, value, right, danger, chevron, onPres
   return <AppPressable haptics accessibilityRole="button" accessibilityLabel={accessibilityLabel || title} onPress={onPress}>{body}</AppPressable>;
 }
 
-/** A single choice among a few, in a sheet: rows on hairlines, the chosen one ticked. */
+/**
+ * A choice between two or three, squared: a hairline box, the chosen part filled with the ink («Показ / Студия»). Each
+ * part is a radio for screen readers, 44 pt tall to the touch.
+ */
+export function SegmentSwitch<T extends string>({ options, value, onChange, accessibilityLabel }: {
+  options: { value: T; label: string }[]; value: T; onChange: (value: T) => void; accessibilityLabel: string;
+}) {
+  const c = useStageColors();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel} style={[styles.segments, { borderColor: c.edge }]}>
+      {options.map(option => {
+        const on = option.value === value;
+        return (
+          <AppPressable key={option.value} haptics="selection" accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ checked: on }}
+            hitSlop={{ top: 6, bottom: 6 }} onPress={() => { if (!on) onChange(option.value); }}
+            style={[styles.segment, on ? { backgroundColor: c.ink } : null]}>
+            <Text style={[font('medium'), styles.segmentLabel, { color: on ? c.ground : c.soft }]} numberOfLines={1}>{option.label}</Text>
+          </AppPressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A single choice among a few, in a sheet: rows on hairlines, the chosen one marked with the tally dot. */
 export function ChoiceSheet<T extends string>({ visible, title, options, value, onChoose, onClose }: {
   visible: boolean; title: string; options: { value: T; label: string }[]; value?: T; onChoose: (value: T) => void; onClose: () => void;
 }) {
-  const { colors: c, isDark } = useTheme();
+  const c = useStageColors();
   return (
     <StudioSheet visible={visible} title={title} onClose={onClose}>
-      <View accessibilityRole="radiogroup">
+      <View accessibilityRole="radiogroup" style={[styles.group, { borderBottomColor: c.line }]}>
         {options.map(option => {
           const checked = option.value === value;
           return (
             <AppPressable key={option.value} haptics="selection" accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ checked }}
               onPress={() => onChoose(option.value)}>
-              <View style={[styles.row, { borderTopColor: hairline(isDark) }]}>
-                <Text style={[font(checked ? 'medium' : 'regular'), styles.title, { color: c.text, flex: 1 }]}>{option.label}</Text>
-                {checked ? <Check size={18} strokeWidth={1.8} color={c.text} /> : null}
+              <View style={[styles.row, { borderTopColor: c.line }]}>
+                <Text style={[font(checked ? 'medium' : 'regular'), styles.title, { color: checked ? c.ink : c.soft, flex: 1 }]}>{option.label}</Text>
+                {checked ? <View style={[styles.dot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
               </View>
             </AppPressable>
           );
@@ -72,10 +110,18 @@ export function ChoiceSheet<T extends string>({ visible, title, options, value, 
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  body: { flex: 1, gap: 2 },
-  title: { fontSize: 15, lineHeight: 21 },
+  groupTitle: { marginBottom: 10 },
+  group: { borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderTopWidth: StyleSheet.hairlineWidth },
+  body: { flex: 1, gap: 3 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  title: { flexShrink: 1, fontSize: 16, lineHeight: 21, letterSpacing: -0.1 },
   hint: { fontSize: 12, lineHeight: 16 },
+  hintDanger: { paddingLeft: 15 },
+  dot: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   valueWrap: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, maxWidth: '50%' },
-  value: { fontSize: 15, lineHeight: 21, flexShrink: 1 }
+  value: { fontSize: 15, lineHeight: 21, flexShrink: 1 },
+  segments: { flexDirection: 'row', borderWidth: 1, borderRadius: 2, padding: 2, gap: 2 },
+  segment: { minHeight: 32, minWidth: 64, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 1 },
+  segmentLabel: { fontSize: 13, lineHeight: 17 }
 });

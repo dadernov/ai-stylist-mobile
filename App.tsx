@@ -13,6 +13,7 @@ import { GolosText_600SemiBold } from '@expo-google-fonts/golos-text/600SemiBold
 import { StudioBackdrop } from './src/components/studio/StudioBackdrop';
 import { StageBackdrop } from './src/components/stage/StageBackdrop';
 import { StageToast } from './src/components/stage/StageToast';
+import { HouseLights } from './src/components/stage/HouseLights';
 import { stageColors } from './src/components/stage/tokens';
 import { Wordmark } from './src/components/studio/Wordmark';
 import { PillButton } from './src/components/ui/PillButton';
@@ -141,6 +142,8 @@ function SessionGate() {
   const [error, setError] = useState('');
   // A new phone opens on registration; after a sign-out, or with an account used here before, on sign-in.
   const [authMode, setAuthMode] = useState<'signIn' | 'register'>('register');
+  // Signed in from the form: the house lights come up once over the first screen of the app.
+  const [signedInAt, setSignedInAt] = useState(0);
   const activate = async (next: Session, confirmed = false) => {
     setReady(false); setError('');
     try {
@@ -212,7 +215,7 @@ function SessionGate() {
     if (session) void AsyncStorage.setItem(accountKey(session.login, ONBOARDING_SEEN), 'true').catch(() => {});
   };
   // App-wide windows (consent, generation) are drawn in the topmost sheet: see OverlayHost.
-  if (session) return <TryOnJobsProvider key={session.login} session={session}><OverlayProvider><AiConsentProvider login={session.login}><AppContent session={session} firstLookPending={onboarding} onFirstLookDone={finishFirstLook} onLogout={() => void logout()} onDeleteAccount={() => void removeAccount()} accountError={error} /></AiConsentProvider></OverlayProvider></TryOnJobsProvider>;
+  if (session) return <TryOnJobsProvider key={session.login} session={session}><OverlayProvider><AiConsentProvider login={session.login}><AppContent session={session} lightsUp={signedInAt} firstLookPending={onboarding} onFirstLookDone={finishFirstLook} onLogout={() => void logout()} onDeleteAccount={() => void removeAccount()} accountError={error} /></AiConsentProvider></OverlayProvider></TryOnJobsProvider>;
   // The studio fills the whole screen; only the content keeps inside the safe area.
   return <StudioBackdrop><SafeAreaView style={{ flex: 1 }}>
     <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -223,7 +226,7 @@ function SessionGate() {
       <PillButton variant="secondary" label={t('Начать без переноса')} onPress={() => {
         void startWithoutLegacy(claim.login).then(() => activate(claim)).catch(() => setError(t('Не удалось сохранить выбор. Попробуй ещё раз.')));
       }} />
-    </View> : <AuthScreen initialMode={authMode} notice={error} onAuthenticated={next => void activate(next)} />}
+    </View> : <AuthScreen initialMode={authMode} notice={error} onAuthenticated={next => { setSignedInAt(Date.now()); void activate(next); }} />}
     {/* Over the cover's paper red can't be read: the sign-in screen says it on its sheet; here the page is white or black. */}
     {error && claim ? <Text accessibilityRole="alert" style={[font('regular'), { padding: 20, fontSize: 15, lineHeight: 22, color: colors.danger }]}>{error}</Text> : null}
   </SafeAreaView></StudioBackdrop>;
@@ -231,7 +234,7 @@ function SessionGate() {
 
 const ONBOARDING_SEEN = 'onboardingSeen';
 
-function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDeleteAccount, accountError }: { session: Session; firstLookPending: boolean; onFirstLookDone: () => void; onLogout: () => void; onDeleteAccount: () => void; accountError: string }) {
+function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, onLogout, onDeleteAccount, accountError }: { session: Session; lightsUp?: number; firstLookPending: boolean; onFirstLookDone: () => void; onLogout: () => void; onDeleteAccount: () => void; accountError: string }) {
   const aiConsent = useAiConsent();
   const insets = useSafeAreaInsets();
   const { isDark, colors } = useTheme();
@@ -666,7 +669,7 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
         else setLastContext(current => ({ ...current, [field]: value }));
       }}
       onLateJob={setFirstLookJob}
-      onDone={(exit, jobId) => { setActiveTab(exit); if (jobId) setFirstLookJob(jobId); onFirstLookDone(); }} /></FavoritesProvider>;
+      onDone={(exit, jobId) => { setActiveTab(exit); if (jobId) setFirstLookJob(jobId); onFirstLookDone(); }} />{lightsUp ? <HouseLights key={lightsUp} /> : null}</FavoritesProvider>;
   }
 
   // Screens leave this much room at the bottom so the strip never covers their last row.
@@ -694,6 +697,7 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
       </GenerationDockProvider>
       </FavoritesProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      {lightsUp ? <HouseLights key={lightsUp} /> : null}
     </SafeAreaView>
     </StudioBackdrop>
   );

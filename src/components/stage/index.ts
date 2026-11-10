@@ -4,6 +4,7 @@ export type { ExitNumberProps } from './ExitNumber';
 export { FilmFrame, filmFrameHeight } from './FilmFrame';
 export type { FilmFrameProps } from './FilmFrame';
 export { Flash } from './Flash';
+export { HouseLights } from './HouseLights';
 export { Scrubber, SCRUBBER_HEIGHT, scaleX } from './Scrubber';
 export type { ScrubberProps } from './Scrubber';
 export { noteJoin, ShowNote } from './ShowNote';

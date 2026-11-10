@@ -2,6 +2,27 @@
 // Generated from the Chinese dictionary's key set; keep both in sync (see scripts in tests/i18n-coverage.cjs).
 
 export const en: Record<string, string> = {
+  // «Подиум»: the backstage pass, house lights, the rehearsal.
+  'За кулисы': 'Backstage',
+  'первый выход впереди': 'first exit ahead',
+  'выход на подиум': 'runway exit',
+  'выхода на подиум': 'runway exits',
+  'выходов на подиум': 'runway exits',
+  'В избранном · {n}': 'Favourites · {n}',
+  'Модель': 'Model',
+  'Проход всюду': 'All access',
+  '+ фото': '+ photo',
+  'Заменить': 'Replace',
+  'Добавить': 'Add',
+  'Свет': 'Light',
+  'Показ': 'Show',
+  'Студия': 'Studio',
+  'Как снять фото': 'How to take the photo',
+  'Справка и данные': 'Help and data',
+  'Показ начинается': 'The show is starting',
+  'Твоя одежда. Твоё фото.': 'Your clothes. Your photo.',
+  'Ты выходишь на подиум.': 'You walk the runway.',
+  'Репетиция': 'Rehearsal',
   // «Подиум»: the collection.
   'Выход {n}': 'Exit {n}',
   'Первый выход': 'First exit',
