@@ -93,7 +93,7 @@ const faq: FaqItem[] = [
   .soon { display: inline-flex; gap: 12px; align-items: baseline; max-width: 36em; font-size: 0.9375rem; color: var(--fg-body); }
   .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tally); box-shadow: 0 0 10px 1px rgba(255, 59, 47, 0.6); transform: translateY(-1px); }
 
-  .billing { border: 0; margin: clamp(40px, 6vw, 72px) auto 0; min-width: 0; display: grid; gap: clamp(28px, 4vw, 44px); }
+  .billing { position: relative; border: 0; margin: clamp(40px, 6vw, 72px) auto 0; min-width: 0; display: grid; gap: clamp(28px, 4vw, 44px); }
   .bill { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
   /* the scrubber: a ruled scale, two stops, the tally under the chosen one */
   .scrub { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; padding-top: 16px; }

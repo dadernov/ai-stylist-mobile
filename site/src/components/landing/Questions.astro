@@ -54,7 +54,8 @@ const faq: FaqItem[] = [
   .title { font-size: min(6.75rem, (100vw - 2 * var(--gutter)) / 5.15); }
   @media (min-width: 900px) {
     .inner { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); align-items: start; column-gap: clamp(32px, 5vw, 80px); }
-    .title { font-size: min(6.75rem, 6vw); }
+    /* the heading column is 4/11 of at most 1328 px: «ВОПРОСЫ» (4.92 em) stays inside it */
+    .title { font-size: min(5.5rem, 6vw); }
     .head { position: sticky; top: 32px; }
   }
 </style>

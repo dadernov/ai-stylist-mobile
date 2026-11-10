@@ -69,13 +69,19 @@ const fonts = [
     <link rel="preload" href={textLat} as="font" type="font/woff2" crossorigin />
     <style is:inline set:html={fonts} />
     {/*
-      Scripts on: the page can enhance. Motion allowed too: the runway section on the landing is pinned
-      from the first paint (its height is reserved before any layout, so /#how lands where it should).
+      Motion allowed and a window at least 560 px tall: the runway section on the landing is pinned from
+      the first paint (its height is reserved before any layout, so /#how lands where it should). If its
+      script has not taken over within 3 s, the page falls back to the still line-up.
     */}
     <script is:inline>
       (function (d) {
-        d.classList.add('js');
-        if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('podium-live');
+        var mm = window.matchMedia;
+        if (mm && mm('(prefers-reduced-motion: reduce)').matches) return;
+        d.classList.add('podium-live');
+        setTimeout(function () {
+          var s = document.querySelector('[data-how]');
+          if (s && !s.hasAttribute('data-ready')) d.classList.remove('podium-live');
+        }, 3000);
       })(document.documentElement);
     </script>
     <meta property="og:type" content="website" />

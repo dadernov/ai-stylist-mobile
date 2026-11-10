@@ -34,10 +34,11 @@ const [a, w] = await Promise.all([
   .num {
     position: absolute;
     z-index: -1;
-    right: 0;
+    right: var(--gutter);
     top: 50%;
     transform: translateY(-62%);
-    font-size: min(40vw, 62vh);
+    /* «404» is 1.94 em wide: it stays inside the gutters */
+    font-size: min((100vw - 2 * var(--gutter)) / 2.05, 62vh);
     line-height: 0.8;
     color: #1d1d20;
     letter-spacing: -0.07em;

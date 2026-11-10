@@ -27,11 +27,12 @@ const looks = await Promise.all(
 <section class="today" data-light="show" aria-labelledby="today-title">
   <div class="wrap grid">
     <div class="words">
-      <p class="note mono"><span class="tally">Пример</span><span>Вт, 10 ноября</span><span>+12°, облачно, к&nbsp;вечеру +8°</span></p>
+      <p class="note mono"><span class="tally">Пример</span><span>Сегодня</span><span>+12°, облачно, к&nbsp;вечеру +8°</span></p>
       <h2 id="today-title" class="disp title"><span>3 выхода</span><span>на сегодня</span></h2>
       <p class="lede">TryLook смотрит прогноз и&nbsp;собирает образы из&nbsp;вещей, которые уже есть в&nbsp;твоём гардеробе. Понравился выход&nbsp;— примерь его на&nbsp;себе.</p>
       <p class="line">Прохладно, но&nbsp;не&nbsp;холодно: пиджак вместо пальто.</p>
       <p class="permit">Погода&nbsp;— только с&nbsp;твоего разрешения: координаты уходят напрямую в&nbsp;сервис прогноза, на&nbsp;наш сервер не&nbsp;попадают.</p>
+      <p class="ai-note">Пример: одежда создана ИИ</p>
     </div>
 
     <ol class="lineup" aria-label="Выходы на сегодня">
@@ -75,7 +76,7 @@ const looks = await Promise.all(
   @media (min-width: 900px) {
     .grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
     /* the words column is 5/11 of the content */
-    .title { font-size: min(6.75rem, ((100vw - 2 * var(--gutter)) * 5 / 11 - 24px) / 6.3); }
+    .title { font-size: min(6.75rem, (var(--content) * 5 / 11 - 32px) / 6.3); }
     .lineup { gap: 0 clamp(8px, 1.5vw, 24px); padding-bottom: 8px; }
     .n { font-size: clamp(2.5rem, 4vw, 4rem); }
   }

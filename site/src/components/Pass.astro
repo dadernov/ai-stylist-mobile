@@ -3,7 +3,7 @@
  * A backstage pass: a lanyard slot, the show notes, the plan name, the price as the big number (digits
  * in Inter Tight, the ruble sign in Golos, thousands split by a fixed-width gap), what it includes,
  * a barcode strip and the action. The featured pass is the lit one (light card, the tally stripe).
- * Prices come only from data/pricing.ts.
+ * Prices come only from data/pricing.ts and are always shown as they are (never animated).
  */
 import type { Plan } from '../data/pricing';
 import { formatRub, yearlyPer } from '../data/pricing';
@@ -13,11 +13,9 @@ interface Props {
   period?: 'month' | 'year';
   featured?: boolean;
   level?: 2 | 3;
-  /** Count the figure up when it comes into view (monthly figures only; the final value is in the HTML). */
-  count?: boolean;
   serial: string;
 }
-const { plan, period = 'month', featured = false, level = 3, count = false, serial } = Astro.props;
+const { plan, period = 'month', featured = false, level = 3, serial } = Astro.props;
 const Title = level === 2 ? 'h2' : 'h3';
 
 /** «4 490 ₽» → [«4», «490»]: the digit groups, formatted once in pricing.ts. */
@@ -28,7 +26,6 @@ const groups = groupsOf(figure);
 const per = plan.monthly === 0 ? 'навсегда' : yearly ? 'в год' : 'в месяц';
 const underGroups = plan.yearly !== null && !yearly ? groupsOf(plan.yearly) : null;
 const underText = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в год, /, '') : yearlyPer(plan);
-const countable = count && groups.length === 1 && figure > 0;
 ---
 
 <article class:list={['pass', { featured }]} data-light={featured ? 'studio' : 'show'}>
@@ -37,7 +34,7 @@ const countable = count && groups.length === 1 && figure > 0;
   <Title class="name">{plan.name}</Title>
   <p class="tagline">{plan.tagline}</p>
   <p class="price">
-    <span class="fig" data-count={countable ? String(figure) : undefined}>{groups.map((g, i) => (i ? <><span class="th" aria-hidden="true"></span>{g}</> : g))}</span><span class="rub">₽</span>
+    <span class="fig">{groups.map((g, i) => (i ? <><span class="th" aria-hidden="true"></span>{g}</> : g))}</span><span class="rub">₽</span>
     <span class="per">{per}</span>
   </p>
   <p class="under">
@@ -74,10 +71,10 @@ const countable = count && groups.length === 1 && figure > 0;
   .name { margin-top: 22px; font: 800 clamp(1.75rem, 1.4rem + 1vw, 2.25rem)/1 var(--disp); text-transform: uppercase; letter-spacing: -0.035em; }
   .tagline { margin-top: 8px; font-size: 0.9375rem; color: var(--fg-soft); }
   .price { margin-top: 26px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
-  .fig { font: 900 clamp(3.5rem, 2.6rem + 3vw, 5.25rem)/0.85 var(--disp); letter-spacing: -0.05em; white-space: nowrap; }
+  .fig { font: 900 clamp(3.5rem, 2.6rem + 3vw, 5.25rem)/0.85 var(--disp); letter-spacing: -0.05em; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .price .rub { font-size: clamp(1.5rem, 1.2rem + 1vw, 2.125rem); margin-left: -4px; }
   .per { font-size: 0.9375rem; color: var(--fg-soft); }
-  .under { margin-top: 10px; min-height: 1.4em; font-size: 0.875rem; color: var(--fg-soft); }
+  .under { margin-top: 10px; min-height: 1.4em; font-size: 0.875rem; color: var(--fg-soft); font-variant-numeric: tabular-nums; }
   .sum { white-space: nowrap; }
   .under .th { width: 0.22em; }
   .features { list-style: none; margin: 22px 0 0; padding: 0; border-top: 1px solid var(--rule); }

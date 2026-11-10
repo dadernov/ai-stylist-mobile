@@ -1,14 +1,13 @@
 ---
 /**
  * 6. «Пропуск на показ»: the plans as three backstage passes on graphite; the middle one is lit.
- * Prices only from data/pricing.ts, the monthly figures count up once when the passes come into view;
- * the App Store note is right under them.
+ * Prices only from data/pricing.ts, static; the App Store note is right under them.
  */
 import Pass from '../Pass.astro';
 import { plans, yearlyNote, appStoreNote } from '../../data/pricing';
 ---
 
-<section id="plans" class="passes" data-light="show" aria-labelledby="plans-title" data-passes>
+<section id="plans" class="passes" data-light="show" aria-labelledby="plans-title">
   <div class="wrap">
     <div class="head">
       <h2 id="plans-title" class="disp title"><span>Пропуск</span><span>на показ</span></h2>
@@ -17,7 +16,7 @@ import { plans, yearlyNote, appStoreNote } from '../../data/pricing';
     <ul class="row">
       {plans.map((plan, i) => (
         <li>
-          <Pass plan={plan} featured={i === 1} count serial={`00${i + 1} 2${6 + i}${i}`}>
+          <Pass plan={plan} featured={i === 1} serial={`00${i + 1} 2${6 + i}${i}`}>
             {plan.monthly === 0 ? (
               <a class="btn btn-line" href="#download">Скачать</a>
             ) : (
@@ -35,7 +34,7 @@ import { plans, yearlyNote, appStoreNote } from '../../data/pricing';
 </section>
 
 <style>
-  .passes { background: var(--graphite); padding-block: clamp(80px, 11vw, 150px); --slot-bg: var(--graphite); }
+  .passes { background: var(--graphite); padding-block: clamp(80px, 11vw, 150px) clamp(48px, 5vw, 72px); --slot-bg: var(--graphite); }
   .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px; }
   /* «НА ПОКАЗ» is 5.01 em, «ПРОПУСК» 4.74 em (measured) */
   .title { font-size: min(6.75rem, (100vw - 2 * var(--gutter)) / 5.2); }
@@ -51,25 +50,3 @@ import { plans, yearlyNote, appStoreNote } from '../../data/pricing';
   }
 </style>
 
-<script>
-  // The monthly figures count up once (the final values are in the HTML; nothing moves under reduced motion).
-  const root = document.querySelector<HTMLElement>('[data-passes]');
-  const figs = Array.from(root?.querySelectorAll<HTMLElement>('[data-count]') ?? []);
-  if (root && figs.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      io.disconnect();
-      const t0 = performance.now();
-      const tick = (now: number) => {
-        const t = Math.min(1, (now - t0) / 1100);
-        const k = 1 - Math.pow(1 - t, 3);
-        for (const f of figs) f.textContent = String(Math.round(Number(f.dataset.count) * k));
-        if (t < 1) requestAnimationFrame(tick);
-      };
-      for (const f of figs) f.setAttribute('aria-hidden', 'true');
-      requestAnimationFrame(tick);
-      window.setTimeout(() => figs.forEach((f) => f.removeAttribute('aria-hidden')), 1300);
-    }, { threshold: 0.4 });
-    io.observe(root.querySelector('.row')!);
-  }
-</script>

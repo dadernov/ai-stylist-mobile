@@ -24,6 +24,8 @@
 
   --gutter: clamp(16px, 3.9vw, 56px);
   --max: 1328px;
+  /* the width of the content inside .wrap */
+  --content: min(100vw - 2 * var(--gutter), var(--max));
   --ease: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -240,7 +242,8 @@ button { font: inherit; color: inherit; }
   text-transform: uppercase;
   letter-spacing: -0.035em;
   line-height: 0.95;
-  font-size: min(4.5rem, (100vw - 2 * var(--gutter)) / 12.6);
+  /* the legal column is at most 760 px wide */
+  font-size: min(4.5rem, min(100vw - 2 * var(--gutter), 760px) / 12.6);
   max-width: 13em;
   margin-bottom: 22px;
   overflow-wrap: normal;

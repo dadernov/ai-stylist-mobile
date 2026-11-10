@@ -1,7 +1,8 @@
 ---
 /**
  * 2. «Как это работает»: three exits on a runway in perspective: you (your photo), the garment, and you
- * in the garment. With scripts and motion allowed the section is pinned and each exit walks from the
+ * in the garment. With scripts and motion allowed (and a window at least 560 px tall) the section is
+ * pinned and each exit walks from the
  * far end of the runway to its mark as you scroll (transform and opacity only); its note fades in when
  * it arrives. The pin's height is reserved before the first paint (html.podium-live, set inline in
  * Base) and progress is measured against the pin's own height. Without scripts or under reduced motion
@@ -136,7 +137,8 @@ const vpStyle = `--d-vx:${BOX.d.vp[0]};--d-vy:${BOX.d.vp[1]};--m-vx:${BOX.m.vp[0
   /* ---------------------------------------------- the stage: the design's box, the frame keeps its proportions */
   .stage { position: relative; margin-top: 18px; }
   .box { position: relative; width: 100%; container-type: inline-size; }
-  .frame { position: relative; aspect-ratio: 390 / 700; }
+  /* still phones (and a phone on its side): the stage keeps a sensible size, centred */
+  .frame { position: relative; aspect-ratio: 390 / 700; max-width: 480px; margin-inline: auto; }
   .floor,
   .floor img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .floor img { object-fit: cover; }
@@ -160,7 +162,7 @@ const vpStyle = `--d-vx:${BOX.d.vp[0]};--d-vy:${BOX.d.vp[1]};--m-vx:${BOX.m.vp[0
     .title { position: absolute; z-index: 3; top: clamp(64px, 9vw, 104px); left: 0; margin-top: 22px; font-size: min(6.5rem, 7.2vw, 11vh); }
     .stage { margin-top: 0; }
     .box { aspect-ratio: 1440 / 900; }
-    .frame { position: absolute; inset: 0; aspect-ratio: auto; }
+    .frame { position: absolute; inset: 0; aspect-ratio: auto; max-width: none; margin: 0; }
     .fig { left: var(--d-l); top: var(--d-t); width: var(--d-w); }
     .exits { position: absolute; inset: 0; padding: 0; display: block; z-index: 3; }
     .exit { position: absolute; width: 18cqw; min-width: 220px; }
@@ -174,44 +176,47 @@ const vpStyle = `--d-vx:${BOX.d.vp[0]};--d-vy:${BOX.d.vp[1]};--m-vx:${BOX.m.vp[0
   }
 
   /* ---------------------------------------------- live: pinned, the exits walk to their marks */
-  :global(html.podium-live) .how { height: 320vh; height: 320svh; }
-  :global(html.podium-live) .pin {
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    height: 100svh;
-    min-height: 560px;
-    display: flex;
-    flex-direction: column;
-    padding-bottom: 0;
-  }
-  :global(html.podium-live) .stage { flex: 1 1 auto; min-height: 0; container-type: size; }
-  :global(html.podium-live) .box {
-    position: absolute;
-    left: 50%;
-    bottom: 0;
-    /* contain: the whole design box fits the stage */
-    width: min(100cqw, 100cqh * 390 / 700);
-    height: min(100cqh, 100cqw * 700 / 390);
-    transform: translateX(-50%);
-    aspect-ratio: auto;
-  }
-  :global(html.podium-live) .frame { position: absolute; inset: 0; aspect-ratio: auto; }
-  /* phones: one note at a time, over the foot of the stage */
-  :global(html.podium-live) .exits { position: absolute; left: 0; right: 0; bottom: 0; padding: 0; display: block; z-index: 3; }
-  :global(html.podium-live) .exit { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 0; padding-top: 44px; background: linear-gradient(0deg, rgba(8, 8, 10, 0.94) 60%, rgba(8, 8, 10, 0)); }
-  :global(html.podium-live) .exit .n { font-size: 2.75rem; }
-  :global(html.podium-live) .credit { padding: 12px var(--gutter) 0; }
-  :global(html.podium-live) .bar { display: block; position: relative; height: 1px; margin: 12px var(--gutter) max(18px, env(safe-area-inset-bottom)); background: var(--rule); }
-  .bar span { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--tally); transform-origin: 0 50%; transform: scaleX(0); }
+  /* only where the pinned stage fits: a window at least 560 px tall (a phone on its side gets the still line-up) */
+  @media (min-height: 560px) {
+    :global(html.podium-live) .how { height: 320vh; height: 320svh; }
+    :global(html.podium-live) .pin {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      height: 100svh;
+      min-height: 560px;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 0;
+    }
+    :global(html.podium-live) .stage { flex: 1 1 auto; min-height: 0; container-type: size; }
+    :global(html.podium-live) .box {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      /* contain: the whole design box fits the stage */
+      width: min(100cqw, 100cqh * 390 / 700);
+      height: min(100cqh, 100cqw * 700 / 390);
+      transform: translateX(-50%);
+      aspect-ratio: auto;
+    }
+    :global(html.podium-live) .frame { position: absolute; inset: 0; aspect-ratio: auto; max-width: none; margin: 0; }
+    /* phones: one note at a time, over the foot of the stage */
+    :global(html.podium-live) .exits { position: absolute; left: 0; right: 0; bottom: 0; padding: 0; display: block; z-index: 3; }
+    :global(html.podium-live) .exit { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 0; padding-top: 44px; background: linear-gradient(0deg, rgba(8, 8, 10, 0.94) 60%, rgba(8, 8, 10, 0)); }
+    :global(html.podium-live) .exit .n { font-size: 2.75rem; }
+    :global(html.podium-live) .credit { padding: 12px var(--gutter) 0; }
+    :global(html.podium-live) .bar { display: block; position: relative; height: 1px; margin: 12px var(--gutter) max(18px, env(safe-area-inset-bottom)); background: var(--rule); }
+    .bar span { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--tally); transform-origin: 0 50%; transform: scaleX(0); }
 
-  /* a note reached from the keyboard shows itself, wherever the walk is */
-  :global(html.podium-live) .exit:focus-within { opacity: 1 !important; transform: none !important; }
-  /* before the script has laid the stage out: nobody on the runway yet (shown anyway after 2.5 s) */
-  :global(html.podium-live) .how:not([data-ready]) :is(.fig, .exit) { opacity: 0; animation: show-anyway 0.4s 2.5s forwards; }
-  @keyframes show-anyway { to { opacity: 1; } }
+    /* a note reached from the keyboard shows itself, wherever the walk is */
+    :global(html.podium-live) .exit:focus-within { opacity: 1 !important; transform: none !important; }
+    /* before the script has laid the stage out: nobody on the runway yet (Base drops the live mode after 3 s
+       if the script never takes over, so the still line-up shows) */
+    :global(html.podium-live) .how:not([data-ready]) :is(.fig, .exit) { opacity: 0; }
+  }
 
-  @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  @media (min-width: 900px) and (min-aspect-ratio: 1/1) and (min-height: 560px) {
     :global(html.podium-live) .box { width: min(100cqw, 100cqh * 1.6); height: min(100cqh, 100cqw / 1.6); }
     :global(html.podium-live) .exits { inset: 0; }
     :global(html.podium-live) .exit { right: auto; bottom: auto; padding: 0; background: none; }
@@ -236,6 +241,7 @@ const vpStyle = `--d-vx:${BOX.d.vp[0]};--d-vy:${BOX.d.vp[1]};--m-vx:${BOX.m.vp[0
     const exits = Array.from(root.querySelectorAll<HTMLElement>('.exit'));
     const wide = window.matchMedia('(min-width: 900px) and (min-aspect-ratio: 1/1)');
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const tall = window.matchMedia('(min-height: 560px)');
     const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
     const ease = (t: number) => 1 - Math.pow(1 - t, 3);
     // When each exit walks: [start, end] as shares of the scroll through the pin.
@@ -247,6 +253,8 @@ const vpStyle = `--d-vx:${BOX.d.vp[0]};--d-vy:${BOX.d.vp[1]};--m-vx:${BOX.m.vp[0
     let bw = 1;
     let bh = 1;
     let raf = 0;
+    let lastP = -1;
+    let dirty = true;
     const cs = getComputedStyle(root);
     const num = (name: string) => Number(cs.getPropertyValue(name)) || 0;
 
@@ -255,11 +263,16 @@ const vpStyle = `--d-vx:${BOX.d.vp[0]};--d-vy:${BOX.d.vp[1]};--m-vx:${BOX.m.vp[0
       span = Math.max(1, root.offsetHeight - pin.offsetHeight);
       bw = box.clientWidth;
       bh = box.clientHeight;
+      dirty = true;
     };
 
     const render = () => {
       raf = 0;
       const p = clamp((window.scrollY - top) / span);
+      // off-screen (progress pinned at 0 or 1) and nothing changed: no work
+      if (!dirty && p === lastP) return;
+      lastP = p;
+      dirty = false;
       const m = wide.matches ? 'd' : 'm';
       const W = m === 'd' ? 1440 : 390;
       const H = m === 'd' ? 900 : 700;
@@ -296,12 +309,14 @@ const vpStyle = `--d-vx:${BOX.d.vp[0]};--d-vy:${BOX.d.vp[1]};--m-vx:${BOX.m.vp[0
     const setLive = (on: boolean) => {
       live = on;
       document.documentElement.classList.toggle('podium-live', on);
-      if (on) { measure(); render(); } else { if (raf) cancelAnimationFrame(raf); raf = 0; clear(); }
+      if (on) { measure(); render(); } else { if (raf) cancelAnimationFrame(raf); raf = 0; clear(); lastP = -1; }
       root.dataset.ready = '';
     };
 
-    setLive(!reduce.matches);
-    reduce.addEventListener('change', () => setLive(!reduce.matches));
+    const allowed = () => !reduce.matches && tall.matches;
+    setLive(allowed());
+    reduce.addEventListener('change', () => setLive(allowed()));
+    tall.addEventListener('change', () => setLive(allowed()));
     window.addEventListener('scroll', request, { passive: true });
     window.addEventListener('load', () => { if (live) { measure(); request(); } });
     // One observer for every size change, at most once a frame.

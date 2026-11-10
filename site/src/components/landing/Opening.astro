@@ -7,8 +7,11 @@
  * model full-bleed, the words under her.
  */
 import { WIDE, SIZES_HERO, heroImages } from '../../data/stage';
+import { plans } from '../../data/pricing';
 
 const { lAvif, lWebp, pAvif, pWebp, fallback } = await heroImages();
+// «3 примерки бесплатно»: the free plan's allowance, from pricing.ts
+const freeTryOns = `${plans.find((p) => p.monthly === 0)?.features[0] ?? ''} бесплатно`;
 ---
 
 
@@ -34,8 +37,8 @@ const { lAvif, lWebp, pAvif, pWebp, fallback } = await heroImages();
   <aside class="notes" aria-label="Заметки к выходу">
     <p class="num" aria-hidden="true">01</p>
     <dl>
-      <div><dt class="mono">Платье</dt><dd>Шёлковая комбинация из&nbsp;её гардероба</dd></div>
-      <div><dt class="mono">Сумка, туфли</dt><dd>Тоже её. Сфотографированы дома</dd></div>
+      <div><dt class="mono">Платье</dt><dd>Вещь из&nbsp;твоего гардероба</dd></div>
+      <div><dt class="mono">Сумка, туфли</dt><dd>Тоже твои: сфотографируй дома</dd></div>
       <div><dt class="mono"><span data-count-time aria-hidden="true">00:00:30</span><span class="sr-only">30 секунд</span></dt><dd>Примерно столько длится одна примерка</dd></div>
     </dl>
   </aside>
@@ -44,7 +47,7 @@ const { lAvif, lWebp, pAvif, pWebp, fallback } = await heroImages();
     <p class="lede">Сфотографируй вещь, которая есть у&nbsp;тебя или в&nbsp;корзине магазина. Через полминуты она на&nbsp;тебе&nbsp;— на&nbsp;твоём фото, в&nbsp;полный рост.</p>
     <div class="cta">
       <a class="btn" href="#download">Скачать для iPhone</a>
-      <p class="mono soft">3 примерки бесплатно</p>
+      <p class="mono soft">{freeTryOns}</p>
     </div>
   </div>
   <p class="ai-note credit">Пример: модель и&nbsp;одежда созданы ИИ</p>
@@ -78,10 +81,11 @@ const { lAvif, lWebp, pAvif, pWebp, fallback } = await heroImages();
       linear-gradient(0deg, rgba(8, 8, 10, 0.97) 0, rgba(8, 8, 10, 0.86) 34%, rgba(8, 8, 10, 0) 58%);
   }
   /* the house lights: black at first, the spot comes on */
-  .lights { position: absolute; inset: 0; z-index: -1; background: var(--black); animation: lights 1.5s var(--ease) 0.1s both; pointer-events: none; }
-  @keyframes lights { from { opacity: 1; } 40% { opacity: 0.8; } to { opacity: 0; } }
+  /* the house lights come up from half-light: the photo is never fully dark (it is the largest paint) */
+  .lights { position: absolute; inset: 0; z-index: -1; background: var(--black); animation: lights 0.9s var(--ease) both; pointer-events: none; }
+  @keyframes lights { from { opacity: 0.55; } to { opacity: 0; } }
 
-  .exit { display: flex; gap: 14px; margin-bottom: 12px; animation: rise 0.9s var(--ease-out) 0.9s both; }
+  .exit { display: flex; gap: 14px; margin-bottom: 12px; animation: rise 0.7s var(--ease-out) 0.35s both; }
   .season { color: var(--fg-soft); }
   /* «КАК КУПИТЬ» is about 6.2 em wide at this tracking: the size never lets it leave the column */
   .title {
@@ -89,14 +93,14 @@ const { lAvif, lWebp, pAvif, pWebp, fallback } = await heroImages();
     line-height: 0.92;
     text-shadow: 0 2px 30px rgba(0, 0, 0, 0.45);
   }
-  .title span { animation: rise 0.9s var(--ease-out) both; }
-  .title span:nth-child(1) { animation-delay: 0.7s; }
-  .title span:nth-child(2) { animation-delay: 0.8s; }
-  .title span:nth-child(3) { animation-delay: 0.9s; margin-top: 0.14em; }
+  .title span { animation: rise 0.7s var(--ease-out) both; }
+  .title span:nth-child(1) { animation-delay: 0.1s; }
+  .title span:nth-child(2) { animation-delay: 0.18s; }
+  .title span:nth-child(3) { animation-delay: 0.26s; margin-top: 0.14em; }
   @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 
   .notes { display: none; }
-  .foot { display: grid; gap: 16px; margin-top: 18px; animation: rise 0.9s var(--ease-out) 1.05s both; }
+  .foot { display: grid; gap: 16px; margin-top: 18px; animation: rise 0.7s var(--ease-out) 0.4s both; }
   .lede { max-width: 31em; font-size: clamp(0.9375rem, 0.9rem + 0.25vw, 1.0625rem); line-height: 1.45; color: var(--fg-body); }
   .cta { display: grid; gap: 10px; }
   .cta .btn { width: 100%; max-width: 440px; }
@@ -127,7 +131,7 @@ const { lAvif, lWebp, pAvif, pWebp, fallback } = await heroImages();
       top: calc(26vh + 34px);
       right: var(--gutter);
       width: min(250px, 18vw);
-      animation: rise 0.9s var(--ease-out) 1.1s both;
+      animation: rise 0.7s var(--ease-out) 0.45s both;
     }
     .num { font: 900 4rem/0.8 var(--disp); letter-spacing: -0.05em; margin: 14px 0 18px; }
     .notes dl > div { padding: 11px 0; border-top: 1px solid var(--rule); }
@@ -152,7 +156,7 @@ const { lAvif, lWebp, pAvif, pWebp, fallback } = await heroImages();
   const el = document.querySelector<HTMLElement>('[data-count-time]');
   if (el && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const end = 30;
-    const t0 = performance.now() + 900;
+    const t0 = performance.now() + 300;
     const pad = (n: number) => String(n).padStart(2, '0');
     el.textContent = '00:00:00';
     const step = (now: number) => {
