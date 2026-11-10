@@ -1,18 +1,83 @@
-@import '@fontsource/manrope/cyrillic-400.css';
-@import '@fontsource/manrope/latin-400.css';
-@import '@fontsource/manrope/cyrillic-500.css';
-@import '@fontsource/manrope/latin-500.css';
-@import '@fontsource/manrope/cyrillic-600.css';
-@import '@fontsource/manrope/latin-600.css';
-@import '@fontsource/manrope/cyrillic-700.css';
-@import '@fontsource/manrope/latin-700.css';
-@import '@fontsource/onest/cyrillic-800.css';
-@import '@fontsource/onest/latin-800.css';
-@import '@fontsource/onest/cyrillic-900.css';
-@import '@fontsource/onest/latin-900.css';
-@import '@fontsource/tenor-sans/cyrillic-400.css';
-@import '@fontsource/tenor-sans/latin-400.css';
 @import './tokens.css';
+
+/*
+ * Fonts, self-hosted from @fontsource: only the Latin and Cyrillic subsets are declared, so a
+ * stray glyph never pulls a large extended file. Noto Serif Display (display, prices, lining
+ * figures) and Jost (text and UI) are variable; Bad Script is the stylist's hand.
+ */
+@font-face {
+  font-family: 'Noto Serif Display';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/noto-serif-display/files/noto-serif-display-cyrillic-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Noto Serif Display';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Noto Serif Display';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/noto-serif-display/files/noto-serif-display-cyrillic-wght-italic.woff2') format('woff2-variations');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Noto Serif Display';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-wght-italic.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Jost';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/jost/files/jost-cyrillic-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Jost';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/jost/files/jost-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Jost's extended Latin is small and carries the rouble sign, which prices need. */
+@font-face {
+  font-family: 'Jost';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/jost/files/jost-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Bad Script';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/bad-script/files/bad-script-cyrillic-400-normal.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Bad Script';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/bad-script/files/bad-script-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -27,37 +92,74 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
-  color: var(--text);
+  background-color: var(--page-paper);
+  color: var(--page-ink);
   font-family: var(--font-text);
   font-size: var(--fs-base);
-  line-height: 1.55;
+  line-height: 1.5;
   font-weight: 400;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color var(--t-paper) ease, color var(--t-paper) ease;
 }
+
+/* While the page is on a paper (the landing's sections), it carries the paper's grain too. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--grain) repeat 0 0 / var(--grain-size);
+  opacity: 0;
+  transition: opacity var(--t-paper) ease;
+}
+html[data-page] body::before { opacity: 1; }
 
 main { flex: 1 0 auto; }
 
 img, svg, canvas, video { display: block; max-width: 100%; }
 
-h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 800; line-height: 1.04; letter-spacing: -0.02em; overflow-wrap: break-word; hyphens: auto; }
-h1 { font-size: var(--fs-hero); font-weight: 900; }
-h2 { font-size: var(--fs-2xl); }
-h3 { font-size: var(--fs-lg); font-family: var(--font-text); font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+h1, h2, h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 300;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  font-variant-numeric: lining-nums;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  hyphens: manual;
+}
+/* Only a phone may need to hyphenate a long word in a big serif title. */
+@media (max-width: 599px) {
+  h1, h2, h3 { hyphens: auto; }
+}
+h1 { font-size: var(--fs-h1); line-height: 1; letter-spacing: -0.02em; }
+h2 { font-size: var(--fs-h2); }
+h3 { font-size: var(--fs-lg); font-weight: 400; letter-spacing: -0.005em; line-height: 1.2; }
 p { margin: 0; }
 
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
 
 .container { width: 100%; max-width: calc(var(--maxw) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
 .section { padding-block: var(--section-y); }
 
-.label { font-family: var(--font-label); font-size: var(--fs-xs); letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+/* A small sentence-case note in the text face (no capitals, no tracking). */
+.label { font-family: var(--font-text); font-size: var(--fs-sm); font-weight: 500; letter-spacing: 0; color: var(--muted); }
 
-.stage { background: var(--stage); border-radius: var(--r-stage); overflow: hidden; }
+/* A display line: serif, light, lining figures (prices and big numbers too). */
+.display { font-family: var(--font-display); font-weight: 300; font-variant-numeric: lining-nums; letter-spacing: -0.015em; }
 
+/* The stylist's hand: at most one short remark per screen, never on a control. */
+.hand { font-family: var(--font-hand); font-weight: 400; letter-spacing: 0; }
+
+.stage { background: var(--stage); border-radius: var(--r-paper); overflow: hidden; }
+
+/* Glass is only for pills that sit over photos. */
 .glass {
   background: var(--glass-fill);
   border: 1px solid var(--glass-edge);
@@ -65,24 +167,39 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; 
   backdrop-filter: var(--glass-blur);
 }
 
+/*
+ * A sheet of studio paper: the colour from [data-paper], the roll's sweep and the grain.
+ * Its content stacks above both layers (the element isolates).
+ */
+.paper { position: relative; isolation: isolate; background-color: var(--paper); color: var(--on-paper); }
+.paper::before,
+.paper::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; }
+.paper::before { background: var(--sweep); }
+.paper::after { background: var(--grain) repeat 0 0 / var(--grain-size); }
+
+/* Pills. Primary: ink (white on dark papers). Secondary: a 1.5 px outline in the text colour. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
   min-height: 48px; padding: 0 var(--sp-5);
-  border-radius: var(--r-pill); border: 1px solid var(--btn-bg);
+  border-radius: var(--r-pill); border: 1.5px solid var(--btn-bg);
   background: var(--btn-bg); color: var(--btn-text);
-  font: 600 var(--fs-sm)/1 var(--font-text); text-decoration: none; cursor: pointer;
-  transition: transform 0.2s ease, opacity 0.2s ease;
+  font: 500 1rem/1.25 var(--font-text); letter-spacing: 0.005em;
+  text-decoration: none; text-align: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
 }
 .btn:hover { opacity: 0.86; }
-.btn:active { transform: scale(0.98); }
-.btn--ghost { background: transparent; color: var(--text); border-color: var(--text); }
+.btn:active { transform: scale(0.97); }
+.btn:focus-visible { outline-color: var(--btn-bg); }
+.btn--ghost { background: transparent; color: var(--btn-bg); border-color: currentColor; }
+.btn--ghost:hover { opacity: 1; background: color-mix(in srgb, var(--btn-bg) 8%, transparent); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.skip-link { position: absolute; left: var(--gutter); top: -100px; z-index: 100; padding: 10px 16px; background: var(--btn-bg); color: var(--btn-text); border-radius: var(--r-pill); }
+.skip-link { position: absolute; left: var(--gutter); top: -100px; z-index: 100; padding: 10px 16px; background: var(--fg); color: var(--bg); border-radius: var(--r-pill); }
 .skip-link:focus { top: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 }

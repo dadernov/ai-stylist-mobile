@@ -1,4 +1,6 @@
 ---
+import Wordmark from './Wordmark.astro';
+
 const links = [
   { href: '/pricing', label: 'Тарифы' },
   { href: '/privacy', label: 'Конфиденциальность' },
@@ -9,22 +11,32 @@ const links = [
 
 <footer class="site-footer">
   <div class="container inner">
-    <a class="logo" href="/" aria-label="TryLook, на главную">TryLook</a>
     <nav aria-label="Ссылки в подвале">
       {links.map((l) => <a href={l.href}>{l.label}</a>)}
     </nav>
-    <p class="label">© 2026 TryLook</p>
+    <p class="copy">© 2026 TryLook</p>
+    <a class="mark" href="/" aria-label="TryLook, на главную"><Wordmark class="mark-svg" /></a>
   </div>
 </footer>
 
 <style>
-  .site-footer { border-top: 1px solid var(--hairline); padding-block: var(--sp-7); }
-  .inner { display: flex; flex-direction: column; gap: var(--sp-5); }
-  .logo { font-family: var(--font-display); font-weight: 900; font-size: 1.375rem; letter-spacing: -0.03em; text-decoration: none; }
-  nav { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); }
-  nav a { font-size: var(--fs-sm); font-weight: 500; text-decoration: none; }
+  /* The back cover: ink, the links, and the wordmark across the whole width. */
+  .site-footer {
+    --focus: var(--white);
+    background: var(--ink);
+    color: var(--white);
+    padding-top: clamp(40px, 7vw, 88px);
+    overflow: hidden;
+  }
+  .inner { display: grid; gap: var(--sp-4) var(--sp-6); }
+  nav { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
+  nav a { font-size: var(--fs-sm); font-weight: 500; text-decoration: none; padding: 12px 0; }
   nav a:hover { text-decoration: underline; }
+  .copy { font-size: var(--fs-sm); color: #a3a3a3; }
+  .mark { display: block; margin-top: clamp(24px, 5vw, 64px); padding-bottom: clamp(16px, 3vw, 40px); color: inherit; }
+  .mark :global(.mark-svg) { width: 100%; }
   @media (min-width: 768px) {
-    .inner { flex-direction: row; align-items: center; justify-content: space-between; }
+    .inner { grid-template-columns: 1fr auto; align-items: baseline; }
+    .mark { grid-column: 1 / -1; }
   }
 </style>

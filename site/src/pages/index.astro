@@ -1,4 +1,5 @@
 ---
+import { getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import Hero from '../components/landing/Hero.astro';
 import How from '../components/landing/How.astro';
@@ -9,15 +10,23 @@ import Privacy from '../components/landing/Privacy.astro';
 import PricingPreview from '../components/landing/PricingPreview.astro';
 import Faq from '../components/landing/Faq.astro';
 import Download from '../components/landing/Download.astro';
+import { COVER_LOOKS, PERSON_WIDTHS, PERSON_SIZES } from '../data/looks';
+import coverLineFont from '@fontsource-variable/noto-serif-display/files/noto-serif-display-cyrillic-wght-italic.woff2?url';
+
+// The cover's first look is the largest paint: preload it (AVIF, the same files <Picture> lists).
+const [first] = COVER_LOOKS;
+const lcp = await getImage({ src: first.person, widths: PERSON_WIDTHS, format: 'avif' });
 ---
 
-<Base>
-  <script is:inline slot="head">
-    (function (root) {
-      root.classList.add('js');
-      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) root.classList.add('js-motion');
-    })(document.documentElement);
+<Base cover>
+  <script is:inline slot="head" define:vars={{ paper: first.paper }}>
+    // Scripts on: the cover's chips work; the page starts on the cover's paper (unless it
+    // opens further down, at an anchor).
+    document.documentElement.classList.add('js');
+    if (!location.hash) document.documentElement.dataset.page = paper;
   </script>
+  <link slot="head" rel="preload" as="image" type="image/avif" imagesrcset={lcp.srcSet.attribute} imagesizes={PERSON_SIZES} fetchpriority="high" />
+  <link slot="head" rel="preload" href={coverLineFont} as="font" type="font/woff2" crossorigin />
   <Hero />
   <How />
   <BeforeAfter />
@@ -29,28 +38,37 @@ import Download from '../components/landing/Download.astro';
   <Download />
 </Base>
 
-<style is:global>
-  /* Scroll reveal: only with JS and only when motion is welcome; content is visible otherwise. */
-  @media (prefers-reduced-motion: no-preference) {
-    html.js [data-reveal] {
-      opacity: 0;
-      transform: translateY(24px) scale(0.985);
-      transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
-    }
-    html.js [data-reveal].is-in { opacity: 1; transform: none; }
-  }
-</style>
-
 <script>
-  const targets = document.querySelectorAll<HTMLElement>('[data-reveal]');
-  if ('IntersectionObserver' in window) {
+  /*
+   * The page follows the paper. Every landing section declares `data-paper`; while a section
+   * crosses the middle of the viewport, the page background (and the ink of everything on it)
+   * turns to its paper over 600 ms. "white", or no section in the middle, is the plain page.
+   * The cover changes its own data-paper as it re-dresses, and the page follows that too.
+   */
+  const root = document.documentElement;
+  const main = document.querySelector('main');
+  const sections = Array.from(document.querySelectorAll<HTMLElement>('main section[data-paper]'));
+  const middle = new Set<Element>();
+
+  const apply = () => {
+    let current: HTMLElement | undefined;
+    for (const section of sections) if (middle.has(section)) current = section;
+    const paper = current?.dataset.paper;
+    if (paper && paper !== 'white') root.dataset.page = paper;
+    else delete root.dataset.page;
+  };
+
+  if (main && sections.length && 'IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+      for (const entry of entries) {
+        if (entry.isIntersecting) middle.add(entry.target);
+        else middle.delete(entry.target);
       }
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
-    targets.forEach((t) => io.observe(t));
+      apply();
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    sections.forEach((section) => io.observe(section));
+    new MutationObserver(apply).observe(main, { subtree: true, attributeFilter: ['data-paper'] });
   } else {
-    targets.forEach((t) => t.classList.add('is-in'));
+    delete root.dataset.page;
   }
 </script>

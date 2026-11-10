@@ -1,187 +1,492 @@
 ---
+/**
+ * The cover. A full-bleed sheet of studio paper, the TryLook masthead behind the model's head,
+ * the model in front of it, cover lines left and right, and round look chips. Every 3.5 s the
+ * cover re-dresses: the next look's paper wipes in from the right (its masthead colour with
+ * it), the model cross-fades into the next outfit in the same pose, the text takes the paper's
+ * ink. Paused on hover over the model or the chips, with focus inside, in a hidden tab, out of
+ * view, under reduced motion, and for good once a chip is chosen.
+ */
 import { Picture } from 'astro:assets';
-import { portraits } from '../../assets/images';
+import Wordmark from '../Wordmark.astro';
+import { COVER_LOOKS, PERSON_WIDTHS, PERSON_SIZES } from '../../data/looks';
 
-const sizes = '(min-width: 1000px) 520px, (min-width: 700px) 60vw, calc(100vw - 32px)';
-const widths = [360, 520, 720, 1040];
+const [first] = COVER_LOOKS;
 ---
 
-<section class="hero" aria-labelledby="hero-title">
-  <div class="container hero-grid">
-    <div class="copy">
-      <h1 id="hero-title">Примерь платье до&nbsp;того, как купить</h1>
-      <p class="sub">Сфотографируй себя и вещь&nbsp;— из своего шкафа или ту, что присмотрела в&nbsp;магазине. TryLook покажет, как образ сядет именно на тебе.</p>
-      <div class="ctas">
-        <a class="btn btn--lg" href="/pricing">Оплатить подписку</a>
-        <a class="btn btn--lg btn--ghost" href="#download">Скачать</a>
-      </div>
-      <a class="how-link" href="#how">Как это работает</a>
-    </div>
+<section class="cover" data-paper={first.paper} data-cover aria-labelledby="cover-title">
+  <div class="sheets" aria-hidden="true">
+    <div class="sheet paper is-front" data-paper={first.paper} data-sheet><Wordmark class="mast" /></div>
+    <div class="sheet paper" data-paper={first.paper} data-sheet><Wordmark class="mast" /></div>
+  </div>
 
-    <figure class="develop" data-develop>
-      <div class="stage frame">
+  <p class="issue">Примерочная в телефоне</p>
+
+  <div class="studio">
+    <figure class="figure" data-figure>
+      <span class="shadow" aria-hidden="true"></span>
+      {COVER_LOOKS.map((look, i) => (
         <Picture
-          class="shot shot-after"
-          src={portraits.modelAfter.src}
-          alt={portraits.modelAfter.alt}
+          src={look.person}
+          alt={i === 0 ? look.alt : ''}
+          widths={PERSON_WIDTHS}
+          sizes={PERSON_SIZES}
           formats={['avif', 'webp']}
-          fallbackFormat="jpg"
-          widths={widths}
-          sizes={sizes}
+          fallbackFormat="png"
+          loading={i === 0 ? 'eager' : 'lazy'}
+          fetchpriority={i === 0 ? 'high' : 'low'}
+          decoding="async"
+          class:list={['person', { 'is-on': i === 0, 'is-later': i > 0 }]}
+          data-look={look.id}
+          data-alt={look.alt}
+        />
+      ))}
+      <figcaption class="sr-only">Пример: одна и та же модель в разных образах. Модель и вещи сгенерированы ИИ.</figcaption>
+    </figure>
+    <p class="note hand" aria-hidden="true">тебе идёт</p>
+    <p class="example" aria-hidden="true">пример</p>
+  </div>
+
+  {COVER_LOOKS.length > 1 && (
+  <div class="chips" role="group" aria-label="Образы на обложке">
+    {COVER_LOOKS.map((look, i) => (
+      <button type="button" class="chip" data-look={look.id} data-look-paper={look.paper} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={look.name}>
+        <Picture
+          src={look.chip}
+          alt=""
+          widths={[64, 128]}
+          sizes="48px"
+          formats={['avif', 'webp']}
+          fallbackFormat="png"
           loading="eager"
           fetchpriority="low"
+          decoding="async"
         />
-        <Picture
-          class="shot shot-before"
-          src={portraits.modelBefore.src}
-          alt=""
-          formats={['avif', 'webp']}
-          fallbackFormat="jpg"
-          widths={widths}
-          sizes={sizes}
-          loading="eager"
-          fetchpriority="high"
-        />
-        <canvas class="dots" aria-hidden="true"></canvas>
-        <span class="pill glass tag">пример</span>
-        <span class="pill glass status" aria-hidden="true" data-status>Платье, сумка, туфли</span>
-        <button class="pill glass replay" type="button" data-replay hidden>Ещё раз</button>
-      </div>
-      <figcaption class="caption">
-        До и после примерки платья, сумки и туфель. Пример: модель и вещи сгенерированы ИИ.
-      </figcaption>
-    </figure>
+      </button>
+    ))}
+  </div>
+  )}
+
+  <div class="line line--main">
+    <h1 id="cover-title" class="line-title">Примерь платье до&nbsp;того, как купить</h1>
+    <p class="line-text">Одно твоё фото и&nbsp;фото вещи. Через полминуты видишь себя в&nbsp;новом образе.</p>
+    <div class="ctas">
+      <a class="btn" href="/pricing">Оплатить подписку</a>
+      <a class="btn btn--ghost" href="#download">Скачать</a>
+    </div>
+  </div>
+
+  <div class="line line--side">
+    <p class="line-title">Та же ты. Новый образ</p>
+    <p class="line-text">Лицо, причёска и&nbsp;поза остаются твоими, меняется только одежда.</p>
   </div>
 </section>
 
 <style>
-  .hero { padding-block: clamp(28px, 6vw, 72px) var(--section-y); }
-  .hero-grid { display: grid; gap: var(--sp-7); align-items: end; }
+  /*
+   * Geometry. The masthead is the wordmark (3686.6 × 1023: letters from 7 % to 77 % of its
+   * height, the «y» tail below). The person cut-outs share one 3:4 canvas, head at ~4 % and feet
+   * at ~97 % of its height, centred.
+   */
+  .cover {
+    --mast-ratio: 0.2775;
+    --pad-x: var(--gutter);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin-top: calc(-1 * var(--header-h));
+    padding-top: var(--header-h);
+    color: var(--on-paper);
+    --btn-bg: var(--on-paper);
+    --btn-text: var(--inv-paper);
+    --focus: var(--on-paper);
+  }
 
-  h1 {
-    font-size: clamp(2.875rem, 1.4rem + 7vw, 7.25rem);
-    line-height: 0.9;
-    letter-spacing: -0.045em;
+  .sheets { position: absolute; inset: 0; z-index: -1; }
+  .sheet { position: absolute; inset: 0; visibility: hidden; }
+  .sheet.is-front { visibility: visible; }
+  .sheet :global(.mast) {
+    position: absolute;
+    left: 50%;
+    top: var(--mast-top);
+    width: var(--mast-w);
+    transform: translateX(-50%);
+    color: var(--mast-paper);
+  }
+
+  .issue { position: relative; font-size: var(--fs-xs); font-weight: 500; letter-spacing: 0.01em; color: var(--soft-paper); transition: color 0.3s ease 0.2s; }
+
+  .figure { position: relative; margin: 0; aspect-ratio: 3 / 4; }
+  .figure :global(picture) { display: contents; }
+  .figure :global(img.person) {
+    position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%;
+    object-fit: contain; object-position: 50% 100%;
+    opacity: 0;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  /*
+   * Re-dressing is a dissolve, not a cross-fade: the new look stands at full strength under the
+   * old one, which fades away on top. Same pose, so the face and the body never thin out.
+   */
+  .figure :global(img.person.is-on) { opacity: 1; z-index: 2; }
+  .figure :global(img.person.is-leaving) { opacity: 0; z-index: 3; transition: opacity var(--t-wipe) ease; }
+  /* The other looks start loading only after the first paint (see the script). */
+  .figure :global(img.is-later) { display: none; }
+  .cover.is-armed .figure :global(img.is-later) { display: block; }
+
+  /* Contact shadow on the paper's floor, in the paper's own darker colour. */
+  .shadow {
+    position: absolute; left: 50%; bottom: 1.2%;
+    width: 40%; height: 4%;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background-color: var(--shade-paper);
+    opacity: 0.85;
+    filter: blur(10px);
+    transition: background-color var(--t-wipe) ease;
+  }
+
+  .note {
+    position: absolute; z-index: 1;
+    font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.125rem);
+    line-height: 1;
+    white-space: nowrap;
+    transform: rotate(-7deg);
+    transform-origin: 0 100%;
+    pointer-events: none;
+  }
+  .note.is-writing { animation: write 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.45s both; }
+  /*
+   * The remark is plain visible text without scripts or under reduced motion. With both, it
+   * waits for the cover script to write it once the page has loaded (.is-ready); should that
+   * script never run, it writes itself anyway after 4 s.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html.js) .note:not(.is-ready) { animation: write-fallback 0.9s cubic-bezier(0.4, 0, 0.2, 1) 4s both; }
+  }
+  @keyframes write {
+    from { clip-path: inset(-20% 100% -20% 0); }
+    to { clip-path: inset(-20% -5% -20% 0); }
+  }
+  @keyframes write-fallback {
+    from { clip-path: inset(-20% 100% -20% 0); }
+    to { clip-path: inset(-20% -5% -20% 0); }
+  }
+
+  .example {
+    position: absolute; z-index: 1;
+    display: inline-flex; align-items: center;
+    min-height: 26px; padding: 0 11px;
+    border: 1px solid currentColor; border-radius: var(--r-pill);
+    font-size: var(--fs-xs); font-weight: 500; line-height: 1;
+    pointer-events: none;
+  }
+
+  .chips { display: flex; gap: 10px; }
+  .chip {
+    position: relative;
+    flex: none; width: 56px; height: 56px; padding: 0;
+    border: 0; border-radius: 50%;
+    background: var(--white);
+    display: grid; place-items: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.2s ease;
+  }
+  .chip::after {
+    content: ''; position: absolute; inset: -5px;
+    border: 1.5px solid var(--on-paper); border-radius: 50%;
+    opacity: 0; transform: scale(0.92);
+    transition: opacity 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
+  }
+  .chip[aria-pressed='true']::after { opacity: 1; transform: none; }
+  .chip:hover { transform: translateY(-2px); }
+  .chip:active { transform: scale(0.97); }
+  .chip:focus-visible { outline-offset: 8px; }
+  .chip :global(picture) { display: contents; }
+  .chip :global(img) { position: absolute; inset: 11%; width: 78%; height: 78%; object-fit: contain; pointer-events: none; }
+  /* Without scripts the chips cannot switch anything: the first look simply stands. */
+  :global(html:not(.js)) .chips { display: none; }
+
+  .line { position: relative; color: var(--on-paper); }
+  .line-title {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 300;
+    line-height: 1.02;
+    letter-spacing: -0.012em;
     text-wrap: balance;
+    hyphens: manual;
   }
-  .sub { margin-top: var(--sp-5); max-width: 30ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
-  .sub { max-width: 34ch; }
-  .ctas { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-6); }
-  .btn--lg { min-height: 56px; padding: 0 var(--sp-6); font-size: var(--fs-base); }
-  .how-link { display: inline-block; margin-top: var(--sp-5); font-size: var(--fs-sm); font-weight: 600; }
-  @media (max-width: 419px) { .ctas .btn { flex: 1 1 100%; } }
+  .line-text { margin-top: 14px; max-width: 34ch; color: var(--soft-paper); font-size: var(--fs-base); line-height: 1.45; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .ctas .btn { min-height: 52px; padding-inline: 26px; }
 
-  .develop { margin: 0; }
-  .frame { position: relative; aspect-ratio: 3 / 4; isolation: isolate; }
-  .frame :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .frame :global(picture) { display: contents; }
-  .dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .line, .line-text, .note, .example { transition: color 0.3s ease 0.25s; }
+  .ctas .btn { transition-delay: 0s, 0s, 0.25s, 0.25s, 0.25s; }
 
-  /* Without JS (or with reduced motion) the dressed look simply shows. */
-  .frame :global(.shot-before) { opacity: 0; }
-  /* With motion welcome, the «before» photo paints first (class set in <head>, before first paint), so nothing flashes. */
-  :global(html.js-motion) .develop:not([data-phase]) :global(.shot-before),
-  :global(html.js-motion) .develop[data-phase='before'] :global(.shot-before),
-  :global(html.js-motion) .develop[data-phase='cover'] :global(.shot-before) { opacity: 1; }
-  :global(html.js-motion) .develop:not([data-phase]) .status { opacity: 0; }
-
-  .pill { position: absolute; z-index: 2; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); font-size: var(--fs-xs); color: var(--text); }
-  .tag { top: 14px; left: 14px; font-family: var(--font-label); letter-spacing: 0.04em; }
-  .status { left: 14px; bottom: 14px; font-weight: 600; transition: opacity 0.4s ease; }
-  .develop[data-phase='before'] .status,
-  .develop[data-phase='cover'] .status { opacity: 0; }
-  .replay { right: 14px; bottom: 14px; font: 600 var(--fs-xs) var(--font-text); cursor: pointer; min-height: 40px; }
-  .replay:hover { background: var(--bg); }
-  .replay[hidden] { display: none; }
-
-  .caption { margin-top: var(--sp-3); font-family: var(--font-label); font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); max-width: 44ch; }
-
-  @media (min-width: 700px) {
-    .hero-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: var(--sp-7); }
+  /* ---------- Phones and tablets: masthead, the model under it, then the cover lines ---------- */
+  @media (max-width: 899px) {
+    .cover {
+      --mast-w: calc(100vw - 2 * var(--gutter));
+      --mast-h: calc(var(--mast-w) * var(--mast-ratio));
+      --mast-top: calc(var(--header-h) + 30px);
+      --fig-h: min(138vw, 64svh, 760px);
+      padding-bottom: clamp(40px, 10vw, 72px);
+    }
+    .issue { padding: 4px var(--gutter) 0; height: 26px; }
+    /* The figure starts a little below the masthead's top, so the head covers its lower half. */
+    .studio { position: relative; margin-top: calc(var(--mast-h) * 0.12 + 4px); }
+    .figure { height: var(--fig-h); margin-inline: auto; }
+    .note { left: calc(50% + var(--fig-h) * 0.15); top: 38%; font-size: clamp(1.375rem, 5.6vw, 1.875rem); }
+    .example { left: var(--gutter); bottom: 10px; }
+    .chips { justify-content: center; margin-top: 18px; padding-inline: var(--gutter); flex-wrap: wrap; }
+    .line { padding-inline: var(--gutter); }
+    .line--main { margin-top: clamp(28px, 7vw, 48px); }
+    .line--main .line-title { font-size: clamp(2.125rem, 9vw, 3.5rem); }
+    .line--side { margin-top: clamp(32px, 8vw, 56px); padding-top: 20px; }
+    .line--side::before { content: ''; position: absolute; top: 0; left: var(--gutter); width: 48px; border-top: 1px solid currentColor; }
+    .line--side .line-title { font-size: clamp(1.625rem, 6.4vw, 2.25rem); }
   }
-  @media (min-width: 1000px) {
-    .hero-grid { grid-template-columns: minmax(0, 1fr) 520px; column-gap: clamp(48px, 6vw, 96px); }
-    .copy { padding-bottom: var(--sp-8); }
-    .frame { width: clamp(400px, calc((100svh - var(--header-h) - 120px) * 0.75), 520px); margin-left: auto; }
-    .caption { margin-left: auto; max-width: none; width: clamp(400px, calc((100svh - var(--header-h) - 120px) * 0.75), 520px); }
+  @media (max-width: 899px) and (min-width: 600px) {
+    .line { max-width: 640px; margin-inline: auto; }
+  }
+  /* Five chips stay on one row down to 320 px. */
+  @media (max-width: 379px) {
+    .chips { gap: 8px; }
+    .chip { width: 50px; height: 50px; }
+  }
+  /* A phone on its side: keep the masthead to a third of the height so the model still reads. */
+  @media (max-width: 899px) and (max-height: 520px) {
+    .cover { --mast-w: min(calc(100vw - 2 * var(--gutter)), 105vh); }
+  }
+
+  /* ---------- Wide: a magazine cover in one viewport ---------- */
+  @media (min-width: 900px) {
+    .cover {
+      --cover-h: clamp(620px, 100vh, 1080px);
+      --pad-x: clamp(28px, 3.6vw, 64px);
+      --pad-b: clamp(36px, 7vh, 84px);
+      --col-w: clamp(280px, 26vw, 400px);
+      --mast-w: min(calc(100vw - 2 * var(--pad-x)), calc(var(--cover-h) * 1.45));
+      --mast-h: calc(var(--mast-w) * var(--mast-ratio));
+      --mast-top: calc(var(--header-h) + 2px);
+      --fig-h: calc(var(--cover-h) - var(--header-h) - 34px);
+      height: var(--cover-h);
+    }
+    @supports (height: 100svh) {
+      .cover { --cover-h: clamp(620px, 100svh, 1080px); }
+    }
+    .issue { position: absolute; left: calc(50% - var(--mast-w) / 2 + 0.4%); top: calc(var(--mast-top) + var(--mast-h) * 0.8); }
+    .studio { position: absolute; inset: 0; pointer-events: none; }
+    .figure { position: absolute; left: 50%; bottom: 0; height: var(--fig-h); transform: translateX(-50%); pointer-events: auto; }
+    .note { left: calc(50% + var(--fig-h) * 0.17); top: 52%; }
+    .example { left: calc(50% + var(--fig-h) * 0.2); bottom: calc(var(--pad-b) - 6px); }
+    .chips { position: absolute; right: var(--pad-x); bottom: var(--pad-b); }
+    .chip { width: 60px; height: 60px; }
+    .line { position: absolute; width: var(--col-w); }
+    /* Scales with the width, and with the height on short windows, so the column always fits. */
+    .line-title { font-size: min(clamp(2.125rem, 1rem + 2.15vw, 3.5rem), 6vh); }
+    .line--main { left: var(--pad-x); bottom: var(--pad-b); }
+    .line--side { right: var(--pad-x); bottom: calc(var(--pad-b) + 60px + 36px); text-align: right; }
+    .line--side .line-text { margin-left: auto; }
+    /* The wipe crosses from right to left: the right column changes first, the left one last. */
+    .line--side, .line--side .line-text, .note, .example { transition-delay: 0.12s; }
+    .line--main, .line--main .line-text, .issue { transition-delay: 0.42s; }
+    .ctas .btn { transition-delay: 0s, 0s, 0.42s, 0.42s, 0.42s; }
+  }
+  /* Narrow wide screens: both pills still on one row. */
+  @media (min-width: 900px) and (max-width: 1199px) {
+    .ctas { gap: 8px; }
+    .ctas .btn { min-height: 48px; padding-inline: 16px; font-size: var(--fs-sm); }
+  }
+  /* Short windows: the strapline gives way to the cover lines. */
+  @media (min-width: 900px) and (max-height: 760px) {
+    .issue { display: none; }
   }
 </style>
 
 <script>
-  import { dotPainter } from '../../scripts/dotField';
+  const DWELL = 3500;
+  const WIPE = 700;
 
-  const figure = document.querySelector<HTMLElement>('[data-develop]');
-  const canvas = figure?.querySelector<HTMLCanvasElement>('canvas.dots');
-  const replay = figure?.querySelector<HTMLButtonElement>('[data-replay]');
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const cover = document.querySelector<HTMLElement>('[data-cover]');
+  if (cover) {
+    const sheets = Array.from(cover.querySelectorAll<HTMLElement>('[data-sheet]'));
+    const chips = Array.from(cover.querySelectorAll<HTMLButtonElement>('.chip'));
+    const figure = cover.querySelector<HTMLElement>('[data-figure]');
+    const note = cover.querySelector<HTMLElement>('.note');
+    const looks = chips.map((chip) => ({
+      id: chip.dataset.look ?? '',
+      paper: chip.dataset.lookPaper ?? '', // not data-paper: the chip sits on the cover's paper
+      img: cover.querySelector<HTMLImageElement>(`img.person[data-look="${chip.dataset.look}"]`),
+    }));
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // Cover with dots, let the field drift as if generating, then open onto the dressed look.
-  const COVER = 700;
-  const HOLD = 1500;
-  const REVEAL = 1900;
-  const DRIFT = 5; // the app's blobs are unhurried; speed them up for a short demo
+    let index = 0;
+    let front = 0;
+    // The running wipe: its animation and the sheet it is covering.
+    let wipe: { anim: Animation; under: HTMLElement } | null = null;
+    let leavingTimer = 0;
+    let timer = 0;
+    let hovering = false;
+    let focused = false;
+    let inView = true;
+    let held = false;
 
-  if (figure && canvas && replay && !reduced.matches) {
-    const stage = figure.querySelector<HTMLElement>('.frame')!;
-    const painter = dotPainter(canvas, getComputedStyle(stage).backgroundColor);
-    const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-    let frame = 0;
-
-    const status = figure.querySelector<HTMLElement>('[data-status]')!;
-    const done = status.textContent;
-    const setPhase = (phase: string) => {
-      if (figure.dataset.phase === phase) return;
-      figure.dataset.phase = phase;
-      status.textContent = phase === 'generating' ? 'Примеряем…' : done;
-    };
-    setPhase('before');
-
-    const play = () => {
-      cancelAnimationFrame(frame);
-      replay.hidden = true;
-      setPhase('before');
-      const start = performance.now();
-      const tick = (now: number) => {
-        const t = now - start;
-        const seconds = 40 + (t / 1000) * DRIFT;
-        if (t < COVER) {
-          setPhase('cover');
-          painter.draw(seconds, 0, ease(t / COVER));
-        } else if (t < COVER + HOLD) {
-          setPhase('generating');
-          painter.draw(seconds, 0, 1);
-        } else if (t < COVER + HOLD + REVEAL) {
-          setPhase('reveal');
-          painter.draw(seconds, ease((t - COVER - HOLD) / REVEAL), 1);
-        } else {
-          painter.clear();
-          setPhase('done');
-          replay.hidden = false;
-          return;
-        }
-        frame = requestAnimationFrame(tick);
-      };
-      frame = requestAnimationFrame(tick);
+    const ready = (img: HTMLImageElement | null) => !!img && img.complete && img.naturalWidth > 0;
+    const arm = () => cover.classList.add('is-armed');
+    const whenReady = (img: HTMLImageElement | null) => {
+      arm();
+      if (!img || ready(img)) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        img.addEventListener('load', () => resolve(), { once: true });
+        img.addEventListener('error', () => resolve(), { once: true });
+      });
     };
 
-    const images = Array.from(stage.querySelectorAll('img'));
-    const ready = Promise.all(images.map((img) => (img.decode ? img.decode().catch(() => undefined) : Promise.resolve())));
+    // The stylist's remark writes itself once the page has loaded, then again on every re-dress.
+    const writeNote = () => {
+      if (!note) return;
+      note.classList.add('is-ready');
+      if (reduced.matches) return;
+      note.classList.remove('is-writing');
+      void note.offsetWidth;
+      note.classList.add('is-writing');
+    };
+    let noteWritten = false;
+    const firstNote = () => {
+      if (noteWritten) return;
+      noteWritten = true;
+      writeNote();
+    };
 
-    const watch = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        watch.disconnect();
-        ready.then(() => setTimeout(play, 500));
+    /*
+     * Ends the running wipe at once, synchronously: its handlers are dropped first, so a stale
+     * one can never hide the sheet that a newer wipe has just put in front. Exactly one sheet
+     * is left in front: the one the wipe was revealing.
+     */
+    const settleWipe = () => {
+      if (!wipe) return;
+      const { anim, under } = wipe;
+      wipe = null;
+      anim.onfinish = null;
+      anim.oncancel = null;
+      anim.cancel();
+      under.classList.remove('is-front');
+    };
+
+    const show = (next: number) => {
+      if (next === index || !looks[next]) return;
+      settleWipe();
+      const look = looks[next];
+      const from = sheets[front];
+      const to = sheets[1 - front];
+
+      to.dataset.paper = look.paper;
+      cover.dataset.paper = look.paper; // text, pills, shadow and the page behind follow
+
+      // The new outfit stands under the old one, which dissolves on top.
+      const leaving = looks[index].img;
+      window.clearTimeout(leavingTimer);
+      cover.querySelectorAll('img.person.is-leaving').forEach((img) => img.classList.remove('is-leaving'));
+      if (look.img) {
+        look.img.classList.add('is-on');
+        look.img.alt = look.img.dataset.alt ?? ''; // screen readers hear the look that is on screen
       }
-    }, { threshold: 0.5 });
-    watch.observe(stage);
+      if (leaving) {
+        leaving.classList.remove('is-on');
+        leaving.alt = '';
+        if (!reduced.matches) {
+          leaving.classList.add('is-leaving');
+          leavingTimer = window.setTimeout(() => leaving.classList.remove('is-leaving'), WIPE + 60);
+        }
+      }
+      chips.forEach((chip, i) => chip.setAttribute('aria-pressed', String(i === next)));
+      index = next;
 
-    replay.addEventListener('click', play);
-    reduced.addEventListener('change', () => {
-      if (!reduced.matches) return;
-      cancelAnimationFrame(frame);
-      painter.clear();
-      setPhase('done');
-      replay.hidden = true;
+      to.style.zIndex = '2';
+      from.style.zIndex = '1';
+      to.classList.add('is-front');
+      if (reduced.matches || typeof to.animate !== 'function') {
+        from.classList.remove('is-front');
+      } else {
+        const anim = to.animate(
+          [{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0)' }],
+          { duration: WIPE, easing: 'cubic-bezier(0.76, 0, 0.24, 1)' },
+        );
+        wipe = { anim, under: from };
+        anim.onfinish = () => { if (wipe?.anim === anim) settleWipe(); };
+      }
+      front = 1 - front;
+
+      noteWritten = true;
+      writeNote();
+    };
+
+    const paused = () => held || hovering || focused || !inView || document.hidden || reduced.matches;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (paused() || looks.length < 2) return;
+      timer = window.setTimeout(() => {
+        const next = (index + 1) % looks.length;
+        if (ready(looks[next].img)) show(next);
+        schedule();
+      }, DWELL);
+    };
+
+    let wanted = -1;
+    chips.forEach((chip, i) => {
+      chip.addEventListener('click', () => {
+        held = true; // the reader took over: no more automatic changes
+        schedule();
+        wanted = i;
+        // The last pick wins, even if an earlier one is still loading.
+        whenReady(looks[i].img).then(() => { if (wanted === i) show(i); });
+      });
     });
+
+    // Arrow keys move between the chips.
+    cover.querySelector('.chips')?.addEventListener('keydown', (e) => {
+      const ke = e as KeyboardEvent;
+      const at = chips.indexOf(document.activeElement as HTMLButtonElement);
+      if (at < 0) return;
+      const step = ke.key === 'ArrowRight' || ke.key === 'ArrowDown' ? 1 : ke.key === 'ArrowLeft' || ke.key === 'ArrowUp' ? -1 : 0;
+      if (!step) return;
+      ke.preventDefault();
+      chips[(at + step + chips.length) % chips.length].focus();
+    });
+
+    // Pause while the pointer rests on the model or the chips (mouse only: taps do not hover).
+    for (const zone of [figure, cover.querySelector<HTMLElement>('.chips')]) {
+      zone?.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hovering = true; schedule(); } });
+      zone?.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hovering = false; schedule(); } });
+    }
+    cover.addEventListener('focusin', () => { focused = true; schedule(); });
+    cover.addEventListener('focusout', (e) => {
+      focused = cover.contains((e as FocusEvent).relatedTarget as Node | null);
+      schedule();
+    });
+    document.addEventListener('visibilitychange', schedule);
+    reduced.addEventListener('change', schedule);
+    new IntersectionObserver((entries) => {
+      inView = entries.some((e) => e.isIntersecting);
+      schedule();
+    }, { threshold: 0.25 }).observe(cover);
+
+    // The first look is preloaded; the others load once the page has painted.
+    const idle = (fn: () => void) => {
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 2500 });
+      else window.setTimeout(fn, 400); // Safari
+    };
+    const loaded = () => { idle(arm); window.setTimeout(firstNote, 500); };
+    if (document.readyState === 'complete') loaded();
+    else window.addEventListener('load', loaded, { once: true });
+    // A slow image must not keep the remark unwritten: write it after 2.5 s at the latest.
+    window.setTimeout(firstNote, 2500);
+
+    schedule();
   }
 </script>
