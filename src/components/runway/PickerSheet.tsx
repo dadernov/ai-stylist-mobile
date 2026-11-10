@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Search, X } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
 import { useT } from '../../constants/i18n';
@@ -31,8 +31,8 @@ const PickRowView = memo(function PickRowView({ item, number, status, disabled, 
   const t = useT();
   const c = useStageColors();
   const aspect = usePieceAspect(item);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [item.imageUri]);
+  // A picture that cannot be read cannot be measured either: no second load just to learn that it fails.
+  const failed = Boolean(item.imageUri) && aspect === null;
   const facts = noteJoin(item.category && item.category !== 'Не определено' ? t(item.category) : '',
     item.color && item.color !== 'Не определено' && !item.color.startsWith('#') ? t(item.color) : '');
   return (
@@ -44,8 +44,6 @@ const PickRowView = memo(function PickRowView({ item, number, status, disabled, 
         {item.imageUri && !failed
           ? <Spot uri={item.imageUri} aspect={aspect ?? null} width={THUMB.width - 8} height={THUMB.height - 12} reflection={false} style={styles.thumbSpot} />
           : null}
-        {/* A picture that will not load says so in words under the name; the thumbnail stays empty. */}
-        {item.imageUri && !failed ? <ImageProbe uri={item.imageUri} onError={() => setFailed(true)} /> : null}
         {chosen ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.frame, { borderColor: c.tally }]} /> : null}
       </View>
       <View style={[styles.text, { opacity: disabled ? 0.55 : 1 }]}>
@@ -57,11 +55,6 @@ const PickRowView = memo(function PickRowView({ item, number, status, disabled, 
     </AppPressable>
   );
 });
-
-/** Loads the picture out of sight only to learn that it fails (Spot draws it, but does not report an error). */
-function ImageProbe({ uri, onError }: { uri: string; onError: () => void }) {
-  return <Image source={{ uri }} onError={onError} style={styles.probe} />;
-}
 
 /**
  * The garments to try on, as the collection's line-up: numbered rows grouped by section (the wardrobe's own numbers), a
@@ -77,6 +70,8 @@ export function PickerSheet({ visible, rows, selectedIds, layersHint, onToggle, 
   const t = useT();
   const c = useStageColors();
   const [query, setQuery] = useState('');
+  // Each opening starts with the whole line-up, not the last search.
+  useEffect(() => { if (visible) setQuery(''); }, [visible]);
   const chosen = useMemo(() => new Set(selectedIds), [selectedIds]);
   const shown = useMemo(() => {
     const wanted = query.trim().toLocaleLowerCase();
@@ -141,7 +136,6 @@ const styles = StyleSheet.create({
   thumb: { width: THUMB.width, height: THUMB.height, borderRadius: 2, overflow: 'hidden' },
   thumbSpot: { position: 'absolute', left: 4, top: 4 },
   frame: { borderWidth: 1, borderRadius: 2 },
-  probe: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   text: { flex: 1, minWidth: 0, gap: 4 },
   name: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
   mark: { width: 8, height: 8, borderRadius: 4, marginRight: 4, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },

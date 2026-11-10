@@ -34,7 +34,6 @@ import { AppPressable } from '../components/AppPressable';
 import { isAutoItemName, suggestItemName } from '../domain/itemName';
 import { useAiConsent } from '../components/AiConsentContext';
 import { OverlayOutlet } from '../components/OverlayHost';
-import { PillButton } from '../components/ui/PillButton';
 import { RADII, ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
@@ -43,7 +42,7 @@ import { analyzeImage, AiResult, FlatAnalysis, FlatGarment, flattenGarment, prep
 import { categoryFitsSection, mergeFlatReading, readingColourName } from '../domain/flatReading';
 import { GarmentLabel } from '../components/GarmentLabel';
 import { Collection } from '../components/wardrobe/Collection';
-import { collectionOrder } from '../components/wardrobe/collection';
+import { COLLECTION_SECTIONS, collectionOrder } from '../components/wardrobe/collection';
 import { ChoicePill, Glass } from '../components/studio/Glass';
 import { usePieceAspect } from '../components/studio/Garment';
 import { stageNameSize } from '../components/studio/railMotion';
@@ -71,7 +70,8 @@ type WardrobeScreenProps = {
   initialDetailId?: string;
 };
 
-const sectionOptions = ['Верх', 'Низ', 'Обувь', 'Сумки', 'Аксессуары', 'Верхняя одежда'];
+// The collection's own sections, in its show order (one list for the whole app).
+const sectionOptions = COLLECTION_SECTIONS;
 
 const categoryOptions = [
   'Футболка',
@@ -400,8 +400,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   }, [draftDetailsOpen]);
   const draftLight = useLightUp(reduced, isModalVisible);
   const detailLight = useLightUp(reduced, Boolean(detail));
-  // Each garment's exit number: its place in the collection (as the stage numbers it).
-  const exitNumbers = useMemo(() => new Map(collectionOrder(items, sectionOptions).map((item, at) => [item.id, at + 1])), [items]);
+  // Each garment's place in the collection (as the stage numbers it): «Вещь 07», not a try-on's exit.
+  const pieceNumbers = useMemo(() => new Map(collectionOrder(items, sectionOptions).map((item, at) => [item.id, at + 1])), [items]);
   const draftStageHeight = Math.round(Math.min(460, Math.max(300, height * 0.5)));
 
   const { pickPhoto: requestPhoto, cropModal, isPicking } = usePhotoPicker();
@@ -841,17 +841,17 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
       {/* The item's card, a stage sheet: the piece in the light with its exit number, its name, what can be done with it, its label. */}
       <StudioSheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
         {detail ? <>
-          <StageCover item={detail} number={formatExit(exitNumbers.get(detail.id) ?? 0, items.length + 1)} light={detailLight} closeLabel={t('Закрыть')} onClose={closeDetail} />
+          <StageCover item={detail} number={formatExit(pieceNumbers.get(detail.id) ?? 0, items.length + 1)} light={detailLight} closeLabel={t('Закрыть')} onClose={closeDetail} />
           <View style={styles.detailHead}>
             <Text style={[font('semibold'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 5, color: ink }]}>{detail.name}</Text>
-            <ShowNote numberOfLines={2}>{noteJoin(t('Выход {n}', { n: formatExit(exitNumbers.get(detail.id) ?? 0, items.length + 1) }), ...detailFacts)}</ShowNote>
+            <ShowNote numberOfLines={2}>{noteJoin(t('Вещь {n}', { n: formatExit(pieceNumbers.get(detail.id) ?? 0, items.length + 1) }), ...detailFacts)}</ShowNote>
           </View>
           {detail.needsReview ? (
             <View style={styles.review}>
               <Text style={[font('regular'), styles.note]}>{t('Мы не уверены, что распознали вещь верно. Проверь категорию ниже.')}</Text>
               <View style={styles.pillRow}>
-                <PillButton size="sm" variant="secondary" icon={Check} label={t('Всё верно')} onPress={() => onItemsChange(latest => latest.map(item => item.id === detail.id ? { ...item, needsReview: undefined } : item))} />
-                <PillButton size="sm" variant="secondary" icon={Pencil} label={t('Изменить')} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
+                <StageButton size="sm" variant="secondary" icon={Check} label={t('Всё верно')} onPress={() => onItemsChange(latest => latest.map(item => item.id === detail.id ? { ...item, needsReview: undefined } : item))} />
+                <StageButton size="sm" variant="secondary" icon={Pencil} label={t('Изменить')} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
               </View>
             </View>
           ) : null}
@@ -867,9 +867,9 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
             .map(([name, value]): [string, string] => [t(name), value && value !== 'Не определено' && !value.startsWith('#') ? t(value) : ''])
             .concat([[t('Размер'), detail.size || ''], [t('Материал'), detail.material || ''], [t('Магазин'), detail.store || '']])} />
           {detail.cutoutUri ? (
-            <PillButton variant="secondary" label={t('Вернуть прежнее фото')} icon={Undo2} onPress={() => restoreCutout(detail.id)} />
+            <StageButton variant="secondary" label={t('Вернуть прежнее фото')} icon={Undo2} onPress={() => restoreCutout(detail.id)} />
           ) : (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? (
-            <PillButton variant="secondary" label={t(flatBusyId === detail.id || flatRunningFor(addQueue.queue, detail.id) ? 'Выравниваем фото…' : 'Выровнять фото')} icon={Wand2}
+            <StageButton variant="secondary" label={t(flatBusyId === detail.id || flatRunningFor(addQueue.queue, detail.id) ? 'Выравниваем фото…' : 'Выровнять фото')} icon={Wand2}
               disabled={Boolean(flatBusyId) || flatRunningFor(addQueue.queue, detail.id)} onPress={() => { void flattenExisting(detail); }} />
           ) : null}
           {!detail.cutoutUri && flatBusyId !== detail.id && (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text> : null}
@@ -947,7 +947,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
                   {!isAnalyzing && analysisError ? (
                     <View style={styles.cardBlock}>
                       <Text style={[font('regular'), styles.note]}>{analysisError}</Text>
-                      {sourcePhoto ? <PillButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} style={{ alignSelf: 'flex-start' }} /> : null}
+                      {sourcePhoto ? <StageButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} style={{ alignSelf: 'flex-start' }} /> : null}
                     </View>
                   ) : null}
                   {!isAnalyzing && analysis && !categoryConfirmed ? (
@@ -980,20 +980,20 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
                   ) : !isAnalyzing && (sourcePhoto || draftPhoto) && FLAT_SECTIONS.includes(draftSection) ? (
                     // A new item's flat starts by itself; this is for when it failed, or for an item being re-read.
                     <View style={styles.flatOffer}>
-                      <PillButton size="sm" variant="secondary" icon={Wand2} label={t('Выровнять фото')} onPress={() => { void flattenDraft(); }} style={{ alignSelf: 'flex-start' }} />
+                      <StageButton size="sm" variant="secondary" icon={Wand2} label={t('Выровнять фото')} onPress={() => { void flattenDraft(); }} style={{ alignSelf: 'flex-start' }} />
                       <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text>
                     </View>
                   ) : null}
 
                   <View style={styles.draftActions}>
-                    <PillButton label={t(draftExistingId ? 'Сохранить' : 'В гардероб')} style={{ flex: 1 }}
+                    <StageButton label={t(draftExistingId ? 'Сохранить' : 'В гардероб')} style={{ flex: 1 }}
                       onPress={() => handleSaveItem()} disabled={saveDisabled} />
-                    <PillButton variant="secondary" label={t(draftDetailsOpen ? 'Свернуть' : 'Подробнее')} onPress={() => { Keyboard.dismiss(); setDraftDetailsOpen(open => !open); }} />
+                    <StageButton variant="secondary" label={t(draftDetailsOpen ? 'Свернуть' : 'Подробнее')} onPress={() => { Keyboard.dismiss(); setDraftDetailsOpen(open => !open); }} />
                   </View>
 
                   {draftDetailsOpen ? (
                     <View style={styles.details}>
-                      <PillButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} disabled={isAnalyzing || !sourcePhoto} style={{ alignSelf: 'flex-start' }} />
+                      <StageButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} disabled={isAnalyzing || !sourcePhoto} style={{ alignSelf: 'flex-start' }} />
                       {renderField(t('Категория'), renderChips(categoryOptions, draftCategory, handleDraftCategoryChange))}
                       {renderField(t('Цвет'), renderChips(colorOptions, draftColor, handleDraftColorChange))}
                       {renderField(t('Сезон'), renderChips(seasonOptions, draftSeason, manual('season', setDraftSeason)))}
@@ -1028,8 +1028,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
         {renderField(t('Бренд / магазин'), <AtelierInput placeholder={t('Например, Zara')} value={editStore} onChangeText={setEditStore} />)}
         {renderField(t('Материал'), <AtelierInput placeholder={t('Например, хлопок')} value={editMaterial} onChangeText={setEditMaterial} />)}
         <View style={[styles.draftActions, { marginTop: 12 }]}>
-          <PillButton label={t('Сохранить')} style={{ flex: 1 }} onPress={handleSaveEdit} />
-          <PillButton variant="secondary" label={t('Отмена')} onPress={closeEditor} />
+          <StageButton label={t('Сохранить')} style={{ flex: 1 }} onPress={handleSaveEdit} />
+          <StageButton variant="secondary" label={t('Отмена')} onPress={closeEditor} />
         </View>
       </StudioSheet>
     </View>

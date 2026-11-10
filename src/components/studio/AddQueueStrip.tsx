@@ -5,8 +5,8 @@ import { useTheme } from '../../constants/ThemeContext';
 import { AddEntry, queueSummary, canRetry } from '../../domain/addQueue';
 import { AppPressable } from '../AppPressable';
 import { RADII } from '../../constants/theme';
-import { PillButton } from '../ui/PillButton';
-import { Glass, Pill } from './Glass';
+import { StageButton, StageIconButton } from '../stage/StageButton';
+import { Glass } from './Glass';
 import { font } from './studio';
 
 const TILE = 56;
@@ -36,12 +36,12 @@ export function AddQueueStrip({ queue, onCancel, onRetry, onOpen, onClose, onCon
   const stateLabel = (entry: AddEntry) => entry.stage === 'waiting' ? t('В очереди') : entry.stage === 'analyzing' ? t('Распознаём') : entry.stage === 'flat' ? t('Выравниваем фото…')
     : entry.error === 'tooLarge' ? t('Фото слишком большое, выбери другое.')
     : entry.stage === 'failed' ? t('Не вышло, нажми, чтобы повторить') : entry.review ? t('Проверь вещь') : t('Готово');
-  return <Glass radius={20} style={styles.wrap}>
+  return <Glass radius={2} style={styles.wrap}>
     <View style={styles.inner}>
       <View style={styles.head}>
         <Text style={[font('medium'), styles.title, { color: ink }]} numberOfLines={2}>{head}</Text>
-        {summary.active ? <PillButton size="sm" variant="secondary" label={t('Отменить')} onPress={onCancel} />
-          : <Pill size="sm" icon={X} accessibilityLabel={t('Закрыть')} onPress={onClose} />}
+        {summary.active ? <StageButton size="sm" variant="secondary" label={t('Отменить')} onPress={onCancel} />
+          : <StageIconButton icon={X} label={t('Закрыть')} onPress={onClose} />}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {visible.map((entry, index) => {
@@ -70,6 +70,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   tile: { width: TILE, height: TILE, borderRadius: RADII.print, overflow: 'hidden' },
   photo: { width: TILE, height: TILE },
-  badge: { position: 'absolute', right: 3, bottom: 3, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', right: 3, bottom: 3, width: 20, height: 20, borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
   note: { fontSize: 12, lineHeight: 17 }
 });

@@ -1,5 +1,7 @@
 // «Подиум»: the stage's components and light. See .claude/skills/stylist-design/SKILL.md for the rules.
 export { ExitNumber, exitNumberMetrics, formatExit, DIGIT_BASELINE, DIGIT_TOP } from './ExitNumber';
+export { exitCount, exitNumbers, exitOfPicture, exitText, isExit, jobNumber, nextExit } from './exits';
+export type { ExitJob } from './exits';
 export type { ExitNumberProps } from './ExitNumber';
 export { FilmFrame, filmFrameHeight } from './FilmFrame';
 export type { FilmFrameProps } from './FilmFrame';
@@ -14,6 +16,9 @@ export type { SpotProps } from './Spot';
 export { StageBackdrop, useStageScene, LIGHT_FADE_MS } from './StageBackdrop';
 export type { StageLight, StageScene } from './StageBackdrop';
 export { StageButton, StageIconButton } from './StageButton';
+export { SquareButton } from './SquareButton';
+export type { SquareButtonProps } from './SquareButton';
+export { useConfirmTryOn } from './ConfirmTryOn';
 export type { StageButtonProps, StageButtonVariant } from './StageButton';
 export { StageEmpty } from './StageEmpty';
 export type { StageEmptyProps } from './StageEmpty';

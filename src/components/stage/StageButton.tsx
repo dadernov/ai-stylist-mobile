@@ -2,6 +2,7 @@ import { ActivityIndicator, StyleProp, StyleSheet, Text, View, ViewStyle } from 
 import { LucideIcon } from 'lucide-react-native';
 import { AppPressable } from '../AppPressable';
 import { fitLines, font } from '../studio/studio';
+import { SquareButton } from './SquareButton';
 import { stageColors, useStageColors } from './tokens';
 
 export type StageButtonVariant = 'primary' | 'secondary' | 'link';
@@ -52,6 +53,7 @@ export function StageButton({ label, onPress, variant = 'primary', icon: Icon, s
   return (
     <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={accessibilityLabel || label} accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: Boolean(disabled || busy), busy: Boolean(busy) }} disabled={disabled || busy} onPress={onPress}
+      hitSlop={md ? undefined : { top: 2, bottom: 2 }}
       style={[styles.press, { opacity: disabled ? 0.4 : 1 }, style]}>
       <View style={[styles.face, md ? styles.md : styles.sm, compact ? styles.compact : null,
         primary ? { backgroundColor: c.primaryFill } : { borderWidth: 1, borderColor: c.edge }]}>
@@ -65,23 +67,13 @@ export function StageButton({ label, onPress, variant = 'primary', icon: Icon, s
 }
 
 /**
- * A round icon button (＋, ✕, share): a 1 px ring in the ink, or filled as a primary. 36 pt drawn, 44 pt to touch.
- * Always has a label for screen readers.
+ * An icon button of the stage (＋, ✕, share): the squared SquareButton, 36 pt drawn by default, 44 pt to touch, a 1 px
+ * edge in the ink or filled as a primary. Always has a label for screen readers. (It was round in the older designs.)
  */
-export function StageIconButton({ icon: Icon, label, onPress, disabled, primary = false, size = 36, light, style }: {
+export function StageIconButton({ icon, label, onPress, disabled, primary = false, size = 36, light, style }: {
   icon: LucideIcon; label: string; onPress?: () => void; disabled?: boolean; primary?: boolean; size?: number; light?: 'show' | 'studio'; style?: StyleProp<ViewStyle>;
 }) {
-  const theme = useStageColors();
-  const c = light ? stageColors(light === 'show') : theme;
-  const slop = Math.max(0, Math.ceil((44 - size) / 2));
-  return (
-    <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: Boolean(disabled) }}
-      disabled={disabled} onPress={onPress} hitSlop={slop}
-      style={[{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 },
-        primary ? { backgroundColor: c.primaryFill } : { borderWidth: 1, borderColor: c.edge }, style]}>
-      <Icon size={Math.round(size * 0.5)} strokeWidth={1.5} color={primary ? c.primaryInk : c.ink} />
-    </AppPressable>
-  );
+  return <SquareButton icon={icon} label={label} onPress={onPress} disabled={disabled} primary={primary} size={size} light={light} style={style} />;
 }
 
 const styles = StyleSheet.create({

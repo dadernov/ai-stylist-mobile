@@ -11,8 +11,11 @@ const c = require('../src/components/contact/contact.ts');
 
 // The top note: «1 кадр», «2–4 кадра», «5+ кадров».
 for (const [n, key] of [[1, 'Образы · {count} кадр'], [3, 'Образы · {count} кадра'], [5, 'Образы · {count} кадров'], [11, 'Образы · {count} кадров'], [21, 'Образы · {count} кадр'], [0, 'Образы · {count} кадров']]) {
-  assert.equal(c.framesKey(n), key, `${n}`);
+  assert.equal(c.framesKey(n, 'ru'), key, `${n}`);
 }
+// In English «21 frames», never «21 frame».
+assert.equal(c.framesKey(21, 'en'), 'Образы · {count} кадров');
+assert.equal(c.framesKey(1, 'en'), 'Образы · {count} кадр');
 
 // The film: whole frames across the screen, never under 64 pt, every strip the same height.
 for (const width of [320, 375, 390, 430, 768]) {
@@ -28,11 +31,13 @@ assert.deepEqual(c.strips(7, 3), [[0, 1, 2], [3, 4, 5], [6]]);
 assert.deepEqual(c.strips(0, 5), []);
 assert.deepEqual(c.strips(5, 5), [[0, 1, 2, 3, 4]]);
 
-// Try-ons are exits, numbered by the journal, oldest first, whatever the roll's order or filter.
-const jobs = [{ id: 'c', createdAt: 300 }, { id: 'a', createdAt: 100 }, { id: 'b', createdAt: 200 }, { id: 'old', createdAt: 0 }];
-const exits = c.exitNumbers(jobs);
+// Finished try-ons are exits, numbered by the journal, oldest first, whatever the roll's order or filter (stage/exits).
+const e = require('../src/components/stage/exits.ts');
+const done = (id, createdAt) => ({ id, createdAt, status: 'succeeded', result: { imageUri: `file:///${id}.jpg` } });
+const jobs = [done('c', 300), done('a', 100), done('b', 200), done('old', 0)];
+const exits = e.exitNumbers(jobs);
 assert.deepEqual(['old', 'a', 'b', 'c'].map(id => exits.get(id)), [1, 2, 3, 4]);
-assert.equal(c.exitNumbers(jobs.slice(0, 2)).get('c'), 2);
+assert.equal(e.exitNumbers(jobs.slice(0, 2)).get('c'), 2);
 
 // The chosen frame stays chosen while it is there; gone, the one now in its place is chosen.
 assert.equal(c.keptFrame(['a', 'b', 'c'], 'b', 1), 'b');

@@ -8,9 +8,9 @@ import { ExitNumber, formatExit } from '../stage/ExitNumber';
 import { noteJoin, ShowNote } from '../stage/ShowNote';
 import { titleBox } from '../stage/StageTitle';
 import { StageColors, stageColors } from '../stage/tokens';
-import { display, fitLines, font, mono, useReducedMotion } from '../studio/studio';
+import { display, isCJK, fitLines, font, mono, useReducedMotion } from '../studio/studio';
 import { useImageAspect } from '../studio/useImageAspect';
-import { ruPlural } from '../wardrobe/collection';
+import { plural } from '../../domain/plural';
 import { barcodeBars, nameFit, passGeometry, portraitCrop } from './pass';
 
 const NATIVE = Platform.OS !== 'web';
@@ -115,7 +115,7 @@ export const BackstagePass = memo(function BackstagePass({ name, login, portrait
             </View>
 
             <Text accessibilityRole="header" allowFontScaling={false}
-              style={[display(900), styles.name, titleBox(fit.fontSize), { lineHeight: Math.round(fit.fontSize * (fit.lines > 1 ? 1 : 0.96)), letterSpacing: fit.fontSize * -0.02, color: c.ink }]}
+              style={[display(900, name), styles.name, titleBox(fit.fontSize, isCJK(name)), { lineHeight: Math.round(fit.fontSize * (isCJK(name) ? 1.2 : fit.lines > 1 ? 1 : 0.96)), letterSpacing: isCJK(name) ? 0 : fit.fontSize * -0.02, color: c.ink }]}
               {...fitLines(name, 2, 0.6)}>{name}</Text>
             <ShowNote tone="ink" color={c.ink} size={11} style={styles.role}>{t('Модель')}</ShowNote>
 
@@ -135,9 +135,7 @@ export const BackstagePass = memo(function BackstagePass({ name, login, portrait
 
 /** «12 выходов на подиум»: the label after the number, in the plural the count takes. */
 function exitLabel(t: (key: string) => string, n: number, lang: string) {
-  // Russian has three forms; English and Chinese one beyond one.
-  const form = lang === 'ru' ? ruPlural(n) : n === 1 ? 'one' : 'many';
-  return t(form === 'one' ? 'выход на подиум' : form === 'few' ? 'выхода на подиум' : 'выходов на подиум');
+  return t(plural(n, lang, { one: 'выход на подиум', few: 'выхода на подиум', many: 'выходов на подиум' }));
 }
 
 /** The credential portrait: the try-on photo cut to the head and shoulders, in a hairline frame; none: a silhouette. */

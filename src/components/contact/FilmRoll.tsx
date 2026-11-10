@@ -38,7 +38,7 @@ type Props = {
  */
 export function FilmRoll({ frames, selected, onSelect, stock }: Props) {
   const { width } = useWindowDimensions();
-  const g = filmGeometry(width);
+  const g = useMemo(() => filmGeometry(width), [width]);
   const rows = useMemo(() => strips(frames.length, g.columns), [frames.length, g.columns]);
   const getItemLayout = useCallback((_: unknown, index: number) => ({ length: g.rowHeight, offset: g.rowHeight * index, index }), [g.rowHeight]);
   return (
@@ -56,9 +56,11 @@ export function FilmRoll({ frames, selected, onSelect, stock }: Props) {
 type Geometry = ReturnType<typeof filmGeometry>;
 
 /** One strip of film: its frames from the left, the film running on to both edges of the screen. */
-const Strip = memo(function Strip({ frames, chosen, onSelect, stock, width, geometry }: {
-  frames: RollFrame[]; chosen: string | null; onSelect: (key: string) => void; stock: string; width: number; geometry: Geometry;
-}) {
+type StripProps = { frames: RollFrame[]; chosen: string | null; onSelect: (key: string) => void; stock: string; width: number; geometry: Geometry };
+/** The row's frames are a new array every render: the strip compares them one by one. */
+const sameStrip = (a: StripProps, b: StripProps) => a.chosen === b.chosen && a.onSelect === b.onSelect && a.stock === b.stock && a.width === b.width
+  && a.geometry === b.geometry && a.frames.length === b.frames.length && a.frames.every((frame, at) => frame === b.frames[at]);
+const Strip = memo(function Strip({ frames, chosen, onSelect, stock, width, geometry }: StripProps) {
   const { frameWidth, photoHeight, stripHeight, inset } = geometry;
   return (
     <View style={[styles.strip, { width, height: stripHeight, paddingLeft: inset }]}>
@@ -83,7 +85,7 @@ const Strip = memo(function Strip({ frames, chosen, onSelect, stock, width, geom
       ))}
     </View>
   );
-});
+}, sameStrip);
 
 /**
  * An unexposed strip: empty frames with their numbers printed on the edge, waiting for the first shot. Shown on an empty

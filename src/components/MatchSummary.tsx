@@ -16,7 +16,7 @@ export function MatchSummary({ percent, criteria, detailed = false }: { percent:
   return (
     <View style={styles.wrap} accessibilityLabel={t('Совпадение {percent}%', { percent })}>
       <View style={styles.head}>
-        <Text allowFontScaling={false} style={[display(900), styles.percent, { color: c.ink }]}>{`${percent}%`}</Text>
+        <Text allowFontScaling={false} style={[display(900, `${percent}%`), styles.percent, { color: c.ink }]}>{`${percent}%`}</Text>
         <View style={styles.verdictRow}>
           {percent < 55 ? <View style={[styles.dot, { backgroundColor: c.tally }]} /> : null}
           <Text style={[font('regular'), styles.verdict, { color: c.soft }]}>{t(verdict)}</Text>

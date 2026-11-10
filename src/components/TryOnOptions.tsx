@@ -2,9 +2,9 @@ import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from '
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { Check } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
-import { PAPERS, RADII, ThemeColors } from '../constants/theme';
+import { RADII, ThemeColors } from '../constants/theme';
 import { useThemedStyles, useTheme } from '../constants/ThemeContext';
-import { paperFor } from './studio/paper';
+import { useStageColors } from './stage/tokens';
 import { font, isCutout } from './studio/studio';
 import { useT } from '../constants/i18n';
 import { FastenChoice, GarmentOption, GarmentOptions, TuckChoice, wearChoices } from '../domain/garmentOptions';
@@ -45,12 +45,14 @@ export function TryOnOptions({ photoUri, items, options, onChange, disabled }: {
   const sizes = setupSizes(height, groups.length);
   const set = (item: WardrobeItem, change: GarmentOption) => onChange({ ...options, [item.id]: { ...options[item.id], ...change } });
   const thumb = { width: Math.round(sizes.strip * 0.68), height: sizes.strip };
+  // Every garment on the stage's raised ground (the coloured papers of the older designs are gone).
+  const ground = useStageColors().raised;
   return (
     <View style={styles.list}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
         {photoUri ? <FittedImage uri={photoUri} radius={RADII.print} style={[styles.photo, thumb]} accessibilityLabel={t('Твоё фото')} /> : null}
         {items.map(item => (
-          <View key={item.id} style={[styles.thumb, thumb, { backgroundColor: PAPERS[paperFor(item)].hex }]}>
+          <View key={item.id} style={[styles.thumb, thumb, { backgroundColor: ground }]}>
             {item.imageUri ? isCutout(item.imageUri)
               ? <Image source={{ uri: item.imageUri }} style={styles.cutout} resizeMode="contain" accessibilityLabel={item.name} />
               : <View style={styles.printed}><Image source={{ uri: item.imageUri }} style={styles.fill} resizeMode="contain" accessibilityLabel={item.name} /></View> : null}
@@ -142,7 +144,7 @@ function WearArt({ art, size, ink }: { art: Art; size: number; ink: string }) {
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
   list: { gap: 12 },
   strip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  // The photo a print, the garments each on its own paper: one size, the corners of a print.
+  // The photo a print, the garments on the raised ground: one size, the corners of a print.
   photo: { marginRight: 6 },
   thumb: { borderRadius: RADII.print, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   cutout: { width: '86%', height: '86%' },
@@ -161,5 +163,5 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   cardText: { ...font('medium'), color: c.text, fontSize: 12.5, lineHeight: 16 },
   cardTextTight: { fontSize: 11, lineHeight: 14 },
   cardTextActive: { color: c.background },
-  badge: { position: 'absolute', top: 6, right: 6, width: 16, height: 16, borderRadius: 8, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 6, right: 6, width: 16, height: 16, borderRadius: 2, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' },
 });

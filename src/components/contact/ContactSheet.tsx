@@ -8,6 +8,7 @@ import { useStageScene } from '../stage/StageBackdrop';
 import { useStageColors } from '../stage/tokens';
 import { fitLines, font, mono } from '../studio/studio';
 import { filmGeometry, framesKey, stageHeight } from './contact';
+import { useLanguage } from '../../constants/i18n';
 import { FilmRoll, RollFrame, UnexposedStrip } from './FilmRoll';
 import { FrameStage, StagePicture } from './FrameStage';
 
@@ -55,6 +56,7 @@ type Props = {
  */
 export function ContactSheet({ roll, onRoll, frames, selected, onSelect, chosen, tools, noteAside, message, filter, empty, alert }: Props) {
   const t = useT();
+  const { lang } = useLanguage();
   const c = useStageColors();
   const { width } = useWindowDimensions();
   useStageScene({ light: 'none', floor: 0.72 });
@@ -68,7 +70,7 @@ export function ContactSheet({ roll, onRoll, frames, selected, onSelect, chosen,
     <View style={styles.screen} onLayout={event => { const { width: w, height: h } = event.nativeEvent.layout; setBox(current => current.width === w && current.height === h ? current : { width: w, height: h }); }}>
       {/* The note and the two rolls: two mono words, the one on with the red dot. */}
       <View style={styles.top}>
-        <ShowNote tone="ink" style={styles.count}>{t(framesKey(count), { count })}</ShowNote>
+        <ShowNote tone="ink" style={styles.count}>{t(framesKey(count, lang), { count })}</ShowNote>
         <View accessibilityRole="tablist" style={styles.rolls}>
           {(['favorites', 'history'] as Roll[]).map(value => {
             const on = roll === value;

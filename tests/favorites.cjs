@@ -184,7 +184,9 @@ const run = async () => {
   const runwayRoom = read('components/FittingRoom.tsx');
   assert.match(runwayRoom, /useGallerySave\(result\?\.imageUri\)[\s\S]*gallery\.save\(\)/, 'the runway downloads to the gallery');
   assert.match(runwayRoom, /useSaveLook\(result \? lookFromJob\(current\) : null\)[\s\S]*favorite\.toggle\(\)/, 'the runway saves the look');
-  assert.match(runwayRoom, /label=\{t\('Примерить снова'\)\}[^>]*onPress=\{\(\) => onRedo\(current\)\}/, 'the runway tries it once again');
+  // Once again: a new try-on, so the small icon asks first (stage/ConfirmTryOn) and only its button calls onRedo.
+  assert.match(runwayRoom, /label=\{t\('Примерить снова'\)\}[^>]*onPress=\{redo\}/, 'the runway tries it once again');
+  assert.match(runwayRoom, /confirm\.ask\([^)]*\), \(\) => onRedo\(current\)\)/, 'after asking');
   assert.match(read('components/onboarding/FirstLook.tsx'), /<SaveLookButton/, 'FirstLook has the button');
   // Under a look on a paper the heart is the row's own (Примерить / ♡ / ✕), and it saves through the same one way.
   for (const file of ['screens/RecommendationsScreen.tsx']) {

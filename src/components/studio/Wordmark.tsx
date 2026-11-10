@@ -20,7 +20,7 @@ export const Wordmark = memo(function Wordmark({ width, color, style }: { width:
   const fontSize = width * WORDMARK_RATIO;
   return (
     <View style={[{ width, height: fontSize }, style]} accessible accessibilityRole="image" accessibilityLabel="TryLook">
-      <Text allowFontScaling={false} style={[display(900), { position: 'absolute', left: 0, top: 0, width: width * 1.2, fontSize, lineHeight: fontSize, letterSpacing: -0.06 * fontSize, color: color || ground.ink }]}>TryLook</Text>
+      <Text allowFontScaling={false} style={[display(900, 'TryLook'), { position: 'absolute', left: 0, top: 0, width: width * 1.2, fontSize, lineHeight: fontSize, letterSpacing: -0.06 * fontSize, color: color || ground.ink }]}>TryLook</Text>
     </View>
   );
 });

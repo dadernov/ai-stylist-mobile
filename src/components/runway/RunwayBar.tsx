@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { AppPressable } from '../AppPressable';
-import { display, mono } from '../studio/studio';
+import { display, isCJK, mono } from '../studio/studio';
 import { titleBox } from '../stage/StageTitle';
 import { useStageColors } from '../stage/tokens';
 import { displayFit, noteWidth } from './runway';
@@ -27,7 +27,7 @@ export function RunwayBar({ label, aside, onPress, disabled, accessibilityLabel,
       onLayout={event => { const next = Math.round(event.nativeEvent.layout.width); setWidth(value => (value === next ? value : next)); }}
       style={[styles.bar, { backgroundColor: c.primaryFill, opacity: disabled ? 0.4 : 1 }]}>
       <Text allowFontScaling={false} numberOfLines={1}
-        style={[display(900), styles.label, titleBox(size), { color: c.primaryInk }]}>{label}</Text>
+        style={[display(900, label), styles.label, titleBox(size, isCJK(label)), { color: c.primaryInk }]}>{label}</Text>
       {aside ? <Text allowFontScaling={false} numberOfLines={1} style={[mono(500), styles.aside, { color: c.primaryInk }]}>{aside}</Text> : null}
     </AppPressable>
   );

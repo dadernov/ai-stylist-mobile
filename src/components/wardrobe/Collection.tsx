@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { Animated, Easing, Image, PanResponder, Platform, ScrollView, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { Plus } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
-import { useT } from '../../constants/i18n';
+import { useLanguage, useT } from '../../constants/i18n';
 import { selectionHaptic } from '../../services/haptics';
 import { AppPressable } from '../AppPressable';
 import { usePieceAspect, SHAPE_WAIT_MS } from '../studio/Garment';
@@ -17,7 +17,8 @@ import { Spot } from '../stage/Spot';
 import { useStageScene } from '../stage/StageBackdrop';
 import { StageButton, StageIconButton } from '../stage/StageButton';
 import { useStageColors } from '../stage/tokens';
-import { collectionBands, collectionBounds, collectionGeometry, collectionKeyframes, collectionOrder, collectionWindow, ruPlural, sectionRuns } from './collection';
+import { collectionBands, collectionBounds, collectionGeometry, collectionKeyframes, collectionOrder, collectionWindow, sectionRuns } from './collection';
+import { plural } from '../../domain/plural';
 import { LineupSheet } from './LineupSheet';
 
 const NATIVE = Platform.OS !== 'web';
@@ -39,8 +40,10 @@ type Geometry = ReturnType<typeof collectionGeometry>;
  * framed print), or the empty spot after the last one. All of its motion is an interpolation of the stage's position on
  * the native side: it slides one pitch a place, the neighbours dimmed and a little smaller at the edges.
  */
-const Place = memo(function Place({ at, entry, geometry, position, dim, reduced, depth }: {
+const Place = memo(function Place({ at, entry, geometry, position, dim, reduced, depth, focused }: {
   at: number; entry?: Entry; geometry: Geometry; position: Animated.Value; dim: number; reduced: boolean; depth: number;
+  /** In the light: only this one is mirrored in the floor (the neighbours draw no reflection). */
+  focused: boolean;
 }) {
   const item = entry && !isAdd(entry) ? entry : undefined;
   const aspect = usePieceAspect(item);
@@ -70,7 +73,7 @@ const Place = memo(function Place({ at, entry, geometry, position, dim, reduced,
     <View pointerEvents="none" style={[styles.plane, WEB_CLIP, { zIndex: depth, height }]}>
       <Animated.View style={{ position: 'absolute', left: subjectLeft, top: subjectTop, width: subjectWidth, height: subjectHeight,
         opacity: pending && !waited ? 0 : motion.opacity, transform }}>
-        <Spot uri={item?.imageUri} aspect={aspect ?? null} width={subjectWidth} height={subjectHeight} />
+        <Spot uri={item?.imageUri} aspect={aspect ?? null} width={subjectWidth} height={subjectHeight} reflection={focused} />
       </Animated.View>
     </View>
   );
@@ -101,6 +104,7 @@ type Props = {
  */
 export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWith, addDisabled, paused, focusItemId }: Props) {
   const t = useT();
+  const { lang } = useLanguage();
   const c = useStageColors();
   const { width, height: windowHeight } = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -327,15 +331,15 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const facts = item ? [item.category && item.category !== 'Не определено' ? t(item.category) : '',
     item.color && item.color !== 'Не определено' && !item.color.startsWith('#') ? t(item.color) : '',
     item.profile?.material || item.material, item.season && item.season !== 'Не определено' ? t(item.season) : ''].filter(Boolean) as string[] : [];
-  const note = item ? noteJoin(t('Выход {n}', { n: numberText }), ...facts.slice(0, 3)) : empty ? t('Первый выход') : t('Выход {n}', { n: numberText });
+  // A garment's place in the collection is «Вещь 07»: «Выход» is a try-on's number (stage/exits), a different counter.
+  const note = item ? noteJoin(t('Вещь {n}', { n: numberText }), ...facts.slice(0, 3)) : empty ? t('Первая вещь') : t('Вещь {n}', { n: numberText });
   const title = item ? item.name : empty ? t('Гардероб ждёт первую вещь') : t('Новая вещь');
   const hint = item ? '' : empty ? t('Сфотографируй любимую вещь, а категорию, цвет и сезон мы определим сами.') : t('Сфотографируй вещь или выбери фото из галереи: она выйдет следующей.');
   const tryable = item ? canTryOn(item) : false;
   const narrow = width < 360;
-  const plural = ruPlural(total);
   const header = empty ? t('Коллекция')
     : section !== 'Все' ? noteJoin(t('Коллекция'), t(section), t('{n} из {count}', { n: list.length, count: total }))
-    : t(plural === 'one' ? 'Коллекция · {count} вещь' : plural === 'few' ? 'Коллекция · {count} вещи' : 'Коллекция · {count} вещей', { count: total });
+    : t(plural(total, lang, { one: 'Коллекция · {count} вещь', few: 'Коллекция · {count} вещи', many: 'Коллекция · {count} вещей' }), { count: total });
   const stageLabel = item ? t('Открыть {name}', { name: item.name }) : t('Добавить вещь');
   const placeText = item ? t('{n} из {count}', { n: number, count: total }) : '';
 
@@ -380,7 +384,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
         ) : null}
         {stage ? places.map(({ at, entry: standing }) => (
           <Place key={`${at}:${reduced}`} at={at} entry={standing} geometry={geometry} position={position}
-            dim={c.neighbour} reduced={reduced} depth={10 - Math.abs(at - center)} />
+            dim={c.neighbour} reduced={reduced} depth={10 - Math.abs(at - center)} focused={at === center} />
         )) : null}
         {stage ? (
           <View pointerEvents="none" style={[styles.neighbours, { top: geometry.floorY + geometry.below - 20 }]}>

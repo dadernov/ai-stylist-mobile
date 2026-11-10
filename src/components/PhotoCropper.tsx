@@ -7,7 +7,7 @@ import { CropHandle, CropRect, cropPixels, moveCrop } from '../domain/crop';
 import { AppPressable } from './AppPressable';
 import { useT } from '../constants/i18n';
 import { darkColors } from '../constants/theme';
-import { font, INK, useReducedMotion } from './studio/studio';
+import { font, INK, mono, useReducedMotion } from './studio/studio';
 
 export type CropPhoto = { uri: string; width: number; height: number };
 const full: CropRect = { x: 0, y: 0, width: 1, height: 1 };
@@ -58,7 +58,7 @@ export function PhotoCropper({ photo, visible, onDismiss, onClose, onDone }: { p
       <SafeAreaView style={styles.screen}>
         <View style={styles.toolbar}>
           <AppPressable accessibilityRole="button" accessibilityLabel={t('Отменить обрезку')} disabled={busy} onPress={onClose} style={styles.icon}><X color="#FFFFFF" size={19} strokeWidth={1.8} /></AppPressable>
-          <Text accessibilityRole="header" style={[font('medium'), styles.title]}>{t('Кадрирование')}</Text>
+          <Text accessibilityRole="header" style={[mono(500), styles.title]}>{t('Кадрирование')}</Text>
           <AppPressable accessibilityRole="button" accessibilityLabel={t('Сбросить обрезку')} disabled={busy} onPress={() => setRect(full)} style={styles.icon}><RotateCcw color="#FFFFFF" size={18} strokeWidth={1.8} /></AppPressable>
         </View>
         <View style={styles.stage} onLayout={event => setLayout(event.nativeEvent.layout)}>
@@ -91,7 +91,7 @@ export function PhotoCropper({ photo, visible, onDismiss, onClose, onDone }: { p
         <View style={styles.footer}>
           {error ? <Text style={[font('medium'), styles.error]}>{error}</Text> : null}
           <AppPressable accessibilityRole="button" accessibilityLabel={t('Готово')} disabled={busy || !imageReady} onPress={save} style={[styles.done, !imageReady && { opacity: .45 }]}>
-            {busy ? <ActivityIndicator color={INK} /> : <Check size={19} strokeWidth={1.8} color={INK} />}<Text style={[font('medium'), styles.doneText]}>{t('Готово')}</Text>
+            {busy ? <ActivityIndicator color={INK} /> : <Check size={19} strokeWidth={1.8} color={INK} />}<Text style={[font('semibold'), styles.doneText]}>{t('Готово')}</Text>
           </AppPressable>
         </View>
       </SafeAreaView>
@@ -99,22 +99,22 @@ export function PhotoCropper({ photo, visible, onDismiss, onClose, onDone }: { p
   </Modal>;
 }
 
-// The darkroom: true black around the photo (never a tinted near-black), white chrome on it.
-const STAGE = '#000000';
+// The darkroom: the show's black around the photo, the stage's squared chrome on it (the same in either theme).
+const STAGE = '#08080A';
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: STAGE },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 64 },
-  title: { color: '#FFFFFF', fontSize: 17, lineHeight: 22 },
-  icon: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.16)' },
+  title: { color: '#F2F0EB', fontSize: 11, lineHeight: 15, letterSpacing: 1.5, textTransform: 'uppercase' },
+  icon: { width: 44, height: 44, borderRadius: 2, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(242,240,235,0.32)' },
   stage: { flex: 1, margin: 24, justifyContent: 'center', alignItems: 'center' },
   shade: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.6)' },
   selection: { position: 'absolute', borderWidth: 1, borderColor: '#FFFFFF', ...(Platform.OS === 'web' ? { touchAction: 'none' } as any : {}) },
   gridLine: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.6)' },
   handle: { position: 'absolute', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', ...(Platform.OS === 'web' ? { touchAction: 'none' } as any : {}) },
-  handleMark: { backgroundColor: '#FFFFFF', borderRadius: 3 },
+  handleMark: { backgroundColor: '#F2F0EB', borderRadius: 1 },
   footer: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16, gap: 12 },
-  done: { backgroundColor: '#FFFFFF', minHeight: 50, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  doneText: { color: INK, fontSize: 16, lineHeight: 20 },
+  done: { backgroundColor: '#F2F0EB', minHeight: 52, borderRadius: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  doneText: { color: INK, fontSize: 15, lineHeight: 20 },
   error: { color: darkColors.danger, textAlign: 'center', fontSize: 14, lineHeight: 19 }
 });

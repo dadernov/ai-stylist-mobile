@@ -8,6 +8,7 @@
 // A garment photographed with its own ground (not a cut-out) never goes inside the figure: it stands beside it on the
 // floor as a small white-framed print. The whole is then scaled into its box with the floor on the box's bottom edge
 // and the body's axis in the middle.
+import { plural } from '../../domain/plural';
 
 /** What a piece is in the figure: where it is worn, and so where it goes and what stands in front of what. */
 export type FigureRole =
@@ -288,19 +289,8 @@ export function figureLayout(pieces: FigurePiece[], width: number, height: numbe
 
 // --- The line-up -----------------------------------------------------------------------------------------------------
 
-/** The RU plural form for a count: 'one' (1, 21…), 'few' (2–4, 22–24…), 'many' (the rest). */
-export function ruPlural(n: number): 'one' | 'few' | 'many' {
-  const mod10 = n % 10, mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'one';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'few';
-  return 'many';
-}
-
 /** The headline's first line for `count` exits, as a translation key: «{count} выход», «{count} выхода», «{count} выходов». */
-export const exitsKey = (count: number) => {
-  const form = ruPlural(count);
-  return form === 'one' ? '{count} выход' : form === 'few' ? '{count} выхода' : '{count} выходов';
-};
+export const exitsKey = (count: number, lang: string) => plural(count, lang, { one: '{count} выход', few: '{count} выхода', many: '{count} выходов' });
 
 /**
  * The stage of the line-up, `width` × `height`: the figure in the light stands on a floor line near the bottom (room under

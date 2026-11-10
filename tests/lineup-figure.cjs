@@ -156,7 +156,8 @@ assert.deepEqual(f.figureLayout(f.figurePieces([shirt], {}, cutout), 0, 200).box
 
 // The headline: «1 выход», «2–4 выхода», «5+ выходов» (and 21, 22, 11–14).
 const forms = { 1: '{count} выход', 2: '{count} выхода', 4: '{count} выхода', 5: '{count} выходов', 11: '{count} выходов', 12: '{count} выходов', 21: '{count} выход', 22: '{count} выхода', 25: '{count} выходов' };
-for (const [n, key] of Object.entries(forms)) assert.equal(f.exitsKey(Number(n)), key, `${n}`);
+for (const [n, key] of Object.entries(forms)) assert.equal(f.exitsKey(Number(n), 'ru'), key, `${n}`);
+assert.equal(f.exitsKey(21, 'en'), '{count} выходов', 'English: «21 exits»');
 
 // The stage: the figure stands on the floor near the bottom with room under it; neighbours one pitch out at both edges.
 for (const [w, h] of [[390, 330], [390, 250], [320, 200], [320, 170], [430, 420]]) {

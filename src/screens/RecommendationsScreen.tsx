@@ -8,13 +8,13 @@ import { OptionPicker } from '../components/ui/OptionPicker';
 import { AppPressable } from '../components/AppPressable';
 import { GarmentImage } from '../components/studio/Garment';
 import { StudioSheet } from '../components/studio/StudioSheet';
-import { display, fitLines, font, mono, SHEET_CLOSE_MS } from '../components/studio/studio';
+import { display, isCJK, fitLines, font, mono, SHEET_CLOSE_MS } from '../components/studio/studio';
 import { LookActionRow, VoteHandler } from '../components/LookVote';
 import { ShowNote, noteJoin, StageButton, StageEmpty, titleBox, useStageColors, useStageScene } from '../components/stage';
 import { formatExit } from '../components/stage/ExitNumber';
 import { Figure } from '../components/lineup/Figure';
 import { LineUp, LineupExit } from '../components/lineup/LineUp';
-import { SquareButton } from '../components/lineup/SquareButton';
+import { SquareButton } from '../components/stage/SquareButton';
 import { exitsKey, figureRole } from '../components/lineup/figure';
 import { useLanguage, useT, localeFor } from '../constants/i18n';
 import { GeneratedLook } from '../types/looks';
@@ -329,7 +329,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const headlineSize = narrow ? (short ? 30 : 34) : short ? 36 : 44;
   // The count once it is known; while the stylist still picks, the exits without a number. The number stands a little
   // apart from its word (the display face's tight space would glue them).
-  const headline = (searching ? [t('Выходы'), t('на сегодня')] : [t(exitsKey(lookCount), { count: lookCount }), t('на сегодня')])
+  const headline = (searching ? [t('Выходы'), t('на сегодня')] : [t(exitsKey(lookCount, lang), { count: lookCount }), t('на сегодня')])
     .map(line => line.replace(/^(\d+) /, '$1\u2004'));
   const focusedLine = !focused ? ''
     : focused.kind === 'search' ? focused.note
@@ -338,6 +338,8 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     : focused.key === DAILY && daily.info ? stylistLine(daily.info.title, !live && daily.settled ? t('Погоду пока не вижу, так что образ на любой день') : focusedAbout?.tips[0] || '')
     : focusedAbout ? stylistLine(focusedAbout.title, (focusedIdea?.source === 'stylist' && focusedIdea.why ? focusedIdea.why : focusedAbout.tips[0]) || '') : '';
   const lineTitle = focused?.kind === 'look' ? focused.name : '';
+  // Today's line-up numbers its own exits (01…N of today's looks, «Примерить выход 02»): a different counter from the
+  // journal's exits (stage/exits), on purpose. It is a programme for today, not the try-ons made.
   const exitNumber = focused ? formatExit(focused.number, total) : '';
   const emptyWardrobe = !items.length;
   const nothing = !emptyWardrobe && !lookCount && !searching;
@@ -362,7 +364,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
       <View style={styles.headRow}>
         <View style={styles.headText} accessible accessibilityRole="header" accessibilityLabel={headline.join(' ')}>
           {headline.map((line, n) => (
-            <Text key={n} allowFontScaling={false} style={[display(900), styles.headline, titleBox(headlineSize), { color: c.ink }, n > 0 && { marginTop: -Math.round(headlineSize * 0.2) }]}
+            <Text key={n} allowFontScaling={false} style={[display(900, line), styles.headline, titleBox(headlineSize, isCJK(line)), { color: c.ink }, n > 0 && !isCJK(line) && { marginTop: -Math.round(headlineSize * 0.2) }]}
               numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{line}</Text>
           ))}
         </View>

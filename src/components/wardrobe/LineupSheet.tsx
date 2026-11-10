@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Search } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
@@ -53,6 +53,8 @@ export function LineupSheet({ visible, collection, sections, onClose, onPick }: 
   const t = useT();
   const c = useStageColors();
   const [query, setQuery] = useState('');
+  // Each opening starts with the whole line-up, not the last search.
+  useEffect(() => { if (visible) setQuery(''); }, [visible]);
   const total = collection.length;
   const rows = useMemo(() => {
     const wanted = query.trim().toLocaleLowerCase();

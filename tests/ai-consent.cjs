@@ -52,7 +52,8 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   assert.match(sync, /photos: \(\) => hasAiConsent\(session\.login\)/);
   assert.match(sync, /onAiConsentChange\(\(login, granted\) => \{ if \(granted && login === session\.login\) void run\(\); \}\)/);
   const context = read('src/components/AiConsentContext.tsx');
-  assert.match(context, /title=\{t\('Не сейчас'\)\}/);
+  // The decline button (a StageButton since the stage's restyle: its words are its label).
+  assert.match(context, /label=\{t\('Не сейчас'\)\}/);
   assert.match(context, /setTimeout\(\(\) => settle\(false\), CONSENT_SHOW_PATIENCE\)/);
   // The profile row opens the dialog when there is nothing to withdraw, so accepting does not wait for an AI action.
   assert.match(read('App.tsx'), /aiConsent\.allowed\(\)\.then\(given => \{ if \(!given\) \{ void aiConsent\.ensure\(\); return; \}/);

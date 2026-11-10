@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { StyleProp, StyleSheet, Text, useWindowDimensions, View, ViewStyle } from 'react-native';
-import { display, fitLines } from '../studio/studio';
+import { display, fitLines, isCJK } from '../studio/studio';
 import { ShowNote } from './ShowNote';
 import { useStageColors } from './tokens';
 
@@ -32,7 +32,7 @@ export function StageTitle({ title, eyebrow, tally, right, size, color, style }:
     <View style={[styles.wrap, style]}>
       {eyebrow ? <ShowNote tally={tally}>{eyebrow}</ShowNote> : null}
       <View style={styles.row}>
-        <Text accessibilityRole="header" style={[display(900), styles.title, titleBox(F), { color: color || c.ink }]} {...fitLines(title, 2, 0.7)}>{title}</Text>
+        <Text accessibilityRole="header" style={[display(900, title), styles.title, titleBox(F, isCJK(title)), { color: color || c.ink }]} {...fitLines(title, 2, 0.7)}>{title}</Text>
         {right ? <View style={styles.right}>{right}</View> : null}
       </View>
     </View>
@@ -41,9 +41,12 @@ export function StageTitle({ title, eyebrow, tally, right, size, color, style }:
 
 /**
  * The text box of a display line of size F: line height 0.96 F (tight), with 0.13 F above and 0.08 F below so the
- * face's own box (ascent 0.969, descent 0.242) never leaves it on any platform.
+ * face's own box (ascent 0.969, descent 0.242) never leaves it on any platform. A Chinese line (`cjk`, the system face)
+ * takes 1.2 F: its glyphs fill the em, and tight leading would set two lines on top of each other.
  */
-export const titleBox = (F: number) => ({ fontSize: F, lineHeight: Math.round(F * 0.96), letterSpacing: -F * 0.035, paddingTop: Math.ceil(F * 0.13), paddingBottom: Math.ceil(F * 0.08) });
+export const titleBox = (F: number, cjk = false) => cjk
+  ? { fontSize: F, lineHeight: Math.round(F * 1.2), letterSpacing: 0, paddingTop: Math.ceil(F * 0.04), paddingBottom: Math.ceil(F * 0.04) }
+  : { fontSize: F, lineHeight: Math.round(F * 0.96), letterSpacing: -F * 0.035, paddingTop: Math.ceil(F * 0.13), paddingBottom: Math.ceil(F * 0.08) };
 
 const styles = StyleSheet.create({
   wrap: { gap: 2 },

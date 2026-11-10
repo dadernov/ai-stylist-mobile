@@ -1,19 +1,11 @@
 // «Подиум», Образы = the contact sheet: the film's strips, the frame numbers, try-ons as exits, the enlarged frame's layout.
 // No React Native here (tests/contact-sheet.cjs runs it in node).
 
-/** The RU plural form for a count: 'one' (1, 21…), 'few' (2–4, 22–24…), 'many' (the rest). */
-export function ruPlural(n: number): 'one' | 'few' | 'many' {
-  const mod10 = n % 10, mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'one';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'few';
-  return 'many';
-}
+import { plural } from '../../domain/plural';
 
-/** The top note for a roll of `count` frames, as a translation key: «Образы · {count} кадр / кадра / кадров». */
-export const framesKey = (count: number) => {
-  const form = ruPlural(count);
-  return form === 'one' ? 'Образы · {count} кадр' : form === 'few' ? 'Образы · {count} кадра' : 'Образы · {count} кадров';
-};
+/** The top note for a roll of `count` frames, as a translation key: «Образы · {count} кадр / кадра / кадров» (EN: frame / frames). */
+export const framesKey = (count: number, lang: string) =>
+  plural(count, lang, { one: 'Образы · {count} кадр', few: 'Образы · {count} кадра', many: 'Образы · {count} кадров' });
 
 /** The film is printed with frames this wide at most and at least: as many fit a strip as the phone allows. */
 const FRAME_MIN = 64;
@@ -45,15 +37,6 @@ export function strips(count: number, columns: number) {
   const rows: number[][] = [];
   for (let at = 0; at < count; at += Math.max(1, columns)) rows.push(Array.from({ length: Math.min(columns, count - at) }, (_, k) => at + k));
   return rows;
-}
-
-/**
- * Every try-on is an exit: its number is its place in the journal, oldest first (01 is the first try-on ever made),
- * whatever the order on the roll or a filter. Jobs with no date keep their order in the journal before the dated ones.
- */
-export function exitNumbers<T extends { id: string; createdAt: number }>(jobs: T[]) {
-  const order = jobs.map((job, at) => ({ job, at })).sort((a, b) => (a.job.createdAt || 0) - (b.job.createdAt || 0) || b.at - a.at);
-  return new Map(order.map(({ job }, n) => [job.id, n + 1]));
 }
 
 /** The frame chosen after the roll changed: the same one if it is still there, else the one now in its place. */

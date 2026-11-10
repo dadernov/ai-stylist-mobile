@@ -5,8 +5,9 @@ import { isCutout } from '../studio/studio';
 import { STAGE_IMAGES } from './images';
 import { stageColors, useStageColors } from './tokens';
 
-/** The reflection is drawn as this many horizontal bands of the mirrored subject, each fainter than the last. */
-const BANDS = 10;
+/** The reflection is drawn as this many horizontal bands of the mirrored subject, each fainter than the last (each band
+ *  draws the picture once more: five keep the floor glossy without ten copies of every garment). */
+const BANDS = 5;
 
 export type SpotProps = {
   /** The subject: a picture by uri (a garment cut-out, or a photograph) or a bundled source. */

@@ -19,10 +19,10 @@ import { mono, SHEET_CLOSE_MS } from '../components/studio/studio';
 import { GenerationHistory } from '../components/GenerationHistory';
 import { TryOnPreset, useGenerationDock } from '../components/GenerationDock';
 import { canTryOn } from '../components/onboarding/firstLookLogic';
-import { formatExit, noteJoin, useStageColors } from '../components/stage';
-import { SquareButton } from '../components/lineup/SquareButton';
+import { exitNumbers, exitText, formatExit, noteJoin, useConfirmTryOn, useStageColors } from '../components/stage';
+import { SquareButton } from '../components/stage/SquareButton';
 import { ContactSheet, Roll } from '../components/contact/ContactSheet';
-import { exitNumbers, keptFrame } from '../components/contact/contact';
+import { keptFrame } from '../components/contact/contact';
 import { RollFrame } from '../components/contact/FilmRoll';
 import { FrameDetails } from '../components/contact/FrameDetails';
 import { RollWords } from '../components/contact/RollFilter';
@@ -155,6 +155,8 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
   const { login } = useFavorites();
   const gallery = useGallerySave(openTryOn);
   const sharing = useShareChoice(login);
+  // A new try-on from the small icon asks first.
+  const confirm = useConfirmTryOn();
   // «Before» is the photo this look was made from, as the journal remembers it; none on record means no comparison, not a wrong one.
   const { jobs } = useTryOnJobs();
   const exits = useMemo(() => exitNumbers(jobs), [jobs]);
@@ -175,7 +177,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
   const chosen = current && frame ? {
     picture: { key: `${current.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: before ? undefined : frame.aspect, items: frame.items, label: lookTitle(current, t) },
     number: frame.number,
-    note: noteJoin(t('Кадр {n}', { n: formatExit(frame.number, frames.length) }), exit ? t('Выход {n}', { n: formatExit(exit, jobs.length) }) : '',
+    note: noteJoin(t('Кадр {n}', { n: formatExit(frame.number, frames.length) }), exit ? t('Выход {n}', { n: exitText(exit, jobs) }) : '',
       current.tryOnUpdatedAt && frame.uri ? frameDate(current.tryOnUpdatedAt) : t('Вещей: {count}', { count: frame.items.length })),
     name: lookTitle(current, t),
     onPicture: pictureUri ? () => setPreviewUri(pictureUri) : () => setDetails(true),
@@ -183,7 +185,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
   } : null;
 
   const tools = current ? <>
-    {openTryable ? <SquareButton icon={frame?.uri ? RotateCcw : PersonStanding} primary size={size} label={t(frame?.uri ? 'Примерить снова' : 'Примерить')} onPress={() => tryOnLook(current)} /> : null}
+    {openTryable ? <SquareButton icon={frame?.uri ? RotateCcw : PersonStanding} primary size={size} label={t(frame?.uri ? 'Примерить снова' : 'Примерить')} onPress={() => confirm.ask(openItems.map(item => item.name), () => tryOnLook(current), !frame?.uri)} /> : null}
     {openTryOn ? <SquareButton icon={Share} size={size} label={t('Поделиться')} onPress={() => sharing.offer({ uri: openTryOn, items: openItems, title: current.title })} /> : null}
     {openTryOn ? <SquareButton icon={Download} size={size} label={t(gallery.status === 'saved' ? 'Сохранено в галерею' : 'Сохранить в галерею')} busy={gallery.status === 'saving'}
       selected={gallery.status === 'saved'} onPress={() => { void gallery.save(); }} /> : null}
@@ -229,6 +231,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
       {/* The try-on full screen, from the stage. */}
       <PhotoViewer uri={previewUri} onClose={() => setPreviewUri(null)} />
       {sharing.sheet}
+      {confirm.sheet}
     </View>
   );
 }

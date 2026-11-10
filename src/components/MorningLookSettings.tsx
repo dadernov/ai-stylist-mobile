@@ -8,7 +8,7 @@ import { SettingsRow } from './SettingsRows';
 import { ChoicePill } from './studio/Glass';
 import { StudioSheet } from './studio/StudioSheet';
 import { font, handleTint, INK, INK_ON_DARK } from './studio/studio';
-import { PillButton } from './ui/PillButton';
+import { StageButton } from './stage/StageButton';
 import { MorningControl } from './useMorningLook';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -49,7 +49,7 @@ export function MorningLookSettings({ morning }: { morning: MorningControl }) {
       <View style={styles.row}>
         {[...new Set([...MINUTES, draft.minute])].sort((a, b) => a - b).map(minute => <ChoicePill key={minute} label={String(minute).padStart(2, '0')} active={draft.minute === minute} onPress={() => setDraft(previous => ({ ...previous, minute }))} />)}
       </View>
-      <PillButton label={`${t('Готово')}: ${formatMorningTime(draft)}`} style={styles.done} onPress={() => { morning.setTime(draft.hour, draft.minute); setPicking(false); }} />
+      <StageButton label={`${t('Готово')}: ${formatMorningTime(draft)}`} style={styles.done} onPress={() => { morning.setTime(draft.hour, draft.minute); setPicking(false); }} />
     </StudioSheet>
   </>;
 }

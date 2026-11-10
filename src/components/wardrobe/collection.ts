@@ -1,6 +1,12 @@
 // «Подиум», Гардероб = the collection: the order and numbers of the garments, the stage's layout and how a place moves.
 // No React Native here (tests/stage-collection.cjs runs it in node). Positions are in places, as in railMotion.ts.
 
+/**
+ * The wardrobe's sections in show order: a garment's number in the collection is its place in this order (the wardrobe,
+ * the try-on's strip and picker, the line-up all number by it).
+ */
+export const COLLECTION_SECTIONS = ['Верх', 'Низ', 'Обувь', 'Сумки', 'Аксессуары', 'Верхняя одежда'];
+
 /** Places mounted each side of the one in the light: the neighbours at both edges, and one more coming in. */
 export const COLLECTION_RADIUS = 2;
 
@@ -92,12 +98,4 @@ export function collectionBands(width: number, subjectWidth: number, hasPrevious
   bands.push({ d: 0, left, right });
   if (hasNext) bands.push({ d: 1, left: right, right: width });
   return bands;
-}
-
-/** The RU plural form for a count: 'one' (1, 21…), 'few' (2–4, 22–24…), 'many' (the rest). */
-export function ruPlural(n: number): 'one' | 'few' | 'many' {
-  const mod10 = n % 10, mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'one';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'few';
-  return 'many';
 }

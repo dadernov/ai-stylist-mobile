@@ -16,7 +16,7 @@ import { StageToast } from './src/components/stage/StageToast';
 import { HouseLights } from './src/components/stage/HouseLights';
 import { stageColors } from './src/components/stage/tokens';
 import { Wordmark } from './src/components/studio/Wordmark';
-import { PillButton } from './src/components/ui/PillButton';
+import { StageButton } from './src/components/stage/StageButton';
 import { fitLines, font, INK, INK_ON_DARK, inkSoft, useReducedMotion } from './src/components/studio/studio';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -222,8 +222,8 @@ function SessionGate() {
     {claim ? <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
       <Text accessibilityRole="header" style={[font('semibold'), { color: isDark ? INK_ON_DARK : INK, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 }]}>{t('Гардероб на устройстве')}</Text>
       <Text style={[font('regular'), { color: inkSoft(isDark), fontSize: 16, lineHeight: 24, marginBottom: 8 }]}>{t('Перенести прежние вещи и образы в аккаунт {login}? Подтверди, только если это твой гардероб.', { login: claim.login })}</Text>
-      <PillButton label={t('Перенести мой гардероб')} onPress={() => void activate(claim, true)} />
-      <PillButton variant="secondary" label={t('Начать без переноса')} onPress={() => {
+      <StageButton label={t('Перенести мой гардероб')} onPress={() => void activate(claim, true)} />
+      <StageButton variant="secondary" label={t('Начать без переноса')} onPress={() => {
         void startWithoutLegacy(claim.login).then(() => activate(claim)).catch(() => setError(t('Не удалось сохранить выбор. Попробуй ещё раз.')));
       }} />
     </View> : <AuthScreen initialMode={authMode} notice={error} onAuthenticated={next => { setSignedInAt(Date.now()); void activate(next); }} />}

@@ -257,7 +257,7 @@ const Place = memo(function Place({ at, exit, geometry, position, dim, reduced, 
       <Animated.View pointerEvents={focused ? 'box-none' : 'none'}
         style={{ position: 'absolute', left: figureLeft, top: figureTop, width: figureWidth, height: figureHeight, opacity: motion.opacity, transform }}>
         {exit.kind === 'look' ? (
-          <Figure items={exit.items} width={figureWidth} height={figureHeight} lit onPiece={focused ? piece : undefined} named={named} />
+          <Figure items={exit.items} width={figureWidth} height={figureHeight} lit reflect={focused} onPiece={focused ? piece : undefined} named={named} />
         ) : exit.kind === 'search' ? (
           <SearchLight width={figureWidth} height={figureHeight} note={exit.note} />
         ) : (
@@ -335,7 +335,7 @@ const Pager = memo(function Pager({ exits, index, position, reduced, total, onPi
             return (
               <AppPressable key={exit.key} haptics="selection" accessibilityRole="button" accessibilityState={{ selected: current }}
                 accessibilityLabel={`${t('Выход {n}', { n: number })}: ${exit.label}`} hitSlop={4} onPress={() => onPick(at)} style={[styles.cell, { width: pitch }]}>
-                <Animated.Text allowFontScaling={false} style={[display(900), styles.number, narrow && styles.numberNarrow,
+                <Animated.Text allowFontScaling={false} style={[display(900, number), styles.number, narrow && styles.numberNarrow,
                   { color: exit.kind === 'look' ? c.ink : c.faint, opacity: near ? position.interpolate(near) : current ? 1 : 0.3 }]}>{exit.kind === 'end' ? '＋' : number}</Animated.Text>
                 <View style={styles.labelRow}>
                   <Animated.View style={[styles.dot, { backgroundColor: c.tally, shadowColor: c.tally, opacity: reduced ? (current ? 1 : 0) : position.interpolate(on) }]} />

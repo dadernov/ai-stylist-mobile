@@ -2,9 +2,8 @@ import type { ViewInstance } from 'react-native';
 import { usePhotoPicker } from './usePhotoPicker';
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Download, LucideIcon, RefreshCw, Share2, X } from 'lucide-react-native';
+import { Check, Download, RefreshCw, Share2, X } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
 import { STAGE } from '../constants/theme';
 import { useTheme } from '../constants/ThemeContext';
@@ -30,16 +29,20 @@ import { useSaveLook } from './SaveLook';
 import { isLegwear } from '../domain/legwear';
 import { accessorySlot, TRYON_SECTIONS } from '../domain/accessories';
 import { usePhotoAdvice } from './PhotoAdvice';
-import { coverRect, HORIZON_IN_STUDIO, STAGE_IMAGES } from './stage/images';
+import { coverRect, STAGE_IMAGES } from './stage/images';
 import { ExitNumber, formatExit } from './stage/ExitNumber';
+import { exitCount, exitText, jobNumber, nextExit } from './stage/exits';
+import { useConfirmTryOn } from './stage/ConfirmTryOn';
+import { SquareButton } from './stage/SquareButton';
 import { Flash } from './stage/Flash';
 import { noteJoin, ShowNote } from './stage/ShowNote';
 import { useStageScene } from './stage/StageBackdrop';
 import { StageButton, StageIconButton } from './stage/StageButton';
 import { StageSheet } from './stage/StageSheet';
 import { stageColors, StageColors, useStageColors } from './stage/tokens';
-import { collectionOrder, ruPlural, sectionRuns } from './wardrobe/collection';
-import { COLLECTION_SECTIONS, exitOf, exitPlacement, nextExit, noteLine, openingExit, readySeconds } from './runway/runway';
+import { COLLECTION_SECTIONS, collectionOrder, sectionRuns } from './wardrobe/collection';
+import { plural } from '../domain/plural';
+import { exitPlacement, noteLine, openingExit, readySeconds } from './runway/runway';
 import { RunwayBar } from './runway/RunwayBar';
 import { GarmentStrip } from './runway/GarmentStrip';
 import { PickerSheet, PickRow } from './runway/PickerSheet';
@@ -71,14 +74,11 @@ const LAYERS: Record<string, number> = { 'Верх': 4, 'Верхняя одеж
 const UPPER = ['Верх', 'Верхняя одежда'];
 const MAX_UPPER = 4;
 
-/** A colour of the stage («#rrggbb» or «rgb(r,g,b)») with its alpha: the fades run from the ground's own colour at 0 (never through black). */
+/** A colour of the stage («#rrggbb») with its alpha. */
 const withAlpha = (color: string, alpha: number) => {
-  const rgb = color.startsWith('#') ? [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16)) : (color.match(/\d+/g) || []).slice(0, 3).map(Number);
+  const rgb = [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16));
   return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
 };
-/** A fade from nothing to the ground (or back), eased so the photo goes soft before it goes. */
-const fadeTo = (ground: string) => [withAlpha(ground, 0), withAlpha(ground, 0.55), ground] as const;
-const fadeFrom = (ground: string) => [ground, withAlpha(ground, 0.55), withAlpha(ground, 0)] as const;
 
 /**
  * «Примерка», the runway. Before a try-on: the person's photo fills the stage as a photograph fading into the dark (the
@@ -183,11 +183,13 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
     const pieces = job.itemIds.flatMap(id => items.filter(item => item.id === id));
     const state = job.status === 'pending' ? 'running' : job.result ? 'done' : 'failed';
     const said = job.status === 'pending' ? t('В работе') : job.status === 'retry' ? t('Примерка не завершена') : job.result ? '' : t('Не вышло');
-    return { id: job.id, number: formatExit(exitOf(jobs, job.id), jobs.length), title: coverLines(job.name, pieces, t('и'), job.garments).title || job.name,
+    return { id: job.id, number: exitText(jobNumber(jobs, job.id), jobs), title: coverLines(job.name, pieces, t('и'), job.garments).title || job.name,
       note: noteLine(said, formatLookDate(job.result?.updatedAt ?? job.createdAt, localeFor(lang))), state, pictureUri: job.result?.imageUri, current: job.id === current?.id };
   }), [jobs, items, lang, t, current?.id]);
-  const exitsLabel = !jobs.length ? '' : jobs.length === 1 ? t('Выход {n}', { n: formatExit(1) })
-    : t('Выходы {from}–{to}', { from: formatExit(1, jobs.length), to: formatExit(jobs.length, jobs.length) });
+  // The finished try-ons are the exits (stage/exits); a journal of failed ones only is just «Недавние примерки».
+  const exits = exitCount(jobs);
+  const exitsLabel = !jobs.length ? '' : !exits ? t('Недавние примерки') : exits === 1 ? t('Выход {n}', { n: exitText(1, jobs) })
+    : t('Выходы {from}–{to}', { from: exitText(1, jobs), to: exitText(exits, jobs) });
 
   const { checked, advice } = usePhotoAdvice(modelUri);
   const later = (action: () => void) => setTimeout(action, SHEET_CLOSE_MS);
@@ -213,7 +215,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
             setTimeout(() => dock.prepare(present, { options: job.options, name, itemIds: job.itemIds }), SHEET_CLOSE_MS);
           }} />
       ) : (
-        <Runway items={items} modelUri={modelUri} selection={selection} numberOf={numberOf} next={formatExit(nextExit(jobs), jobs.length + 1)}
+        <Runway items={items} modelUri={modelUri} selection={selection} numberOf={numberOf} next={exitText(nextExit(jobs), jobs)}
           photoChecked={checked && !advice.length} adviceCount={advice.length} exitsLabel={exitsLabel} error={error ? t(error) : ''}
           onChangePhoto={askModel} onAddPhoto={askModel} onPick={() => setPickerOpen(true)} onRemove={toggle} onTryOn={tryOn}
           onWardrobe={onWardrobe} onExits={() => setExitsOpen(true)} onAdvice={() => setAdviceOpen(true)} />
@@ -224,7 +226,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
         // The try-on window opens once the line-up has slid away: iOS drops a window opened while another goes.
         onTryOn={() => { setPickerOpen(false); later(tryOn); }}
         emptyAction={{ label: t('Добавить вещи'), onPress: () => { setPickerOpen(false); onWardrobe(); } }} />
-      <ExitsSheet visible={exitsOpen} title={t('Недавние примерки')} rows={exitRows} onClose={() => setExitsOpen(false)}
+      <ExitsSheet visible={exitsOpen} title={t('Недавние примерки')} rows={exitRows} more={Math.max(0, jobs.length - exitRows.length)} onClose={() => setExitsOpen(false)}
         onPick={id => { setExitsOpen(false); const job = jobs.find(one => one.id === id); if (job) show(job); }}
         onAll={onOpenHistory ? () => { setExitsOpen(false); onOpenHistory(); } : undefined} />
       <StageSheet visible={adviceOpen} title={t('Фото можно улучшить')} onClose={() => setAdviceOpen(false)}>
@@ -273,19 +275,21 @@ function Runway({ items, modelUri, selection, numberOf, next, photoChecked, advi
   const floorGapOf = (height: number) => Math.round(Math.max(14, Math.min(30, height * 0.05)));
   const floorGap = box ? floorGapOf(box.height) : 20;
   const floorY = box ? box.height - floorGap : 0;
-  const photo = box && modelUri && held.current !== undefined ? fitRect(held.current, box.width, floorY) : null;
+  // The photograph stands inside the content's margins, as large as they allow, on the floor line.
+  const fitted = box && modelUri && held.current !== undefined ? fitRect(held.current, box.width - EDGE * 2, floorY) : null;
+  const photo = fitted ? { ...fitted, x: fitted.x + EDGE } : null;
   const measure = () => stageRef.current?.measureInWindow((x: number, y: number, _w: number, h: number) => {
     if (h > 0 && windowHeight > 0) setFloor({ share: Math.min(0.95, (y + h - floorGapOf(h)) / windowHeight), x, y });
   });
 
+  const { lang } = useLanguage();
   const count = selection.length;
-  const plural = ruPlural(count);
   // What the bar does now, and the show note over it.
   const bar = !modelUri ? { label: t('Добавить фото'), onPress: onAddPhoto, note: t('Нужно фото в полный рост') }
     : !items.length ? { label: t('Добавить вещи'), onPress: onWardrobe, note: t('Гардероб пока пуст'), aside: '→' }
       : !count ? { label: t('Выбрать вещи'), onPress: onPick, note: t('Выбери верх, низ, обувь или сумку') }
         : { label: t('Примерить'), onPress: onTryOn, aside: `${t('Выход {n}', { n: next })} →`, a11y: t('Примерить ({count})', { count }),
-          note: t(plural === 'one' ? 'Готово · {count} вещь' : plural === 'few' ? 'Готово · {count} вещи' : 'Готово · {count} вещей', { count }), tally: true, eta: t('≈ 1 мин') };
+          note: t(plural(count, lang, { one: 'Готово · {count} вещь', few: 'Готово · {count} вещи', many: 'Готово · {count} вещей' }), { count }), tally: true, eta: t('≈ 1 мин') };
   const photoTop = photo ? floorY - photo.height : 0;
   return (
     <View style={styles.room}>
@@ -314,8 +318,7 @@ function Runway({ items, modelUri, selection, numberOf, next, photoChecked, advi
         setBox(value => (value && value.width === width && value.height === height ? value : { width, height }));
         measure();
       }}>
-        {photo && modelUri ? <RunwayPhoto uri={modelUri} left={photo.x} top={photoTop} width={photo.width} height={photo.height}
-          window={floor ? { x: floor.x + photo.x, y: floor.y + photoTop, floor: floor.share } : undefined} /> : null}
+        {photo && modelUri ? <RunwayPhoto uri={modelUri} left={photo.x} top={photoTop} width={photo.width} height={photo.height} /> : null}
         {!modelUri && box ? <EmptyFrame box={box} floorY={floorY} onPress={onAddPhoto} /> : null}
         {box && (modelUri || count) ? (
           <View style={styles.strip}>
@@ -335,67 +338,23 @@ function Runway({ items, modelUri, selection, numberOf, next, photoChecked, advi
 }
 
 /**
- * The person's photo on the runway, edge to edge. In the show its light falls off into the dark at its sides, its top
- * and its floor fade into the black, and the backdrop's own pool and vignette are carried over it (the same pictures at
- * the same places in the window), so photo and stage read as one light without a seam. In the studio its edges dissolve
- * into the cyclorama itself: a copy of the backdrop's picture laid over them in fading bands. `window`: where the photo is
- * in the window and where the backdrop's floor line is (a share of its height), once measured.
+ * The person's photo on the runway: a photograph standing in the light, crisp-edged and large, on the floor line. In the
+ * show a hairline keeps its edge against the dark and the stage's own pool of light lies on the floor under it; in the
+ * studio it stands on the cyclorama with a soft contact shadow. Nothing is laid over the picture, so a light or a dark
+ * background reads the same way: a print on the stage.
  */
-function RunwayPhoto({ uri, left, top, width, height, window }: {
-  uri: string; left: number; top: number; width: number; height: number; window?: { x: number; y: number; floor: number };
-}) {
+function RunwayPhoto({ uri, left, top, width, height }: { uri: string; left: number; top: number; width: number; height: number }) {
   const t = useT();
   const c = useStageColors();
-  const { width: W, height: H } = useWindowDimensions();
-  const floorY = Math.round(H * Math.max(0.2, Math.min(0.98, window?.floor ?? 0.7)));
-  const fade = Math.round(height * 0.13);
-  const ox = window?.x ?? 0, oy = window?.y ?? 0;
-  // The studio's picture as the backdrop draws it (StageBackdrop): tall enough to cover, its horizon on the floor line.
-  const pictureHeight = Math.max(H, floorY / HORIZON_IN_STUDIO, (H - floorY) / (1 - HORIZON_IN_STUDIO));
-  const cyclorama = { left: -ox, top: floorY - HORIZON_IN_STUDIO * pictureHeight - oy, width: W, height: pictureHeight };
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left, top, width, height, overflow: 'hidden' }}>
-      <Image source={{ uri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')} style={{ width, height }} />
-      {c.show ? <>
-        <Image source={STAGE_IMAGES.falloffShow.source} resizeMode="stretch" fadeDuration={0} style={[styles.layer, { width, height }]} />
-        <LinearGradient colors={fadeFrom(c.ground)} style={[styles.layer, { width, height: fade }]} />
-        <LinearGradient colors={fadeTo(c.ground)} locations={[0, 0.6, 1]} style={[styles.layer, { top: height - fade, width, height: fade }]} />
-        {window ? <>
-          <Image source={STAGE_IMAGES.floorPool.source} resizeMode="stretch" fadeDuration={0}
-            style={[styles.layer, { left: -W * 0.15 - ox, top: floorY - W * 0.16 - oy, width: W * 1.3, height: W * 0.32 }]} />
-          <Image source={STAGE_IMAGES.vignette.source} resizeMode="stretch" fadeDuration={0} style={[styles.layer, { left: -ox, top: -oy, width: W, height: H }]} />
-        </> : null}
-      </> : window ? <>
-        <CycloramaBands edge="top" size={fade} width={width} height={height} picture={cyclorama} />
-        <CycloramaBands edge="bottom" size={fade} width={width} height={height} picture={cyclorama} />
-        {left > 1 ? <>
-          <CycloramaBands edge="left" size={Math.round(width * 0.08)} width={width} height={height} picture={cyclorama} />
-          <CycloramaBands edge="right" size={Math.round(width * 0.08)} width={width} height={height} picture={cyclorama} />
-        </> : null}
-      </> : null}
-    </View>
-  );
-}
-
-/** One edge of a photo dissolving into the studio: whole-pixel bands of the cyclorama's own picture, opaque at the edge. */
-function CycloramaBands({ edge, size, width, height, picture }: {
-  edge: 'top' | 'bottom' | 'left' | 'right'; size: number; width: number; height: number;
-  picture: { left: number; top: number; width: number; height: number };
-}) {
-  // Eight steps: a step of the opacity is under two grey levels between a light wall and the cyclorama, never seen.
-  const band = Math.max(2, Math.round(size / 8));
-  const count = Math.max(1, Math.ceil(size / band));
-  return <>{Array.from({ length: count }, (_, i) => {
-    const at = i * band;
-    const box = edge === 'top' ? { left: 0, top: at, width, height: band } : edge === 'bottom' ? { left: 0, top: height - at - band, width, height: band }
-      : edge === 'left' ? { left: at, top: 0, width: band, height } : { left: width - at - band, top: 0, width: band, height };
-    return (
-      <View key={i} style={{ position: 'absolute', ...box, overflow: 'hidden', opacity: Math.pow(1 - i / count, 1.6) }}>
-        <Image source={STAGE_IMAGES.studioHorizon.source} resizeMode="stretch" fadeDuration={0}
-          style={{ position: 'absolute', left: picture.left - box.left, top: picture.top - box.top, width: picture.width, height: picture.height, backgroundColor: STAGE.cyclorama }} />
+    <>
+      {!c.show ? <Image source={STAGE_IMAGES.contactShadow.source} resizeMode="stretch" fadeDuration={0} pointerEvents="none"
+        style={{ position: 'absolute', left: left - width * 0.06, top: top + height - 10, width: width * 1.12, height: 26 }} /> : null}
+      <View pointerEvents="none" style={[styles.print, { left, top, width, height, borderColor: c.show ? 'rgba(242,240,235,0.16)' : 'rgba(12,12,13,0.10)' }]}>
+        <Image source={{ uri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')} style={{ width: width - 2, height: height - 2 }} />
       </View>
-    );
-  })}</>;
+    </>
+  );
 }
 
 /** No photo yet: an empty frame of a figure's height standing in the pool of light, one line in it; a tap adds the photo. */
@@ -474,13 +433,17 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
   const photo = box && frame.aspect !== undefined ? fitRect(frame.aspect, box.width, box.height) : null;
   const photoTop = photo && box ? box.height - photo.height : 0;
 
-  const numberText = formatExit(exitOf(jobs, current.id), jobs.length);
+  // Its exit number (stage/exits): a finished one's own, a running one the number it will take; a failed one has none.
+  const exitNumber = jobNumber(jobs, current.id);
+  const numberText = exitText(exitNumber, jobs);
+  const numbered = exitNumber > 0;
   const maxDigits = Math.min(96, Math.round(windowWidth * 0.24));
-  const place = exitPlacement(numberText, windowWidth, maxDigits, lit ? 0.3 : 0);
+  const place = exitPlacement(numbered ? numberText : '00', windowWidth, maxDigits, lit ? 0.3 : 0);
+  // Without a number the caption stands at the content's edge.
+  const captionLeft = numbered ? place.captionLeft - EDGE : 0;
   const title = coverLines(current.name, pieces, t('и'), current.garments).title;
   const count = pieces.length || current.itemIds.length;
-  const plural = ruPlural(count);
-  const things = t(plural === 'one' ? '{count} вещь' : plural === 'few' ? '{count} вещи' : '{count} вещей', { count });
+  const things = t(plural(count, lang, { one: '{count} вещь', few: '{count} вещи', many: '{count} вещей' }), { count });
   const seconds = readySeconds(current);
   const took = seconds === null ? '' : seconds < 90 ? t('Готово за {n} с', { n: seconds }) : t('Готово за {n} мин', { n: Math.round(seconds / 60) });
   const note = phase === 'busy' ? noteLine(things, t('≈ 1 мин'))
@@ -490,7 +453,10 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
   const tight = windowWidth < 400;
   const shortSave = windowWidth < 370;
   const message = gallery.message || (favorite.failed ? t('Не удалось сохранить образ. Проверь интернет и место на устройстве.') : null);
-  const exitWords = t('Выход {n}', { n: numberText });
+  const exitWords = numbered ? t('Выход {n}', { n: numberText }) : '';
+  // «Примерить снова» is a new try-on: from the small icon it asks first.
+  const confirm = useConfirmTryOn();
+  const redo = () => confirm.ask(pieces.map(item => item.name), () => onRedo(current));
 
   return (
     <View style={styles.room} onLayout={event => { const next = Math.round(event.nativeEvent.layout.height); setRootHeight(value => (value === next ? value : next)); }}>
@@ -509,7 +475,7 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
             {gallery.status === 'saving' ? <View style={styles.iconSlot}><ActivityIndicator size="small" color={c.ink} /></View>
               : <StageIconButton icon={gallery.status === 'saved' ? Check : Download} light="show" onPress={() => { void gallery.save(); }}
                 label={t(gallery.status === 'saved' ? 'Сохранено в галерею' : gallery.draft ? 'Сохранить черновик в галерею' : 'Сохранить в галерею')} />}
-            <StageIconButton icon={RefreshCw} light="show" label={t('Примерить снова')} disabled={!pieces.length} onPress={() => onRedo(current)} />
+            <StageIconButton icon={RefreshCw} light="show" label={t('Примерить снова')} disabled={!pieces.length} onPress={redo} />
           </View>
         ) : null}
       </View>
@@ -547,7 +513,7 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
               </DevelopingImage>
             </View> : null}
             {/* The shade the number's top stands on where it rises over the photo's lower-left corner. */}
-            {lit && place.rise > 0 ? <Image pointerEvents="none" source={STAGE_IMAGES.cornerShade.source} resizeMode="stretch" fadeDuration={0}
+            {lit && numbered && place.rise > 0 ? <Image pointerEvents="none" source={STAGE_IMAGES.shadeCornerBottomLeftDark.source} resizeMode="stretch" fadeDuration={0}
               style={[styles.layer, { left: -photo.x, top: photo.height - Math.round(place.rise * 3.4), width: Math.round(place.width * 1.55), height: Math.round(place.rise * 3.4) }]} /> : null}
             {phase === 'failed' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(theme.ground, 0.45) }]} /> : null}
           </View>
@@ -555,10 +521,10 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
       </View>
 
       {/* The caption: the exit number huge at the left, rising over the photo's edge; the look's name and its note beside it. */}
-      <View style={[styles.caption, { minHeight: place.below + 6 }]} accessible accessibilityLabel={noteJoin(exitWords, title, note)}>
-        <ExitNumber value={numberText} height={maxDigits} maxWidth={windowWidth * 0.38} outline={!lit} roll={false}
-          color={lit ? c.ink : phase === 'busy' ? theme.ink : theme.soft} style={{ position: 'absolute', left: place.left - EDGE, top: place.top }} />
-        <View style={[styles.captionText, { marginLeft: place.captionLeft - EDGE }]}>
+      <View style={[styles.caption, { minHeight: numbered ? place.below + 6 : 0 }]} accessible accessibilityLabel={noteJoin(exitWords, title, note)}>
+        {numbered ? <ExitNumber value={numberText} height={maxDigits} maxWidth={windowWidth * 0.38} outline={!lit} roll={false}
+          color={lit ? c.ink : theme.ink} style={{ position: 'absolute', left: place.left - EDGE, top: place.top }} /> : null}
+        <View style={[styles.captionText, { marginLeft: captionLeft }]}>
           <Text style={[font('semibold'), styles.title, narrow && styles.titleNarrow, { color: c.ink }]} numberOfLines={2}>{title}</Text>
           {phase === 'failed' ? (
             <View style={styles.failLine}>
@@ -576,11 +542,11 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
               accessibilityLabel={t(favorite.saved ? 'В избранном' : 'Сохранить образ')} compact={tight} style={styles.primary}
               onPress={() => { void favorite.toggle(); }} />
             <StageButton light="show" variant="secondary" label={t('Ещё вещь')} compact={tight} onPress={onMore} />
-            <SquareButton icon={Share2} label={t('Поделиться')} c={c} onPress={() => sharing.offer({ uri: result.imageUri, items: pieces, title: current.name })} />
+            <SquareButton icon={Share2} label={t('Поделиться')} light="show" onPress={() => sharing.offer({ uri: result.imageUri, items: pieces, title: current.name })} />
           </View>
         ) : (
           <View style={styles.actions}>
-            <StageButton label={t('Попробовать снова')} icon={RefreshCw} disabled={!pieces.length} compact={narrow} style={styles.even} onPress={() => onRedo(current)} />
+            <StageButton label={t('Попробовать снова')} icon={RefreshCw} disabled={!pieces.length} compact={narrow} style={styles.even} onPress={redo} />
             {current.status === 'retry' ? <StageButton variant="secondary" label={t('Проверить результат')} busy={checking} compact={narrow} style={styles.even}
               onPress={() => { setChecking(true); void store.poll(current).finally(() => setChecking(false)); }} /> : null}
           </View>
@@ -592,6 +558,7 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
 
       <PhotoViewer uri={viewer && result ? result.imageUri : null} onClose={() => setViewer(false)} />
       {sharing.sheet}
+      {confirm.sheet}
       {/* The flash covers the whole screen, the status bar and the tab bar's ground too. */}
       <Flash fire={flashShot} style={{ top: -(insets.top + 12), bottom: -140, left: -EDGE, right: -EDGE }} />
     </View>
@@ -616,15 +583,6 @@ function CompareToggle({ before, onToggle, c }: { before: boolean; onToggle: () 
   );
 }
 
-/** A squared outline button holding one icon (share), as tall as the buttons beside it. */
-function SquareButton({ icon: Icon, label, onPress, c }: { icon: LucideIcon; label: string; onPress: () => void; c: StageColors }) {
-  return (
-    <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.square, { borderColor: c.edge }]}>
-      <Icon size={19} strokeWidth={1.5} color={c.ink} />
-    </AppPressable>
-  );
-}
-
 const styles = StyleSheet.create({
   room: { flex: 1 },
   shrink: { flexShrink: 1 },
@@ -633,6 +591,7 @@ const styles = StyleSheet.create({
   // The stage runs edge to edge; it has a height because it is the one flexible child of a screen of fixed height.
   stage: { flex: 1, minHeight: 180, marginHorizontal: -EDGE },
   layer: { position: 'absolute', left: 0, top: 0 },
+  print: { position: 'absolute', borderWidth: StyleSheet.hairlineWidth * 2, borderRadius: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   strip: { position: 'absolute', right: EDGE, top: 4 },
   empty: { position: 'absolute', borderWidth: 1, borderRadius: 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   emptyNote: { position: 'absolute', top: 12 },
@@ -657,7 +616,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   primary: { flex: 1 },
   even: { flex: 1 },
-  square: { width: 52, height: 52, borderRadius: 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   message: { fontSize: 12, lineHeight: 16, marginTop: 6 },
   compare: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 2 },
   compareWord: { flexDirection: 'row', alignItems: 'center', gap: 6 },

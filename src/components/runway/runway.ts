@@ -3,31 +3,7 @@
 // No React Native here (tests/runway.cjs runs it in node).
 import { exitNumberMetrics } from '../stage/numbers';
 
-/**
- * The wardrobe's sections in show order (WardrobeScreen's sectionOptions): a garment keeps here the collection number
- * the wardrobe gives it. Keep the two lists the same.
- */
-export const COLLECTION_SECTIONS = ['Верх', 'Низ', 'Обувь', 'Сумки', 'Аксессуары', 'Верхняя одежда'];
-
 type JournalEntry = { id: string; status: string; createdAt: number; context?: string; result?: { imageUri: string; updatedAt: number } };
-
-/**
- * A try-on's exit: its place in the journal from the first one, from 1 (the journal is kept newest first). 0 when it is not
- * in the journal. Stable while the journal only grows.
- */
-export function exitOf(jobs: { id: string }[], id: string | undefined) {
-  const at = id ? jobs.findIndex(job => job.id === id) : -1;
-  return at < 0 ? 0 : jobs.length - at;
-}
-
-/** The exit the next try-on will be. */
-export const nextExit = (jobs: unknown[]) => jobs.length + 1;
-
-/** The exit of a finished try-on found by its picture (a shared poster knows only that); 0 when none has it. */
-export function exitOfPicture(jobs: { id: string; result?: { imageUri: string } }[], uri: string | undefined) {
-  const at = uri ? jobs.findIndex(job => job.result?.imageUri === uri) : -1;
-  return at < 0 ? 0 : jobs.length - at;
-}
 
 /** How recently a try-on must have ended for the screen to open on it rather than on the runway. */
 export const FRESH_EXIT_MS = 15 * 60 * 1000;

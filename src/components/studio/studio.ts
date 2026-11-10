@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Platform, TextStyle } from 'react-native';
 import { WardrobeItem } from '../../data/mock';
 import { darkColors, FONTS, STAGE } from '../../constants/theme';
+import { getActiveLang } from '../../constants/i18n';
 
 /** UI text: Golos Text at the weights the screens use, by family name (custom fonts ignore fontWeight). Bold is 600. */
 export const GOLOS = { regular: FONTS.text, medium: FONTS.textMedium, semibold: FONTS.textSemibold, bold: FONTS.textSemibold };
@@ -9,11 +10,27 @@ export const GOLOS = { regular: FONTS.text, medium: FONTS.textMedium, semibold: 
 export const JOST = GOLOS;
 export const font = (weight: 'regular' | 'medium' | 'semibold' | 'bold' = 'regular'): TextStyle => ({ fontFamily: GOLOS[weight] });
 
+/** Chinese, Japanese or Korean characters in a text (Inter Tight has none of them). */
+export const isCJK = (text?: string | null) => Boolean(text && /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(text));
+
+/**
+ * The heavy system face for Chinese display lines: Inter Tight has no CJK glyphs, and a missing glyph falls back to a
+ * thin system face. PingFang SC on iOS (its heaviest cut answers 900), the system sans elsewhere.
+ */
+const CJK_DISPLAY: TextStyle = Platform.select<TextStyle>({
+  ios: { fontFamily: 'PingFang SC', fontWeight: '900' },
+  android: { fontFamily: 'sans-serif', fontWeight: '900' },
+  default: { fontFamily: 'system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", sans-serif', fontWeight: '900' }
+});
+
 /**
  * The display face, Inter Tight 900 (or 800): exit numbers, the wordmark, the big lines. Set it in capitals with tight
- * tracking (StageTitle and ExitNumber do); never for a garment's name or body text.
+ * tracking (StageTitle and ExitNumber do); never for a garment's name or body text. Given the `text`, a line with
+ * Chinese characters takes the heavy system face instead (and digits or Latin stay in Inter Tight in any language);
+ * without it, the interface's language decides.
  */
-export const display = (weight: 900 | 800 = 900): TextStyle => ({ fontFamily: weight === 900 ? FONTS.display : FONTS.displayHeavy });
+export const display = (weight: 900 | 800 = 900, text?: string): TextStyle =>
+  (text !== undefined ? isCJK(text) : getActiveLang() === 'zh') ? CJK_DISPLAY : { fontFamily: weight === 900 ? FONTS.display : FONTS.displayHeavy };
 
 /** Show notes: IBM Plex Mono 500 (or 400), set in capitals with wide tracking by ShowNote / TYPE.note. */
 export const mono = (weight: 500 | 400 = 500): TextStyle => ({ fontFamily: weight === 500 ? FONTS.monoMedium : FONTS.mono });

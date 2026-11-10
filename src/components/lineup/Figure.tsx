@@ -24,6 +24,8 @@ export type FigureProps = {
   light?: 'show' | 'studio';
   /** The pool of light, the contact shadows and the shoes' reflection under it (the line-up's figure in the light). */
   lit?: boolean;
+  /** The shoes' reflection (by default when lit): only the figure in focus gets it, the neighbours draw no mirrored copies. */
+  reflect?: boolean;
   /** A piece tapped: its id. Without it the figure takes no touches. */
   onPiece?: (item: WardrobeItem) => void;
   /** The piece named on the stage just now: a slip with its name over it. */
@@ -38,7 +40,7 @@ export type FigureProps = {
  * as a small white-framed print. Each picture is drawn in a box of its own shape. Until every cut-out's shape is known
  * (a moment) the figure waits unseen, so nothing jumps. In the light: a pool on the show's floor, contact shadows.
  */
-export const Figure = memo(function Figure({ items, width, height, light, lit = false, onPiece, named, accessibilityLabel }: FigureProps) {
+export const Figure = memo(function Figure({ items, width, height, light, lit = false, reflect = lit, onPiece, named, accessibilityLabel }: FigureProps) {
   const theme = useStageColors();
   const c = light ? stageColors(light === 'show') : theme;
   const aspects = useAspects(items);
@@ -78,7 +80,7 @@ export const Figure = memo(function Figure({ items, width, height, light, lit = 
             opacity: c.show ? 0.9 : lit ? 0.85 : 0.6 }} />
       )) : null}
       {/* The shoes mirrored in the show's glossy floor. */}
-      {lit && c.show && shoes && byId.get(shoes.id)?.imageUri ? Array.from({ length: BANDS }, (_, i) => (
+      {lit && reflect && c.show && shoes && byId.get(shoes.id)?.imageUri ? Array.from({ length: BANDS }, (_, i) => (
         <View key={`r${i}`} style={{ position: 'absolute', left: shoes.x, top: height + i * band, width: shoes.w, height: band, overflow: 'hidden',
           opacity: 0.2 * Math.pow(1 - (i + 0.5) / BANDS, 1.4) }}>
           <Image source={{ uri: byId.get(shoes.id)!.imageUri }} resizeMode="contain" resizeMethod="resize" fadeDuration={0}

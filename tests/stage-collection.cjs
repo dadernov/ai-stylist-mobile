@@ -67,8 +67,11 @@ assert.equal(bands[0].left, 0); assert.equal(bands[2].right, 390);
 assert.deepEqual(c.collectionBands(390, 242, false, true).map(b => b.d), [0, 1], 'at the first garment');
 assert.deepEqual(c.collectionBands(390, 242, true, false).map(b => b.d), [-1, 0], 'on the empty spot');
 
-// Russian plurals for «24 вещи».
-assert.deepEqual([1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 101, 111].map(c.ruPlural), ['one', 'few', 'few', 'many', 'many', 'many', 'many', 'one', 'few', 'many', 'one', 'many']);
+// «24 вещи» / «24 pieces»: the one plural rule (domain/plural.ts), by the language.
+const { pluralForm } = require('../src/domain/plural.ts');
+assert.deepEqual([1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 101, 111].map(n => pluralForm(n, 'ru')), ['one', 'few', 'few', 'many', 'many', 'many', 'many', 'one', 'few', 'many', 'one', 'many']);
+assert.deepEqual([1, 2, 21].map(n => pluralForm(n, 'en')), ['one', 'many', 'many']);
+assert.deepEqual(c.COLLECTION_SECTIONS, ['Верх', 'Низ', 'Обувь', 'Сумки', 'Аксессуары', 'Верхняя одежда']);
 
 // The scrubber's scale: ends at the edges, labels never on top of each other or of the current number.
 const s = require('../src/components/stage/numbers.ts');

@@ -58,14 +58,26 @@ const ExitRowView = memo(function ExitRowView({ row, onPick }: { row: ExitRow; o
  * «Недавние примерки»: the last exits, newest first, each a numbered row like the line-up's; a tap brings one onto the
  * runway. «Все примерки» goes to the whole journal in «Образы».
  */
-export function ExitsSheet({ visible, title, rows, onPick, onClose, onAll }: {
-  visible: boolean; title: string; rows: ExitRow[]; onPick: (id: string) => void; onClose: () => void; onAll?: () => void;
+export function ExitsSheet({ visible, title, rows, more = 0, onPick, onClose, onAll }: {
+  visible: boolean; title: string; rows: ExitRow[];
+  /** How many older try-ons the sheet does not list: its last row then leads to all of them. */
+  more?: number;
+  onPick: (id: string) => void; onClose: () => void; onAll?: () => void;
 }) {
   const t = useT();
+  const c = useStageColors();
   return (
     <StageSheet visible={visible} title={title} onClose={onClose} height="80%" scroll={false}>
       <SheetFlatList data={rows} keyExtractor={row => row.id} showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}
-        renderItem={({ item }) => <ExitRowView row={item} onPick={onPick} />} />
+        renderItem={({ item }) => <ExitRowView row={item} onPick={onPick} />}
+        ListFooterComponent={more > 0 && onAll ? (
+          // Older try-ons than the last twelve: the last row leads to all of them.
+          <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Вся история')} onPress={onAll} style={[styles.row, styles.moreRow, { borderBottomColor: c.line }]}>
+            <Text style={[mono(500), styles.number, { color: c.soft }]}>…</Text>
+            <Text style={[font('medium'), styles.name, styles.moreText, { color: c.ink }]} numberOfLines={2}>{t('Ещё {count} · все примерки', { count: more })}</Text>
+            <Text style={[font('medium'), styles.name, { color: c.soft }]}>›</Text>
+          </AppPressable>
+        ) : undefined} />
       {onAll ? <StageButton variant="secondary" label={t('Все примерки')} accessibilityLabel={t('Вся история')} onPress={onAll} /> : null}
     </StageSheet>
   );
@@ -79,5 +91,7 @@ const styles = StyleSheet.create({
   print: { backgroundColor: '#F2F0EB', padding: 2, borderRadius: 1 },
   frame: { borderWidth: 1, borderRadius: 2 },
   text: { flex: 1, minWidth: 0, gap: 4 },
-  name: { fontSize: 15, lineHeight: 20, flexShrink: 1 }
+  name: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
+  moreRow: { minHeight: 56 },
+  moreText: { flex: 1 }
 });

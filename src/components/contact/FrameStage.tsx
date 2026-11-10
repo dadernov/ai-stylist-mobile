@@ -3,6 +3,7 @@ import { Animated, Easing, Image, Platform, StyleSheet, View } from 'react-nativ
 import { WardrobeItem } from '../../data/mock';
 import { AppPressable } from '../AppPressable';
 import { ExitNumber, exitNumberMetrics, formatExit } from '../stage/ExitNumber';
+import { STAGE_IMAGES } from '../stage/images';
 import { useStageColors } from '../stage/tokens';
 import { useReducedMotion } from '../studio/studio';
 import { Figure } from '../lineup/Figure';
@@ -10,7 +11,7 @@ import { frameStage, numberLeft } from './contact';
 
 const NATIVE = Platform.OS !== 'web';
 /** The shade laid on the photo's corner under the number (prepared alpha images, no blur): dark in the show, light in the studio. */
-const CORNER = { show: require('../../../assets/stage/corner-shade.png'), studio: require('../../../assets/stage/corner-light.png') };
+const CORNER = { show: STAGE_IMAGES.shadeCornerTopRightDark.source, studio: STAGE_IMAGES.shadeCornerTopRightLight.source };
 /** The ground of a look with no photograph: the studio's light print, the same in both lights (a contact print). */
 export const PRINT_GROUND = '#EDECE8';
 /** A look with no photograph is printed in this shape. */

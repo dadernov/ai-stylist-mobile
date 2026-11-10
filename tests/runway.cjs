@@ -12,17 +12,6 @@ const r = require('../src/components/runway/runway.ts');
 const src = path.join(__dirname, '../src');
 const read = file => fs.readFileSync(path.join(src, file), 'utf8');
 
-// Exit numbers: the journal is newest first; the first try-on ever is exit 1, the next one to come is one more.
-const jobs = [{ id: 'c' }, { id: 'b' }, { id: 'a' }];
-assert.equal(r.exitOf(jobs, 'a'), 1);
-assert.equal(r.exitOf(jobs, 'c'), 3);
-assert.equal(r.exitOf(jobs, 'x'), 0, 'not in the journal: no number');
-assert.equal(r.exitOf(jobs, undefined), 0);
-assert.equal(r.nextExit(jobs), 4);
-assert.equal(r.nextExit([]), 1);
-assert.equal(r.exitOfPicture([{ id: 'b', result: { imageUri: 'file:///b.jpg' } }, { id: 'a' }], 'file:///b.jpg'), 2);
-assert.equal(r.exitOfPicture([{ id: 'a' }], 'file:///gone.jpg'), 0);
-
 // What the stage opens on: a running try-on, one whose reveal is owed, one that just ended; otherwise the runway.
 const now = 10 * 60 * 60 * 1000;
 const owesNothing = () => false;
@@ -69,8 +58,8 @@ assert.ok(r.noteWidth('Выход 08 →', 11) > 60 && r.noteWidth('Выход 0
 assert.equal(r.noteLine('3 вещи', '', 'Готово за 52 с', null), '3 вещи\u00A0· Готово за 52 с');
 
 // The garments keep the wardrobe's numbers: the same sections in the same order.
-const wardrobe = read('screens/WardrobeScreen.tsx').match(/const sectionOptions = (\[[^\]]*\]);/)[1];
-assert.deepEqual(JSON.parse(wardrobe.replace(/'/g, '"')), r.COLLECTION_SECTIONS);
+assert.match(read('screens/WardrobeScreen.tsx'), /const sectionOptions = COLLECTION_SECTIONS;/, 'one section list');
+assert.match(read('components/FittingRoom.tsx'), /collectionOrder\(items, COLLECTION_SECTIONS\)/);
 
 // The wiring: one way to ask for a try-on from the runway, the one generation view inside it, the flash only after a
 // reveal that played here, no paper or pill of the older designs.
@@ -81,6 +70,12 @@ assert.match(room, /<DevelopingImage key=\{current\.id\} revealKey=\{current\.id
 assert.match(room, /if \(played\) setFlashShot\(shot => shot \+ 1\)/);
 assert.ok(!/PaperBackdrop|paperFor|PillButton|borderRadius: 999|Glass/.test(room), 'nothing of the older rooms');
 assert.ok(!/resizeMode="cover"/.test(room));
+// The photo before a try-on is a crisp print: nothing laid over it (no falloff, no fades into the ground).
+assert.ok(!/falloff|CycloramaBands|LinearGradient/.test(room), 'no oval or fade over the photo');
+// «Примерить снова» from the small icon asks first; the exits follow the one rule.
+assert.match(room, /const redo = \(\) => confirm\.ask\(pieces\.map\(item => item\.name\), \(\) => onRedo\(current\)\);/);
+assert.match(room, /label=\{t\('Примерить снова'\)\} disabled=\{!pieces\.length\} onPress=\{redo\}/);
+assert.match(room, /jobNumber\(jobs, current\.id\)/);
 const poster = read('components/SharePoster.tsx');
 assert.match(poster, /captureRef\(poster\.current, \{ format: 'jpg', quality: 0\.92, result: 'tmpfile', width: side, height: side \* 16 \/ 9 \}\)/, 'the card is captured as before');
 assert.ok(!/PaperSurface|paperForLook/.test(poster), 'the card is the show\'s, not a paper');

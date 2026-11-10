@@ -18,6 +18,7 @@ import { ProductHelp } from '../components/ProductHelp';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
 import { BackstagePass } from '../components/profile/BackstagePass';
 import { seasonCode } from '../components/profile/pass';
+import { exitCount } from '../components/stage/exits';
 import { ShowNote } from '../components/stage/ShowNote';
 import { useStageScene } from '../components/stage/StageBackdrop';
 import { useStageColors } from '../components/stage/tokens';
@@ -96,7 +97,8 @@ export function ProfileScreen({
 
   // Every finished try-on is an exit onto the runway: the journal's own count (none until it has been read).
   const { jobs, ready } = useTryOnJobs();
-  const exits = useMemo(() => (ready ? jobs.filter(job => job.status === 'succeeded' && job.result?.imageUri).length : null), [jobs, ready]);
+  // The pass's big number is the latest exit's (stage/exits: the finished try-ons with their picture).
+  const exits = useMemo(() => (ready ? exitCount(jobs) : null), [jobs, ready]);
   const season = useMemo(() => seasonCode(new Date()), []);
 
   const name = t(displayName) || contact;

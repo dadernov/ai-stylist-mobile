@@ -60,7 +60,7 @@ export const ExitNumber = memo(function ExitNumber({ value, height, maxWidth, co
         fill="none" stroke={ink} strokeWidth={1.5}>{shown}</SvgText>
     </Svg>
   ) : (
-    <Text style={[display(900), { fontSize: m.fontSize, lineHeight: m.fontSize, height: m.height, letterSpacing: m.fontSize * TRACKING, color: ink }]}
+    <Text style={[display(900, shown), { fontSize: m.fontSize, lineHeight: m.fontSize, height: m.height, letterSpacing: m.fontSize * TRACKING, color: ink }]}
       allowFontScaling={false}>{shown}</Text>
   );
   return (

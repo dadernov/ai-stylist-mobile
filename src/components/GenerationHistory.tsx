@@ -14,10 +14,10 @@ import { localeFor, useLanguage, useT } from '../constants/i18n';
 import { StudioSheet } from './studio/StudioSheet';
 import { SHEET_CLOSE_MS } from './studio/studio';
 import { GarmentOptions } from '../domain/garmentOptions';
-import { formatExit, noteJoin, StageButton } from './stage';
-import { SquareButton } from './lineup/SquareButton';
+import { exitText as exitLabel, formatExit, jobNumber, noteJoin, StageButton, useConfirmTryOn } from './stage';
+import { SquareButton } from './stage/SquareButton';
 import { ContactSheet, Roll } from './contact/ContactSheet';
-import { exitNumbers, keptFrame } from './contact/contact';
+import { keptFrame } from './contact/contact';
 import { RollFrame } from './contact/FilmRoll';
 import { FrameDetails } from './contact/FrameDetails';
 import { GarmentFilter } from './contact/RollFilter';
@@ -65,8 +65,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
   }, [jobs, byId, itemId, t]);
   const filtered = useMemo(() => jobs.filter(job => !itemId || job.itemIds.includes(itemId))
     .sort((a, b) => b.createdAt - a.createdAt), [jobs, itemId]);
-  // Every try-on is an exit, numbered by the whole journal; the roll numbers its frames as they are printed.
-  const exits = useMemo(() => exitNumbers(jobs), [jobs]);
+  // A finished try-on is an exit, numbered by the whole journal (stage/exits); the roll numbers its frames as they are printed.
   const shapes = useShapes(filtered.map(job => job.result?.imageUri));
   const lastIndex = useRef(0);
   const keys = useMemo(() => filtered.map(job => job.id), [filtered]);
@@ -99,6 +98,8 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
   const keepable = useMemo(() => (selected?.result ? lookFromJob(selected) : null), [selected?.id, selected?.result?.imageUri]);
   const save = useSaveLook(keepable);
   const sharing = useShareChoice(login);
+  // A new try-on from the small icon asks first (the details sheet's labelled button does not need to).
+  const confirm = useConfirmTryOn();
   const pieces = selected ? selected.itemIds.map(id => {
     const item = byId.get(id);
     return { id, item, name: item?.name || selected.garments?.find(g => g.id === id)?.name || (selected.itemIds.length === 1 ? selected.name : t('Удалённая вещь')) };
@@ -113,12 +114,14 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
   }), [filtered, shapes, byId, t]);
   const frame = at >= 0 ? frames[at] : undefined;
   const size = narrow ? 40 : 44;
-  const exitText = selected ? formatExit(exits.get(selected.id) ?? 0, jobs.length) : '';
+  const exitNumber = selected ? jobNumber(jobs, selected.id) : 0;
+  // A failed try-on has no exit number: the note leaves it out.
+  const exitWords = exitNumber ? t('Выход {n}', { n: exitLabel(exitNumber, jobs) }) : '';
   const chosen = selected && frame ? {
     picture: { key: selected.id, uri: frame.uri, aspect: frame.aspect, items: frame.items, label: selected.name },
     number: frame.number,
     live: selected.status === 'pending' || selected.status === 'succeeded',
-    note: noteJoin(t('Кадр {n}', { n: formatExit(frame.number, frames.length) }), t('Выход {n}', { n: exitText }),
+    note: noteJoin(t('Кадр {n}', { n: formatExit(frame.number, frames.length) }), exitWords,
       selected.status === 'succeeded' ? (selected.createdAt > 0 ? frameDate(selected.createdAt) : t('Ранее')) : status(selected)),
     name: selected.name,
     onPicture: frame.uri ? () => setExpanded(frame.uri!) : () => setDetails(true),
@@ -126,7 +129,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
   } : null;
 
   const tools = selected ? <>
-    <SquareButton icon={RotateCcw} primary size={size} label={t('Примерить снова')} disabled={!canRepeat} onPress={() => again(selected)} />
+    <SquareButton icon={RotateCcw} primary size={size} label={t('Примерить снова')} disabled={!canRepeat} onPress={() => confirm.ask(pieces.map(piece => piece.name), () => again(selected))} />
     {selected.result ? <SquareButton icon={Share} size={size} label={t('Поделиться')}
       onPress={() => sharing.offer({ uri: selected.result!.imageUri, items: pieces.flatMap(piece => piece.item ? [piece.item] : []), title: selected.name })} /> : null}
     {selected.result ? <SquareButton icon={Download} size={size} label={t(gallery.status === 'saved' ? 'Сохранено в галерею' : 'Сохранить в галерею')} busy={gallery.status === 'saving'}
@@ -150,7 +153,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
         : { waiting: true, title: t('История ещё загружается.') }} />
     {/* The try-on's pieces (each opens in the wardrobe), when it was made, what went wrong, what it needs. */}
     <StudioSheet visible={details && Boolean(selected)} title={selected?.name} onClose={close}>
-      {selected ? <FrameDetails facts={noteJoin(t('Выход {n}', { n: exitText }), when(selected), status(selected))} pieces={pieces} onOpenItem={openItem}
+      {selected ? <FrameDetails facts={noteJoin(exitWords, when(selected), status(selected))} pieces={pieces} onOpenItem={openItem}
         error={selected.error ? t(selected.error) : null} warnings={warning ? warning.split(' · ').map(part => t(part)) : []}>
         {selected.status === 'retry' ? <StageButton variant="secondary" label={t('Проверить результат')} busy={checkingId === selected.id}
           onPress={() => { const id = selected.id; setCheckingId(id); void store.poll(selected).finally(() => { if (mounted.current) setCheckingId(value => value === id ? null : value); }); }} /> : null}
@@ -159,5 +162,6 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
     </StudioSheet>
     <PhotoViewer uri={expanded} onClose={() => setExpanded(null)} />
     {sharing.sheet}
+    {confirm.sheet}
   </>;
 }

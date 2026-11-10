@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { ActivityIndicator, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { LucideIcon } from 'lucide-react-native';
 import { AppPressable } from '../AppPressable';
-import { stageColors, useStageColors } from '../stage/tokens';
+import { stageColors, useStageColors } from './tokens';
 
 export type SquareButtonProps = {
   icon?: LucideIcon;

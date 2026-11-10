@@ -6,7 +6,7 @@ import { WardrobeItem } from '../data/mock';
 import { LookVoteKind } from '../domain/lookTaste';
 import { GeneratedLook } from '../types/looks';
 import { useSaveLook } from './SaveLook';
-import { SquareButton } from './lineup/SquareButton';
+import { SquareButton } from './stage/SquareButton';
 import { useStageColors } from './stage/tokens';
 import { font, useReducedMotion } from './studio/studio';
 

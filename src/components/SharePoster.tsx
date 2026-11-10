@@ -16,10 +16,11 @@ import { StudioSheet } from './studio/StudioSheet';
 import { useImageAspect } from './studio/useImageAspect';
 import { Wordmark, WORDMARK_RATIO } from './studio/Wordmark';
 import { font, mono } from './studio/studio';
-import { ExitNumber, formatExit } from './stage/ExitNumber';
+import { ExitNumber } from './stage/ExitNumber';
+import { exitOfPicture, exitText } from './stage/exits';
 import { STAGE_IMAGES } from './stage/images';
 import { StageButton } from './stage/StageButton';
-import { exitOfPicture, exitPlacement } from './runway/runway';
+import { exitPlacement } from './runway/runway';
 
 /** What can be shared: the finished try-on and the look's garments. */
 export type ShareRequest = { uri: string; items: WardrobeItem[]; title: string; daily?: boolean };
@@ -88,7 +89,7 @@ export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; wid
     </View>
     <View style={{ position: 'absolute', left: photo.x, top: head, width: photo.width, height: photo.height, overflow: 'hidden' }}>
       <Image source={{ uri: request.uri }} resizeMode={pictureFit(aspect)} onLoadEnd={() => setLoaded(true)} style={StyleSheet.absoluteFill} />
-      {place ? <Image source={STAGE_IMAGES.cornerShade.source} resizeMode="stretch" fadeDuration={0}
+      {place ? <Image source={STAGE_IMAGES.shadeCornerBottomLeftDark.source} resizeMode="stretch" fadeDuration={0}
         style={{ position: 'absolute', left: -photo.x, top: photo.height - place.rise * 3.4 * s, width: place.width * 1.55 * s, height: place.rise * 3.4 * s }} /> : null}
     </View>
     {place && exit ? <ExitNumber value={exit} height={DIGITS * s} maxWidth={360 * 0.38 * s} roll={false} color={ink}
@@ -113,7 +114,7 @@ function ShareChoiceSheet({ request, visible, login, onClose }: { request: Share
   // The exit this look was, when the journal has its picture: the card carries its number.
   const { jobs } = useTryOnJobs();
   const exitAt = exitOfPicture(jobs, request.uri);
-  const exit = exitAt ? formatExit(exitAt, jobs.length) : undefined;
+  const exit = exitAt ? exitText(exitAt, jobs) : undefined;
   const { height } = useWindowDimensions();
   const poster = useRef<ViewInstance>(null);
   const [ready, setReady] = useState(false);
