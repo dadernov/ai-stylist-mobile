@@ -1,75 +1,74 @@
 ---
 name: stylist-design
-description: TryLook's own design rules («Примерочная», React Native). Load before changing any screen, component, copy or style in src/ or App.tsx, alongside frontend-design.
+description: TryLook's own design rules («Подиум», React Native). Load before changing any screen, component, copy or style in src/ or App.tsx, alongside frontend-design.
 ---
 
-# TryLook design — «Примерочная»
+# TryLook design — «Подиум»
 
-**TryLook is your private fitting room.** Not lists: a room with an arched mirror, an oxblood velvet curtain, a brass rail
-of clothes on walnut hangers, a bench, light. **Every screen is one object of that room; no two share a layout.** Light
-theme = the room by day (sun on limewash plaster), dark = the evening (lamps, deep shadow). Depth comes from photographs
-and light, never from colour fields. Spec: docs/superpowers/specs/2026-11-10-trylook-room-design.md (binding, incl. «Decisions after the spike»).
+**TryLook is your own show.** Your clothes are the collection, you are the model, every try-on is an exit. Dark theme =
+**the show** (black, one hard light, a reflecting floor); light theme = **the studio** (white cyclorama, soft horizon,
+contact shadows). Same layouts, different light. Spec (binding): docs/superpowers/specs/2026-11-10-trylook-podium-design.md;
+visual target: /root/ai-stylist-keep/podium-assets/spike/. No props or decor: no hangers, curtains, brass, paper, serif.
 
-## Objects (one per screen)
-Гардероб = the rail (`WardrobeRail`) · Примерка = the photographed mirror (`ROOM_IMAGES.room*` + `ROOM_MIRROR`, user photo in the
-arch, cover fit; garments on a tray) · Идеи = the bench (linen flat-lay, `useRoomScene({ material: 'linen' })`) · Образы =
-prints taped to the wall · Профиль = the woven label in a collar, a quiet list below · Вход = the closed `Curtain`.
+## One staging per tab (no two layouts alike)
+Гардероб = the collection (`wardrobe/Collection`: one garment in the light, giant exit number behind, scrubber) ·
+Примерка = the runway (photo full-bleed, pool at the feet, «Примерить» bar with the next exit; generation view untouched;
+reveal = `Flash` then flash-grey) · Идеи = today's line-up (numbered exits, a figure on the floor) · Образы = the contact
+sheet (`FilmFrame` strips, the chosen frame big) · Профиль = the backstage pass, «Показ / Студия» · Вход = house lights.
 
-## Tokens (src/constants/theme.ts — never invent values)
-- `ROOM`: plaster #EFE9DF, linen #E3DACB, travertine #CFC3B2, ivory #F3ECE0, espresso #1E1915 (ink), espressoSoft #6F655B;
-  evening wall #15110F, raised #211B18, lampPlaster #3A2F29, ivorySoft #A99C8D; velvet #5A1622 (fold #3A0D16, high #7C2632),
-  brass #B08A4F (rail, hooks, dots, focus rings; never text on light). `lightColors`/`darkColors` keep every old key;
-  `useRoomColors()` → `{ evening, ink, soft, faint, ground, raised, line, edge, brass, velvet, primaryFill, primaryInk, dim }`.
-- Type: `serif('regular'|'lightItalic'|'medium')` Playfair Display (titles, names; no ₽ glyph: prices in `font()`);
-  `font('regular'|'medium'|'semibold')` Golos Text; `hand()` = Playfair italic (pencil caption). Titles 34/40 (30/36 <360),
-  item names 27/32, sheet titles 24/29, body 15/22, buttons 16 medium. Sentence case.
-- Shapes: squared. Buttons and prints radius 2–3, sheets 14 at the top. `RADII.pill` is 3 too. `PAPERS` are neutral prints.
+## Tokens (src/constants/theme.ts; never invent values)
+- `STAGE`: show black #08080A, graphite #141416, raised #1C1C1F, hairline #2A2A2E, text #F2F0EB, textSoft #8E8C88,
+  textFaint #5A5956; studio cyclorama #F3F2EF, white, studioHairline #DAD8D3, ink #0C0C0D, inkSoft #6B6966, inkFaint
+  #A3A19C; tally #FF3B2F; flashGrey #3A3A3C. `lightColors` (studio) / `darkColors` (show) keep every old key (+ tally,
+  raised, hairline, faint). `danger` is the ink: errors are words plus the tally dot.
+- **Red is light only**: a dot, the scrubber's mark, a 1 px frame, a 3 px stripe. Never a fill, a button or body text.
+- `useStageColors()` → `{ show, ground, surface, raised, ink, soft, faint, line, edge, tally, primaryFill, primaryInk, dim, neighbour }`.
+- Type (studio.ts): `display(900|800)` Inter Tight, capitals, tight (`titleBox(F)` keeps Й/descenders inside the box);
+  `font('regular'|'medium'|'semibold')` Golos Text (names 23/28 600, body 15/22); `mono(500|400)` IBM Plex Mono for show
+  notes 10–11 pt, capitals, 0.14 em tracking (`TYPE.note`). `fitLines(text, lines)` for anything that may be long.
+- Shapes: radius 2 (buttons, frames), sheets 10 at the top; icon buttons are 36 pt rings with 44 pt hit slop.
 
-## Components (src/components/room, `import … from '../room'`)
-- `RoomBackdrop { children, material?: 'plaster'|'linen', floor?: number|null, still? }` — the wall in the current light,
-  day window light drifting, evening lamp + vignette, 700 ms cross-fade on theme switch, still under reduced motion. The App
-  draws one behind every screen; a screen asks it with `useRoomScene({ material, floor })`.
-- `RoomButton { label, onPress, variant: 'primary'|'secondary'|'link', icon?, size: 'md'|'sm', busy?, disabled?, light?, danger?, compact? }`
-  primary = velvet/ivory text by day, ivory/espresso by evening. `RoomIconButton { icon, label, onPress, primary?, size? }`.
-- `RoomTitle { title, right?, subtitle?, color? }`; `RoomEmpty { title, hint?, actionLabel?, onAction?, object: 'hanger'|'icon'|'none', icon? }`;
-  `RoomToast { message, tone, progress }`; `RoomSheet` (= StudioSheet: plaster panel, brass handle, Playfair title; props
-  `visible, onClose, title?, subtitle?, height?, scroll?, dismissOnBackdrop?`).
-- `Rail { width, height? }` brass rod + wall shadow. `Hanger { width, garmentHeight, uri?, aspect?, mount: 'hanger'|'hook',
-  empty: 'bare'|'add', dim?, shadow? }` — cut-out on the hanger, a photo as a print card clipped on, bags/shoes on an S-hook.
-- `Arch { width, height, edge?, glass?, children }` (clips to the arch, brass edge). `Curtain { open, children?, duration?,
-  gather?, fadeWhenOpen?, onSettled?, progress? }` (two velvet panels, transform/opacity only).
-- `ROOM_IMAGES` (each `{ source, width, height }`), `ROOM_MIRROR.day|evening` (glass box as shares), `HANGER_GEOMETRY`,
-  `coverRect(image, w, h)` (draw with resizeMode "stretch"; "cover" is banned by tests/generation-reveal).
-- Legacy shims still compile: `PillButton`, `Pill`, `Glass`, `ChoicePill`, `Chip`, `ScreenHeader`, `EmptyState`,
-  `StudioBackdrop`, `PaperBackdrop`/`PaperSurface`/`useGround` (neutral), `useStudioPaper` (no-op). New code uses room/.
+## Components (src/components/stage, `import … from '../stage'`)
+- `StageBackdrop { children, light?, floor? }` + `useStageScene({ light: 'spot'|'pool'|'none'|'flash', floor })`: prepared
+  light images (cone, pool, vignette, studio horizon, flash-grey), 600 ms cross-fade on a theme switch. App draws one.
+- `StageButton { label, onPress, variant: 'primary'|'secondary'|'link', icon?, size: 'md'|'sm', busy?, disabled?, light?:
+  'show'|'studio', danger? (tally dot), compact? }`; `StageIconButton { icon, label, onPress, primary?, size?, light? }`.
+- `StageTitle { title, eyebrow?, tally?, right?, size?, color? }` (mono note + display line); `ShowNote { children, tally?,
+  tone: 'ink'|'soft'|'faint', size?, numberOfLines? }` + `noteJoin(...)` («ВЫХОД 07 · ШЁЛК»).
+- `ExitNumber { value, height, maxWidth, color?, outline?, roll?, opacity?, style }` (render first, behind the subject;
+  `exitNumberMetrics`, `formatExit(n, total)`); `Scrubber { count, current, stops?, position?, marks?, onSeek?, onSeekEnd?,
+  interactive?, width }` (44 pt, native mark).
+- `Spot { uri|source, aspect?, width, height, framed?, reflection?, pool?, shadow?, light? }`: a subject standing on the
+  box's bottom edge; leave ~16 % of room under it. Photos that are not cut-outs stand as a white-framed print.
+- `FilmFrame { uri|source, aspect?, width, photoHeight, number, edge?, selected?, onPress? }` + `filmFrameHeight()`;
+  `Flash { fire, onDone? }`; `StageEmpty { title, hint?, actionLabel?, onAction?, number?, icon? }`; `StageToast { message,
+  tone, progress }`; `StageSheet` (= StudioSheet: graphite / white, mono title, round ✕); `Wordmark { width, color? }`.
+- `STAGE_IMAGES`, `coverRect(image, w, h)` (draw with resizeMode "stretch"; "cover" is banned by tests/generation-reveal).
+- Legacy shims compile and render on the stage: PillButton, Pill, ChoicePill, Chip, Glass, ScreenHeader, EmptyState,
+  AppDialog, PhotoSourcePicker, StudioSheet, StudioBackdrop/PaperBackdrop (= StageBackdrop), PaperSurface, useGround.
 
-## Banned
-Coloured fields or papers; gradient washes (only the floor fade and shades behind text over photos); a grain tile; pills
-and capsules; glass on content; tracked caps / eyebrow labels; middle-dot meta strings; sparkles/✨ (Идеи's tab is a
-sunrise); emoji; arrows in labels; kitsch skeuomorphism (stitches, cartoon wood); text over a busy photo without a shade;
-grey shadows (shadows are warm); brass text on a light ground.
+## Rules
+- The exit number is the biggest thing on a screen; a giant number or capitals never make a real name unreadable or cut:
+  names stay in Golos, numbers are sized to their box, check 320 pt in RU/EN/ZH.
+- «Выход» only with its number (`t('Выход {n}')`): alone it reads as «sign out». The action is «Примерить».
+- Only data that exists: no invented counts («надевала N раз» only if the app records it).
+- User photos and try-ons are photographs: full-bleed or framed, the number laid over the photo's edge, never behind a
+  figure cut out at run time.
+- Banned: grids of tiles, pills/capsules, coloured fields, gradient washes, serif, red fills, emoji, sparkles, tracked caps
+  outside show notes, middle-dot strings outside show notes, runtime blur.
 
-## Copy
-Russian «ты», plain verbs: the button says what happens («Примерить», «С чем носить», «Добавить вещь»). Errors say what
-happened and how to fix it. No exclamation marks, no «умный», «магия», «AI-стилист». Every new t() string gets RU, EN and
-ZH (`src/constants/translations*.ts`); `node tests/i18n-coverage.cjs` must pass.
+## Copy and motion
+Russian «ты», plain verbs. Every new t() string gets RU/EN/ZH (`node tests/i18n-coverage.cjs`). Motion answers the
+show: swipe with snap, the number rolls, the light comes up, the flash. Native driver for transform and opacity only;
+`useReducedMotion()`: no roll, flash or fades, touches still answer.
 
-## Motion
-One room-scale motion per screen plus answers to touch: light drift (26 s), lamp breath (9 s), theme cross-fade 700 ms,
-rail spring + sway on settle, curtain 1.1 s, press 0.97 + selection haptic. Native driver for transform and opacity only.
-`useReducedMotion()`: no drift, sway, swing or curtain travel; touches still answer.
-
-## iPhone pitfalls (the web shots lie)
-- Never `adjustsFontSizeToFit` with more than one line: use `fitLines(text, lines)` from studio.ts.
-- No `flex: 1`/`flexGrow` children inside ScrollView content unless the parent has a fixed height.
-- Give every image an explicit width and height (`ROOM_IMAGES` has the sizes; absolute fill counts).
-- Perspective first in the transform array: `[{ perspective }, { translateX }, …, { rotateY }]`; pivot about a hook with
-  `translateY(-h/2) … translateY(h/2)`. Rotated siblings each sit in a flat clipping view (see FLAT_PLANE in WardrobeRail).
-- Safe-area insets top (Dynamic Island) and bottom; no `overflow: visible` shadows on Android; shadow needs a fill on iOS.
-- Read every layout as Yoga would lay it out before trusting a render.
+## iPhone pitfalls (web shots lie)
+Never `adjustsFontSizeToFit` with more than one line (`fitLines`). `flexShrink: 1` on text in rows. No `flex: 1` children
+inside ScrollView content unless the parent has a fixed height. Every image explicit width/height. Safe areas top and
+bottom, 44 pt targets. Display text: line height ≥ the face's box or padding (`titleBox`), else iOS cuts Й. Shadows need a
+fill on iOS. `overflow: 'clip'` on the web only for stages that move (a scroll container shifts on click).
 
 ## Check before committing
-1. `flock /root/.heavy.lock nice -n 10 npx tsc --noEmit` and `… npm test`.
-2. `/root/ai-stylist-keep/qa-tools/export-worktree.sh <worktree> <scratch>/web` (a plain export bundles main).
-3. `cd /root/ai-stylist-keep/qa-tools && flock /root/.heavy.lock node app-shots.cjs <scratch>/web <scratch>/shots <prefix>`
-   (THEMES, W=320). Read every PNG, both lights, 320 pt, RU/EN/ZH. Delete the export after. Generation files: tokens only.
+`flock /root/.heavy.lock nice -n 10 npx tsc --noEmit` and `npm test`; export with
+`/root/ai-stylist-keep/qa-tools/export-worktree.sh <worktree> <scratch>/web`; shoot with `app-shots.cjs` (THEMES, W=320);
+read every PNG, both lights; delete the export. Generation files: tokens only.

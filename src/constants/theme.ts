@@ -1,209 +1,193 @@
-// «Примерочная»: the room by day (light theme) and in the evening (dark theme). The keys of both palettes MUST match.
-// Colour comes from materials and photographs (plaster, linen, velvet, brass, the clothes), never from flat fields.
+// «Подиум»: the show (dark theme) and the studio (light theme). The keys of both palettes MUST match.
+// Light is drawn with prepared images (assets/stage); colour comes from the clothes and the photographs. One accent:
+// the tally red, used only as light (a dot, a mark, a 1 px frame, a 3 px stripe), never a fill, a button or body text.
 
 import type { TextStyle, ViewStyle } from 'react-native';
 
-/**
- * The room's materials, by name. Day: limewash plaster, linen, travertine, espresso ink. Evening: the dark wall, a raised
- * surface, lamp-lit plaster, ivory text. The curtain's oxblood velvet is the single accent (the primary button by day);
- * brass is for the rail, hooks, hairlines, the active dot and focus rings, never for text on a light ground.
- */
-export const ROOM = {
-  plaster: '#EFE9DF',
-  linen: '#E3DACB',
-  travertine: '#CFC3B2',
-  ivory: '#F3ECE0',
-  espresso: '#1E1915',
-  espressoSoft: '#6F655B',
-  wall: '#15110F',
-  raised: '#211B18',
-  lampPlaster: '#3A2F29',
-  ivorySoft: '#A99C8D',
-  velvet: '#5A1622',
-  velvetFold: '#3A0D16',
-  velvetHigh: '#7C2632',
-  brass: '#B08A4F',
-  brassDeep: '#8A6A3A'
+/** Every value of the stage, by name. */
+export const STAGE = {
+  // The show (dark).
+  black: '#08080A',
+  graphite: '#141416',
+  raised: '#1C1C1F',
+  hairline: '#2A2A2E',
+  text: '#F2F0EB',
+  textSoft: '#8E8C88',
+  textFaint: '#5A5956',
+  // The studio (light).
+  cyclorama: '#F3F2EF',
+  white: '#FFFFFF',
+  studioHairline: '#DAD8D3',
+  ink: '#0C0C0D',
+  inkSoft: '#6B6966',
+  inkFaint: '#A3A19C',
+  // The only accent, as light.
+  tally: '#FF3B2F',
+  // The grey a flash leaves behind a try-on result.
+  flashGrey: '#3A3A3C'
 };
 
-// --- Legacy «Обложка» paper names, kept so old callers compile. Every paper is now a neutral print of the room. ---
+// --- Legacy «Обложка» paper names, kept so old callers compile. Every paper is a neutral studio print. ---
 
 export type PaperName = 'peony' | 'butter' | 'lilac' | 'pistachio' | 'sky' | 'mandarin' | 'cobalt' | 'cherry' | 'chocolate';
 
-const IVORY_PRINT = { hex: ROOM.ivory, ink: ROOM.espresso, soft: '#6F655B', shade: '#5B4532' };
-const LINEN_PRINT = { hex: ROOM.linen, ink: ROOM.espresso, soft: '#5F564D', shade: '#5B4532' };
+const PRINT = { hex: '#EDECE8', ink: STAGE.ink, soft: '#5F5D5A', shade: '#2A2A2E' };
+const PRINT_GREY = { hex: '#E2E1DD', ink: STAGE.ink, soft: '#575553', shade: '#2A2A2E' };
 
 /**
- * What used to be coloured studio papers: every name is now an ivory or a linen print (no coloured field renders anywhere),
- * with espresso ink, secondary text that keeps AA on it, and a warm brown contact shade. Same values in both themes: a
- * print is a print on the evening wall too.
+ * What used to be coloured studio papers: every name is now a neutral studio print (no coloured field renders anywhere),
+ * with ink text, secondary text that keeps AA on it, and a graphite contact shade. Same in both themes.
  */
 export const PAPERS: Record<PaperName, { hex: string; ink: string; soft: string; shade: string }> = {
-  peony: IVORY_PRINT,
-  butter: IVORY_PRINT,
-  lilac: IVORY_PRINT,
-  pistachio: IVORY_PRINT,
-  sky: IVORY_PRINT,
-  mandarin: IVORY_PRINT,
-  cobalt: LINEN_PRINT,
-  cherry: LINEN_PRINT,
-  chocolate: LINEN_PRINT
+  peony: PRINT,
+  butter: PRINT,
+  lilac: PRINT,
+  pistachio: PRINT,
+  sky: PRINT,
+  mandarin: PRINT,
+  cobalt: PRINT_GREY,
+  cherry: PRINT_GREY,
+  chocolate: PRINT_GREY
 };
 
 /** Every paper name, in the old spec's order (paperFor still hashes over it). */
 export const PAPER_NAMES = Object.keys(PAPERS) as PaperName[];
 
 /**
- * The faces, by family name (custom fonts ignore fontWeight). Display: Playfair Display 400 / 400 italic / 500 (titles,
- * names, big numbers); text and UI: Golos Text 400/500/600. There is no handwriting face: `hand` is the Playfair italic
- * (a pencil caption). Prices set the ₽ sign in Golos: Playfair has no glyph for it.
+ * The faces, by family name (custom fonts ignore fontWeight). Display: Inter Tight 900/800, set in capitals (exit
+ * numbers, the wordmark, big lines). Text and UI: Golos Text 400/500/600. Show notes: IBM Plex Mono 400/500, capitals,
+ * wide tracking. No serif anywhere.
  */
 export const FONTS = {
-  display: 'PlayfairDisplay_400Regular',
-  displayItalic: 'PlayfairDisplay_400Regular_Italic',
-  displayRegular: 'PlayfairDisplay_400Regular',
-  displayMedium: 'PlayfairDisplay_500Medium',
+  display: 'InterTight_900Black',
+  displayHeavy: 'InterTight_800ExtraBold',
   text: 'GolosText_400Regular',
   textMedium: 'GolosText_500Medium',
   textSemibold: 'GolosText_600SemiBold',
-  hand: 'PlayfairDisplay_400Regular_Italic'
+  mono: 'IBMPlexMono_400Regular',
+  monoMedium: 'IBMPlexMono_500Medium'
 } as const;
 
-/** The room by day. */
+/** The studio (light theme): a white cyclorama by day. */
 export const lightColors = {
-  background: ROOM.plaster,
-  card: ROOM.ivory,
-  surface: 'rgba(30,25,21,0.05)',
-  chip: ROOM.linen,
-  accent: ROOM.travertine,
-  border: 'rgba(30,25,21,0.16)',
-  text: ROOM.espresso,
-  muted: ROOM.espressoSoft,
-  success: '#4E6B3C',
-  tabActiveBg: ROOM.plaster,
-  tabBarBorder: 'rgba(30,25,21,0.12)',
-  toastBg: ROOM.espresso,
-  toastText: ROOM.ivory,
-  buttonPrimaryBg: ROOM.velvet,
-  buttonPrimaryText: ROOM.ivory,
-  overlay: 'rgba(30,25,21,0.40)',
-  // Legacy names: the old «gold» accents are the room's ink now (brass is never text on a light ground).
-  accentGold: ROOM.espresso,
-  accentGoldSoft: ROOM.linen,
-  goldHairline: 'rgba(30,25,21,0.16)',
-  goldTransparent: 'rgba(239,233,223,0)',
-  goldFrom: ROOM.espresso,
-  goldTo: ROOM.espresso,
-  textOnGold: ROOM.ivory,
-  danger: '#9E2A22',
-  dangerSoft: '#F1DCD5',
-  heroFrom: ROOM.plaster,
-  heroTo: ROOM.plaster,
-  skeleton: ROOM.linen,
+  background: STAGE.cyclorama,
+  card: STAGE.white,
+  surface: 'rgba(12,12,13,0.05)',
+  chip: '#E8E7E3',
+  accent: '#DEDDD8',
+  border: 'rgba(12,12,13,0.12)',
+  text: STAGE.ink,
+  muted: STAGE.inkSoft,
+  success: STAGE.ink,
+  tabActiveBg: STAGE.cyclorama,
+  tabBarBorder: 'rgba(12,12,13,0.12)',
+  toastBg: STAGE.ink,
+  toastText: STAGE.cyclorama,
+  buttonPrimaryBg: STAGE.ink,
+  buttonPrimaryText: STAGE.cyclorama,
+  overlay: 'rgba(12,12,13,0.42)',
+  // Legacy names: the old «gold» accents are the ink now.
+  accentGold: STAGE.ink,
+  accentGoldSoft: '#E8E7E3',
+  goldHairline: 'rgba(12,12,13,0.12)',
+  goldTransparent: 'rgba(243,242,239,0)',
+  goldFrom: STAGE.ink,
+  goldTo: STAGE.ink,
+  textOnGold: STAGE.cyclorama,
+  // Errors are told in words (and the tally dot), not in a second colour.
+  danger: STAGE.ink,
+  dangerSoft: '#E8E7E3',
+  heroFrom: STAGE.cyclorama,
+  heroTo: STAGE.cyclorama,
+  skeleton: '#E8E7E3',
   // The light ground garment photos stand on, in both themes: black jeans vanish on a dark one.
-  stage: ROOM.ivory,
-  // «Примерочная» additions.
-  brass: ROOM.brass,
-  velvet: ROOM.velvet,
-  raised: ROOM.ivory,
-  hairline: 'rgba(30,25,21,0.14)'
+  stage: '#EDECE8',
+  // «Подиум» additions.
+  tally: STAGE.tally,
+  raised: STAGE.white,
+  hairline: 'rgba(12,12,13,0.12)',
+  faint: STAGE.inkFaint
 };
 
-/** The room in the evening. */
+/** The show (dark theme): black, one hard light. */
 export const darkColors: typeof lightColors = {
-  background: ROOM.wall,
-  card: ROOM.raised,
-  surface: 'rgba(243,236,224,0.07)',
-  chip: ROOM.raised,
-  accent: ROOM.lampPlaster,
-  border: 'rgba(243,236,224,0.16)',
-  text: ROOM.ivory,
-  muted: ROOM.ivorySoft,
-  success: '#9DBB84',
-  tabActiveBg: ROOM.wall,
-  tabBarBorder: 'rgba(243,236,224,0.12)',
-  toastBg: ROOM.ivory,
-  toastText: ROOM.espresso,
-  buttonPrimaryBg: ROOM.ivory,
-  buttonPrimaryText: ROOM.espresso,
-  overlay: 'rgba(0,0,0,0.6)',
-  accentGold: ROOM.ivory,
-  accentGoldSoft: ROOM.raised,
-  goldHairline: 'rgba(243,236,224,0.16)',
-  goldTransparent: 'rgba(21,17,15,0)',
-  goldFrom: ROOM.ivory,
-  goldTo: ROOM.ivory,
-  textOnGold: ROOM.espresso,
-  danger: '#E58A7C',
-  dangerSoft: '#3A1A17',
-  heroFrom: ROOM.wall,
-  heroTo: ROOM.wall,
-  skeleton: ROOM.raised,
-  stage: ROOM.ivory,
-  brass: ROOM.brass,
-  velvet: ROOM.velvet,
-  raised: ROOM.raised,
-  hairline: 'rgba(243,236,224,0.14)'
+  background: STAGE.black,
+  card: STAGE.graphite,
+  surface: 'rgba(242,240,235,0.06)',
+  chip: STAGE.raised,
+  accent: STAGE.hairline,
+  border: 'rgba(242,240,235,0.14)',
+  text: STAGE.text,
+  muted: STAGE.textSoft,
+  success: STAGE.text,
+  tabActiveBg: STAGE.black,
+  tabBarBorder: 'rgba(242,240,235,0.14)',
+  toastBg: STAGE.raised,
+  toastText: STAGE.text,
+  buttonPrimaryBg: STAGE.text,
+  buttonPrimaryText: STAGE.black,
+  overlay: 'rgba(0,0,0,0.62)',
+  accentGold: STAGE.text,
+  accentGoldSoft: STAGE.raised,
+  goldHairline: 'rgba(242,240,235,0.14)',
+  goldTransparent: 'rgba(8,8,10,0)',
+  goldFrom: STAGE.text,
+  goldTo: STAGE.text,
+  textOnGold: STAGE.black,
+  danger: STAGE.text,
+  dangerSoft: STAGE.raised,
+  heroFrom: STAGE.black,
+  heroTo: STAGE.black,
+  skeleton: STAGE.raised,
+  stage: '#EDECE8',
+  tally: STAGE.tally,
+  raised: STAGE.raised,
+  hairline: 'rgba(242,240,235,0.14)',
+  faint: STAGE.textFaint
 };
 
 export type ThemeColors = typeof lightColors;
 
-// Обратная совместимость: статичный импорт COLORS остаётся валидным (дневная палитра).
+// Обратная совместимость: статичный импорт COLORS остаётся валидным (студия).
 export const COLORS = lightColors;
 
 // --- Дизайн-константы ---
 
-// Older names of the display face, kept for callers: all are Playfair Display now.
+// Older names of the display face, kept for callers: Inter Tight now.
 export const LABEL_FACE = FONTS.display;
-export const SERIF = FONTS.display;
-export const SERIF_BOLD = FONTS.displayMedium;
+export const SERIF = FONTS.textSemibold;
+export const SERIF_BOLD = FONTS.textSemibold;
 export const DISPLAY = FONTS.display;
 
-// Squared: prints and buttons 2–3, a sheet's top 14. `pill` is kept as a name and is squared too.
-export const RADII = { print: 2, sm: 3, md: 4, lg: 6, xl: 8, sheet: 14, pill: 3 } as const;
+// Squared: buttons, frames and prints 2, a sheet's top 10. `pill` is kept as a name and is squared too.
+export const RADII = { print: 2, sm: 2, md: 2, lg: 4, xl: 6, sheet: 10, pill: 2 } as const;
 
 // Базовая шкала отступов.
 export const SPACING = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
-// Shadows are warm and soft: under hanging garments, prints, the primary button and floating slips. Never grey cards.
+// Hard, short shadows (a flash or a key light), only under subjects and floating slips.
 export const SHADOWS: Record<'card' | 'floating' | 'button', ViewStyle> = {
-  card: {
-    shadowColor: '#3A2A1C',
-    shadowOpacity: 0,
-    shadowRadius: 0,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 0
-  },
-  floating: {
-    shadowColor: '#2A1E14',
-    shadowOpacity: 0.18,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 6
-  },
-  button: {
-    shadowColor: ROOM.velvetFold,
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4
-  }
+  card: { shadowColor: '#000000', shadowOpacity: 0, shadowRadius: 0, shadowOffset: { width: 0, height: 0 }, elevation: 0 },
+  floating: { shadowColor: '#000000', shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
+  button: { shadowColor: '#000000', shadowOpacity: 0, shadowRadius: 0, shadowOffset: { width: 0, height: 0 }, elevation: 0 }
 };
 
-// Типографика. Цвет задаётся на месте использования из токенов темы.
-export const TYPE: Record<'display' | 'title' | 'eyebrow' | 'body' | 'caption' | 'screenTitle' | 'itemTitle' | 'sectionTitle' | 'price', TextStyle> = {
-  // Screen title: Playfair, big and tight (30/36 under 360 pt: RoomTitle does it).
-  screenTitle: { fontFamily: FONTS.display, fontSize: 34, lineHeight: 40, letterSpacing: -0.4 },
-  // A garment's or a look's name.
-  itemTitle: { fontFamily: FONTS.display, fontSize: 27, lineHeight: 32, letterSpacing: -0.2 },
-  // A section inside a screen or a sheet.
-  sectionTitle: { fontFamily: FONTS.display, fontSize: 22, lineHeight: 27, letterSpacing: -0.1 },
-  // Prices and sums: Golos (Playfair has no ₽), lining figures.
-  price: { fontFamily: FONTS.textMedium, fontSize: 20, lineHeight: 24, fontVariant: ['lining-nums'] },
-  display: { fontFamily: FONTS.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.3 },
+/**
+ * Typography. Colour is set where used, from the theme. Display lines are capitals with tight tracking; their
+ * line height never goes under the face's own box (see StageTitle), so Й and Ё are never cut on iOS.
+ */
+export const TYPE: Record<'display' | 'title' | 'eyebrow' | 'body' | 'caption' | 'screenTitle' | 'itemTitle' | 'sectionTitle' | 'price' | 'note', TextStyle> = {
+  screenTitle: { fontFamily: FONTS.display, fontSize: 32, lineHeight: 38, letterSpacing: -1.2, textTransform: 'uppercase' },
+  // A garment's or a look's name: Golos 600.
+  itemTitle: { fontFamily: FONTS.textSemibold, fontSize: 23, lineHeight: 28, letterSpacing: -0.3 },
+  sectionTitle: { fontFamily: FONTS.textSemibold, fontSize: 19, lineHeight: 24, letterSpacing: -0.2 },
+  price: { fontFamily: FONTS.textSemibold, fontSize: 20, lineHeight: 24, fontVariant: ['lining-nums'] },
+  display: { fontFamily: FONTS.display, fontSize: 30, lineHeight: 36, letterSpacing: -1, textTransform: 'uppercase' },
   title: { fontFamily: FONTS.textSemibold, fontSize: 16, lineHeight: 22 },
-  // A field's or a group's label: small, sentence case, never capitals.
-  eyebrow: { fontFamily: FONTS.textMedium, fontSize: 13, lineHeight: 18 },
+  // A field's or a group's label: a show note.
+  eyebrow: { fontFamily: FONTS.monoMedium, fontSize: 10, lineHeight: 14, letterSpacing: 1.4, textTransform: 'uppercase' },
   body: { fontFamily: FONTS.text, fontSize: 15, lineHeight: 22 },
-  caption: { fontFamily: FONTS.text, fontSize: 12, lineHeight: 16 }
+  caption: { fontFamily: FONTS.text, fontSize: 12, lineHeight: 16 },
+  // A show note: «ВЫХОД 07 · ШЁЛК».
+  note: { fontFamily: FONTS.monoMedium, fontSize: 10, lineHeight: 14, letterSpacing: 1.4, textTransform: 'uppercase' }
 };

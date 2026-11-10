@@ -7,7 +7,7 @@ import { AppPressable } from './AppPressable';
 import { CARD_ASPECT, CollagePiece, collageLook } from './studio/lookLayout';
 import { onPaper } from './studio/paper';
 import { PaperSurface } from './studio/PaperBackdrop';
-import { font, isCutout, serif } from './studio/studio';
+import { font, isCutout } from './studio/studio';
 
 type CollageProps = {
   items: WardrobeItem[];
@@ -111,7 +111,7 @@ export const LookCover = memo(function LookCover({ items, paper, width, title, m
         </View>
         <View style={styles.caption}>
           {/* The name wraps as far as it needs: a cover's title is never cut. */}
-          <Text style={[serif('regular'), styles.coverTitle, { color: ink }]}>{title}</Text>
+          <Text style={[font('semibold'), styles.coverTitle, { color: ink }]}>{title}</Text>
           {meta ? <Text style={[font('regular'), styles.coverMeta, { color: soft }]} numberOfLines={1}>{meta}</Text> : null}
         </View>
       </View>

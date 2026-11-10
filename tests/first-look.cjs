@@ -104,9 +104,8 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
   // The sign-up cover: the TryLook masthead behind the model's head, the model re-dressing on her own paper.
   const { coverLayout, coverCycles, nextLook, mastheadInk, COVER_FIGURE } = require('../src/screens/authCover.ts');
   const { PAPERS } = require('../src/constants/theme.ts');
-  const mark = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/redesign/wordmark.json'), 'utf8'));
-  const [, , viewWidth, viewHeight] = mark.viewBox.split(' ').map(Number);
-  const wordmark = { ratio: viewHeight / viewWidth, capTop: mark.capHeight / viewHeight, baseline: mark.baseline / viewHeight };
+  // The wordmark is set in Inter Tight («Подиум»): its measured proportions.
+  const { WORDMARK_METRICS: wordmark } = require('../src/components/stage/numbers.ts');
   for (const width of [320, 360, 375, 390, 430]) {
     const { mast, figure, note } = coverLayout(width, wordmark);
     assert.ok(mast.left >= 12 && mast.left + mast.width <= width - 12, `${width}: the masthead fits with a gutter`);

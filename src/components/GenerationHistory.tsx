@@ -26,7 +26,7 @@ import { StudioBackdrop } from './studio/StudioBackdrop';
 import { GarmentImage } from './studio/Garment';
 import { PaperSurface } from './studio/PaperBackdrop';
 import { onPaper, paperFor, paperForLook } from './studio/paper';
-import { font, hairline, serif, SHEET_CLOSE_MS } from './studio/studio';
+import { font, hairline, SHEET_CLOSE_MS } from './studio/studio';
 import { GarmentOptions } from '../domain/garmentOptions';
 import { coverDate, LookCollage, LookCover } from './LookCollage';
 import { RoundButton } from './LookVote';
@@ -132,7 +132,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
             </View>
             <View style={styles.resultStatus}>
               {selected.status === 'pending' ? <ActivityIndicator color={onPaper(selectedPaper).ink} /> : null}
-              <Text style={[serif('regular'), styles.statusText, { color: onPaper(selectedPaper).ink }]}>{status(selected)}</Text>
+              <Text style={[font('semibold'), styles.statusText, { color: onPaper(selectedPaper).ink }]}>{status(selected)}</Text>
             </View>
           </View> : null}
           {selected.error && <Text accessibilityRole="alert" style={styles.error}>{t(selected.error)}</Text>}

@@ -5,22 +5,22 @@ import { LucideIcon } from 'lucide-react-native';
 import { RADII } from '../../constants/theme';
 import { useTheme } from '../../constants/ThemeContext';
 import { AppPressable } from '../AppPressable';
-import { roomColors } from '../room/tokens';
+import { stageColors } from '../stage/tokens';
 import { PILL_EDGE, pillColors } from '../ui/PillButton';
 import { GroundProvider } from './PaperBackdrop';
 import { font, glassEdge, glassFill, hairline, useReducedMotion } from './studio';
 import { fitLines } from './studio';
 
 /**
- * A slip that carries content: ivory by day (raised wall in the evening) with a hairline, squared. `blur` makes it a
- * translucent plaster for a surface over a photo only. Its children stand on the room's ground, not on any print.
- * `radius` is capped at the sheet's (14): nothing in the room is a pill.
+ * A slip that carries content: graphite in the show, white in the studio, with a hairline, squared. `blur` makes it a
+ * translucent surface over a photo only. Its children stand on the stage's ground, not on any print. `radius` is
+ * capped at the sheet's: nothing on the stage is a pill.
  */
 export function Glass({ children, style, radius = RADII.sm, blur = false, intensity = 40 }: { children?: ReactNode; style?: StyleProp<ViewStyle>; radius?: number; blur?: boolean; intensity?: number }) {
   const { isDark } = useTheme();
   const r = Math.min(radius, RADII.sheet);
   return (
-    <View style={[{ borderRadius: r, overflow: 'hidden', backgroundColor: blur ? 'transparent' : roomColors(isDark).raised }, style]}>
+    <View style={[{ borderRadius: r, overflow: 'hidden', backgroundColor: blur ? 'transparent' : stageColors(isDark).surface }, style]}>
       {blur ? <BlurView intensity={intensity} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: r, borderWidth: StyleSheet.hairlineWidth * 2,
         borderColor: blur ? glassEdge(isDark) : hairline(isDark), backgroundColor: blur ? glassFill(isDark) : 'transparent' }]} />
@@ -38,9 +38,9 @@ type PillProps = { title?: string; icon?: LucideIcon; onPress?: () => void; disa
   /** A light tap on press (on by default). */ haptics?: boolean };
 
 /**
- * The buttons older screens use, squared like RoomButton. primary: velvet (ivory in the evening); the default (named
- * glass in «Студия») is the secondary: a 1 px outline in the ink, filled with the room's raised surface so it reads over
- * a photo. An icon-only one is a 44 px square. New code uses RoomButton / RoomIconButton.
+ * The buttons older screens use, squared like StageButton. primary: off-white in the show, black in the studio; the
+ * default (named glass in «Студия») is the secondary: a 1 px outline in the ink, filled with the sheet's surface so it
+ * reads over a photo. An icon-only one is a 44 px square. New code uses StageButton / StageIconButton.
  */
 export function Pill({ title, icon: Icon, onPress, disabled, style, variant = 'glass', size = 'md', accessibilityLabel, iconColor, iconFill, accessibilityState, loading, busy, haptics = true }: PillProps) {
   const { isDark } = useTheme();
@@ -80,15 +80,15 @@ export function Pill({ title, icon: Icon, onPress, disabled, style, variant = 'g
   );
 }
 
-/** The fill of a primary button: velvet by day, ivory in the evening. */
+/** The fill of a primary button: off-white in the show, black in the studio. */
 export function PrimarySurface({ children, dark }: { children: ReactNode; dark: boolean }) {
-  return <View style={{ borderRadius: RADII.sm, overflow: 'hidden', backgroundColor: roomColors(dark).primaryFill }}>{children}</View>;
+  return <View style={{ borderRadius: RADII.sm, overflow: 'hidden', backgroundColor: stageColors(dark).primaryFill }}>{children}</View>;
 }
 
 /** A choice among several: a squared label, outlined; chosen, filled with the ink. */
 export function ChoicePill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   const { isDark } = useTheme();
-  const c = roomColors(isDark);
+  const c = stageColors(isDark);
   return (
     <AppPressable haptics="selection" accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={{ borderRadius: RADII.sm }}>
       <View style={[styles.choice, active ? { backgroundColor: c.ink, borderColor: c.ink } : { backgroundColor: 'transparent', borderColor: c.edge }]}>

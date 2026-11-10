@@ -18,7 +18,7 @@ import { FACT_GAP, factSize, formatDegrees } from './studio/coverFacts';
 import { collageShown } from './studio/lookLayout';
 import { paperForLook } from './studio/paper';
 import { useGround } from './studio/PaperBackdrop';
-import { font, serif } from './studio/studio';
+import { font } from './studio/studio';
 import { PillButton } from './ui/PillButton';
 import { useFavoriteColors } from './useFavoriteColors';
 
@@ -136,11 +136,11 @@ export function DailyLookHero({ items, gender, beautyAdvice, favoriteItemIds, di
     <Text style={[font('regular'), styles.hello, { color: soft }]} numberOfLines={1}>{name ? `${hello}, ${name}` : hello}</Text>
     <View style={styles.facts}>
       <View style={styles.fact}>
-        <Text style={[serif('light'), styles.factText, fact]}>{date}</Text>
+        <Text style={[font('semibold'), styles.factText, fact]}>{date}</Text>
         <Text style={[font('regular'), styles.caption, { color: soft }]} numberOfLines={1}>{weekday}</Text>
       </View>
       {weather ? <View style={[styles.fact, styles.factEnd]}>
-        <Text style={[serif('light'), styles.factText, fact]} accessibilityLabel={`${degrees}C`}>{degrees}</Text>
+        <Text style={[font('semibold'), styles.factText, fact]} accessibilityLabel={`${degrees}C`}>{degrees}</Text>
         <Text style={[font('regular'), styles.caption, styles.captionEnd, { color: soft }]} numberOfLines={1}>{t(describeWeatherCode(weather.code))}</Text>
       </View> : null}
     </View>
@@ -170,7 +170,7 @@ export function DailyLookHero({ items, gender, beautyAdvice, favoriteItemIds, di
       <LookCollage items={shown} paper={paper} width={stageWidth} height={stageHeight} pad={10} shadows />
     </View>
     {/* One serif line names the look; a long stylist's name wraps, never cut. */}
-    <Text style={[serif('light'), styles.lookTitle, { color: ink }]}>{info.title}</Text>
+    <Text style={[font('semibold'), styles.lookTitle, { color: ink }]}>{info.title}</Text>
     <LookActionRow look={info.look} paper={paper} onAdded={saved} skipLabel={t('Не сегодня')} onSkip={skip}>
       <PillButton label={t('Примерить')} icon={PersonStanding} onPress={tryOn} />
     </LookActionRow>

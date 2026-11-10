@@ -5,7 +5,7 @@ import { useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
 import { AppPressable } from './AppPressable';
 import { FittedImage } from './ui/FittedFrame';
-import { font, INK, serif, useReducedMotion } from './studio/studio';
+import { font, INK, useReducedMotion } from './studio/studio';
 
 const SHOWN_MS = 3500;
 
@@ -49,7 +49,7 @@ export function ReadyBanner({ title, imageUri, onPress, onHide }: {
           <View style={[styles.capsule, { backgroundColor: capsule }]}>
             {imageUri ? <FittedImage uri={imageUri} radius={4} style={styles.thumb} /> : null}
             <View style={styles.texts}>
-              <Text style={[serif('regular'), styles.title, { color: words }]} numberOfLines={1}>{t('Образ готов')}</Text>
+              <Text style={[font('semibold'), styles.title, { color: words }]} numberOfLines={1}>{t('Образ готов')}</Text>
               <Text style={[font('regular'), styles.subtitle, { color: words }]} numberOfLines={1}>{title}</Text>
             </View>
           </View>

@@ -14,7 +14,7 @@ import { GroundProvider, PAPER_FADE_MS, useGround } from '../components/studio/P
 import { useStudioPaper } from '../components/studio/StudioBackdrop';
 import { Wordmark, WORDMARK_BASELINE, WORDMARK_CAP_TOP, WORDMARK_RATIO } from '../components/studio/Wordmark';
 import { onPaper } from '../components/studio/paper';
-import { font, hand, INK_FAINT, serif, sheetFill, useReducedMotion } from '../components/studio/studio';
+import { font, INK_FAINT, sheetFill, useReducedMotion } from '../components/studio/studio';
 import { registerAccount, signIn, Session } from '../services/auth';
 import { privacyUrl } from '../constants/ai';
 import { COVER_DWELL_MS, coverCycles, coverLayout, mastheadInk, nextLook } from './authCover';
@@ -92,8 +92,8 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
           <View style={[styles.sheet, { backgroundColor: fill }]}>
             {Platform.OS === 'ios' ? <View pointerEvents="none" style={[styles.overscroll, { backgroundColor: fill }]} /> : null}
             <View style={styles.titleRow}>
-              {/* One line: on a narrow phone (or with large text) the serif shrinks to fit beside the language pill. */}
-              <Text accessibilityRole="header" style={[serif('light'), styles.title, { color: c.text }]}
+              {/* One line: on a narrow phone (or with large text) the title shrinks to fit beside the language button. */}
+              <Text accessibilityRole="header" style={[font('semibold'), styles.title, { color: c.text }]}
                 numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(mode === 'register' ? 'Регистрация' : 'Вход')}</Text>
               {/* The phone's language is on from the start; the small pill changes it before anything else is asked. */}
               <PillButton variant="secondary" size="sm" label={lang.toUpperCase()} accessibilityLabel={t('Язык')} onPress={() => setLanguageOpen(true)} />
@@ -260,7 +260,7 @@ function Cover({ still, busy }: { still: boolean; busy: boolean }) {
       </Animated.View>
       {noteFits ? (
         <Text importantForAccessibility="no" accessibilityElementsHidden numberOfLines={2}
-          style={[hand(), stylesCover.note, { left: note.left, top: note.top, width: note.width, fontSize: note.fontSize, lineHeight: note.fontSize * 1.25, color: ground.ink }]}>
+          style={[font('medium'), stylesCover.note, { left: note.left, top: note.top, width: note.width, fontSize: note.fontSize, lineHeight: note.fontSize * 1.25, color: ground.ink }]}>
           {t('тебе идёт')}
         </Text>
       ) : null}
@@ -281,7 +281,7 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   overscroll: { position: 'absolute', left: 0, right: 0, top: '100%', height: 600 },
   skirt: { position: 'absolute', left: 0, right: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  title: { flexShrink: 1, fontSize: 34, lineHeight: 40, letterSpacing: -0.4 },
+  title: { flexShrink: 1, fontSize: 30, lineHeight: 36, letterSpacing: -0.5 },
   subtitle: { fontSize: 15, lineHeight: 22, marginTop: 6 },
   form: { gap: 12, marginTop: 16 },
   field: { gap: 2 },

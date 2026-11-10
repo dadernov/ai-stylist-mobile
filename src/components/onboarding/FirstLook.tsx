@@ -35,7 +35,7 @@ import { PillButton } from '../ui/PillButton';
 import { ChoicePill } from '../studio/Glass';
 import { SaveLookButton } from '../SaveLook';
 import { lookFromJob } from '../../domain/favorites';
-import { font, hand, isCutout, sheetFill, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
+import { font, isCutout, sheetFill, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
 import { canTryOn, firstLookDecision, FirstLookStep, magicView, nextStep, QUESTIONS, QuestionId } from './firstLookLogic';
 
 export type FirstLookExit = 'wardrobe' | 'recommendations';
@@ -134,7 +134,7 @@ function Heading({ title, text, written }: { title: string; text: string; writte
   const narrow = useWindowDimensions().width < 360;
   return <View style={styles.heading}>
     <Text style={[font('medium'), styles.counter, { color: soft }]}>{counter}</Text>
-    <Text accessibilityRole="header" style={[written ? [hand(), styles.written] : [TYPE.screenTitle, narrow && styles.titleNarrow], { color: ink }]}>{title}</Text>
+    <Text accessibilityRole="header" style={[written ? [font('medium'), styles.written] : [TYPE.screenTitle, narrow && styles.titleNarrow], { color: ink }]}>{title}</Text>
     <Text style={[font('regular'), styles.text, { color: soft }]}>{text}</Text>
   </View>;
 }

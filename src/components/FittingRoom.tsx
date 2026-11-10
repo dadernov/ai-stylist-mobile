@@ -15,7 +15,7 @@ import { PhotoAdvice } from './PhotoAdvice';
 import { Glass, Pill } from './studio/Glass';
 import { PaperBackdrop } from './studio/PaperBackdrop';
 import { onPaper, paperFor, paperForLook } from './studio/paper';
-import { font, isCutout, serif, useReducedMotion, SHEET_CLOSE_MS } from './studio/studio';
+import { font, isCutout, useReducedMotion, SHEET_CLOSE_MS } from './studio/studio';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTryOnJobs } from './TryOnJobsContext';
 import { useGenerationDock } from './GenerationDock';
@@ -471,11 +471,11 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   photoLayer: { borderRadius: RESULT_RADIUS, overflow: 'hidden' },
   // The headline and its date side by side; a long pair puts the date under the headline rather than past the edge.
   under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, rowGap: 2 },
-  coverTitle: { ...serif('light'), color: c.text, fontSize: 24, lineHeight: 28, letterSpacing: -0.2, flexShrink: 1 },
+  coverTitle: { ...font('semibold'), color: c.text, fontSize: 24, lineHeight: 28, letterSpacing: -0.2, flexShrink: 1 },
   coverDate: { ...font('regular'), color: c.muted, fontSize: 12, lineHeight: 16, flexShrink: 0 },
   caption: { position: 'absolute', left: 10, right: 10, bottom: 10 },
   captionInner: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
-  captionTitle: { ...serif('regular'), color: c.text, fontSize: 16, lineHeight: 20 },
+  captionTitle: { ...font('semibold'), color: c.text, fontSize: 16, lineHeight: 20 },
   captionMeta: { ...font('regular'), color: c.muted, fontSize: 12, lineHeight: 16 },
   captionError: { ...font('regular'), color: c.danger, fontSize: 12, lineHeight: 16 },
   recent: { gap: 12, marginTop: 8 },
@@ -505,5 +505,5 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   tileMissingText: { ...font('regular'), fontSize: 12, lineHeight: 16, textAlign: 'center' },
   check: { position: 'absolute', right: 8, top: 8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   tileStatus: { ...font('medium'), position: 'absolute', left: 10, right: 10, bottom: 8, fontSize: 12, lineHeight: 16 },
-  tileName: { ...serif('light'), color: c.text, fontSize: 16, lineHeight: 20, paddingHorizontal: 2 }
+  tileName: { ...font('semibold'), color: c.text, fontSize: 16, lineHeight: 20, paddingHorizontal: 2 }
 });

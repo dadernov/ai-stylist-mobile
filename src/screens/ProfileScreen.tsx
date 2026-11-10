@@ -22,8 +22,7 @@ import { PhotoPrint } from '../components/PhotoPrint';
 import { ProductHelp } from '../components/ProductHelp';
 import { GroundProvider, PaperSurface } from '../components/studio/PaperBackdrop';
 import { onPaper } from '../components/studio/paper';
-import { font, serif } from '../components/studio/studio';
-import { fitLines } from '../components/studio/studio';
+import { font, fitLines } from '../components/studio/studio';
 
 type ProfileScreenProps = {
   displayName: string;
@@ -132,7 +131,7 @@ export function ProfileScreen({
                 )}
               </AppPressable>
               <View style={styles.identity}>
-                <Text accessibilityRole="header" style={[serif('light'), styles.name, narrow && styles.nameNarrow, { color: paper.ink }]}
+                <Text accessibilityRole="header" style={[font('semibold'), styles.name, narrow && styles.nameNarrow, { color: paper.ink }]}
                   {...fitLines(name, 2, 0.7)}>{name}</Text>
                 <Text style={[font('regular'), styles.login, { color: paper.soft }]} numberOfLines={1}>{contact || t('Контакт не указан')}</Text>
                 <PillButton variant="secondary" size="sm" label={t(modelUri ? 'Заменить фото' : 'Добавить фото')} onPress={() => setSourceOpen(true)} style={styles.replace} />

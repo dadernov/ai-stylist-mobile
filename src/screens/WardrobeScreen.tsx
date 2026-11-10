@@ -15,7 +15,7 @@ import {
   View,
   useWindowDimensions
 } from 'react-native';
-import { ReactNode, useCallback, useRef, useState, useEffect } from 'react';
+import { ReactNode, useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { usePhotoPicker } from '../components/usePhotoPicker';
@@ -42,17 +42,18 @@ import { WardrobeItem } from '../data/mock';
 import { analyzeImage, AiResult, FlatAnalysis, FlatGarment, flattenGarment, prepareGarmentPhoto, sendCategoryFeedback } from '../services/ai';
 import { categoryFitsSection, mergeFlatReading, readingColourName } from '../domain/flatReading';
 import { GarmentLabel } from '../components/GarmentLabel';
-import { WardrobeRail } from '../components/wardrobe/WardrobeRail';
+import { Collection } from '../components/wardrobe/Collection';
+import { collectionOrder } from '../components/wardrobe/collection';
 import { ChoicePill, Glass } from '../components/studio/Glass';
 import { usePieceAspect } from '../components/studio/Garment';
 import { stageNameSize } from '../components/studio/railMotion';
 import { StudioBackdrop } from '../components/studio/StudioBackdrop';
-import { font, hairline, serif, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
+import { font, hairline, mono, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
 import { StudioSheet } from '../components/studio/StudioSheet';
-import { HANGER_GEOMETRY } from '../components/room/materials';
-import { Hanger, Rail } from '../components/room/Rail';
-import { mountFor } from '../components/room/railHang';
-import { RoomButton, RoomIconButton } from '../components/room/RoomButton';
+import { ExitNumber, formatExit } from '../components/stage/ExitNumber';
+import { noteJoin, ShowNote } from '../components/stage/ShowNote';
+import { Spot } from '../components/stage/Spot';
+import { StageButton, StageIconButton } from '../components/stage/StageButton';
 import { decodeTraits } from '../domain/garmentTraits';
 import { Check, Pencil, X, ScanLine, History, ChevronRight, SwitchCamera, Wand2, Undo2 } from 'lucide-react-native';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
@@ -397,8 +398,10 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
     const timer = setTimeout(() => draftScroll.current?.scrollTo({ y: Math.max(0, draftCardY.current - 12), animated: !reduced }), 120);
     return () => clearTimeout(timer);
   }, [draftDetailsOpen]);
-  const draftSwing = useSwing(reduced, isModalVisible);
-  const detailSwing = useSwing(reduced, Boolean(detail));
+  const draftLight = useLightUp(reduced, isModalVisible);
+  const detailLight = useLightUp(reduced, Boolean(detail));
+  // Each garment's exit number: its place in the collection (as the stage numbers it).
+  const exitNumbers = useMemo(() => new Map(collectionOrder(items, sectionOptions).map((item, at) => [item.id, at + 1])), [items]);
   const draftStageHeight = Math.round(Math.min(460, Math.max(300, height * 0.5)));
 
   const { pickPhoto: requestPhoto, cropModal, isPicking } = usePhotoPicker();
@@ -812,7 +815,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   const detailFacts = detail ? [detail.category && detail.category !== 'Не определено' ? t(detail.category) : '', detail.profile?.material || detail.material,
     detail.season && detail.season !== 'Не определено' ? t(detail.season) : ''].filter(Boolean) as string[] : [];
   // The card's name as the stage's: the sheet is at most 600 wide, its content inset by 20 a side.
-  const detailNameSize = stageNameSize(detail?.name ?? '', Math.min(width, 600) - 40);
+  const detailNameSize = Math.min(26, stageNameSize(detail?.name ?? '', Math.min(width, 600) - 40) - 4);
   const closeDetail = () => { setDetailId(null); };
   // From the card: the window opens once the card has slid away (iOS drops a window opened meanwhile).
   const fromCard = (action: () => void) => { closeDetail(); setTimeout(action, SHEET_CLOSE_MS); };
@@ -831,21 +834,17 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
       {!isModalVisible && photoSources}
       <AddQueueStrip queue={addQueue.queue} onCancel={addQueue.cancel} onRetry={addQueue.retry} onClose={addQueue.close} onConsent={() => void retryConsent()}
         onOpen={id => { if (items.some(item => item.id === id)) setDetailId(id); }} />
-      {/* The wardrobe as the rail of the fitting room; empty, the rod holds one empty hanger and the way to the first piece. */}
-      <WardrobeRail items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
+      {/* The wardrobe as the collection on the stage; empty, an empty spot of light and the way to the first piece. */}
+      <Collection items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
         addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId} />
 
-      {/* The item's card, a plaster sheet: the piece on its hanger on a piece of the rod, its name, what can be done with it, its label. */}
+      {/* The item's card, a stage sheet: the piece in the light with its exit number, its name, what can be done with it, its label. */}
       <StudioSheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
         {detail ? <>
-          <HangingCover item={detail} swing={detailSwing} closeLabel={t('Закрыть')} onClose={closeDetail} />
+          <StageCover item={detail} number={formatExit(exitNumbers.get(detail.id) ?? 0, items.length)} light={detailLight} closeLabel={t('Закрыть')} onClose={closeDetail} />
           <View style={styles.detailHead}>
-            <Text style={[serif('light'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 4, color: ink }]}>{detail.name}</Text>
-            {detailFacts.length ? (
-              <View style={styles.detailFacts}>
-                {detailFacts.map((fact, n) => <Text key={n} style={[font('regular'), styles.detailFact]} numberOfLines={1}>{fact}</Text>)}
-              </View>
-            ) : null}
+            <Text style={[font('semibold'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 5, color: ink }]}>{detail.name}</Text>
+            <ShowNote numberOfLines={2}>{noteJoin(t('Выход {n}', { n: formatExit(exitNumbers.get(detail.id) ?? 0, items.length) }), ...detailFacts)}</ShowNote>
           </View>
           {detail.needsReview ? (
             <View style={styles.review}>
@@ -859,8 +858,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
           {/* The try-on window opens over the wardrobe; only for what the try-on can dress. */}
           {canTryOn(detail) || onStyleWith ? (
             <View style={styles.detailMain}>
-              {canTryOn(detail) ? <RoomButton label={t('Примерить')} onPress={() => fromCard(() => dock.prepare([detail]))} compact={width < 360} style={width < 360 ? styles.detailEven : styles.detailPrimary} /> : null}
-              {onStyleWith ? <RoomButton variant="secondary" label={t('С чем носить')} onPress={() => { setDetailId(null); onStyleWith(detail); }} compact={width < 360} style={width < 360 ? styles.detailEven : styles.detailSecondary} /> : null}
+              {canTryOn(detail) ? <StageButton label={t('Примерить')} onPress={() => fromCard(() => dock.prepare([detail]))} compact={width < 360} style={width < 360 ? styles.detailEven : styles.detailPrimary} /> : null}
+              {onStyleWith ? <StageButton variant="secondary" label={t('С чем носить')} onPress={() => { setDetailId(null); onStyleWith(detail); }} compact={width < 360} style={width < 360 ? styles.detailEven : styles.detailSecondary} /> : null}
             </View>
           ) : null}
           {/* The facts as on the label sewn into the garment; unknown ones are left out. */}
@@ -877,16 +876,16 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
           {flatBusyId === detail.id ? <Text style={[font('regular'), styles.note]}>{t('Около 15 секунд. Для примерки останется исходное фото.')}</Text> : null}
           {/* Looking after the piece: three quiet squared buttons sharing a row (two and one on a narrow phone), deleting in the danger colour. */}
           <View style={styles.pillRow}>
-            <RoomButton size="sm" variant="secondary" label={t('Изменить')} style={styles.carePill} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
-            <RoomButton size="sm" variant="secondary" label={t('Новое фото')} accessibilityLabel={t('Заменить фото')} style={styles.carePill}
+            <StageButton size="sm" variant="secondary" label={t('Изменить')} style={styles.carePill} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
+            <StageButton size="sm" variant="secondary" label={t('Новое фото')} accessibilityLabel={t('Заменить фото')} style={styles.carePill}
               onPress={() => fromCard(() => openPhotoSources({ kind: 'existing', id: detail.id }))} />
-            <RoomButton size="sm" variant="secondary" danger label={t('Удалить')} style={styles.carePill} onPress={() => handleDeleteItem(detail.id)} />
+            <StageButton size="sm" variant="secondary" danger label={t('Удалить')} style={styles.carePill} onPress={() => handleDeleteItem(detail.id)} />
           </View>
           <AppPressable accessibilityRole="button" accessibilityLabel={t('История вещи: {count}', { count: historyCount })}
             onPress={() => { setDetailId(null); onOpenHistory(detail); }} style={[styles.historyRow, { borderColor: hairline(isDark) }]}>
             <History size={19} strokeWidth={1.7} color={ink} />
             <Text style={[font('medium'), styles.historyText, { color: ink }]}>{t('История примерок')}</Text>
-            <Text style={[serif('regular'), styles.historyCount]}>{historyCount}</Text>
+            <Text style={[mono(500), styles.historyCount]}>{String(historyCount).padStart(2, '0')}</Text>
             <ChevronRight size={18} color={soft} />
           </AppPressable>
         </> : null}
@@ -901,14 +900,14 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
           <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
           <FormScrollView ref={draftScroll} contentContainerStyle={styles.draftContent}>
             <View style={styles.draftHeader}>
-              <RoomIconButton icon={X} label={t('Закрыть')} onPress={closeDraft} size={44} />
-              <Text style={[serif('regular'), styles.draftTitle, { color: ink }]} numberOfLines={1}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</Text>
-              <RoomIconButton icon={SwitchCamera} label={t('Заменить фото')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} size={44} />
+              <StageIconButton icon={X} label={t('Закрыть')} onPress={closeDraft} size={40} />
+              <Text style={[mono(500), styles.draftTitle, { color: ink }]} numberOfLines={1}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</Text>
+              <StageIconButton icon={SwitchCamera} label={t('Заменить фото')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} size={40} />
             </View>
 
             <View style={[styles.draftStage, { height: draftStageHeight }]}>
               {draftPhoto ? (
-                <DraftHanging uri={draftPhoto} swing={draftSwing} section={draftSection} width={Math.min(width, 600)} height={draftStageHeight - 10} />
+                <DraftSpot uri={draftPhoto} light={draftLight} width={Math.min(width, 600)} height={draftStageHeight - 10} />
               ) : null}
               {isAnalyzing ? <ScanBeam height={draftStageHeight} reduced={reduced} /> : null}
               {!isAnalyzing ? draftTags.filter(tag => tag.label).map(({ key, label, swatch, at }, slot) => (
@@ -932,7 +931,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
                   <View style={styles.nameRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={[font('regular'), styles.nameLabel]}>{t('Название')}</Text>
-                      <TextInput style={[serif('light'), styles.nameInput, { color: ink }]} value={draftName}
+                      <TextInput style={[font('semibold'), styles.nameInput, { color: ink }]} value={draftName}
                         placeholder={t('Например, Белая футболка')} placeholderTextColor={soft} accessibilityLabel={t('Название вещи')}
                         // A textarea on the web is two rows high unless told otherwise; native grows with the text.
                         multiline numberOfLines={Platform.OS === 'web' ? 1 : undefined} scrollEnabled={false} maxLength={240} returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss}
@@ -1037,56 +1036,43 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   );
 }
 
-/**
- * The piece swings once on its hook as it is shown, a little, and comes to rest (still when motion is reduced): a rotation
- * for a view pivoted at its top.
- */
-function useSwing(reduced: boolean, active: boolean) {
-  const swing = useRef(new Animated.Value(0)).current;
+/** The light comes up on a piece as it is shown (an opacity, on the native driver; whole at once with reduced motion). */
+function useLightUp(reduced: boolean, active: boolean) {
+  const level = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    swing.setValue(0);
-    if (reduced || !active) return;
-    swing.setValue(0.9);
-    const run = Animated.spring(swing, { toValue: 0, stiffness: 60, damping: 3.6, mass: 1, restDisplacementThreshold: 0.002, restSpeedThreshold: 0.002, useNativeDriver: true });
+    if (reduced || !active) { level.setValue(1); return; }
+    level.setValue(0.25);
+    const run = Animated.timing(level, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: true });
     run.start();
     return () => run.stop();
-  }, [reduced, active, swing]);
-  return swing.interpolate({ inputRange: [-1, 1], outputRange: ['-3deg', '3deg'] });
+  }, [reduced, active, level]);
+  return level;
 }
 
-/** A view of `height` turned by `rotate` about its top edge (the hook on the rod). */
-const hookPivot = (height: number, rotate: Animated.AnimatedInterpolation<string | number>) =>
-  [{ translateY: -height / 2 }, { rotate }, { translateY: height / 2 }];
-
 /**
- * The card's cover: a piece of the brass rod across the plaster and the piece hanging from it on its walnut hanger (a
- * print card clipped on for a photo with its ground; a bag or shoes on an S-hook), swinging once as the card opens.
+ * The card's cover: the piece in the light on the sheet (a photograph as a framed print), its exit number huge behind
+ * it and cropped by the edge, the light coming up as the card opens.
  */
-function HangingCover({ item, swing, closeLabel, onClose }: { item: WardrobeItem; swing: Animated.AnimatedInterpolation<string | number>; closeLabel: string; onClose: () => void }) {
+function StageCover({ item, number, light, closeLabel, onClose }: { item: WardrobeItem; number: string; light: Animated.Value; closeLabel: string; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
   const aspect = usePieceAspect(item);
   // The sheet is at most 600 wide, its content inset by 20 a side.
   const coverWidth = Math.min(width, 600) - 40;
   const coverHeight = Math.round(Math.max(300, Math.min(440, height * 0.5)));
-  const hangerWidth = Math.round(Math.min(coverWidth * 0.54, coverHeight * 0.5));
-  const hangerHeight = hangerWidth / HANGER_GEOMETRY.aspect;
-  const rodY = 22;
-  const top = rodY + 4.5 - hangerHeight * HANGER_GEOMETRY.hookY;
-  const garmentHeight = coverHeight - top - hangerHeight * HANGER_GEOMETRY.neckY - 8;
-  const total = hangerHeight * HANGER_GEOMETRY.neckY + garmentHeight;
+  const spotHeight = coverHeight - 56;
   return (
     <View style={{ height: coverHeight }}>
-      <Rail width={coverWidth + 40} height={9} style={{ position: 'absolute', left: -20, top: rodY }} />
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: (coverWidth - hangerWidth) / 2, top, transform: hookPivot(total, swing) }}>
-        <Hanger width={hangerWidth} garmentHeight={garmentHeight} uri={item.imageUri} aspect={aspect ?? null} mount={mountFor(item.section)} />
+      <ExitNumber value={number} height={coverHeight * 0.42} maxWidth={coverWidth * 0.9} roll={false} style={{ position: 'absolute', left: -6, top: 18 }} />
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: coverWidth * 0.17, top: 30, opacity: light }}>
+        <Spot uri={item.imageUri} aspect={aspect ?? null} width={coverWidth * 0.66} height={spotHeight} />
       </Animated.View>
-      <RoomIconButton icon={X} label={closeLabel} onPress={onClose} style={stageStyles.coverClose} />
+      <StageIconButton icon={X} label={closeLabel} onPress={onClose} style={stageStyles.coverClose} />
     </View>
   );
 }
 
-/** The draft's photo on a hanger: a print card clipped on until the cut-out comes, then the garment itself. */
-function DraftHanging({ uri, swing, section, width, height }: { uri: string; swing: Animated.AnimatedInterpolation<string | number>; section: string; width: number; height: number }) {
+/** The draft's photo standing in the light: a framed print until it is cut out, then the garment itself. */
+function DraftSpot({ uri, light, width, height }: { uri: string; light: Animated.Value; width: number; height: number }) {
   const [ratio, setRatio] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
@@ -1094,19 +1080,11 @@ function DraftHanging({ uri, swing, section, width, height }: { uri: string; swi
     Image.getSize(uri, (w, h) => { if (alive && w > 0 && h > 0) setRatio(w / h); }, () => {});
     return () => { alive = false; };
   }, [uri]);
-  const hangerWidth = Math.round(Math.min(width * 0.52, height * 0.46, 230));
-  const hangerHeight = hangerWidth / HANGER_GEOMETRY.aspect;
-  const rodY = 8;
-  const top = rodY + 4.5 - hangerHeight * HANGER_GEOMETRY.hookY;
-  const garmentHeight = Math.max(80, height - top - hangerHeight * HANGER_GEOMETRY.neckY - 6);
-  const total = hangerHeight * HANGER_GEOMETRY.neckY + garmentHeight;
+  const spotWidth = Math.round(Math.min(width * 0.62, 280));
   return (
-    <View pointerEvents="none" style={{ width, height }}>
-      <Rail width={width + 40} height={9} style={{ position: 'absolute', left: -20, top: rodY }} />
-      <Animated.View style={{ position: 'absolute', left: (width - hangerWidth) / 2, top, transform: hookPivot(total, swing) }}>
-        <Hanger width={hangerWidth} garmentHeight={garmentHeight} uri={uri} aspect={ratio} mount={mountFor(section)} />
-      </Animated.View>
-    </View>
+    <Animated.View pointerEvents="none" style={{ width, height, alignItems: 'center', opacity: light }}>
+      <Spot uri={uri} aspect={ratio} width={spotWidth} height={height - 34} style={{ marginTop: 6 }} />
+    </Animated.View>
   );
 }
 
@@ -1163,7 +1141,7 @@ const stageStyles = StyleSheet.create({
   tagInner: { height: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   tagSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.2)' },
   tagText: { fontSize: 13, flexShrink: 1 },
-  coverClose: { position: 'absolute', top: 44, right: 0 }
+  coverClose: { position: 'absolute', top: 10, right: 0 }
 });
 
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
@@ -1176,9 +1154,7 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
 
   // The item's card
   detailHead: { gap: 6, marginTop: 2 },
-  detailTitle: { fontSize: 32, lineHeight: 36, letterSpacing: -0.6 },
-  detailFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 2 },
-  detailFact: { fontSize: 14, lineHeight: 18, color: c.muted },
+  detailTitle: { fontSize: 26, lineHeight: 31, letterSpacing: -0.5 },
   detailMain: { flexDirection: 'row', gap: 10 },
   detailPrimary: { flex: 1.25 },
   detailSecondary: { flex: 1 },
@@ -1189,20 +1165,20 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   // A plain row between hairlines on the sheet: no card on a card.
   historyRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   historyText: { flex: 1, fontSize: 15, lineHeight: 20 },
-  historyCount: { fontSize: 17, lineHeight: 20, color: c.muted },
+  historyCount: { fontSize: 12, lineHeight: 16, letterSpacing: 1.2, color: c.muted },
   note: { fontSize: 13, lineHeight: 18, color: c.muted },
 
   // Adding a piece
   draftContent: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, width: '100%', maxWidth: 600, alignSelf: 'center' },
   draftHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4 },
-  draftTitle: { flex: 1, textAlign: 'center', fontSize: 22, lineHeight: 26, letterSpacing: -0.2 },
+  draftTitle: { flex: 1, textAlign: 'center', fontSize: 11, lineHeight: 15, letterSpacing: 1.5, textTransform: 'uppercase' },
   draftStage: { marginTop: 12, marginHorizontal: -16, alignItems: 'center', overflow: 'hidden' },
   draftStatus: { position: 'absolute', bottom: 6, alignSelf: 'center' },
   draftStatusInner: { height: 38, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
   draftCard: { padding: 16, gap: 12 },
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   nameLabel: { fontSize: 12, color: c.muted },
-  nameInput: { fontSize: 26, lineHeight: 30, letterSpacing: -0.4, marginTop: 2, padding: 0, minHeight: 32, textAlignVertical: 'top' },
+  nameInput: { fontSize: 23, lineHeight: 28, letterSpacing: -0.35, marginTop: 2, padding: 0, minHeight: 30, textAlignVertical: 'top' },
   sectionBadge: { marginTop: 4, height: 30, paddingHorizontal: 12, borderRadius: RADII.sm, justifyContent: 'center', maxWidth: 140 },
   cardBlock: { gap: 10 },
   flatOffer: { gap: 6 },
@@ -1230,6 +1206,6 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
     color: c.text
   },
   modalInputFocused: {
-    borderColor: c.brass
+    borderColor: c.text
   }
 });

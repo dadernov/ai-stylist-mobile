@@ -1,6 +1,6 @@
 // The old «Обложка» paper API, kept as shims for the screens not yet rebuilt: a piece still maps to the same paper name
-// every time (by its colour family, then a stable hash), but in «Примерочная» every paper is a neutral print of the room
-// (ivory or linen, espresso ink): no coloured field renders anywhere. Text on a print keeps AA contrast.
+// every time (by its colour family, then a stable hash), but in «Подиум» every paper is a neutral studio print
+// (two light greys, the studio's ink): no coloured field renders anywhere. Text on a print keeps AA contrast.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
@@ -14,12 +14,12 @@ const { NAMED_COLORS } = require('../src/domain/namedColors.ts');
 const NAMES = ['peony', 'butter', 'lilac', 'pistachio', 'sky', 'mandarin', 'cobalt', 'cherry', 'chocolate'];
 const isPaper = name => NAMES.includes(name);
 
-// No colour: every paper is one of the room's neutral prints, with espresso ink, in both themes.
+// No colour: every paper is one of the studio's neutral prints, with its ink, in both themes.
 assert.deepEqual(Object.keys(PAPERS).sort(), [...NAMES].sort());
-const NEUTRALS = ['#F3ECE0', '#E3DACB'];
+const NEUTRALS = ['#EDECE8', '#E2E1DD'];
 for (const name of NAMES) {
   assert.ok(NEUTRALS.includes(PAPERS[name].hex), `${name} is a neutral print, not a coloured field (${PAPERS[name].hex})`);
-  assert.equal(PAPERS[name].ink, '#1E1915', `${name} takes espresso ink`);
+  assert.equal(PAPERS[name].ink, '#0C0C0D', `${name} takes the studio's ink`);
 }
 // Contrast: ink and secondary text read on their paper (WCAG AA, 4.5:1); the contact shade is a darker paper, not grey.
 const channel = v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -32,8 +32,9 @@ for (const name of NAMES) {
   assert.ok(contrast(p.soft, p.hex) >= 4.5, `${name}: secondary text contrast ${contrast(p.soft, p.hex).toFixed(2)}`);
   assert.notEqual(p.soft, p.ink, `${name}: secondary text is not the ink`);
   assert.ok(luminance(p.shade) < luminance(p.hex), `${name}: the shade is darker than the paper`);
+  // The stage is neutral: the contact shade is a deep graphite, never a colour.
   const n = parseInt(p.shade.slice(1), 16), rgb = [n >> 16 & 255, n >> 8 & 255, n & 255];
-  assert.ok(Math.max(...rgb) - Math.min(...rgb) >= 12, `${name}: the shade keeps the paper's hue, not grey (${p.shade})`);
+  assert.ok(Math.max(...rgb) - Math.min(...rgb) <= 8 && luminance(p.shade) < 0.05, `${name}: the shade is a neutral graphite (${p.shade})`);
 }
 
 // The brief's cases.
@@ -58,7 +59,7 @@ assert.ok(isPaper(paperFor({ id: 'q', color: 'нечто небывалое' }))
 assert.ok(isPaper(paperFor({ id: 'q', color: '', profile: { hex: 'nonsense' } })), 'a broken hex');
 assert.ok(isPaper(paperFor(null)) && isPaper(paperFor(undefined)) && isPaper(paperFor({ id: '' })), 'nothing at all');
 assert.equal(onPaper('cobalt').isDark, false, 'a print is light in both themes');
-assert.equal(onPaper('butter').ink, '#1E1915');
+assert.equal(onPaper('butter').ink, '#0C0C0D');
 assert.equal(onPaper('butter').isDark, false);
 for (const name of NAMES) assert.deepEqual(onPaper(name), { ink: PAPERS[name].ink, soft: PAPERS[name].soft, isDark: PAPERS[name].ink === '#FFFFFF' });
 

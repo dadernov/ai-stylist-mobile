@@ -3,7 +3,7 @@ import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../constants/ThemeContext';
 import { AppPressable } from './AppPressable';
 import { font, useReducedMotion } from './studio/studio';
-import { roomColors } from './room/tokens';
+import { stageColors } from './stage/tokens';
 
 type ChipProps = {
   label: string;
@@ -22,7 +22,7 @@ export function Chip({ label, active = false, onPress }: ChipProps) {
     Animated.timing(activeProgress, { toValue: active ? 1 : 0, duration: 200, useNativeDriver: Platform.OS !== 'web' }).start();
   }, [active, activeProgress, reduced]);
 
-  const c = roomColors(isDark);
+  const c = stageColors(isDark);
   const page = c.ground;
   const ink = c.ink;
   return (
@@ -36,7 +36,7 @@ export function Chip({ label, active = false, onPress }: ChipProps) {
 }
 
 const styles = StyleSheet.create({
-  chip: { height: 36, paddingHorizontal: 14, marginRight: 8, borderRadius: 3, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  idle: { borderRadius: 3, borderWidth: 1 },
+  chip: { height: 36, paddingHorizontal: 14, marginRight: 8, borderRadius: 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  idle: { borderRadius: 2, borderWidth: 1 },
   label: { fontSize: 14, lineHeight: 18, textAlign: 'center', includeFontPadding: false }
 });

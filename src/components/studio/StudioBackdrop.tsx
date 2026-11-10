@@ -1,21 +1,21 @@
 import { ReactNode } from 'react';
 import { PaperName } from '../../constants/theme';
-import { RoomBackdrop } from '../room/RoomBackdrop';
+import { StageBackdrop } from '../stage/StageBackdrop';
 import { GroundProvider } from './PaperBackdrop';
 
 /**
- * The backdrop behind every screen: the room's wall in the current light (RoomBackdrop). Screens ask it for linen or
- * another floor with useRoomScene; a coloured paper is no longer shown.
+ * The backdrop behind every screen: the stage in the current light (StageBackdrop). Screens choose their light with
+ * useStageScene; a coloured paper is no longer shown.
  */
 export function StudioBackdrop({ children }: { children: ReactNode }) {
   return (
-    <RoomBackdrop>
+    <StageBackdrop>
       <GroundProvider paper={null}>{children}</GroundProvider>
-    </RoomBackdrop>
+    </StageBackdrop>
   );
 }
 
-/** Legacy «Обложка» call: the room has no coloured paper behind a screen, so this does nothing. */
+/** Legacy «Обложка» call: the stage has no coloured paper behind a screen, so this does nothing. */
 export function useStudioPaper(_paper: PaperName | null) {}
 
 /** Legacy «Студия» call: does nothing. */

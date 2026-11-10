@@ -3,7 +3,7 @@ import { Check, Minus, X, HelpCircle } from 'lucide-react-native';
 import { useTheme } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
 import { Criterion, CRITERION_LABELS } from '../domain/outfits';
-import { font, hairline, serif } from './studio/studio';
+import { font, hairline } from './studio/studio';
 
 // Процент совпадения и пять проверок одним взглядом; в развёрнутом виде —
 // объяснение по каждой проверке. Та же оценка, по которой отсортированы образы.
@@ -17,7 +17,7 @@ export function MatchSummary({ percent, criteria, detailed = false }: { percent:
   return (
     <View style={styles.wrap} accessibilityLabel={t('Совпадение {percent}%', { percent })}>
       <View style={styles.head}>
-        <Text style={[serif('regular'), styles.percent, { color: percent >= 55 ? colors.text : colors.danger }]}>{percent}%</Text>
+        <Text style={[font('semibold'), styles.percent, { color: percent >= 55 ? colors.text : colors.danger }]}>{percent}%</Text>
         <Text style={[font('regular'), styles.verdict, { color: colors.muted }]}>{t(verdict)}</Text>
       </View>
       <View style={styles.chips}>

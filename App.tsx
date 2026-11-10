@@ -1,22 +1,22 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Linking, Platform, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
 // Each face from its own file, so only the weights in use are bundled.
-import { useFonts } from '@expo-google-fonts/playfair-display/useFonts';
-import { PlayfairDisplay_400Regular } from '@expo-google-fonts/playfair-display/400Regular';
-import { PlayfairDisplay_400Regular_Italic } from '@expo-google-fonts/playfair-display/400Regular_Italic';
-import { PlayfairDisplay_500Medium } from '@expo-google-fonts/playfair-display/500Medium';
+import { useFonts } from '@expo-google-fonts/golos-text/useFonts';
+import { InterTight_800ExtraBold } from '@expo-google-fonts/inter-tight/800ExtraBold';
+import { InterTight_900Black } from '@expo-google-fonts/inter-tight/900Black';
+import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
+import { IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono/500Medium';
 import { GolosText_400Regular } from '@expo-google-fonts/golos-text/400Regular';
 import { GolosText_500Medium } from '@expo-google-fonts/golos-text/500Medium';
 import { GolosText_600SemiBold } from '@expo-google-fonts/golos-text/600SemiBold';
 import { StudioBackdrop } from './src/components/studio/StudioBackdrop';
-import { RoomBackdrop } from './src/components/room/RoomBackdrop';
-import { RoomToast } from './src/components/room/RoomToast';
-import { roomColors } from './src/components/room/tokens';
+import { StageBackdrop } from './src/components/stage/StageBackdrop';
+import { StageToast } from './src/components/stage/StageToast';
+import { stageColors } from './src/components/stage/tokens';
 import { Wordmark } from './src/components/studio/Wordmark';
 import { PillButton } from './src/components/ui/PillButton';
-import { fitLines, font, INK, INK_ON_DARK, inkSoft, serif, useReducedMotion } from './src/components/studio/studio';
+import { fitLines, font, INK, INK_ON_DARK, inkSoft, useReducedMotion } from './src/components/studio/studio';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WardrobeScreen } from './src/screens/WardrobeScreen';
@@ -32,7 +32,7 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { deleteAccount, readStoredSession, signOut, verifySession, forgetStoredSession, Session } from './src/services/auth';
 import { privacyUrl } from './src/constants/ai';
-import { ROOM, ThemeColors } from './src/constants/theme';
+import { STAGE, ThemeColors } from './src/constants/theme';
 import { ThemeProvider, useTheme, useThemedStyles } from './src/constants/ThemeContext';
 import { LanguageProvider, localeFor, translate, useLanguage, useT } from './src/constants/i18n';
 import { isAutoItemName, suggestItemName } from './src/domain/itemName';
@@ -64,7 +64,7 @@ const DISMISS_DAYS = 14;
 // The sections the outfit ideas are built from: their items get a stylist's profile.
 const PROFILED_SECTIONS = new Set(['Верх', 'Низ', 'Обувь', 'Верхняя одежда', 'Сумки']);
 
-/** The five objects of the room, by their Russian names (the QA harness and screen readers find them by these). */
+/** The five tabs, by their Russian names (the QA harness and screen readers find them by these). */
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'wardrobe', label: 'Гардероб' },
   { key: 'fitting', label: 'Примерка' },
@@ -74,7 +74,7 @@ const TABS: Array<{ key: TabKey; label: string }> = [
 ];
 
 // The quiet strip at the bottom: its height over the home indicator, and each tab's touch target.
-const TAB_STRIP_HEIGHT = 56;
+const TAB_STRIP_HEIGHT = 54;
 const TAB_TOUCH = 48;
 const NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -92,32 +92,32 @@ const LEGACY_DEFAULT_ITEM_SIGNATURES = new Set([
 const isLegacyDefaultItem = (item: WardrobeItem) =>
   LEGACY_DEFAULT_ITEM_SIGNATURES.has(`${item.id}|${item.name}|${item.category}|${item.section}`);
 
-// While the account loads: the wordmark on the page, breathing slowly (still when motion is reduced).
+// While the account loads: the house lights come on over the stage, then the wordmark (all at once with reduced motion).
 function LoadingScreen() {
   const styles = useThemedStyles(makeStyles);
   const reduced = useReducedMotion();
-  const pulse = useRef(new Animated.Value(1)).current;
+  const dark = useRef(new Animated.Value(reduced ? 0 : 1)).current;
+  const mark = useRef(new Animated.Value(reduced ? 1 : 0)).current;
 
   useEffect(() => {
-    if (reduced) { pulse.setValue(1); return; }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.45, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE_DRIVER }),
-        Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE_DRIVER })
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse, reduced]);
+    if (reduced) { dark.setValue(0); mark.setValue(1); return; }
+    const run = Animated.sequence([
+      Animated.timing(dark, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE_DRIVER }),
+      Animated.timing(mark, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE_DRIVER })
+    ]);
+    run.start();
+    return () => run.stop();
+  }, [dark, mark, reduced]);
 
   return (
-    <RoomBackdrop floor={null}>
+    <StageBackdrop light="spot" floor={0.62}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: STAGE.black, opacity: dark }]} />
       <View style={styles.loadingWrap}>
-        <Animated.View style={{ opacity: pulse }}>
-          <Wordmark width={176} />
+        <Animated.View style={{ opacity: mark }}>
+          <Wordmark width={196} />
         </Animated.View>
       </View>
-    </RoomBackdrop>
+    </StageBackdrop>
   );
 }
 
@@ -217,7 +217,7 @@ function SessionGate() {
   return <StudioBackdrop><SafeAreaView style={{ flex: 1 }}>
     <StatusBar style={isDark ? 'light' : 'dark'} />
     {claim ? <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
-      <Text accessibilityRole="header" style={[serif('light'), { color: isDark ? INK_ON_DARK : INK, fontSize: 34, lineHeight: 38, letterSpacing: -0.4 }]}>{t('Гардероб на устройстве')}</Text>
+      <Text accessibilityRole="header" style={[font('semibold'), { color: isDark ? INK_ON_DARK : INK, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 }]}>{t('Гардероб на устройстве')}</Text>
       <Text style={[font('regular'), { color: inkSoft(isDark), fontSize: 16, lineHeight: 24, marginBottom: 8 }]}>{t('Перенести прежние вещи и образы в аккаунт {login}? Подтверди, только если это твой гардероб.', { login: claim.login })}</Text>
       <PillButton label={t('Перенести мой гардероб')} onPress={() => void activate(claim, true)} />
       <PillButton variant="secondary" label={t('Начать без переноса')} onPress={() => {
@@ -688,7 +688,7 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
       {toastMessage ? (
         // The lane spans the screen 24 pt in from each edge and centres the slip: on a phone it fills the lane, on a wide screen it stops at 480 in the middle.
         <View pointerEvents="none" style={[styles.toastLane, { bottom: tabBarSpace + 12 }]}>
-          <RoomToast message={toastMessage} tone={/не удал|не читается|ошибк/i.test(toastMessage) ? 'error' : 'info'} progress={toastAnim} />
+          <StageToast message={toastMessage} tone={/не удал|не читается|ошибк/i.test(toastMessage) ? 'error' : 'info'} progress={toastAnim} />
         </View>
       ) : null}
       </GenerationDockProvider>
@@ -699,75 +699,26 @@ function AppContent({ session, firstLookPending, onFirstLookDone, onLogout, onDe
   );
 }
 
-/** The tab icons: thin line drawings of the room's objects (no sparkle). 24 × 24, stroked in the ink. */
-function TabIcon({ tab, color, size }: { tab: TabKey; color: string; size: number }) {
-  const stroke = { stroke: color, strokeWidth: 1.35, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      {tab === 'wardrobe' ? <>
-        {/* A hanger. */}
-        <Path d="M12 8.2V7.4a2.1 2.1 0 1 0-2.1-2.1" {...stroke} />
-        <Path d="M12 8.2 21.5 15c.9.7.5 2-.6 2H3.1c-1.1 0-1.5-1.3-.6-2L12 8.2z" {...stroke} />
-      </> : tab === 'fitting' ? <>
-        {/* The arched mirror on the floor. */}
-        <Path d="M6.5 21V9.5a5.5 5.5 0 0 1 11 0V21z" {...stroke} />
-        <Path d="M4.5 21h15" {...stroke} />
-      </> : tab === 'recommendations' ? <>
-        {/* Morning: the sun over the horizon (what to wear today). */}
-        <Path d="M3.5 18.5h17" {...stroke} />
-        <Path d="M7.5 18.5a4.5 4.5 0 0 1 9 0" {...stroke} />
-        <Path d="M12 8v2.2M5.6 11.4l1.6 1.3M18.4 11.4l-1.6 1.3" {...stroke} />
-      </> : tab === 'favorites' ? <>
-        {/* Two prints pinned one over the other. */}
-        <Rect x="4" y="4" width="10.5" height="13" rx="0.8" {...stroke} />
-        <Path d="M17 8h3v12.5H9.5V20" {...stroke} />
-      </> : <>
-        {/* A sewn-in label. */}
-        <Rect x="3.5" y="7" width="17" height="10" rx="0.8" {...stroke} />
-        <Path d="M6.3 9.5v5M17.7 9.5v5" {...stroke} />
-      </>}
-    </Svg>
-  );
-}
-
 /**
- * The quiet strip at the bottom: five small line icons; the active tab is named in the serif instead, with a brass dot
- * under it. No capsule, no fill: it stands on the room's floor. The name fades in on the native side when a tab is
- * chosen (at once with reduced motion). Every tab keeps its role and Russian label for screen readers and the QA harness.
+ * The tab bar: five words in Golos, small and quiet; the active one bright with the tally dot lit above it. No capsule,
+ * no icons. Every tab keeps its role and Russian label for screen readers and the QA harness. The dot moves at once.
  */
 function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: TabKey) => void; bottom: number }) {
   const { isDark } = useTheme();
   const t = useT();
-  const reduced = useReducedMotion();
   const { width } = useWindowDimensions();
-  // A narrow phone: tighter margins and a smaller name, so the longest name fits in every language.
+  // A narrow phone: tighter margins and a smaller word, so the longest name fits in every language.
   const narrow = width < 360;
-  const c = roomColors(isDark);
-  const shown = useRef(new Animated.Value(1)).current;
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    if (reduced) { shown.setValue(1); return; }
-    shown.setValue(0);
-    Animated.timing(shown, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE_DRIVER }).start();
-  }, [active, reduced, shown]);
-  const iconSize = narrow ? 21 : 23;
+  const c = stageColors(isDark);
   return (
-    <View accessibilityRole="tablist" style={[tabStyles.strip, { bottom, height: TAB_STRIP_HEIGHT, paddingHorizontal: narrow ? 10 : 22 }]}>
+    <View accessibilityRole="tablist" style={[tabStyles.strip, { bottom, height: TAB_STRIP_HEIGHT, paddingHorizontal: narrow ? 4 : 10 }]}>
       {TABS.map(tab => {
         const isActive = tab.key === active;
         return (
-          <AppPressable key={tab.key} haptics="selection" hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-            style={[tabStyles.tab, isActive ? tabStyles.activeTab : null]}
+          <AppPressable key={tab.key} haptics="selection" hitSlop={{ top: 6, bottom: 6 }} style={tabStyles.tab}
             accessibilityRole="tab" accessibilityLabel={t(tab.label)} accessibilityState={{ selected: isActive }} onPress={() => onSelect(tab.key)}>
-            {isActive ? (
-              <Animated.View style={[tabStyles.named, { opacity: shown }]}>
-                <Text style={[serif('regular'), tabStyles.name, narrow && tabStyles.nameNarrow, { color: c.ink }]} {...fitLines(t(tab.label), 1, 0.75)}>{t(tab.label)}</Text>
-                <View style={[tabStyles.dot, { backgroundColor: ROOM.brass }]} />
-              </Animated.View>
-            ) : (
-              <View style={{ opacity: isDark ? 0.62 : 0.55 }}><TabIcon tab={tab.key} color={c.ink} size={iconSize} /></View>
-            )}
+            <View style={[tabStyles.dot, isActive ? { backgroundColor: c.tally, shadowColor: c.tally, shadowOpacity: 0.8 } : null]} />
+            <Text style={[font('medium'), tabStyles.name, narrow && tabStyles.nameNarrow, { color: isActive ? c.ink : c.faint }]} {...fitLines(t(tab.label), 1, 0.8)}>{t(tab.label)}</Text>
           </AppPressable>
         );
       })}
@@ -776,22 +727,20 @@ function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: 
 }
 
 const tabStyles = StyleSheet.create({
-  strip: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  tab: { minWidth: TAB_TOUCH, height: TAB_TOUCH, alignItems: 'center', justifyContent: 'center' },
-  activeTab: { flexShrink: 1, paddingHorizontal: 4 },
-  named: { alignItems: 'center' },
-  name: { fontSize: 19, lineHeight: 24, letterSpacing: -0.1 },
-  nameNarrow: { fontSize: 17, lineHeight: 22 },
-  dot: { width: 5, height: 5, borderRadius: 2.5, marginTop: 3 }
+  strip: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
+  tab: { flex: 1, height: TAB_TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  dot: { width: 5, height: 5, borderRadius: 2.5, marginBottom: 6, shadowRadius: 4, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0 },
+  name: { fontSize: 12, lineHeight: 16, letterSpacing: 0.1 },
+  nameNarrow: { fontSize: 11, lineHeight: 15 }
 });
 
 export default function App() {
-  // «Примерочная»'s faces: Golos Text for the interface, Playfair Display for titles, names and the pencil captions.
-  // Shown before they load, every title would jump.
+  // «Подиум»'s faces: Golos Text for the interface, Inter Tight for exit numbers and display lines, IBM Plex Mono for the
+  // show notes. Shown before they load, every title would jump.
   const [fontsReady, fontError] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold,
-    PlayfairDisplay_400Regular, PlayfairDisplay_400Regular_Italic, PlayfairDisplay_500Medium });
+    InterTight_800ExtraBold, InterTight_900Black, IBMPlexMono_400Regular, IBMPlexMono_500Medium });
   const scheme = useColorScheme();
-  if (!fontsReady && !fontError) return <View style={{ flex: 1, backgroundColor: scheme === 'dark' ? ROOM.wall : ROOM.plaster }} />;
+  if (!fontsReady && !fontError) return <View style={{ flex: 1, backgroundColor: scheme === 'dark' ? STAGE.black : STAGE.cyclorama }} />;
   return (
     <SafeAreaProvider>
       <ThemeProvider>
@@ -804,7 +753,7 @@ export default function App() {
 }
 
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
-  // The backdrop (StudioBackdrop: the room's wall in the current light) shows through every screen.
+  // The backdrop (StudioBackdrop: the stage in the current light) shows through every screen.
   container: {
     flex: 1,
     backgroundColor: 'transparent'
@@ -821,7 +770,7 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 32
   },
-  // --- Тост: a slip over the tab strip (RoomToast) ---
+  // --- Тост: a slip over the tab bar (StageToast) ---
   toastLane: {
     position: 'absolute',
     left: 24,

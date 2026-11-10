@@ -1,0 +1,28 @@
+// «Подиум»: the stage's components and light. See .claude/skills/stylist-design/SKILL.md for the rules.
+export { ExitNumber, exitNumberMetrics, formatExit, DIGIT_BASELINE, DIGIT_TOP } from './ExitNumber';
+export type { ExitNumberProps } from './ExitNumber';
+export { FilmFrame, filmFrameHeight } from './FilmFrame';
+export type { FilmFrameProps } from './FilmFrame';
+export { Flash } from './Flash';
+export { Scrubber, SCRUBBER_HEIGHT, scaleX } from './Scrubber';
+export type { ScrubberProps } from './Scrubber';
+export { noteJoin, ShowNote } from './ShowNote';
+export type { ShowNoteProps } from './ShowNote';
+export { Spot } from './Spot';
+export type { SpotProps } from './Spot';
+export { StageBackdrop, useStageScene, LIGHT_FADE_MS } from './StageBackdrop';
+export type { StageLight, StageScene } from './StageBackdrop';
+export { StageButton, StageIconButton } from './StageButton';
+export type { StageButtonProps, StageButtonVariant } from './StageButton';
+export { StageEmpty } from './StageEmpty';
+export type { StageEmptyProps } from './StageEmpty';
+export { StageSheet } from './StageSheet';
+export { StageTitle, titleBox } from './StageTitle';
+export type { StageTitleProps } from './StageTitle';
+export { StageToast } from './StageToast';
+export type { StageToastProps } from './StageToast';
+export { coverRect, FLOOR_IN_CONE, HORIZON_IN_STUDIO, STAGE_IMAGES } from './images';
+export type { StageImage } from './images';
+export { stageColors, useStageColors } from './tokens';
+export type { StageColors } from './tokens';
+export { Wordmark, WORDMARK_RATIO } from '../studio/Wordmark';

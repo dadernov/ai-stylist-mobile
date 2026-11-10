@@ -16,7 +16,7 @@ import { StudioSheet } from '../components/studio/StudioSheet';
 import { useStudioPaper } from '../components/studio/StudioBackdrop';
 import { PaperSurface, useGround } from '../components/studio/PaperBackdrop';
 import { DEFAULT_PAPER, paperFor, paperForLook } from '../components/studio/paper';
-import { font, hairline, serif, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
+import { font, hairline, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
 import { coverArtHeight, LookCollage, LookCover } from '../components/LookCollage';
 import { LookActionRow, RoundButton, VoteHandler } from '../components/LookVote';
 import { PaperName, RADII, ThemeColors, TYPE } from '../constants/theme';
@@ -322,7 +322,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
             <Thermometer size={17} strokeWidth={1.7} color={c.muted} />
             <TextInput value={weather} onChangeText={value => { setWeather(value); setHidden([]); setOpenId(null); }}
               accessibilityLabel={t('Температура')} placeholder={live ? String(Math.round(live.temperature)) : '—'} placeholderTextColor={c.muted} keyboardType="numbers-and-punctuation" returnKeyType="done" onSubmitEditing={Keyboard.dismiss} maxLength={5}
-              style={[serif('regular'), styles.fieldInput]} />
+              style={[font('semibold'), styles.fieldInput]} />
             <Text style={[font('regular'), styles.muted]}>°C</Text>
           </View>
           <Text style={[font('regular'), styles.muted, { flex: 1, alignSelf: 'center' }]}>{t(weather.trim() ? 'Своя температура вместо текущей' : 'Температура подставлена автоматически; можно ввести свою')}</Text>
@@ -388,7 +388,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
           style={[styles.swap, n > 0 && styles.hairline]}>
           <ArrowRightLeft size={18} strokeWidth={1.6} color={c.text} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[serif('regular'), styles.swapName]}>{swap.to.name}</Text>
+            <Text style={[font('semibold'), styles.swapName]}>{swap.to.name}</Text>
             <Text style={[font('regular'), styles.muted]}>{swap.reason}</Text>
             <Text style={[font('regular'), styles.muted]}>{t('Вместо «{name}»', { name: swap.from.name })}</Text>
           </View>

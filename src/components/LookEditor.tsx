@@ -8,7 +8,7 @@ import { AppPressable } from './AppPressable';
 import { GarmentImage } from './studio/Garment';
 import { paperFor } from './studio/paper';
 import { PaperSurface } from './studio/PaperBackdrop';
-import { font, serif } from './studio/studio';
+import { font } from './studio/studio';
 import { SheetStrip } from './ui/FormScrollView';
 import { PillButton } from './ui/PillButton';
 
@@ -37,7 +37,7 @@ export function LookEditor({ title, itemIds, items, onSave, onCancel }: {
   return <>
     <View>
       <Text style={[font('medium'), styles.label]}>{t('Название')}</Text>
-      <TextInput style={[serif('light'), styles.input]} placeholder={t('Название')} placeholderTextColor={colors.muted} value={name} onChangeText={setName} accessibilityLabel={t('Название')}
+      <TextInput style={[font('semibold'), styles.input]} placeholder={t('Название')} placeholderTextColor={colors.muted} value={name} onChangeText={setName} accessibilityLabel={t('Название')}
         multiline scrollEnabled={false} returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss} />
     </View>
     {SLOTS.map((slot, n) => {
@@ -47,7 +47,7 @@ export function LookEditor({ title, itemIds, items, onSave, onCancel }: {
       return <View key={slot.section} style={[styles.slot, n === 0 && styles.firstSlot]}>
         <View style={styles.slotHeader}>
           <Text style={[font('medium'), styles.label]}>{t(slot.title)}</Text>
-          <Text style={[selected ? serif('regular') : font('regular'), selected ? styles.slotValue : styles.slotEmpty]}>{selected ? selected.name : t('Не выбрано')}</Text>
+          <Text style={[selected ? font('semibold') : font('regular'), selected ? styles.slotValue : styles.slotEmpty]}>{selected ? selected.name : t('Не выбрано')}</Text>
         </View>
         {list.length ? <SheetStrip showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
           {list.map(item => {

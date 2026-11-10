@@ -18,7 +18,7 @@ import { RESULT_RADIUS } from './studio/resultLayout';
 import { StudioSheet } from './studio/StudioSheet';
 import { useImageAspect } from './studio/useImageAspect';
 import { Wordmark, WORDMARK_RATIO } from './studio/Wordmark';
-import { font, serif } from './studio/studio';
+import { font } from './studio/studio';
 
 /** What can be shared: the finished try-on and the look's garments. */
 export type ShareRequest = { uri: string; items: WardrobeItem[]; title: string; daily?: boolean };
@@ -97,7 +97,7 @@ export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; wid
     <View style={[styles.strip, { paddingHorizontal: EDGE * s }]}>
       <View style={{ gap: 6 * s }} onLayout={event => { const next = Math.ceil(event.nativeEvent.layout.height); setWords(value => value === next ? value : next); }}>
         {/* A long name the look was given sets smaller, in three lines at most. */}
-        <Text style={[serif('light'), { color: ink, letterSpacing: -0.4 * s }, headline.length > 34 ? { fontSize: 23 * s, lineHeight: 27 * s } : { fontSize: 30 * s, lineHeight: 34 * s }]}
+        <Text style={[font('semibold'), { color: ink, letterSpacing: -0.4 * s }, headline.length > 34 ? { fontSize: 23 * s, lineHeight: 27 * s } : { fontSize: 30 * s, lineHeight: 34 * s }]}
           numberOfLines={3}>{headline}</Text>
         {credits ? <Text style={[font('regular'), { color: soft, fontSize: 13 * s, lineHeight: 18 * s }]} numberOfLines={3}>{credits}</Text> : null}
       </View>

@@ -7,7 +7,7 @@ import { useT } from '../constants/i18n';
 import { FormScrollView } from './ui/FormScrollView';
 import { Pill } from './studio/Glass';
 import { GroundProvider } from './studio/PaperBackdrop';
-import { backdropDim, font, hairline, INK, INK_ON_DARK, inkSoft, serif, sheetFill, useReducedMotion } from './studio/studio';
+import { backdropDim, font, hairline, INK, INK_ON_DARK, inkSoft, sheetFill, useReducedMotion } from './studio/studio';
 
 type Dialog = { title: string; message?: string; buttons: AlertButton[] };
 type DialogApi = { alert: (title: string, message?: string, buttons?: AlertButton[]) => void; visible: boolean };
@@ -41,7 +41,7 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
         <View style={[styles.dialog, SHADOWS.floating, { backgroundColor: sheetFill(isDark), borderWidth: StyleSheet.hairlineWidth * 2, borderColor: hairline(isDark) }]} accessibilityViewIsModal>
           <GroundProvider paper={null}>
           <View style={styles.heading}>
-            <Text accessibilityRole="header" style={[serif('regular'), styles.title, { color: isDark ? INK_ON_DARK : INK }]}>{current.title}</Text>
+            <Text accessibilityRole="header" style={[font('semibold'), styles.title, { color: isDark ? INK_ON_DARK : INK }]}>{current.title}</Text>
             <Pill icon={X} size="icon" accessibilityLabel={t('Закрыть подтверждение')} onPress={cancel} haptics={false} />
           </View>
           <FormScrollView contentContainerStyle={{ gap: 10 }}>
@@ -66,8 +66,8 @@ export function useAppDialog() {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  dialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 6, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
+  dialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 4, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { flex: 1, fontSize: 24, lineHeight: 29, letterSpacing: -0.2 },
+  title: { flex: 1, fontSize: 19, lineHeight: 24, letterSpacing: -0.2 },
   message: { fontSize: 15, lineHeight: 22, marginBottom: 8 },
 });

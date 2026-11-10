@@ -12,7 +12,7 @@ import { AppPressable } from './AppPressable';
 import { Pill } from './studio/Glass';
 import { StudioBackdrop } from './studio/StudioBackdrop';
 import { Wordmark } from './studio/Wordmark';
-import { font, hairline, INK, INK_ON_DARK, inkSoft, serif, useReducedMotion } from './studio/studio';
+import { font, hairline, INK, INK_ON_DARK, inkSoft, useReducedMotion } from './studio/studio';
 
 const icons: Record<string, LucideIcon> = {
   start: BookOpen, shoes: Footprints, person: Camera, garments: Shirt, wardrobe: Images,
@@ -45,7 +45,7 @@ export function ProductHelp({ onClose }: { onClose: () => void }) {
           </View>
           <ScrollView key={topic?.id || 'contents'} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
             {topic ? <>
-              <Text accessibilityRole="header" style={[serif('light'), styles.title, { color: ink }]}>{t(topic.title)}</Text>
+              <Text accessibilityRole="header" style={[font('semibold'), styles.title, { color: ink }]}>{t(topic.title)}</Text>
               <Text style={[font('regular'), styles.summary, { color: soft }]}>{t(topic.summary)}</Text>
               {topic.sections.map(section => <View key={section.title} style={styles.section}>
                 <Text accessibilityRole="header" style={[TYPE.sectionTitle, { color: ink }]}>{t(section.title)}</Text>

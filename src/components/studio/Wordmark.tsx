@@ -1,29 +1,26 @@
 import { memo } from 'react';
-import { StyleProp, View, ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import WORDMARK from '../../../assets/redesign/wordmark.json';
+import { StyleProp, Text, View, ViewStyle } from 'react-native';
+import { display } from './studio';
 import { useGround } from './PaperBackdrop';
 
-const [, , VIEW_WIDTH, VIEW_HEIGHT] = WORDMARK.viewBox.split(' ').map(Number);
+import { WORDMARK_METRICS } from '../stage/numbers';
 
-/** Height over width of the drawn wordmark (the «y» descends below the baseline). */
-export const WORDMARK_RATIO = VIEW_HEIGHT / VIEW_WIDTH;
-/** Where the baseline and the cap height fall, as shares of the wordmark's height: for setting it as a masthead. */
-export const WORDMARK_BASELINE = WORDMARK.baseline / VIEW_HEIGHT;
-export const WORDMARK_CAP_TOP = WORDMARK.capHeight / VIEW_HEIGHT;
+/** Height over width of the set wordmark (its line box is one em). */
+export const WORDMARK_RATIO = WORDMARK_METRICS.ratio;
+/** Where the baseline and the cap height fall, as shares of its height (the face's box is centred in the line). */
+export const WORDMARK_BASELINE = WORDMARK_METRICS.baseline;
+export const WORDMARK_CAP_TOP = WORDMARK_METRICS.capTop;
 
 /**
- * «TryLook»: outlined Playfair (opsz 1200, wdth 87.5, wght 500), the masthead of covers and the logo in headers. In the
- * ink of whatever it stands on unless a colour is given.
+ * «TryLook» set in Inter Tight 900 with tight tracking (the serif wordmark is retired). In the ink of whatever it stands
+ * on unless a colour is given. `width` sets its size.
  */
 export const Wordmark = memo(function Wordmark({ width, color, style }: { width: number; color?: string; style?: StyleProp<ViewStyle> }) {
   const ground = useGround();
+  const fontSize = width * WORDMARK_RATIO;
   return (
-    // In a View: on the web a bare svg would paint under a paper laid out absolutely behind it.
-    <View style={[{ width, height: width * WORDMARK_RATIO }, style]} accessible accessibilityRole="image" accessibilityLabel="TryLook">
-      <Svg width={width} height={width * WORDMARK_RATIO} viewBox={WORDMARK.viewBox}>
-        {WORDMARK.paths.map((d, index) => <Path key={index} d={d} fill={color || ground.ink} />)}
-      </Svg>
+    <View style={[{ width, height: fontSize }, style]} accessible accessibilityRole="image" accessibilityLabel="TryLook">
+      <Text allowFontScaling={false} style={[display(900), { position: 'absolute', left: 0, top: 0, width: width * 1.2, fontSize, lineHeight: fontSize, letterSpacing: -0.06 * fontSize, color: color || ground.ink }]}>TryLook</Text>
     </View>
   );
 });
