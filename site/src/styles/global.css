@@ -1,63 +1,56 @@
 /*
- * «Примерочная». The site is a walk through a private fitting room, from the evening (lamps, velvet,
- * the mirror glowing) to the morning (sun on limewash, linen, travertine). Materials carry the
- * colour: photographed scenes and textures. CSS adds only light, shade and brass hairlines.
+ * «Подиум». TryLook is your own show: the dark surfaces are the show at night (one hard light, a
+ * floor that reflects), the light ones are the photo studio by day. One accent, used only as light:
+ * the tally red (a dot, a 3 px stripe, the frame of the chosen shot), never a fill, a button or text.
  */
 
 :root {
-  /* Day */
-  --plaster: #efe9df;
-  --linen: #e3dacb;
-  --travertine: #cfc3b2;
-  --ink: #1e1915;
-  --ink-soft: #6f655b;
-  /* Evening */
-  --wall: #15110f;
-  --raised: #211b18;
-  --lamp: #3a2f29;
-  --ivory: #f3ece0;
-  --ivory-soft: #b3a696;
-  /* The curtain and the rail */
-  --velvet: #5a1622;
-  --velvet-fold: #3a0d16;
-  --velvet-hi: #7c2632;
-  --brass: #b08a4f;
-  --brass-dark: #7a5a2c;
-  --brass-light: #d9b878;
+  --black: #08080a;
+  --graphite: #141416;
+  --raised: #1c1c1f;
+  --hair-d: #2a2a2e;
+  --paper: #f2f0eb;
+  --soft-d: #8e8c88;
+  --cyc: #f3f2ef;
+  --white: #ffffff;
+  --hair-l: #dad8d3;
+  --ink: #0c0c0d;
+  --soft-l: #6b6966;
+  --tally: #ff3b2f;
 
-  --serif: 'Playfair Display', 'Times New Roman', Georgia, serif;
-  --sans: 'Golos Text', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --disp: 'Inter Tight', 'Arial Narrow', system-ui, sans-serif;
+  --text: 'Golos Text', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-  --gutter: clamp(16px, 5vw, 96px);
-  --max: 1320px;
+  --gutter: clamp(16px, 3.9vw, 56px);
+  --max: 1328px;
   --ease: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* The pages are light; evening surfaces say so themselves (below), so native controls and scrollbars match. */
-  color-scheme: light;
+  color-scheme: dark;
 }
 
-/* Each surface sets its own light: text, soft text, focus ring and button colours follow. */
-.eve,
-[data-light='eve'] {
+/* Each surface sets its own light; text, hairlines, buttons and focus follow it. */
+.show,
+[data-light='show'] {
   color-scheme: dark;
-  --fg: var(--ivory);
-  --fg-soft: var(--ivory-soft);
-  --rule: rgba(243, 236, 224, 0.2);
-  --focus: var(--brass-light);
-  --btn-bg: var(--ivory);
-  --btn-fg: var(--ink);
+  --bg: var(--black);
+  --fg: var(--paper);
+  --fg-soft: var(--soft-d);
+  --fg-body: #cfccc6;
+  --rule: var(--hair-d);
+  --rule-strong: rgba(242, 240, 235, 0.34);
   color: var(--fg);
 }
-.day,
-[data-light='day'] {
+.studio,
+[data-light='studio'] {
   color-scheme: light;
+  --bg: var(--cyc);
   --fg: var(--ink);
-  --fg-soft: var(--ink-soft);
-  --rule: rgba(30, 25, 21, 0.16);
-  --focus: var(--brass-dark);
-  --btn-bg: var(--velvet);
-  --btn-fg: var(--ivory);
+  --fg-soft: var(--soft-l);
+  --fg-body: #2c2b29;
+  --rule: var(--hair-l);
+  --rule-strong: rgba(12, 12, 13, 0.34);
   color: var(--fg);
 }
 
@@ -68,7 +61,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  background: var(--wall);
+  background: var(--black);
 }
 html:focus-within { scroll-behavior: smooth; }
 
@@ -76,15 +69,14 @@ body {
   margin: 0;
   min-width: 320px;
   overflow-x: clip;
-  font-family: var(--sans);
+  background: var(--black);
+  color: var(--paper);
+  font-family: var(--text);
   font-size: 1rem;
   line-height: 1.5;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  background: var(--plaster);
-  color: var(--ink);
 }
 
 img,
@@ -98,31 +90,25 @@ h3,
 h4,
 p,
 figure,
-blockquote,
 ul,
 ol,
-dl { margin: 0; }
-
+dl,
+dd { margin: 0; }
 h1,
 h2,
-h3 {
-  font-family: var(--serif);
-  font-weight: 400;
-  line-height: 1.04;
-  letter-spacing: -0.012em;
-  text-wrap: balance;
-}
+h3 { font-weight: 600; line-height: 1.15; }
 
-a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 button { font: inherit; color: inherit; }
 
 :focus-visible {
-  outline: 2px solid var(--focus, var(--brass-dark));
+  outline: 2px solid var(--fg, var(--paper));
   outline-offset: 3px;
-  border-radius: 2px;
+  border-radius: 1px;
 }
 
-::selection { background: var(--velvet); color: var(--ivory); }
+::selection { background: var(--paper); color: var(--black); }
+.studio ::selection { background: var(--ink); color: var(--cyc); }
 
 .sr-only {
   position: absolute !important;
@@ -142,10 +128,9 @@ button { font: inherit; color: inherit; }
   top: -80px;
   z-index: 100;
   padding: 12px 18px;
-  background: var(--ivory);
-  color: var(--ink);
-  font-weight: 500;
-  border-radius: 3px;
+  background: var(--paper);
+  color: var(--black);
+  font-weight: 600;
   text-decoration: none;
 }
 .skip-link:focus { top: 12px; }
@@ -159,118 +144,141 @@ button { font: inherit; color: inherit; }
 
 /* ---------------------------------------------------------------- type */
 
-.display {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: clamp(2.375rem, 1.5rem + 3.6vw, 4.75rem);
-  line-height: 1.02;
-  letter-spacing: -0.014em;
+/*
+ * Display: Inter Tight 900, uppercase, tight. Every display size is capped by the width the longest
+ * word of its heading needs (--fit: that word's width in em), so a real Russian word never breaks or
+ * leaves the screen: font-size ≤ (column width) / --fit.
+ */
+.disp {
+  font-family: var(--disp);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.045em;
+  line-height: 0.88;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
 }
-.lead { font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem); line-height: 1.5; }
+.disp > span { display: block; }
+
+/* Show notes: mono, small, uppercase, tracked. */
+.mono {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
 .soft { color: var(--fg-soft); }
-.small { font-size: 0.875rem; line-height: 1.5; }
 
-/* The ruble sign is set in Golos: Playfair has no glyph for it. */
-.rub { font-family: var(--sans); font-weight: 400; font-size: 0.5em; letter-spacing: 0; margin-left: 0.12em; }
+/* The tally light: the «on air» dot. */
+.tally::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--tally);
+  box-shadow: 0 0 10px 1px rgba(255, 59, 47, 0.7);
+  vertical-align: 1px;
+}
 
-/* ---------------------------------------------------------------- buttons: squared, never pills */
+/* The ruble sign is set in Golos (Inter Tight's display weight stays for the digits). */
+.rub { font-family: var(--text); font-weight: 600; font-size: 0.42em; letter-spacing: 0; margin-left: 0.08em; }
+
+/* The gap between thousands: an empty fixed-width span, never a space glyph. */
+.th { display: inline-block; width: 0.18em; }
+
+/* ---------------------------------------------------------------- buttons: squared, light or line */
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
   min-height: 52px;
   padding: 0 26px;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: var(--btn-bg, var(--velvet));
-  color: var(--btn-fg, var(--ivory));
-  font: 500 1rem/1.2 var(--sans);
-  letter-spacing: 0.005em;
+  border: 0;
+  border-radius: 2px;
+  background: var(--fg);
+  color: var(--bg);
+  font: 600 0.9375rem/1.2 var(--text);
+  letter-spacing: -0.005em;
   text-align: center;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.2s var(--ease-out), box-shadow 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+  transition: transform 0.2s var(--ease-out), opacity 0.2s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.btn:hover { transform: translateY(-1px); }
-.btn:active { transform: translateY(0); }
-.eve .btn:not(.btn-ghost),
-[data-light='eve'] .btn:not(.btn-ghost) { box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.85); }
-.day .btn:not(.btn-ghost),
-[data-light='day'] .btn:not(.btn-ghost) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 24px -12px rgba(58, 13, 22, 0.75); }
-.btn-ghost {
+.btn:hover { opacity: 0.88; }
+.btn:active { transform: translateY(1px); }
+.btn-line {
   background: transparent;
   color: var(--fg);
-  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
 }
-.btn-ghost:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
-.btn-sm { min-height: 44px; padding: 0 20px; font-size: 0.9375rem; }
+.btn-line:hover { opacity: 1; box-shadow: inset 0 0 0 1px var(--fg); }
+.btn-sm { min-height: 44px; padding: 0 20px; font-size: 0.875rem; }
 
-/* An honest small label: «пример», «созданы ИИ». */
-.note-ai { font-size: 0.8125rem; line-height: 1.4; color: var(--fg-soft); }
+/* The honest label wherever the generated model appears. */
+.ai-note { font-family: var(--mono); font-weight: 500; font-size: 0.6875rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-soft); }
 
-/* ---------------------------------------------------------------- the brass rod, drawn (small static rails) */
+/* ---------------------------------------------------------------- legal pages (the text is the document as written) */
 
-.rod-css {
-  height: 10px;
-  border-radius: 5px;
-  background: linear-gradient(180deg, #5d4425 0%, #c9a465 30%, #f0d9a4 42%, #a8854a 62%, #5a4122 100%);
-  box-shadow: 0 10px 14px -6px rgba(0, 0, 0, 0.55);
-}
-
-/* ---------------------------------------------------------------- legal pages */
-
-.legal { padding-block: clamp(32px, 6vw, 80px) clamp(64px, 9vw, 120px); }
+.legal { padding-block: clamp(36px, 6vw, 80px) clamp(64px, 9vw, 120px); }
 .legal > :is(p, ul, ol, h2, h3, .meta, .draft) { max-width: 68ch; }
 .legal > table { max-width: 64rem; }
 /*
- * The longest title word, «конфиденциальности», is about 10.6 em wide in Playfair: the title is
- * sized from the column so that word always fits on one line; titles break only between words.
+ * The title is display type: Inter Tight 800, uppercase. «КОНФИДЕНЦИАЛЬНОСТИ» is 12.27 em wide at this
+ * tracking (measured), so the size follows the column and the word always fits on one line.
  */
 .legal h1 {
-  font-size: clamp(1.75rem, (100vw - 2 * var(--gutter)) / 11.4, 4.25rem);
-  line-height: 1.04;
-  max-width: 12em;
-  margin-bottom: 20px;
+  font-family: var(--disp);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+  font-size: min(4.5rem, (100vw - 2 * var(--gutter)) / 12.6);
+  max-width: 13em;
+  margin-bottom: 22px;
   overflow-wrap: normal;
   word-break: normal;
   hyphens: manual;
 }
 .legal h2 {
-  font-size: min(clamp(1.5rem, 1.2rem + 1.1vw, 2.125rem), (100vw - 2 * var(--gutter)) / 13);
-  line-height: 1.12;
-  margin: clamp(40px, 6vw, 60px) 0 14px;
-  padding-top: clamp(18px, 2.4vw, 26px);
+  font-family: var(--text);
+  font-weight: 600;
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+  line-height: 1.2;
+  margin: clamp(40px, 6vw, 56px) 0 12px;
+  padding-top: 18px;
   border-top: 1px solid var(--rule);
-  overflow-wrap: normal;
-  hyphens: manual;
 }
-.legal :is(p, li, td) { font-size: 1.0625rem; line-height: 1.65; }
+.legal :is(p, li, td) { font-size: 1.0625rem; line-height: 1.65; color: var(--fg-body); }
 .legal p + p,
 .legal ul,
 .legal table { margin-top: 14px; }
-.legal .meta { font-size: 0.9375rem; color: var(--fg-soft); }
+.legal .meta { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-soft); }
 .legal ul { padding-left: 1.2em; display: grid; gap: 10px; }
-.legal li::marker { color: var(--brass-dark); }
-.legal a { font-weight: 500; overflow-wrap: anywhere; text-decoration-color: var(--brass); }
-.legal :is(b, strong) { font-weight: 600; }
+.legal a { color: var(--fg); font-weight: 500; overflow-wrap: anywhere; }
+.legal :is(b, strong) { font-weight: 600; color: var(--fg); }
 .legal table { width: 100%; border-collapse: collapse; }
 .legal :is(td, th) { padding: 12px 18px 12px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--rule); }
-.legal th { font-family: var(--serif); font-weight: 400; font-size: 1.1875rem; line-height: 1.2; padding-top: 0; border-top: 0; }
+.legal th { font-family: var(--mono); font-weight: 500; font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-soft); padding-top: 0; border-top: 0; }
 .legal td { font-size: 0.9375rem; line-height: 1.55; }
 @media (max-width: 699px) {
   .legal :is(table, tbody, tr, td) { display: block; }
   .legal tr:has(th) { display: none; }
   .legal tr { padding-block: 16px; border-top: 1px solid var(--rule); }
   .legal td { padding: 0 0 10px; border: 0; }
-  .legal td::before { display: block; font-family: var(--serif); font-size: 1.0625rem; line-height: 1.3; margin-bottom: 2px; color: var(--fg); }
+  .legal td::before { display: block; font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-soft); margin-bottom: 2px; }
   .legal td:nth-child(1)::before { content: 'Данные'; }
   .legal td:nth-child(2)::before { content: 'Зачем'; }
   .legal td:nth-child(3)::before { content: 'Где и сколько'; }
 }
+/* the header row is hidden on phones only where :has() works; elsewhere it simply stays */
 
 @media (prefers-reduced-motion: reduce) {
   html:focus-within { scroll-behavior: auto; }

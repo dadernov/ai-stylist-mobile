@@ -1,0 +1,82 @@
+---
+/**
+ * 4. «Что надеть сегодня»: today's line-up. Three outfits from your own wardrobe stand on the floor in
+ * their own pools of light, numbered as exits; the one for today's weather is in front and lit, the
+ * others wait in the half-dark. The weather is a show note and is marked as an example.
+ */
+import { getImage } from 'astro:assets';
+import meeting from '../../assets/podium/lineup/meeting.png';
+import office from '../../assets/podium/lineup/office.png';
+import evening from '../../assets/podium/lineup/evening.png';
+
+const LOOKS = [
+  { src: meeting, n: '01', tag: 'Встреча', alt: 'Синяя шёлковая блуза, белая плиссированная юбка и золотые босоножки' },
+  { src: office, n: '02', tag: 'Офис', alt: 'Жёлтый пиджак, синие джинсы и чёрные лодочки', on: true },
+  { src: evening, n: '03', tag: 'Вечер', alt: 'Чёрная кожаная куртка, белая плиссированная юбка и чёрные лодочки' },
+];
+const SIZES = '(min-width: 900px) 15vw, 30vw';
+const looks = await Promise.all(
+  LOOKS.map(async (l) => ({
+    ...l,
+    avif: await getImage({ src: l.src, widths: [260, 528], format: 'avif', quality: 60 }),
+    webp: await getImage({ src: l.src, widths: [260, 528], format: 'webp', quality: 80 }),
+  })),
+);
+---
+
+<section class="today" data-light="show" aria-labelledby="today-title">
+  <div class="wrap grid">
+    <div class="words">
+      <p class="note mono"><span class="tally">Пример</span><span>Вт, 10 ноября</span><span>+12°, облачно, к&nbsp;вечеру +8°</span></p>
+      <h2 id="today-title" class="disp title"><span>3 выхода</span><span>на сегодня</span></h2>
+      <p class="lede">TryLook смотрит прогноз и&nbsp;собирает образы из&nbsp;вещей, которые уже есть в&nbsp;твоём гардеробе. Понравился выход&nbsp;— примерь его на&nbsp;себе.</p>
+      <p class="line">Прохладно, но&nbsp;не&nbsp;холодно: пиджак вместо пальто.</p>
+      <p class="permit">Погода&nbsp;— только с&nbsp;твоего разрешения: координаты уходят напрямую в&nbsp;сервис прогноза, на&nbsp;наш сервер не&nbsp;попадают.</p>
+    </div>
+
+    <ol class="lineup" aria-label="Выходы на сегодня">
+      {looks.map((l) => (
+        <li class:list={['look', { on: l.on }]}>
+          <picture>
+            <source type="image/avif" srcset={l.avif.srcSet.attribute} sizes={SIZES} />
+            <img src={l.webp.src} srcset={l.webp.srcSet.attribute} sizes={SIZES} alt={l.alt} width={l.src.width} height={l.src.height} loading="lazy" decoding="async" />
+          </picture>
+          <p class="n" aria-hidden="true">{l.n}</p>
+          <p class:list={['mono', 'tag', { tally: l.on }]}><span class="sr-only">Выход {l.n}: </span>{l.tag}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<style>
+  .today { background: var(--black); padding-block: clamp(80px, 11vw, 150px); overflow: hidden; }
+  .grid { display: grid; gap: clamp(36px, 5vw, 64px); align-items: end; }
+  .words { display: grid; gap: 18px; }
+  .note { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--fg-soft); }
+  .note .tally { color: var(--fg); }
+  /* two lines: «НА СЕГОДНЯ» is 6.07 em wide (measured) */
+  .title { font-size: min(6.75rem, (100vw - 2 * var(--gutter)) / 6.3); }
+  .lede { max-width: 30em; color: var(--fg-body); line-height: 1.5; }
+  .line { font-weight: 600; font-size: 1.1875rem; line-height: 1.35; max-width: 22em; }
+  .permit { max-width: 34em; font-size: 0.875rem; line-height: 1.5; color: var(--fg-soft); }
+
+  .lineup { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 0 4px; }
+  .look { display: grid; justify-items: center; text-align: center; transition: opacity 0.3s ease; }
+  .look:not(.on) { opacity: 0.5; }
+  .look picture { width: 100%; }
+  .look img { width: 100%; height: auto; }
+  .look.on picture { transform: scale(1.12); transform-origin: 50% 100%; }
+  .n { margin-top: 6px; font: 900 2.5rem/0.85 var(--disp); letter-spacing: -0.05em; }
+  .look.on .n { margin-top: 14px; }
+  .tag { margin-top: 8px; color: var(--fg-soft); }
+  .tag.tally { color: var(--fg); }
+
+  @media (min-width: 900px) {
+    .grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+    /* the words column is 5/11 of the content */
+    .title { font-size: min(6.75rem, ((100vw - 2 * var(--gutter)) * 5 / 11 - 24px) / 6.3); }
+    .lineup { gap: 0 clamp(8px, 1.5vw, 24px); padding-bottom: 8px; }
+    .n { font-size: clamp(2.5rem, 4vw, 4rem); }
+  }
+</style>

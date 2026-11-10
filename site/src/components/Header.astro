@@ -1,13 +1,11 @@
 ---
 /**
- * The top of every page: the wordmark, three links on wide screens and «Оплатить подписку», always
- * in the first screen on every width. It lies over the page's own scene and takes its light:
- * ivory on the evening, espresso and velvet by day.
+ * The top of every page: the wordmark (set in Inter Tight), three links on wide screens and the two
+ * buttons. «Оплатить подписку» is in the first screen on every width; «Скачать» joins it from 760 px.
+ * It lies over the page's own staging and takes its light: the show (dark) or the studio (light).
  */
-import Wordmark from './Wordmark.astro';
-
 interface Props {
-  light: 'eve' | 'day';
+  light: 'show' | 'studio';
 }
 const { light } = Astro.props;
 
@@ -19,52 +17,56 @@ const nav = [
 ---
 
 <header class="site-header" data-light={light}>
-  <a class="logo" href="/" aria-label="TryLook, на главную"><Wordmark class="logo-mark" /></a>
-  <nav class="nav" aria-label="Основная навигация">
+  <a class="wordmark" href="/" aria-label="TryLook, на главную">TryLook</a>
+  <nav class="nav mono" aria-label="Основная навигация">
     {nav.map((n) => <a href={n.href}>{n.label}</a>)}
   </nav>
-  <a class="btn btn-sm pay" href="/pricing">Оплатить подписку</a>
+  <div class="actions">
+    <a class="btn btn-line btn-sm dl" href="/#download">Скачать</a>
+    <a class="btn btn-sm pay" href="/pricing">Оплатить подписку</a>
+  </div>
 </header>
 
 <style>
   .site-header {
     position: absolute;
-    z-index: 30;
+    z-index: 40;
     top: 0;
     left: 0;
     right: 0;
     display: flex;
     align-items: center;
-    gap: clamp(16px, 2.6vw, 38px);
-    padding: max(env(safe-area-inset-top), clamp(16px, 3.2vw, 34px)) var(--gutter) 0;
+    gap: clamp(16px, 4vw, 64px);
+    padding: max(env(safe-area-inset-top), clamp(14px, 2.4vw, 28px)) var(--gutter) 0;
     pointer-events: none;
   }
   .site-header > * { pointer-events: auto; }
-  .logo { display: block; margin-right: auto; padding: 8px 0; color: var(--fg); }
-  .logo :global(.logo-mark) { height: clamp(22px, 1.4rem + 0.5vw, 30px); width: auto; }
-  .nav { display: none; gap: clamp(22px, 2.6vw, 38px); }
-  .nav a {
-    padding: 10px 0;
-    font-size: 0.9375rem;
+  .wordmark {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-right: auto;
+    font: 800 clamp(1.3125rem, 1.2rem + 0.4vw, 1.5rem)/1 var(--disp);
+    letter-spacing: -0.035em;
     color: var(--fg);
-    opacity: 0.86;
     text-decoration: none;
-    transition: opacity 0.2s ease;
   }
-  .nav a:hover { opacity: 1; text-decoration: underline; text-decoration-color: var(--brass); }
-  .pay { flex: none; }
-  [data-light='eve'] .logo,
-  [data-light='eve'] .nav a { text-shadow: 0 1px 14px rgba(0, 0, 0, 0.45); }
+  .nav { display: none; gap: clamp(20px, 2.4vw, 34px); margin-right: auto; }
+  .nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--fg); opacity: 0.78; text-decoration: none; transition: opacity 0.2s ease; }
+  .nav a:hover { opacity: 1; }
+  .actions { display: flex; gap: 10px; }
+  .dl { display: none; }
+  [data-light='show'] .wordmark,
+  [data-light='show'] .nav a { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
 
-  @media (min-width: 1000px) {
+  @media (min-width: 760px) {
+    .dl { display: inline-flex; }
+  }
+  @media (min-width: 1040px) {
     .nav { display: flex; }
+    .wordmark { margin-right: 0; }
   }
-  @media (max-width: 599px) {
-    .pay { min-height: 38px; padding: 0 14px; font-size: 0.875rem; position: relative; }
-    /* a 44 px touch target around the compact button */
-    .pay::after { content: ''; position: absolute; inset: -4px 0; }
-  }
-  @media (max-width: 359px) {
-    .pay { padding: 0 11px; font-size: 0.8125rem; }
+  @media (max-width: 379px) {
+    .pay { padding: 0 14px; font-size: 0.8125rem; }
   }
 </style>

@@ -1,7 +1,5 @@
 ---
-/** The end of every page: a quiet strip of limewash, the links and the year. */
-import Wordmark from './Wordmark.astro';
-
+/** The end of every page: the house lights go down; the wordmark, the links and the year. */
 const links = [
   { href: '/pricing', label: 'Тарифы' },
   { href: '/privacy', label: 'Конфиденциальность' },
@@ -10,29 +8,27 @@ const links = [
 ];
 ---
 
-<footer class="site-footer day">
+<footer class="site-footer show">
   <div class="wrap inner">
-    <a class="mark" href="/" aria-label="TryLook, на главную"><Wordmark class="mark-svg" /></a>
-    <nav aria-label="Ссылки в подвале">
+    <a class="wordmark" href="/" aria-label="TryLook, на главную">TryLook</a>
+    <nav class="links" aria-label="Ссылки в подвале">
       {links.map((l) => <a href={l.href}>{l.label}</a>)}
     </nav>
-    <p class="copy">© 2026 TryLook</p>
+    <p class="mono soft copy">© 2026 TryLook</p>
   </div>
 </footer>
 
 <style>
   .site-footer {
-    background: var(--plaster);
-    border-top: 1px solid var(--rule);
+    background: var(--black);
+    border-top: 1px solid var(--hair-d);
     padding-block: clamp(28px, 4vw, 44px) max(env(safe-area-inset-bottom), clamp(28px, 4vw, 44px));
   }
-  .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 14px clamp(20px, 3vw, 40px); }
-  .mark { color: var(--ink); margin-right: auto; padding: 6px 0; }
-  .mark :global(.mark-svg) { height: 24px; width: auto; }
-  nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-  nav a { padding: 8px 0; font-size: 0.9375rem; color: var(--ink); text-decoration: none; }
-  nav a:hover { text-decoration: underline; text-decoration-color: var(--brass); }
-  .copy { font-size: 0.875rem; color: var(--ink-soft); }
+  .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px clamp(20px, 3vw, 40px); }
+  .wordmark { margin-right: auto; font: 800 1.375rem/1 var(--disp); letter-spacing: -0.035em; color: var(--fg); text-decoration: none; padding: 10px 0; }
+  .links { display: flex; flex-wrap: wrap; gap: 0 24px; }
+  .links a { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9375rem; color: var(--fg); text-decoration: none; }
+  .links a:hover { text-decoration: underline; }
   @media (max-width: 699px) {
     .inner { display: grid; justify-items: start; }
   }

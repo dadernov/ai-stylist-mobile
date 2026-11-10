@@ -1,0 +1,75 @@
+---
+/**
+ * 6. «Пропуск на показ»: the plans as three backstage passes on graphite; the middle one is lit.
+ * Prices only from data/pricing.ts, the monthly figures count up once when the passes come into view;
+ * the App Store note is right under them.
+ */
+import Pass from '../Pass.astro';
+import { plans, yearlyNote, appStoreNote } from '../../data/pricing';
+---
+
+<section id="plans" class="passes" data-light="show" aria-labelledby="plans-title" data-passes>
+  <div class="wrap">
+    <div class="head">
+      <h2 id="plans-title" class="disp title"><span>Пропуск</span><span>на показ</span></h2>
+      <p class="sub mono soft">{yearlyNote}</p>
+    </div>
+    <ul class="row">
+      {plans.map((plan, i) => (
+        <li>
+          <Pass plan={plan} featured={i === 1} count serial={`00${i + 1} 2${6 + i}${i}`}>
+            {plan.monthly === 0 ? (
+              <a class="btn btn-line" href="#download">Скачать</a>
+            ) : (
+              <a class="btn" href="/pricing">Оплатить подписку</a>
+            )}
+          </Pass>
+        </li>
+      ))}
+    </ul>
+    <div class="notes">
+      <p>{appStoreNote}.</p>
+      <p class="mono soft">Скоро в&nbsp;App Store</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .passes { background: var(--graphite); padding-block: clamp(80px, 11vw, 150px); --slot-bg: var(--graphite); }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px; }
+  /* «НА ПОКАЗ» is 5.01 em, «ПРОПУСК» 4.74 em (measured) */
+  .title { font-size: min(6.75rem, (100vw - 2 * var(--gutter)) / 5.2); }
+  .row { list-style: none; margin: clamp(40px, 6vw, 72px) 0 0; padding: 0; display: grid; gap: 22px; }
+  .notes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 32px; margin-top: clamp(28px, 4vw, 44px); font-size: 0.9375rem; color: var(--fg-body); }
+  @media (min-width: 900px) {
+    .title { font-size: min(6.75rem, 7.4vw); }
+    .row { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+    .row li:nth-child(2) { margin-top: -18px; margin-bottom: 18px; }
+  }
+  @media (max-width: 899px) {
+    .row { max-width: 440px; }
+  }
+</style>
+
+<script>
+  // The monthly figures count up once (the final values are in the HTML; nothing moves under reduced motion).
+  const root = document.querySelector<HTMLElement>('[data-passes]');
+  const figs = Array.from(root?.querySelectorAll<HTMLElement>('[data-count]') ?? []);
+  if (root && figs.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - t0) / 1100);
+        const k = 1 - Math.pow(1 - t, 3);
+        for (const f of figs) f.textContent = String(Math.round(Number(f.dataset.count) * k));
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      for (const f of figs) f.setAttribute('aria-hidden', 'true');
+      requestAnimationFrame(tick);
+      window.setTimeout(() => figs.forEach((f) => f.removeAttribute('aria-hidden')), 1300);
+    }, { threshold: 0.4 });
+    io.observe(root.querySelector('.row')!);
+  }
+</script>

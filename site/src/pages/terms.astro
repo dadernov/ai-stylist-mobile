@@ -1,31 +1,24 @@
 ---
 /**
- * Публичная оферта (a draft until the company is registered; the text is unchanged). Its scene:
- * the woven label sewn into every garment, carrying the wordmark, on linen.
+ * Публичная оферта (a draft until the company is registered; the text is unchanged). Its staging: the
+ * show's running order in the studio light, a ruled scale of the nine sections with the tally on the
+ * draft notice.
  */
-import { getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import Wordmark from '../components/Wordmark.astro';
 import { plans, formatRub } from '../data/pricing';
-import label from '../assets/room/scenes/label.png';
-import linen from '../assets/room/morning/linen-l.jpg';
 
 const [, start, plus] = plans;
-const [labelImg, linenImg] = await Promise.all([
-  getImage({ src: label, widths: [560, 1100], format: 'webp', quality: 80 }),
-  getImage({ src: linen, widths: [1024, 2048], format: 'webp', quality: 68 }),
-]);
 ---
 
-<Base title="Оферта — TryLook" description="Проект публичной оферты TryLook. Черновик, будет опубликован после регистрации ООО.">
-  <div class="scene" aria-hidden="true">
-    <img class="linen" src={linenImg.src} srcset={linenImg.srcSet.attribute} sizes="100vw" alt="" width="2048" height="1152" fetchpriority="high" decoding="async" />
-    <div class="label">
-      <img src={labelImg.src} srcset={labelImg.srcSet.attribute} sizes="(min-width: 700px) 520px, 86vw" alt="" width="1100" height="266" decoding="async" />
-      <Wordmark class="label-mark" />
+<Base title="Оферта — TryLook" description="Проект публичной оферты TryLook. Черновик, будет опубликован после регистрации ООО." light="studio">
+  <div class="page studio">
+  <div class="order" aria-hidden="true">
+    <div class="wrap">
+      <p class="mono soft row"><span class="tally">Черновик</span><span>Программа показа / 9 разделов</span></p>
+      <div class="scale">{Array.from({ length: 9 }, (_, i) => <span>{i + 1}</span>)}</div>
     </div>
   </div>
-  <article class="wrap legal day">
+  <article class="wrap legal">
     <h1>Публичная оферта</h1>
     <p class="draft" role="note"><strong>Черновик, будет опубликован после регистрации ООО.</strong> Текст ниже не является действующим договором и может измениться. Подписка на сайте пока не продаётся.</p>
 
@@ -56,15 +49,31 @@ const [labelImg, linenImg] = await Promise.all([
     <h2>9. Контакты</h2>
     <p>Вопросы по оферте и оплате: <a href="mailto:support@trylook.ru">support@trylook.ru</a>.</p>
   </article>
+  </div>
 </Base>
 
 <style>
-  .scene { position: relative; display: grid; place-items: center; height: clamp(260px, 48vw, 440px); overflow: hidden; background: var(--linen); }
-  .linen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .label { position: relative; width: min(86vw, 520px); margin-top: clamp(40px, 6vw, 72px); transform: rotate(-2deg); filter: drop-shadow(2px 3px 2px rgba(70, 50, 30, 0.25)) drop-shadow(12px 18px 18px rgba(70, 50, 30, 0.22)); }
-  .label img { width: 100%; }
-  .label :global(.label-mark) { position: absolute; left: 50%; top: 50%; width: 40%; transform: translate(-50%, -54%); color: var(--velvet); opacity: 0.92; mix-blend-mode: multiply; }
-  .legal { max-width: calc(760px + 2 * var(--gutter)); }
-  /* The draft notice: a ruled box, above the text it qualifies. */
-  .draft { padding: 16px 20px; border: 1px solid var(--velvet); border-radius: 3px; background: rgba(90, 22, 34, 0.04); }
+  .page { background: var(--cyc); }
+  .order { padding: clamp(104px, 12vw, 150px) 0 0; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; }
+  .row .tally { color: var(--fg); }
+  .scale {
+    display: flex;
+    justify-content: space-between;
+    max-width: 760px;
+    margin-top: 18px;
+    padding-top: 14px;
+    font: 500 0.6875rem/1 var(--mono);
+    color: var(--fg-soft);
+    background: repeating-linear-gradient(90deg, var(--rule-strong) 0 1px, transparent 1px calc(100% / 32)) top / 100% 8px no-repeat;
+    border-top: 1px solid var(--rule);
+  }
+  .scale span:first-child { color: var(--fg); }
+  .legal { max-width: calc(760px + 2 * var(--gutter)); margin-inline: 0; padding-top: clamp(28px, 4vw, 48px); }
+  @media (min-width: 900px) {
+    .legal { margin-inline: auto; }
+    .order .wrap { max-width: calc(760px + 2 * var(--gutter)); }
+  }
+  /* The draft notice: a ruled box with the tally, above the text it qualifies. */
+  .draft { padding: 16px 20px; border: 1px solid var(--ink); border-left: 3px solid var(--tally); border-radius: 2px; background: var(--white); }
 </style>

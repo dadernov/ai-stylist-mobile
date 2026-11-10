@@ -1,18 +1,14 @@
 ---
 /**
- * Тарифы. Its own small scene: the closed velvet curtain at the top (the room before it opens),
- * then the membership cards on travertine with a month/year switch that works without scripts
- * (two radio inputs), then the payment questions on limewash. Prices only from data/pricing.ts.
+ * Тарифы. Its staging: the passes laid out in the white studio. The month/year switch is a ruled
+ * scrubber with the tally on the chosen period (two radio inputs, no scripts needed), then the
+ * payment questions. Prices only from data/pricing.ts.
  */
-import { getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import PlanCard from '../components/PlanCard.astro';
+import Pass from '../components/Pass.astro';
 import FaqList from '../components/FaqList.astro';
 import type { FaqItem } from '../data/faq';
 import { plans, yearlyNote, appStoreNote } from '../data/pricing';
-import velvet from '../assets/room/plans/velvet.jpg';
-import travertine from '../assets/room/plans/travertine.jpg';
-import paper from '../assets/room/plans/paper.jpg';
 
 const [free, start, plus] = plans;
 const periods = ['month', 'year'] as const;
@@ -40,58 +36,39 @@ const faq: FaqItem[] = [
     a: 'Пока только для iPhone. Приложение скоро появится в App Store.',
   },
 ];
-
-const [curtainImg, curtainAvif, stone, stoneAvif, paperImg, velvetCard] = await Promise.all([
-  getImage({ src: velvet, widths: [640, 1152], format: 'webp', quality: 70 }),
-  getImage({ src: velvet, widths: [640, 1152], format: 'avif', quality: 54 }),
-  getImage({ src: travertine, widths: [1024, 2048], format: 'webp', quality: 72 }),
-  getImage({ src: travertine, widths: [1024, 2048], format: 'avif', quality: 54 }),
-  getImage({ src: paper, width: 800, format: 'webp', quality: 70 }),
-  getImage({ src: velvet, width: 800, format: 'webp', quality: 72 }),
-]);
 ---
 
-<Base title="Тарифы — TryLook" description={`Тарифы TryLook: бесплатно, «${start.name}» и «${plus.name}». ${yearlyNote}.`} light="eve" themeColor="#3a0d16">
-  <section class="curtain" data-light="eve" aria-labelledby="pricing-title">
-    <picture class="velvet" aria-hidden="true">
-      <source type="image/avif" srcset={curtainAvif.srcSet.attribute} sizes="100vw" />
-      <img src={curtainImg.src} srcset={curtainImg.srcSet.attribute} sizes="100vw" alt="" width="1152" height="2048" fetchpriority="high" decoding="async" />
-    </picture>
-    <div class="wrap head">
-      <h1 id="pricing-title" class="display">Плати за&nbsp;примерки, а&nbsp;не&nbsp;за&nbsp;гардероб</h1>
-      <p class="lead">Начни бесплатно. Подписка&nbsp;— когда примерок захочется больше.</p>
-      <p class="soon" role="note">Оплата картой и&nbsp;через СБП откроется на&nbsp;сайте совсем скоро. Пока оформить подписку нельзя.</p>
-    </div>
-  </section>
+<Base title="Тарифы — TryLook" description={`Тарифы TryLook: бесплатно, «${start.name}» и «${plus.name}». ${yearlyNote}.`} light="studio">
+  <div class="page studio">
+    <section class="intro wrap" aria-labelledby="pricing-title">
+      <p class="mono soft">Пропуска / SS26</p>
+      <h1 id="pricing-title" class="disp title"><span>Плати за примерки,</span><span>а не за гардероб</span></h1>
+      <p class="lede">Начни бесплатно. Подписка&nbsp;— когда примерок захочется больше.</p>
+      <p class="soon" role="note"><span class="dot" aria-hidden="true"></span>Оплата картой и&nbsp;через СБП откроется на&nbsp;сайте совсем скоро. Пока оформить подписку нельзя.</p>
+    </section>
 
-  <section class="cards-wrap" data-light="day" aria-label="Тарифы" style={`--paper-img:url(${paperImg.src});--velvet-card-img:url(${velvetCard.src})`}>
-    <picture class="stone" aria-hidden="true">
-      <source type="image/avif" srcset={stoneAvif.srcSet.attribute} sizes="100vw" />
-      <img src={stone.src} srcset={stone.srcSet.attribute} sizes="100vw" alt="" width="2048" height="1280" loading="lazy" decoding="async" />
-    </picture>
     <fieldset class="wrap billing">
       <legend class="sr-only">Период оплаты</legend>
       <input class="bill" type="radio" name="billing" id="bill-m" value="month" checked />
       <input class="bill" type="radio" name="billing" id="bill-y" value="year" />
-      <div class="switch">
-        <div class="toggle">
-          <label for="bill-m">В месяц</label>
-          <label for="bill-y">За год</label>
-        </div>
-        <p class="year-note">{yearlyNote}.</p>
+      <div class="scrub">
+        <div class="ticks" aria-hidden="true"></div>
+        <label for="bill-m" class="mono">В месяц</label>
+        <label for="bill-y" class="mono">За год</label>
+        <p class="year-note mono soft">{yearlyNote}</p>
       </div>
 
       {periods.map((period) => (
-        <ul class:list={['cards', `cards--${period}`]}>
+        <ul class:list={['row', `row--${period}`]}>
           {plans.map((plan, i) => (
-            <li style={`--tilt:${[-1.1, 0.4, 1.3][i]}deg`}>
-              <PlanCard plan={plan} period={period} velvet={i === 1} level={2}>
+            <li>
+              <Pass plan={plan} period={period} featured={i === 1} level={2} serial={`00${i + 1} 2${6 + i}${i}`}>
                 {plan.monthly === 0 ? (
-                  <a class="btn btn-ghost" href="/#download">Скоро в&nbsp;App Store</a>
+                  <a class="btn btn-line" href="/#download">Скоро в&nbsp;App Store</a>
                 ) : (
                   <p class="later">Скоро</p>
                 )}
-              </PlanCard>
+              </Pass>
             </li>
           ))}
         </ul>
@@ -99,87 +76,95 @@ const [curtainImg, curtainAvif, stone, stoneAvif, paperImg, velvetCard] = await 
 
       <p class="notes">Оплата картой или СБП появится на&nbsp;сайте после запуска. {appStoreNote}.</p>
     </fieldset>
-  </section>
 
-  <section class="faq-wrap" data-light="day" aria-labelledby="pf-title">
-    <div class="wrap inner">
-      <h2 id="pf-title" class="display">Вопросы об&nbsp;оплате</h2>
+    <section class="questions wrap" aria-labelledby="pf-title">
+      <h2 id="pf-title" class="disp qtitle">Вопросы об&nbsp;оплате</h2>
       <FaqList items={faq} />
-    </div>
-  </section>
+    </section>
+  </div>
 </Base>
 
 <style>
-  .curtain { position: relative; isolation: isolate; overflow: hidden; padding: clamp(128px, 18vw, 220px) 0 clamp(96px, 12vw, 160px); background: var(--velvet-fold); }
-  .velvet,
-  .velvet img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
-  .velvet img { object-fit: cover; object-position: 50% 30%; }
-  .curtain::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(180deg, rgba(20, 4, 8, 0.7) 0, rgba(20, 4, 8, 0.35) 40%, rgba(20, 4, 8, 0.55) 100%);
-  }
-  .head { display: grid; gap: 20px; }
-  .head .display { max-width: 12em; font-size: clamp(2.5rem, 1.4rem + 4.4vw, 5.25rem); text-shadow: 0 2px 30px rgba(10, 2, 4, 0.6); }
-  .head .lead { max-width: 30em; color: #efe2d6; }
-  .soon { display: inline-flex; align-items: baseline; gap: 12px; max-width: 34em; font-size: 0.9375rem; color: #e6d5ca; }
-  .soon::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--brass-light); transform: translateY(-1px); }
+  .page { background: var(--cyc); --slot-bg: var(--cyc); }
+  .intro { display: grid; gap: 16px; padding-top: clamp(110px, 13vw, 160px); }
+  /* the longest word, «ПРИМЕРКИ,», is 5.63 em wide (measured); words wrap only between themselves */
+  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 5.85); }
+  .lede { max-width: 30em; color: var(--fg-body); font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem); }
+  .soon { display: inline-flex; gap: 12px; align-items: baseline; max-width: 36em; font-size: 0.9375rem; color: var(--fg-body); }
+  .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tally); box-shadow: 0 0 10px 1px rgba(255, 59, 47, 0.6); transform: translateY(-1px); }
 
-  .cards-wrap { position: relative; isolation: isolate; overflow: hidden; padding-block: clamp(48px, 6vw, 80px) clamp(64px, 8vw, 112px); background: var(--travertine); }
-  .stone,
-  .stone img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
-  .stone img { object-fit: cover; }
-
-  .billing { border: 0; margin: 0 auto; min-width: 0; display: grid; gap: clamp(28px, 4vw, 48px); }
+  .billing { border: 0; margin: clamp(40px, 6vw, 72px) auto 0; min-width: 0; display: grid; gap: clamp(28px, 4vw, 44px); }
   .bill { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
-  .switch { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
-  .toggle { display: inline-flex; padding: 4px; gap: 4px; border: 1px solid rgba(30, 25, 21, 0.4); border-radius: 3px; background: rgba(247, 242, 232, 0.6); }
-  .toggle label {
+  /* the scrubber: a ruled scale, two stops, the tally under the chosen one */
+  .scrub { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; padding-top: 16px; }
+  .ticks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 8px;
+    border-top: 1px solid var(--rule-strong);
+    background: repeating-linear-gradient(90deg, var(--rule-strong) 0 1px, transparent 1px 12px);
+    max-width: 420px;
+  }
+  .scrub label {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    min-height: 40px;
-    padding: 0 20px;
-    border-radius: 2px;
+    min-height: 44px;
     cursor: pointer;
-    font-size: 0.9375rem;
-    font-weight: 500;
-    transition: background-color 0.25s ease, color 0.25s ease;
+    color: var(--fg-soft);
     -webkit-tap-highlight-color: transparent;
   }
-  #bill-m:checked ~ .switch label[for='bill-m'],
-  #bill-y:checked ~ .switch label[for='bill-y'] { background: var(--velvet); color: var(--ivory); }
-  #bill-m:focus-visible ~ .switch label[for='bill-m'],
-  #bill-y:focus-visible ~ .switch label[for='bill-y'] { outline: 2px solid var(--brass-dark); outline-offset: 3px; }
-  .year-note { font-size: 0.9375rem; color: #3f372f; }
+  .scrub label::before { content: ''; position: absolute; left: 0; top: -17px; width: 3px; height: 16px; background: transparent; }
+  #bill-m:checked ~ .scrub label[for='bill-m'],
+  #bill-y:checked ~ .scrub label[for='bill-y'] { color: var(--fg); }
+  #bill-m:checked ~ .scrub label[for='bill-m']::before,
+  #bill-y:checked ~ .scrub label[for='bill-y']::before { background: var(--tally); box-shadow: 0 0 8px 1px rgba(255, 59, 47, 0.5); }
+  #bill-m:focus-visible ~ .scrub label[for='bill-m'],
+  #bill-y:focus-visible ~ .scrub label[for='bill-y'] { outline: 2px solid var(--fg); outline-offset: 4px; }
+  .year-note { margin-left: auto; }
 
-  .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
-  .cards li { transform: rotate(var(--tilt)); }
-  .cards--year { display: none; }
-  #bill-y:checked ~ .cards--month { display: none; }
-  #bill-y:checked ~ .cards--year { display: grid; }
-  .later {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 52px;
-    border: 1px dashed currentColor;
-    border-radius: 3px;
-    font-weight: 500;
-    opacity: 0.85;
+  .row { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+  .row--year { display: none; }
+  #bill-y:checked ~ .row--month { display: none; }
+  #bill-y:checked ~ .row--year { display: grid; }
+  .row :global(.pass:not(.featured)) {
+    --raised: var(--white);
+    --bg: var(--white);
+    --fg: var(--ink);
+    --fg-soft: var(--soft-l);
+    --rule: var(--hair-l);
+    background: var(--white);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--hair-l), 0 30px 50px -34px rgba(12, 12, 13, 0.35);
+    color-scheme: light;
   }
-  .cards li:first-child :global(.btn-ghost) { color: var(--ink); border-color: rgba(30, 25, 21, 0.4); white-space: normal; }
-  .notes { max-width: 46em; font-size: 0.9375rem; color: #3f372f; }
+  .row :global(.pass.featured) {
+    background: var(--ink);
+    color: var(--paper);
+    --fg: var(--paper);
+    --bg: var(--ink);
+    --fg-soft: var(--soft-d);
+    --rule: var(--hair-d);
+    --rule-strong: rgba(242, 240, 235, 0.34);
+    color-scheme: dark;
+    box-shadow: 0 34px 60px -30px rgba(12, 12, 13, 0.6);
+  }
+  .later { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; border: 1px dashed currentColor; border-radius: 2px; font-weight: 600; }
+  .notes { max-width: 46em; font-size: 0.9375rem; color: var(--fg-body); }
 
-  .faq-wrap { background: var(--plaster); padding-block: clamp(64px, 9vw, 120px); }
-  .inner { display: grid; gap: clamp(28px, 4vw, 48px); max-width: calc(820px + 2 * var(--gutter)); }
+  .questions { display: grid; gap: clamp(28px, 4vw, 48px); padding-block: clamp(72px, 9vw, 120px); }
+  /* «ОБ ОПЛАТЕ» (one unit) and «ВОПРОСЫ» are under 5.4 em */
+  .qtitle { font-size: min(4.5rem, (100vw - 2 * var(--gutter)) / 5.6); }
 
   @media (min-width: 900px) {
-    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 3vw, 48px); padding-inline: clamp(0px, 2vw, 40px); }
-    .cards li:nth-child(2) { margin-top: -16px; margin-bottom: 16px; }
+    .row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .row > li:nth-child(2) { margin-top: -16px; margin-bottom: 16px; }
+    .questions { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); align-items: start; column-gap: clamp(32px, 5vw, 80px); }
+    .qtitle { font-size: min(4.5rem, 4.6vw); }
   }
   @media (max-width: 899px) {
-    .cards { max-width: 420px; width: 100%; margin-inline: auto; }
+    .row { max-width: 440px; }
   }
 </style>

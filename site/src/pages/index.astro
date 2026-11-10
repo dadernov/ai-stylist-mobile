@@ -1,33 +1,33 @@
 ---
 /**
- * The landing: a walk through the fitting room, from the evening to the morning. Every section is
- * one object of the room with its own layout: the entrance (the mirror), the rail, the mirror up
- * close, the morning flat-lay, the key, the membership cards, the questions and the door.
+ * The landing: the show, from the black of the opening to the white studio of the finale. Every section
+ * has its own staging: the runway photograph, the runway in perspective, the contact sheet, the line-up,
+ * the closed show, the passes, the questions and the finale.
  */
 import Base from '../layouts/Base.astro';
-import Entrance from '../components/landing/Entrance.astro';
-import Rail from '../components/landing/Rail.astro';
-import Mirror from '../components/landing/Mirror.astro';
-import Morning from '../components/landing/Morning.astro';
-import Key from '../components/landing/Key.astro';
-import Membership from '../components/landing/Membership.astro';
+import Opening from '../components/landing/Opening.astro';
+import How from '../components/landing/How.astro';
+import Sheet from '../components/landing/Sheet.astro';
+import Today from '../components/landing/Today.astro';
+import Closed from '../components/landing/Closed.astro';
+import Passes from '../components/landing/Passes.astro';
 import Questions from '../components/landing/Questions.astro';
-import Door from '../components/landing/Door.astro';
-import { heroScenes, LANDSCAPE, SIZES_L, SIZES_P } from '../data/room';
+import Finale from '../components/landing/Finale.astro';
+import { WIDE, SIZES_HERO, heroImages } from '../data/stage';
 
-// The largest paint is the room photo: preload the AVIF the screen will use.
-const scenes = await heroScenes();
+// The largest paint is the runway photograph: preload the AVIF the screen will use.
+const hero = await heroImages();
 ---
 
-<Base light="eve">
-  <link slot="head" rel="preload" as="image" type="image/avif" media={LANDSCAPE} imagesrcset={scenes.lAvif.srcSet.attribute} imagesizes={SIZES_L} fetchpriority="high" />
-  <link slot="head" rel="preload" as="image" type="image/avif" media={`not all and ${LANDSCAPE}`} imagesrcset={scenes.pAvif.srcSet.attribute} imagesizes={SIZES_P} fetchpriority="high" />
-  <Entrance />
-  <Rail />
-  <Mirror />
-  <Morning />
-  <Key />
-  <Membership />
+<Base light="show">
+  <link slot="head" rel="preload" as="image" type="image/avif" media={WIDE} imagesrcset={hero.lAvif.srcSet.attribute} imagesizes={SIZES_HERO} fetchpriority="high" />
+  <link slot="head" rel="preload" as="image" type="image/avif" media={`not all and ${WIDE}`} imagesrcset={hero.pAvif.srcSet.attribute} imagesizes="100vw" fetchpriority="high" />
+  <Opening />
+  <How />
+  <Sheet />
+  <Today />
+  <Closed />
+  <Passes />
   <Questions />
-  <Door />
+  <Finale />
 </Base>

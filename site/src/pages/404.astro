@@ -1,45 +1,55 @@
 ---
-/** 404. The fitting room in the evening, and nobody in the mirror. */
+/** 404. The stage is lit, and nobody comes out: exit 404 is not in the running order. */
 import { getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import room from '../assets/room/scenes/room-empty-p.jpg';
+import empty from '../assets/podium/stage/empty.jpg';
 
-const SIZES = '(min-width: 900px) 50vw, 100vw';
-const [avif, webp] = await Promise.all([
-  getImage({ src: room, widths: [640, 960, 1152], format: 'avif', quality: 58 }),
-  getImage({ src: room, widths: [640, 960, 1152], format: 'webp', quality: 76 }),
+const [a, w] = await Promise.all([
+  getImage({ src: empty, widths: [800, 1600], format: 'avif', quality: 56 }),
+  getImage({ src: empty, widths: [800, 1600], format: 'webp', quality: 76 }),
 ]);
 ---
 
-<Base title="Страница не найдена — TryLook" noindex light="eve">
-  <section class="empty" data-light="eve" aria-labelledby="nf-title">
-    <picture class="room">
-      <source type="image/avif" srcset={avif.srcSet.attribute} sizes={SIZES} />
-      <img src={webp.src} srcset={webp.srcSet.attribute} sizes={SIZES} alt="Пустая примерочная вечером: в арочном зеркале никого нет" width="1152" height="2048" fetchpriority="high" decoding="async" />
+<Base title="Страница не найдена — TryLook" noindex>
+  <section class="nf show" aria-labelledby="nf-title">
+    <picture class="stage" aria-hidden="true">
+      <source type="image/avif" srcset={a.srcSet.attribute} sizes="100vw" />
+      <img src={w.src} srcset={w.srcSet.attribute} sizes="100vw" alt="" width="1600" height="1200" fetchpriority="high" decoding="async" />
     </picture>
-    <div class="words">
-      <h1 id="nf-title" class="display">В&nbsp;этом зеркале пусто</h1>
-      <p class="lead">Такой страницы нет: она переехала или её никогда не&nbsp;было.</p>
+    <p class="num disp" aria-hidden="true">404</p>
+    <div class="words wrap">
+      <p class="mono"><span class="tally">Выход 404</span></p>
+      <h1 id="nf-title" class="disp title"><span>Нет</span><span>в&nbsp;программе</span></h1>
+      <p class="lede">Такой страницы нет: она переехала или её никогда не&nbsp;было.</p>
       <a class="btn" href="/">На главную</a>
     </div>
   </section>
 </Base>
 
 <style>
-  .empty { position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; display: grid; align-items: end; background: var(--wall); overflow: hidden; }
-  .room,
-  .room img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
-  .room img { object-fit: cover; object-position: 50% 62%; }
-  .empty::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(12, 8, 7, 0.55) 0, rgba(12, 8, 7, 0) 16%), linear-gradient(0deg, rgba(12, 8, 7, 0.96) 0, rgba(12, 8, 7, 0.85) 26%, rgba(12, 8, 7, 0) 50%); }
-  .words { display: grid; gap: 18px; justify-items: start; padding: 0 var(--gutter) max(40px, env(safe-area-inset-bottom)); max-width: 40em; }
-  .lead { color: #e7dccf; }
+  .nf { position: relative; isolation: isolate; overflow: hidden; min-height: 100vh; min-height: 100svh; display: flex; align-items: flex-end; background: var(--black); }
+  .stage,
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+  .stage img { object-fit: cover; object-position: 62% 60%; }
+  .num {
+    position: absolute;
+    z-index: -1;
+    right: 0;
+    top: 50%;
+    transform: translateY(-62%);
+    font-size: min(40vw, 62vh);
+    line-height: 0.8;
+    color: #1d1d20;
+    letter-spacing: -0.07em;
+  }
+  .words { display: grid; gap: 16px; justify-items: start; padding-bottom: max(48px, env(safe-area-inset-bottom)); }
+  /* «В ПРОГРАММЕ» (one unit) is 6.79 em wide (measured) */
+  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 7); }
+  .lede { max-width: 26em; color: var(--fg-body); }
   .btn { margin-top: 6px; }
-
   @media (min-width: 900px) {
-    .empty { grid-template-columns: 1fr 1fr; align-items: center; }
-    .room { left: 50%; width: 50%; }
-    .room img { object-position: 50% 58%; }
-    .empty::before { background: linear-gradient(90deg, var(--wall) 50%, rgba(21, 17, 15, 0.6) 56%, rgba(21, 17, 15, 0) 70%); }
-    .words { padding: 0 clamp(24px, 4vw, 64px) 0 var(--gutter); }
+    .nf { align-items: center; }
+    .words { padding-bottom: 0; }
+    .title { font-size: min(7rem, 6.6vw); }
   }
 </style>
