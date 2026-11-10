@@ -38,6 +38,7 @@ const [first] = COVER_LOOKS;
           decoding="async"
           class:list={['person', { 'is-on': i === 0, 'is-later': i > 0 }]}
           data-look={look.id}
+          data-alt={look.alt}
         />
       ))}
       <figcaption class="sr-only">Пример: одна и та же модель в разных образах. Модель и вещи сгенерированы ИИ.</figcaption>
@@ -157,11 +158,19 @@ const [first] = COVER_LOOKS;
     pointer-events: none;
   }
   .note.is-writing { animation: write 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.45s both; }
-  /* With scripts and motion, the remark waits to write itself once the page has loaded. */
+  /*
+   * The remark is plain visible text without scripts or under reduced motion. With both, it
+   * waits for the cover script to write it once the page has loaded (.is-ready); should that
+   * script never run, it writes itself anyway after 4 s.
+   */
   @media (prefers-reduced-motion: no-preference) {
-    :global(html.js) .note:not(.is-writing):not(.is-written) { clip-path: inset(-20% 100% -20% 0); }
+    :global(html.js) .note:not(.is-ready) { animation: write-fallback 0.9s cubic-bezier(0.4, 0, 0.2, 1) 4s both; }
   }
   @keyframes write {
+    from { clip-path: inset(-20% 100% -20% 0); }
+    to { clip-path: inset(-20% -5% -20% 0); }
+  }
+  @keyframes write-fallback {
     from { clip-path: inset(-20% 100% -20% 0); }
     to { clip-path: inset(-20% -5% -20% 0); }
   }
@@ -318,7 +327,9 @@ const [first] = COVER_LOOKS;
 
     let index = 0;
     let front = 0;
-    let wipe: Animation | null = null;
+    // The running wipe: its animation and the sheet it is covering.
+    let wipe: { anim: Animation; under: HTMLElement } | null = null;
+    let leavingTimer = 0;
     let timer = 0;
     let hovering = false;
     let focused = false;
@@ -336,18 +347,40 @@ const [first] = COVER_LOOKS;
       });
     };
 
-    // The stylist's remark writes itself after the page has loaded, then again on every re-dress.
+    // The stylist's remark writes itself once the page has loaded, then again on every re-dress.
     const writeNote = () => {
       if (!note) return;
-      if (reduced.matches) { note.classList.add('is-written'); return; }
+      note.classList.add('is-ready');
+      if (reduced.matches) return;
       note.classList.remove('is-writing');
       void note.offsetWidth;
       note.classList.add('is-writing');
     };
+    let noteWritten = false;
+    const firstNote = () => {
+      if (noteWritten) return;
+      noteWritten = true;
+      writeNote();
+    };
+
+    /*
+     * Ends the running wipe at once, synchronously: its handlers are dropped first, so a stale
+     * one can never hide the sheet that a newer wipe has just put in front. Exactly one sheet
+     * is left in front: the one the wipe was revealing.
+     */
+    const settleWipe = () => {
+      if (!wipe) return;
+      const { anim, under } = wipe;
+      wipe = null;
+      anim.onfinish = null;
+      anim.oncancel = null;
+      anim.cancel();
+      under.classList.remove('is-front');
+    };
 
     const show = (next: number) => {
       if (next === index || !looks[next]) return;
-      wipe?.finish();
+      settleWipe();
       const look = looks[next];
       const from = sheets[front];
       const to = sheets[1 - front];
@@ -357,13 +390,18 @@ const [first] = COVER_LOOKS;
 
       // The new outfit stands under the old one, which dissolves on top.
       const leaving = looks[index].img;
+      window.clearTimeout(leavingTimer);
       cover.querySelectorAll('img.person.is-leaving').forEach((img) => img.classList.remove('is-leaving'));
-      look.img?.classList.add('is-on');
+      if (look.img) {
+        look.img.classList.add('is-on');
+        look.img.alt = look.img.dataset.alt ?? ''; // screen readers hear the look that is on screen
+      }
       if (leaving) {
         leaving.classList.remove('is-on');
+        leaving.alt = '';
         if (!reduced.matches) {
           leaving.classList.add('is-leaving');
-          window.setTimeout(() => leaving.classList.remove('is-leaving'), WIPE + 60);
+          leavingTimer = window.setTimeout(() => leaving.classList.remove('is-leaving'), WIPE + 60);
         }
       }
       chips.forEach((chip, i) => chip.setAttribute('aria-pressed', String(i === next)));
@@ -372,21 +410,19 @@ const [first] = COVER_LOOKS;
       to.style.zIndex = '2';
       from.style.zIndex = '1';
       to.classList.add('is-front');
-      const settle = () => {
+      if (reduced.matches || typeof to.animate !== 'function') {
         from.classList.remove('is-front');
-        wipe = null;
-      };
-      if (reduced.matches || typeof to.animate !== 'function') { settle(); }
-      else {
-        wipe = to.animate(
+      } else {
+        const anim = to.animate(
           [{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0)' }],
           { duration: WIPE, easing: 'cubic-bezier(0.76, 0, 0.24, 1)' },
         );
-        wipe.onfinish = settle;
-        wipe.oncancel = settle;
+        wipe = { anim, under: from };
+        anim.onfinish = () => { if (wipe?.anim === anim) settleWipe(); };
       }
       front = 1 - front;
 
+      noteWritten = true;
       writeNote();
     };
 
@@ -401,11 +437,14 @@ const [first] = COVER_LOOKS;
       }, DWELL);
     };
 
+    let wanted = -1;
     chips.forEach((chip, i) => {
       chip.addEventListener('click', () => {
         held = true; // the reader took over: no more automatic changes
         schedule();
-        whenReady(looks[i].img).then(() => show(i));
+        wanted = i;
+        // The last pick wins, even if an earlier one is still loading.
+        whenReady(looks[i].img).then(() => { if (wanted === i) show(i); });
       });
     });
 
@@ -442,9 +481,11 @@ const [first] = COVER_LOOKS;
       if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 2500 });
       else window.setTimeout(fn, 400); // Safari
     };
-    const loaded = () => { idle(arm); window.setTimeout(writeNote, 500); };
+    const loaded = () => { idle(arm); window.setTimeout(firstNote, 500); };
     if (document.readyState === 'complete') loaded();
     else window.addEventListener('load', loaded, { once: true });
+    // A slow image must not keep the remark unwritten: write it after 2.5 s at the latest.
+    window.setTimeout(firstNote, 2500);
 
     schedule();
   }

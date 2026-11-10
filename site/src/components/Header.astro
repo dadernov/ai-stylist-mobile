@@ -71,23 +71,35 @@ const nav = [
   .bar { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--sp-4); height: var(--header-h); }
   .logo { display: block; margin-right: auto; padding: 6px 0; color: inherit; transition: opacity 0.3s ease, visibility 0.3s; }
   .logo :global(.logo-mark) { width: 112px; }
-  /*
-   * Over the cover the masthead is the logo and the cover has its own buttons: the bar keeps
-   * only the links (and the menu) until the page scrolls.
-   */
   .bar .btn { transition: opacity 0.3s ease, visibility 0.3s, background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, transform 0.2s ease; }
-  .over-cover:not(.is-scrolled):not(.is-open) .logo,
-  .over-cover:not(.is-scrolled):not(.is-open) .bar .btn { opacity: 0; visibility: hidden; }
+  /* Over the cover the masthead is the logo: the small one waits until the page scrolls. */
+  .over-cover:not(.is-scrolled):not(.is-open) .logo { opacity: 0; visibility: hidden; }
 
   .nav-desktop { display: none; gap: var(--sp-6); margin-right: var(--sp-3); }
   .nav-desktop a { text-decoration: none; font-weight: 500; font-size: var(--fs-sm); letter-spacing: 0.01em; }
   .nav-desktop a:hover { text-decoration: underline; }
   .btn--sm { min-height: 40px; padding: 0 20px; font-size: var(--fs-sm); }
   .bar .btn { flex: none; }
-  .download, .pay { display: none; }
-  /* Phones keep the bar to the logo and the menu; from 480 px the subscription pill joins it. */
-  @media (min-width: 480px) { .pay { display: inline-flex; } }
+  .download { display: none; }
   @media (min-width: 1100px) { .download { display: inline-flex; } }
+  /*
+   * «Оплатить подписку» is always in the top bar (the owner wants it at the top of the site).
+   * On phones it is a compact pill beside the menu, like a magazine's «subscribe»; the open
+   * menu has its own big one.
+   */
+  @media (max-width: 899px) {
+    .pay.btn--sm { position: relative; min-height: 36px; padding: 0 14px; font-size: 0.875rem; }
+    .pay.btn--sm::after { content: ''; position: absolute; inset: -4px 0; } /* a 44 px touch target */
+  }
+  .is-open .bar .pay { visibility: hidden; }
+  /* Below 360 px the logo and the pill do not both fit: once the logo is back, the menu holds the pill. */
+  @media (max-width: 359px) {
+    .site-header:is(:not(.over-cover), .is-scrolled) .pay { display: none; }
+  }
+  /* Wide screens: the cover shows both buttons in its first screen, so over it the bar keeps to the links. */
+  @media (min-width: 900px) {
+    .over-cover:not(.is-scrolled):not(.is-open) .bar .btn { opacity: 0; visibility: hidden; }
+  }
 
   .menu-btn {
     flex: none; width: 44px; height: 44px; margin-right: -10px;
