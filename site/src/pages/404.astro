@@ -1,40 +1,56 @@
 ---
-/** A small cover on the white page: lilac paper, the masthead, one line, one button home. */
+/** 404. The stage is lit, and nobody comes out: exit 404 is not in the running order. */
+import { getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import Wordmark from '../components/Wordmark.astro';
+import empty from '../assets/podium/stage/empty.jpg';
+
+const [a, w] = await Promise.all([
+  getImage({ src: empty, widths: [800, 1600], format: 'avif', quality: 56 }),
+  getImage({ src: empty, widths: [800, 1600], format: 'webp', quality: 76 }),
+]);
 ---
 
 <Base title="Страница не найдена — TryLook" noindex>
-  <div class="container page">
-    <section class="cover paper" data-paper="lilac" aria-labelledby="nf-title">
-      <Wordmark class="mast" />
-      <div class="lines">
-        <h1 id="nf-title">Такой страницы нет</h1>
-        <p class="lead">Страница переехала или её никогда не&nbsp;было.</p>
-        <a class="btn" href="/">На главную</a>
-      </div>
-    </section>
-  </div>
+  <section class="nf show" aria-labelledby="nf-title">
+    <picture class="stage" aria-hidden="true">
+      <source type="image/avif" srcset={a.srcSet.attribute} sizes="100vw" />
+      <img src={w.src} srcset={w.srcSet.attribute} sizes="100vw" alt="" width="1600" height="1200" fetchpriority="high" decoding="async" />
+    </picture>
+    <p class="num disp" aria-hidden="true">404</p>
+    <div class="words wrap">
+      <p class="mono"><span class="tally">Выход 404</span></p>
+      <h1 id="nf-title" class="disp title"><span>Нет</span><span>в&nbsp;программе</span></h1>
+      <p class="lede">Такой страницы нет: она переехала или её никогда не&nbsp;было.</p>
+      <a class="btn" href="/">На главную</a>
+    </div>
+  </section>
 </Base>
 
 <style>
-  .page { padding-block: clamp(24px, 5vw, 64px) clamp(56px, 9vw, 112px); }
-  .cover {
-    --btn-bg: var(--on-paper);
-    --btn-text: var(--inv-paper);
-    --focus: var(--on-paper);
-    display: grid;
-    align-content: space-between;
-    gap: clamp(48px, 10vw, 120px);
-    min-height: min(78vh, 760px);
-    max-width: 960px;
-    margin-inline: auto;
-    padding: clamp(20px, 4vw, 44px);
-    border-radius: var(--r-paper);
+  .nf { position: relative; isolation: isolate; overflow: hidden; min-height: 100vh; min-height: 100svh; display: flex; align-items: flex-end; background: var(--black); }
+  .stage,
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+  .stage img { object-fit: cover; object-position: 62% 60%; }
+  .num {
+    position: absolute;
+    z-index: -1;
+    right: var(--gutter);
+    top: 50%;
+    transform: translateY(-62%);
+    /* «404» is 1.94 em wide: it stays inside the gutters */
+    font-size: min((100vw - 2 * var(--gutter)) / 2.05, 62vh);
+    line-height: 0.8;
+    color: #1d1d20;
+    letter-spacing: -0.07em;
   }
-  .cover :global(.mast) { width: 100%; color: var(--mast-paper); }
-  .lines { display: grid; gap: var(--sp-5); justify-items: start; }
-  h1 { max-width: 9ch; font-style: italic; }
-  .lead { max-width: 34ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--soft-paper); }
-  .btn { min-height: 52px; padding-inline: 28px; margin-top: var(--sp-2); }
+  .words { display: grid; gap: 16px; justify-items: start; padding-bottom: max(48px, env(safe-area-inset-bottom)); }
+  /* «В ПРОГРАММЕ» (one unit) is 6.79 em wide (measured) */
+  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 7); }
+  .lede { max-width: 26em; color: var(--fg-body); }
+  .btn { margin-top: 6px; }
+  @media (min-width: 900px) {
+    .nf { align-items: center; }
+    .words { padding-bottom: 0; }
+    .title { font-size: min(7rem, 6.6vw); }
+  }
 </style>

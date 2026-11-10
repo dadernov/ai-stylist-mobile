@@ -1,0 +1,66 @@
+---
+/**
+ * 8. The finale («Скачать»): all the looks out together in the white studio, the finale line and
+ * «Скоро в App Store», honestly: the app is not published yet.
+ */
+import { getImage } from 'astro:assets';
+import finL from '../../assets/podium/finale/finale-l.jpg';
+import finP from '../../assets/podium/finale/finale-p.jpg';
+
+const WIDE = '(min-width: 900px)';
+const [lA, lW, pA, pW] = await Promise.all([
+  getImage({ src: finL, widths: [1280, 1920, 2400], format: 'avif', quality: 60 }),
+  getImage({ src: finL, widths: [1280, 1920, 2400], format: 'webp', quality: 80 }),
+  getImage({ src: finP, widths: [540, 1080], format: 'avif', quality: 60 }),
+  getImage({ src: finP, widths: [540, 1080], format: 'webp', quality: 80 }),
+]);
+---
+
+<section id="download" class="finale" data-light="studio" aria-labelledby="download-title">
+  <div class="wrap words">
+    <p class="mono soft">Финал / SS26</p>
+    <h2 id="download-title" class="disp title"><span>Твой показ</span><span>скоро</span></h2>
+    <div class="row">
+      <p class="lede">TryLook для iPhone готовится к&nbsp;публикации. Как только приложение выйдет, ссылка на&nbsp;скачивание появится здесь.</p>
+      <p class="badge"><span class="dot" aria-hidden="true"></span>Скоро в&nbsp;App Store</p>
+    </div>
+  </div>
+  <figure class="walk">
+    <picture>
+      <source media={WIDE} type="image/avif" srcset={lA.srcSet.attribute} sizes="100vw" width="2400" height="1200" />
+      <source media={WIDE} type="image/webp" srcset={lW.srcSet.attribute} sizes="100vw" width="2400" height="1200" />
+      <source type="image/avif" srcset={pA.srcSet.attribute} sizes="100vw" width="1080" height="1350" />
+      <img src={pW.src} srcset={pW.srcSet.attribute} sizes="100vw" alt="Финальный выход в белой студии: та же девушка в пяти образах — жёлтый пиджак с джинсами, красное платье, изумрудное платье, синяя блуза с белой юбкой, белая футболка с джинсами" width="1080" height="1350" loading="lazy" decoding="async" />
+    </picture>
+    <figcaption class="ai-note">Пример: модель и&nbsp;одежда созданы ИИ</figcaption>
+  </figure>
+</section>
+
+<style>
+  .finale { position: relative; background: var(--cyc); padding-top: clamp(80px, 10vw, 140px); overflow: hidden; }
+  .words { display: grid; gap: 16px; }
+  /* «ТВОЙ ПОКАЗ» is 6.19 em wide (measured) */
+  .title { font-size: min(8.5rem, (100vw - 2 * var(--gutter)) / 6.45); }
+  .row { display: grid; gap: 18px; margin-top: 8px; }
+  .lede { max-width: 30em; color: var(--fg-body); line-height: 1.5; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    justify-self: start;
+    min-height: 48px;
+    padding: 0 20px;
+    box-shadow: inset 0 0 0 1px var(--rule-strong);
+    border-radius: 2px;
+    font-weight: 600;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+  .walk { position: relative; margin-top: clamp(16px, 3vw, 32px); }
+  .walk img { width: 100%; height: auto; max-height: 82vh; object-fit: cover; object-position: 50% 78%; }
+  .walk .ai-note { position: absolute; right: var(--gutter); bottom: 18px; }
+
+  @media (min-width: 900px) {
+    .title { font-size: min(8.5rem, (100vw - 2 * var(--gutter)) / 6.45, 9vw); }
+    .row { grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 40px; }
+  }
+</style>

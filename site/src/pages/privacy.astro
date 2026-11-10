@@ -1,8 +1,27 @@
 ---
+/**
+ * Политика конфиденциальности. The text is the legal document as written (content/privacy-body.html,
+ * unchanged). Its staging: the closed show, a black band with the tally, then the document in the
+ * studio light.
+ */
 import Base from '../layouts/Base.astro';
 import body from '../content/privacy-body.html?raw';
 ---
 
 <Base title="Политика конфиденциальности — TryLook" description="Какие данные обрабатывает приложение, кому они передаются, сколько хранятся и как удалить аккаунт.">
-  <article class="container legal-doc" set:html={body} />
+  <div class="band show" aria-hidden="true">
+    <div class="wrap inner">
+      <p class="mono"><span class="tally">Закрытый показ</span></p>
+    </div>
+  </div>
+  <div class="page studio">
+    <article class="wrap legal" set:html={body} />
+  </div>
 </Base>
+
+<style>
+  .band { background: var(--black); padding: clamp(110px, 13vw, 160px) 0 clamp(28px, 4vw, 44px); }
+  .inner { display: grid; gap: 14px; max-width: calc(760px + 2 * var(--gutter)); }
+  .page { background: var(--cyc); }
+  .legal { max-width: calc(760px + 2 * var(--gutter)); }
+</style>

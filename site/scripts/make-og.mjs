@@ -1,56 +1,49 @@
-// One-off: composes public/og.png (1200x630), the link preview, as a mini «Обложка» cover:
-// peony paper with its sweep and grain, the TryLook masthead, the emerald look standing in
-// front of it, and the cover line. Headless Chromium lays it out with the site's own fonts and
-// files; sharp crops and compresses it.
-// Run from site/:  CHROME=/path/to/chrome node scripts/make-og.mjs
+// One-off: composes public/og.jpg (1200x630), the link preview: the runway photograph from the opening,
+// the headline in Inter Tight, the show notes and the honest «Пример» line. Headless Chromium lays it
+// out with the site's own fonts and files; sharp crops and compresses it.
+// Run from site/:  CHROME=/path/to/chrome-or-headless_shell node scripts/make-og.mjs
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import sharp from 'sharp';
 
 const root = resolve(import.meta.dirname, '..');
-const dir = mkdtempSync(join(tmpdir(), 'og-'));
+const dir = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'og-'));
 const file = (...p) => `file://${resolve(root, ...p)}`;
 const chrome = process.env.CHROME || 'chromium';
-
-const serif = (style) => file('node_modules/@fontsource-variable/noto-serif-display/files', `noto-serif-display-cyrillic-wght-${style}.woff2`);
-const serifLatin = (style) => file('node_modules/@fontsource-variable/noto-serif-display/files', `noto-serif-display-latin-wght-${style}.woff2`);
-const jost = (subset) => file('node_modules/@fontsource-variable/jost/files', `jost-${subset}-wght-normal.woff2`);
-const mark = JSON.parse(readFileSync(resolve(root, 'src/assets/wordmark.json'), 'utf8'));
-
-// Papers and their inks, as in src/styles/tokens.css.
-const PEONY = '#f2a7c3';
-const MAST = '#7a0f2b';
-const SHADE = '#855c6b';
+const font = (name) => file('src/assets/fonts', name);
 
 const css = `
-@font-face{font-family:'Noto Serif Display';font-style:italic;font-weight:100 900;src:url(${serif('italic')}) format('woff2');unicode-range:U+0400-045F}
-@font-face{font-family:'Noto Serif Display';font-style:italic;font-weight:100 900;src:url(${serifLatin('italic')}) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
-@font-face{font-family:'Jost';font-weight:100 900;src:url(${jost('cyrillic')}) format('woff2');unicode-range:U+0400-045F}
-@font-face{font-family:'Jost';font-weight:100 900;src:url(${jost('latin')}) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Inter Tight';font-weight:100 900;src:url(${font('inter-tight-cyrillic-wght-normal.woff2')}) format('woff2');unicode-range:U+0400-045F}
+@font-face{font-family:'Inter Tight';font-weight:100 900;src:url(${font('inter-tight-latin-wght-normal.woff2')}) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Golos Text';font-weight:400 900;src:url(${font('golos-text-cyrillic-wght-normal.woff2')}) format('woff2');unicode-range:U+0400-045F}
+@font-face{font-family:'Golos Text';font-weight:400 900;src:url(${font('golos-text-latin-wght-normal.woff2')}) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Plex';font-weight:500;src:url(${font('ibm-plex-mono-cyrillic-500-normal.woff2')}) format('woff2');unicode-range:U+0400-045F}
+@font-face{font-family:'Plex';font-weight:500;src:url(${font('ibm-plex-mono-latin-500-normal.woff2')}) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
 *{box-sizing:border-box;margin:0}
-html,body{margin:0;background:#fff}
-.cover{position:relative;width:1200px;height:630px;overflow:hidden;background:${PEONY};color:#000;font-family:'Jost',sans-serif}
-.cover::before,.cover::after{content:'';position:absolute;inset:0}
-.cover::before{background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,0) 55%,rgba(0,0,0,.1) 100%)}
-.cover::after{background:url(${file('public/grain.png')}) repeat 0 0/256px}
-.mast{position:absolute;z-index:1;left:44px;top:34px;width:1112px;height:auto;color:${MAST}}
-.figure{position:absolute;z-index:2;left:612px;bottom:-14px;height:640px;width:480px}
-.figure img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
-.shadow{position:absolute;left:50%;bottom:1.6%;width:38%;height:3.4%;transform:translateX(-50%);border-radius:50%;background:${SHADE};opacity:.85;filter:blur(8px)}
-.line{position:absolute;z-index:3;left:52px;bottom:108px;width:660px;font-family:'Noto Serif Display',serif;font-style:italic;font-weight:300;font-size:60px;line-height:1.02;letter-spacing:-.012em}
-.sub{position:absolute;z-index:3;left:52px;bottom:52px;font-size:22px;font-weight:500;color:#3a282f}
-.example{position:absolute;z-index:3;left:1024px;bottom:58px;display:inline-flex;align-items:center;height:30px;padding:0 13px;border:1.5px solid #000;border-radius:999px;font-size:17px;font-weight:500}
+html,body{margin:0;background:#08080a}
+.og{position:relative;width:1200px;height:630px;overflow:hidden;color:#f2f0eb;font-family:'Golos Text',sans-serif;background:#08080a}
+.photo{position:absolute;inset:0;background:url(${file('src/assets/podium/hero/hero-l.jpg')}) 62% 24%/auto 118%}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,#08080a 0,rgba(8,8,10,.88) 26%,rgba(8,8,10,0) 54%),linear-gradient(0deg,rgba(8,8,10,.85) 0,rgba(8,8,10,0) 30%)}
+.wm{position:absolute;left:52px;top:40px;font:800 30px/1 'Inter Tight';letter-spacing:-.035em}
+h1{position:absolute;left:48px;top:150px;font:900 92px/.9 'Inter Tight';text-transform:uppercase;letter-spacing:-.045em}
+h1 span{display:block}
+h1 span:last-child{margin-top:14px}
+.mono{font:500 15px/1 'Plex';letter-spacing:.14em;text-transform:uppercase}
+.tc{position:absolute;left:52px;top:112px}
+.tc i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3b2f;box-shadow:0 0 12px 2px rgba(255,59,47,.7);margin-right:10px;vertical-align:1px}
+.url{position:absolute;left:52px;bottom:44px;font-size:22px;font-weight:600}
+.ex{position:absolute;right:48px;bottom:46px;color:#a9a6a1}
 `;
-const svg = `<svg class="mast" viewBox="${mark.viewBox}" fill="currentColor" xmlns="http://www.w3.org/2000/svg">${mark.paths.map((d) => `<path d="${d}"/>`).join('')}</svg>`;
 const html = `<!doctype html><meta charset="utf-8"><style>${css}</style>
-<div class="cover">
-  ${svg}
-  <div class="figure"><span class="shadow"></span><img src="${file('src/assets/cover/looks/emerald.png')}"></div>
-  <p class="line">Примерь платье до&nbsp;того, как купить</p>
-  <p class="sub">trylook.ru</p>
-  <span class="example">пример</span>
+<div class="og">
+  <div class="photo"></div><div class="shade"></div>
+  <div class="wm">TryLook</div>
+  <div class="tc mono"><i></i>Выход 01 / 05</div>
+  <h1><span>Примерь</span><span>до того,</span><span>как купить</span></h1>
+  <p class="url">trylook.ru</p>
+  <p class="ex mono">Пример: модель и одежда созданы ИИ</p>
 </div>`;
 
 const page = join(dir, 'og.html');
@@ -58,12 +51,9 @@ writeFileSync(page, html);
 const raw = join(dir, 'raw.png');
 execFileSync(chrome, [
   '--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files',
-  '--force-device-scale-factor=1', '--window-size=1200,900', '--virtual-time-budget=4000',
+  '--force-device-scale-factor=1', '--window-size=1200,900', '--virtual-time-budget=5000',
   `--screenshot=${raw}`, `file://${page}`,
 ], { stdio: 'inherit' });
-await sharp(raw)
-  .extract({ left: 0, top: 0, width: 1200, height: 630 })
-  .png({ palette: true, quality: 95, dither: 0.6, compressionLevel: 9, effort: 10 })
-  .toFile(resolve(root, 'public/og.png'));
+await sharp(raw).extract({ left: 0, top: 0, width: 1200, height: 630 }).jpeg({ quality: 86, mozjpeg: true }).toFile(resolve(root, 'public/og.jpg'));
 rmSync(dir, { recursive: true, force: true });
-console.log('public/og.png written');
+console.log('public/og.jpg written');

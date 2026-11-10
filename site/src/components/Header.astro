@@ -1,11 +1,13 @@
 ---
-import Wordmark from './Wordmark.astro';
-
+/**
+ * The top of every page: the wordmark (set in Inter Tight), three links on wide screens and the two
+ * buttons. «Оплатить подписку» is in the first screen on every width; «Скачать» joins it from 760 px.
+ * It lies over the page's own staging and takes its light: the show (dark) or the studio (light).
+ */
 interface Props {
-  /** The page opens on a cover: lie transparent over it (the masthead is the logo there). */
-  cover?: boolean;
+  light: 'show' | 'studio';
 }
-const { cover = false } = Astro.props;
+const { light } = Astro.props;
 
 const nav = [
   { href: '/#how', label: 'Как это работает' },
@@ -14,187 +16,57 @@ const nav = [
 ];
 ---
 
-<header class:list={['site-header', { 'over-cover': cover }]} data-header>
-  <div class="container bar">
-    <a class="logo" href="/" aria-label="TryLook, на главную"><Wordmark class="logo-mark" /></a>
-    <nav class="nav-desktop" aria-label="Основная навигация">
-      {nav.map((n) => <a href={n.href}>{n.label}</a>)}
-    </nav>
-    <a class="btn btn--sm btn--ghost download" href="/#download">Скачать</a>
-    <a class="btn btn--sm pay" href="/pricing">Оплатить подписку</a>
-    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Меню">
-      <span></span><span></span>
-    </button>
-  </div>
-  <nav id="mobile-menu" class="sheet paper" data-paper="peony" aria-label="Меню сайта">
-    <div class="container sheet-inner">
-      <ul class="sheet-links">
-        {nav.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
-      </ul>
-      <div class="sheet-ctas">
-        <a class="btn" href="/pricing">Оплатить подписку</a>
-        <a class="btn btn--ghost" href="/#download">Скачать</a>
-      </div>
-    </div>
+<header class="site-header" data-light={light}>
+  <a class="wordmark" href="/" aria-label="TryLook, на главную">TryLook</a>
+  <nav class="nav mono" aria-label="Основная навигация">
+    {nav.map((n) => <a href={n.href}>{n.label}</a>)}
   </nav>
+  <div class="actions">
+    <a class="btn btn-line btn-sm dl" href="/#download">Скачать</a>
+    <a class="btn btn-sm pay" href="/pricing">Оплатить подписку</a>
+  </div>
 </header>
 
 <style>
-  /*
-   * Transparent at the top of the page, in the colour of what lies under it (on the landing:
-   * the cover's paper); white with ink once the page scrolls past 40 px. Dark theme: black.
-   */
   .site-header {
-    --h-ink: var(--page-ink);
-    --h-inv: var(--page-inv);
-    position: sticky; top: 0; z-index: 50;
-    color: var(--h-ink);
-    background-color: transparent;
-    box-shadow: 0 1px 0 transparent;
-    transition: background-color 0.3s ease, box-shadow 0.3s ease, color var(--t-paper) ease;
+    position: absolute;
+    z-index: 40;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    gap: clamp(16px, 4vw, 64px);
+    padding: max(env(safe-area-inset-top), clamp(14px, 2.4vw, 28px)) var(--gutter) 0;
+    pointer-events: none;
   }
-  .site-header.is-scrolled {
-    --h-ink: var(--fg);
-    --h-inv: var(--bg);
-    background-color: var(--bg);
-    box-shadow: 0 1px 0 var(--rule);
-  }
-  .site-header.is-open {
-    --h-ink: var(--on-paper-menu, var(--ink));
-    --h-inv: var(--inv-paper-menu, var(--white));
-    background-color: transparent;
-    box-shadow: none;
-  }
-  .site-header .bar,
-  .site-header .sheet { --btn-bg: var(--h-ink); --btn-text: var(--h-inv); --focus: var(--h-ink); }
-
-  .bar { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--sp-4); height: var(--header-h); }
-  .logo { display: block; margin-right: auto; padding: 6px 0; color: inherit; transition: opacity 0.3s ease, visibility 0.3s; }
-  .logo :global(.logo-mark) { width: 112px; }
-  .bar .btn { transition: opacity 0.3s ease, visibility 0.3s, background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, transform 0.2s ease; }
-  /* Over the cover the masthead is the logo: the small one waits until the page scrolls. */
-  .over-cover:not(.is-scrolled):not(.is-open) .logo { opacity: 0; visibility: hidden; }
-
-  .nav-desktop { display: none; gap: var(--sp-6); margin-right: var(--sp-3); }
-  .nav-desktop a { text-decoration: none; font-weight: 500; font-size: var(--fs-sm); letter-spacing: 0.01em; }
-  .nav-desktop a:hover { text-decoration: underline; }
-  .btn--sm { min-height: 40px; padding: 0 20px; font-size: var(--fs-sm); }
-  .bar .btn { flex: none; }
-  .download { display: none; }
-  @media (min-width: 1100px) { .download { display: inline-flex; } }
-  /*
-   * «Оплатить подписку» is always in the top bar (the owner wants it at the top of the site).
-   * On phones it is a compact pill beside the menu, like a magazine's «subscribe»; the open
-   * menu has its own big one.
-   */
-  @media (max-width: 899px) {
-    .pay.btn--sm { position: relative; min-height: 36px; padding: 0 14px; font-size: 0.875rem; }
-    .pay.btn--sm::after { content: ''; position: absolute; inset: -4px 0; } /* a 44 px touch target */
-  }
-  .is-open .bar .pay { visibility: hidden; }
-  /* Below 360 px the logo and the pill do not both fit: once the logo is back, the menu holds the pill. */
-  @media (max-width: 359px) {
-    .site-header:is(:not(.over-cover), .is-scrolled) .pay { display: none; }
-  }
-  /*
-   * Wide screens: «Оплатить подписку» stays in the bar over the cover too, in the cover paper's
-   * ink (an ink pill, a white one on cobalt, cherry and chocolate), as on phones. «Скачать» is
-   * already in the cover's first screen, so over it the bar leaves that one out.
-   */
-  @media (min-width: 900px) {
-    .over-cover:not(.is-scrolled):not(.is-open) .bar .download { opacity: 0; visibility: hidden; }
-  }
-
-  .menu-btn {
-    flex: none; width: 44px; height: 44px; margin-right: -10px;
-    display: grid; place-content: center; gap: 7px; padding: 0;
-    background: none; border: 0; color: inherit; cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .menu-btn span { display: block; width: 24px; height: 1.5px; background: currentColor; transition: transform 0.3s var(--ease-wipe); }
-  .menu-btn[aria-expanded='true'] span:first-child { transform: translateY(4.25px) rotate(45deg); }
-  .menu-btn[aria-expanded='true'] span:last-child { transform: translateY(-4.25px) rotate(-45deg); }
-
-  /* The menu: a full-screen sheet of paper that unrolls from the top, big serif links. */
-  .sheet {
-    position: fixed; inset: 0; z-index: 1;
-    overflow-y: auto; overscroll-behavior: contain;
-    visibility: hidden;
-    clip-path: inset(0 0 100% 0);
-    transition: clip-path 0.5s var(--ease-wipe), visibility 0s linear 0.5s;
-  }
-  .is-open .sheet { visibility: visible; clip-path: inset(0 0 0 0); transition: clip-path 0.5s var(--ease-wipe), visibility 0s; }
-  .sheet-inner { min-height: 100%; display: flex; flex-direction: column; padding-top: calc(var(--header-h) + clamp(24px, 6vh, 56px)); padding-bottom: max(32px, env(safe-area-inset-bottom)); }
-  .sheet-links { list-style: none; margin: 0; padding: 0; }
-  .sheet-links a {
-    display: block; padding: 10px 0;
-    font-family: var(--font-display); font-weight: 300; font-size: clamp(2.5rem, 11vw, 3.5rem); line-height: 1.05; letter-spacing: -0.02em;
+  .site-header > * { pointer-events: auto; }
+  .wordmark {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-right: auto;
+    font: 800 clamp(1.3125rem, 1.2rem + 0.4vw, 1.5rem)/1 var(--disp);
+    letter-spacing: -0.035em;
+    color: var(--fg);
     text-decoration: none;
   }
-  /* An underline, not italics: the line keeps its width, so nothing shifts under the pointer. */
-  .sheet-links a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.12em; }
-  .sheet-ctas { margin-top: auto; padding-top: var(--sp-7); display: grid; gap: var(--sp-3); }
-  .sheet-ctas .btn { min-height: 56px; font-size: 1.0625rem; }
+  .nav { display: none; gap: clamp(20px, 2.4vw, 34px); margin-right: auto; }
+  .nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--fg); opacity: 0.78; text-decoration: none; transition: opacity 0.2s ease; }
+  .nav a:hover { opacity: 1; }
+  .actions { display: flex; gap: 10px; }
+  .dl { display: none; }
+  [data-light='show'] .wordmark,
+  [data-light='show'] .nav a { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
 
-  @media (min-width: 900px) {
-    .nav-desktop { display: flex; }
-    .menu-btn, .sheet { display: none !important; }
+  @media (min-width: 760px) {
+    .dl { display: inline-flex; }
+  }
+  @media (min-width: 1040px) {
+    .nav { display: flex; }
+    .wordmark { margin-right: 0; }
+  }
+  @media (max-width: 379px) {
+    .pay { padding: 0 14px; font-size: 0.8125rem; }
   }
 </style>
-
-<script>
-  const header = document.querySelector<HTMLElement>('[data-header]');
-  const btn = header?.querySelector<HTMLButtonElement>('.menu-btn');
-  const sheet = document.getElementById('mobile-menu');
-
-  if (header) {
-    // White once the page has scrolled past 40 px.
-    let ticking = false;
-    const sync = () => {
-      ticking = false;
-      header.classList.toggle('is-scrolled', window.scrollY > 40);
-    };
-    sync();
-    window.addEventListener('scroll', () => {
-      if (!ticking) { ticking = true; requestAnimationFrame(sync); }
-    }, { passive: true });
-  }
-
-  if (header && btn && sheet) {
-    const root = document.documentElement;
-    const DARK = ['cobalt', 'cherry', 'chocolate'];
-    const focusables = () => Array.from(header.querySelectorAll<HTMLElement>('a[href], button')).filter((el) => el.offsetParent !== null);
-
-    const set = (open: boolean) => {
-      if (open) {
-        // The sheet takes the paper in focus (the cover's, on the landing), peony elsewhere.
-        const paper = root.dataset.page || 'peony';
-        sheet.dataset.paper = paper;
-        header.style.setProperty('--on-paper-menu', `var(--on-${paper})`);
-        header.style.setProperty('--inv-paper-menu', DARK.includes(paper) ? 'var(--ink)' : 'var(--white)');
-      }
-      header.classList.toggle('is-open', open);
-      btn.setAttribute('aria-expanded', String(open));
-      btn.setAttribute('aria-label', open ? 'Закрыть меню' : 'Меню');
-      root.style.overflow = open ? 'hidden' : '';
-      if (open) sheet.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
-    };
-    const isOpen = () => btn.getAttribute('aria-expanded') === 'true';
-
-    btn.addEventListener('click', () => set(!isOpen()));
-    sheet.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) set(false); });
-    document.addEventListener('keydown', (e) => {
-      if (!isOpen()) return;
-      if (e.key === 'Escape') { set(false); btn.focus(); return; }
-      if (e.key !== 'Tab') return;
-      // Keep focus inside the open menu (the bar and the sheet).
-      const list = focusables();
-      const first = list[0];
-      const last = list[list.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    });
-    // Back to a wide window: the sheet disappears, so release the page.
-    window.matchMedia('(min-width: 900px)').addEventListener('change', (m) => { if (m.matches && isOpen()) set(false); });
-  }
-</script>

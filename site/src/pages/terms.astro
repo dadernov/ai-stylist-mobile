@@ -1,12 +1,24 @@
 ---
+/**
+ * Публичная оферта (a draft until the company is registered; the text is unchanged). Its staging: the
+ * show's running order in the studio light, a ruled scale of the nine sections with the tally on the
+ * draft notice.
+ */
 import Base from '../layouts/Base.astro';
 import { plans, formatRub } from '../data/pricing';
 
 const [, start, plus] = plans;
 ---
 
-<Base title="Оферта — TryLook" description="Проект публичной оферты TryLook. Черновик, будет опубликован после регистрации ООО.">
-  <article class="container legal-doc">
+<Base title="Оферта — TryLook" description="Проект публичной оферты TryLook. Черновик, будет опубликован после регистрации ООО." light="studio">
+  <div class="page studio">
+  <div class="order" aria-hidden="true">
+    <div class="wrap">
+      <p class="mono soft row"><span class="tally">Черновик</span><span>Программа показа / 9 разделов</span></p>
+      <div class="scale">{Array.from({ length: 9 }, (_, i) => <span>{i + 1}</span>)}</div>
+    </div>
+  </div>
+  <article class="wrap legal">
     <h1>Публичная оферта</h1>
     <p class="draft" role="note"><strong>Черновик, будет опубликован после регистрации ООО.</strong> Текст ниже не является действующим договором и может измениться. Подписка на сайте пока не продаётся.</p>
 
@@ -37,9 +49,31 @@ const [, start, plus] = plans;
     <h2>9. Контакты</h2>
     <p>Вопросы по оферте и оплате: <a href="mailto:support@trylook.ru">support@trylook.ru</a>.</p>
   </article>
+  </div>
 </Base>
 
 <style>
-  /* The draft notice: a ruled box in ink, above the text it qualifies. */
-  .draft { padding: var(--sp-4) var(--sp-5); border: 1px solid var(--page-ink); border-radius: var(--r-paper); }
+  .page { background: var(--cyc); }
+  .order { padding: clamp(104px, 12vw, 150px) 0 0; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; }
+  .row .tally { color: var(--fg); }
+  .scale {
+    display: flex;
+    justify-content: space-between;
+    max-width: 760px;
+    margin-top: 18px;
+    padding-top: 14px;
+    font: 500 0.6875rem/1 var(--mono);
+    color: var(--fg-soft);
+    background: repeating-linear-gradient(90deg, var(--rule-strong) 0 1px, transparent 1px calc(100% / 32)) top / 100% 8px no-repeat;
+    border-top: 1px solid var(--rule);
+  }
+  .scale span:first-child { color: var(--fg); }
+  .legal { max-width: calc(760px + 2 * var(--gutter)); margin-inline: 0; padding-top: clamp(28px, 4vw, 48px); }
+  @media (min-width: 900px) {
+    .legal { margin-inline: auto; }
+    .order .wrap { max-width: calc(760px + 2 * var(--gutter)); }
+  }
+  /* The draft notice: a ruled box with the tally, above the text it qualifies. */
+  .draft { padding: 16px 20px; border: 1px solid var(--ink); border-left: 3px solid var(--tally); border-radius: 2px; background: var(--white); }
 </style>

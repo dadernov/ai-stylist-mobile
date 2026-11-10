@@ -1,216 +1,331 @@
 ---
 /**
- * «Как это работает»: three spread rows, alternating left and right. Each picture is a sheet of
- * its own paper with a huge Didone numeral standing behind its subject, the way the masthead
- * stands behind the model on the cover: your photo as a print on lilac, the pieces fanned on
- * butter, the result standing on peony. Beside each sheet: a serif title and one paragraph.
+ * 2. «Как это работает»: three exits on a runway in perspective: you (your photo), the garment, and you
+ * in the garment. With scripts and motion allowed (and a window at least 560 px tall) the section is
+ * pinned and each exit walks from the
+ * far end of the runway to its mark as you scroll (transform and opacity only); its note fades in when
+ * it arrives. The pin's height is reserved before the first paint (html.podium-live, set inline in
+ * Base) and progress is measured against the pin's own height. Without scripts or under reduced motion
+ * it is the finished line-up, complete and still.
  */
-import { Picture } from 'astro:assets';
-import WardrobeImage from '../WardrobeImage.astro';
-import { portraits, lookPieces } from '../../assets/images';
-import { COVER_LOOKS, PERSON_WIDTHS, PERSON_FALLBACK_WIDTH } from '../../data/looks';
+import { getImage } from 'astro:assets';
+import stageD from '../../assets/podium/how/stage-d.jpg';
+import stageM from '../../assets/podium/how/stage-m.jpg';
+import you from '../../assets/podium/how/you.png';
+import dress from '../../assets/podium/how/dress.png';
+import look from '../../assets/podium/how/look.png';
 
-const result = COVER_LOOKS.find((look) => look.id === 'emerald') ?? COVER_LOOKS[0];
+/** Each sprite is the figure (feet at FEET of its height) plus its reflection below. */
+const FEET = 0.769;
+// Design boxes: wide 1440×900, phone 390×700. Marks: [centre x, feet y, figure height] in box px.
+const BOX = { d: { w: 1440, h: 900, vp: [780, 300] }, m: { w: 390, h: 700, vp: [195, 120] } };
+const MARKS = {
+  you: { d: [640, 480, 236], m: [90, 300, 130] },
+  dress: { d: [770, 610, 300], m: [305, 380, 170] },
+  look: { d: [1010, 880, 800], m: [205, 680, 470] },
+} as const;
+
+const sprites = { you, dress, look };
+const place = (key: keyof typeof MARKS, mode: 'd' | 'm') => {
+  const img = sprites[key];
+  const [cx, feet, fh] = MARKS[key][mode];
+  const b = BOX[mode];
+  const h = fh / FEET;
+  const w = (img.width / img.height) * h;
+  const pct = (v: number) => `${(v * 100).toFixed(3)}%`;
+  return `--${mode}-l:${pct((cx - w / 2) / b.w)};--${mode}-t:${pct((feet - fh) / b.h)};--${mode}-w:${pct(w / b.w)};--${mode}-cx:${cx};--${mode}-fy:${feet}`;
+};
+
+const EXITS = [
+  {
+    key: 'you' as const,
+    tag: 'Ты',
+    title: 'Сфотографируй себя',
+    text: 'Один раз, в полный рост. Если кадр не подойдёт, приложение подскажет, что поправить.',
+    alt: 'Ты: фото в полный рост, белая футболка и голубые джинсы (пример, создано ИИ)',
+  },
+  {
+    key: 'dress' as const,
+    tag: 'Вещь',
+    title: 'Добавь вещь',
+    text: 'Сними свою или сохрани картинку из магазина — фон уберём сами.',
+    alt: 'Вещь: изумрудное шёлковое платье',
+  },
+  {
+    key: 'look' as const,
+    tag: 'Выход',
+    title: 'Смотри на себе',
+    text: 'Через полминуты ты в этой вещи. Лицо, фигура и поза — твои.',
+    alt: 'Выход: та же девушка в изумрудном платье, с чёрной сумкой (пример, создано ИИ)',
+  },
+];
+
+const imgs = await Promise.all(
+  EXITS.map(async (e) => {
+    const src = sprites[e.key];
+    const widths = [Math.round(src.width / 2), src.width];
+    return {
+      ...e,
+      style: `${place(e.key, 'd')};${place(e.key, 'm')}`,
+      w: src.width,
+      h: src.height,
+      avif: await getImage({ src, widths, format: 'avif', quality: 60 }),
+      webp: await getImage({ src, widths, format: 'webp', quality: 80 }),
+    };
+  }),
+);
+const [bgD, bgDA, bgM, bgMA] = await Promise.all([
+  getImage({ src: stageD, widths: [1440, 2160], format: 'webp', quality: 70 }),
+  getImage({ src: stageD, widths: [1440, 2160], format: 'avif', quality: 52 }),
+  getImage({ src: stageM, widths: [390, 780], format: 'webp', quality: 70 }),
+  getImage({ src: stageM, widths: [390, 780], format: 'avif', quality: 52 }),
+]);
+const WIDE = '(min-width: 900px) and (min-aspect-ratio: 1/1)';
+const vpStyle = `--d-vx:${BOX.d.vp[0]};--d-vy:${BOX.d.vp[1]};--m-vx:${BOX.m.vp[0]};--m-vy:${BOX.m.vp[1]}`;
 ---
 
-<section id="how" class="section how" data-paper="white" aria-labelledby="how-title">
-  <div class="container">
-    <header class="head">
-      <h2 id="how-title">Три шага до нового образа</h2>
-      <p class="intro">Одно твоё фото, любимые вещи и полминуты ожидания&nbsp;— и&nbsp;ты видишь, как образ сидит именно на&nbsp;тебе.</p>
-    </header>
+<section id="how" class="how" data-light="show" data-how aria-labelledby="how-title" style={vpStyle}>
+  <div class="pin">
+    <div class="top mono soft" aria-hidden="true"><span>TryLook / как это работает</span><span>Три выхода</span></div>
+    <h2 id="how-title" class="disp title"><span>Как это</span><span>работает</span></h2>
 
-    <ol class="steps">
-      <li class="step">
-        <div class="plate paper" data-paper="lilac">
-          <span class="numeral" aria-hidden="true">1</span>
-          <div class="print">
-            <Picture
-              src={portraits.before.src}
-              alt={portraits.before.alt}
-              widths={[320, 480, 640, 960]}
-              sizes="(min-width: 1440px) 340px, (min-width: 900px) 24vw, 62vw"
-              formats={['avif', 'webp']}
-              fallbackFormat="jpg"
-              loading="lazy"
-              decoding="async"
-            />
-          </div>
+    <div class="stage">
+      <div class="box">
+        <div class="frame">
+        <picture class="floor" aria-hidden="true">
+          <source media={WIDE} type="image/avif" srcset={bgDA.srcSet.attribute} sizes="100vw" />
+          <source media={WIDE} type="image/webp" srcset={bgD.srcSet.attribute} sizes="100vw" />
+          <source type="image/avif" srcset={bgMA.srcSet.attribute} sizes="100vw" />
+          <img src={bgM.src} srcset={bgM.srcSet.attribute} sizes="100vw" alt="" width="780" height="1400" loading="lazy" decoding="async" />
+        </picture>
+        {imgs.map((e, i) => (
+          <picture class="fig" data-fig={i} style={e.style}>
+            <source type="image/avif" srcset={e.avif.srcSet.attribute} sizes="(min-width: 900px) 50vw, 60vw" />
+            <img src={e.webp.src} srcset={e.webp.srcSet.attribute} sizes="(min-width: 900px) 50vw, 60vw" alt={e.alt} width={e.w} height={e.h} loading="lazy" decoding="async" />
+          </picture>
+        ))}
         </div>
-        <div class="text">
-          <h3>Твоё фото</h3>
-          <p>Один раз сфотографируйся в&nbsp;полный рост на&nbsp;ровном фоне. Если кадр не&nbsp;подойдёт, приложение подскажет, что поправить.</p>
-        </div>
-      </li>
-
-      <li class="step">
-        <div class="plate paper" data-paper="butter">
-          <span class="numeral" aria-hidden="true">2</span>
-          <div class="fan">
-            <WardrobeImage class="fan-dress" image={lookPieces.dress.src} alt={lookPieces.dress.alt} widths={[160, 240, 360, 480]} sizes="(min-width: 900px) 12vw, 30vw" />
-            <WardrobeImage class="fan-bag" image={lookPieces.bag.src} alt={lookPieces.bag.alt} widths={[160, 240, 360, 480]} sizes="(min-width: 900px) 13vw, 32vw" />
-            <WardrobeImage class="fan-heels" image={lookPieces.heels.src} alt={lookPieces.heels.alt} widths={[200, 320, 480]} sizes="(min-width: 900px) 16vw, 40vw" />
-          </div>
-        </div>
-        <div class="text">
-          <h3>Платье, сумка, туфли</h3>
-          <p>Сфотографируй вещь&nbsp;— TryLook определит тип и&nbsp;цвет, уберёт фон и&nbsp;положит её на&nbsp;ровную карточку. Потом собери образ.</p>
-        </div>
-      </li>
-
-      <li class="step">
-        <div class="plate paper" data-paper="peony">
-          <span class="numeral" aria-hidden="true">3</span>
-          <figure class="model">
-            <span class="floor" aria-hidden="true"></span>
-            <Picture
-              src={result.person}
-              alt="Пример готовой примерки: девушка в изумрудном шёлковом платье, с чёрной сумкой и в туфлях на шпильке"
-              widths={PERSON_WIDTHS}
-              width={PERSON_FALLBACK_WIDTH}
-              sizes="(min-width: 1440px) 390px, (min-width: 900px) 27vw, 72vw"
-              formats={['avif']}
-              fallbackFormat="webp"
-              loading="lazy"
-              decoding="async"
-            />
-          </figure>
-          <span class="pill pill--time">≈ 30 секунд</span>
-          <span class="pill pill--example">пример</span>
-        </div>
-        <div class="text">
-          <h3>Ты в образе</h3>
-          <p>Примерно через полминуты видишь себя в&nbsp;новом образе. Сохрани понравившийся или попробуй другое сочетание.</p>
-        </div>
-      </li>
-    </ol>
+        <ol class="exits">
+          {imgs.map((e, i) => (
+            <li class={`exit exit-${i + 1}`} data-exit={i}>
+              <span class="n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span class:list={['mono', 'tag', { tally: i === 2 }]}>{e.tag}</span>
+              <h3>{e.title}</h3>
+              <p>{e.text}</p>
+              {i === 2 && <a class="btn btn-sm cta" href="#download">Скачать для iPhone</a>}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+    <p class="ai-note credit">Пример: модель и&nbsp;одежда созданы ИИ</p>
+    <div class="bar" aria-hidden="true"><span data-bar></span></div>
   </div>
 </section>
 
 <style>
-  .head { display: grid; gap: var(--sp-5); margin-bottom: clamp(48px, 8vw, 104px); }
-  .head h2 { max-width: 13ch; }
-  .intro { max-width: 38ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--page-soft); }
-
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(64px, 10vw, 136px); }
-  .step { display: grid; gap: var(--sp-6); }
-
-  /* A sheet of paper: the numeral stands at the back, the subject in front of it. */
-  .plate {
-    aspect-ratio: 1 / 1.08;
-    border-radius: var(--r-paper);
-    overflow: hidden;
-    container-type: inline-size;
-  }
-  .numeral {
-    position: absolute;
-    z-index: 0;
-    left: 5%;
-    top: -2%;
-    font-family: var(--font-display);
-    font-weight: 300;
-    font-size: clamp(9rem, 40vw, 22rem);
-    font-size: 66cqw;
-    line-height: 1;
-    letter-spacing: -0.04em;
-    font-variant-numeric: lining-nums;
-    color: var(--mast-paper);
-    user-select: none;
-    pointer-events: none;
+  .how { position: relative; background: var(--black); }
+  .pin { position: relative; overflow: hidden; padding: clamp(64px, 9vw, 104px) 0 clamp(40px, 6vw, 64px); }
+  .top { display: flex; justify-content: space-between; gap: 16px; padding: 0 var(--gutter); }
+  .title {
+    padding: 14px var(--gutter) 0;
+    /* «РАБОТАЕТ» is 4.91 em wide (measured) */
+    font-size: min(6.5rem, (100vw - 2 * var(--gutter)) / 5.1);
+    line-height: 0.9;
   }
 
-  /* 1. Your photo, a print with a white border lying on lilac. */
-  .print {
-    position: absolute;
-    z-index: 1;
-    right: 9%;
-    bottom: 7%;
-    height: 80%;
-    aspect-ratio: 3 / 4;
-    padding: 2.4%;
-    background: var(--white);
-    border-radius: 2px;
-    transform: rotate(-3deg);
-    box-shadow: 0 22px 34px -22px color-mix(in srgb, var(--shade-paper) 80%, transparent);
-  }
-  .print :global(picture) { display: contents; }
-  .print :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+  /* ---------------------------------------------- the stage: the design's box, the frame keeps its proportions */
+  .stage { position: relative; margin-top: 18px; }
+  .box { position: relative; width: 100%; container-type: inline-size; }
+  /* still phones (and a phone on its side): the stage keeps a sensible size, centred */
+  .frame { position: relative; aspect-ratio: 390 / 700; max-width: 480px; margin-inline: auto; }
+  .floor,
+  .floor img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .floor img { object-fit: cover; }
+  .fig { position: absolute; left: var(--m-l); top: var(--m-t); width: var(--m-w); transform-origin: 50% 76.9%; will-change: transform, opacity; }
+  .fig img { width: 100%; height: auto; }
+  .fig[data-fig='2'] { z-index: 2; }
 
-  /* 2. The pieces of one look fanned on butter, each casting its own paper-coloured shadow. */
-  .fan { position: absolute; inset: 0; z-index: 1; }
-  .fan :global(picture) { display: contents; }
-  .fan :global(img) {
-    position: absolute;
-    object-fit: contain;
-    filter: drop-shadow(0 14px 14px color-mix(in srgb, var(--shade-paper) 55%, transparent));
-  }
-  .fan :global(img.fan-dress) { left: 42%; bottom: 5%; height: 86%; width: auto; aspect-ratio: 331 / 1000; transform: rotate(-7deg); transform-origin: 50% 100%; }
-  .fan :global(img.fan-bag) { right: 5%; top: 18%; height: 40%; width: auto; aspect-ratio: 778 / 1000; transform: rotate(8deg); }
-  .fan :global(img.fan-heels) { right: 9%; bottom: 7%; width: 42%; height: auto; aspect-ratio: 1000 / 625; transform: rotate(-4deg); }
+  /* phones: the notes follow the stage, in order */
+  .exits { list-style: none; margin: 0; padding: 24px var(--gutter) 0; display: grid; gap: 28px; }
+  .exit .n { display: block; font: 900 3.25rem/0.8 var(--disp); letter-spacing: -0.06em; margin-bottom: 10px; }
+  .exit .tag { display: block; color: var(--fg-soft); margin-bottom: 8px; }
+  .exit .tally { color: var(--fg); }
+  .exit h3 { font-size: 1.1875rem; letter-spacing: -0.01em; margin-bottom: 6px; }
+  .exit p { font-size: 0.9375rem; line-height: 1.45; color: var(--fg-body); max-width: 26em; }
+  .exit .cta { margin-top: 18px; }
+  .credit { padding: 22px var(--gutter) 0; }
+  .bar { display: none; }
 
-  /* 3. The result standing on peony, a contact shadow at her feet. */
-  .model { position: absolute; z-index: 1; margin: 0; right: 2%; bottom: 0; height: 97%; aspect-ratio: 3 / 4; }
-  .model :global(picture) { display: contents; }
-  .model :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
-  .floor {
-    position: absolute;
-    left: 50%;
-    bottom: 3.6%;
-    width: 38%;
-    height: 4%;
-    border-radius: 50%;
-    background-color: var(--shade-paper);
-    opacity: 0.8;
-    filter: blur(8px);
-    transform: translateX(-50%);
+  /* ---------------------------------------------- wide screens: the notes stand beside their exits */
+  @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+    .title { position: absolute; z-index: 3; top: clamp(64px, 9vw, 104px); left: 0; margin-top: 22px; font-size: min(6.5rem, 7.2vw, 11vh); }
+    .stage { margin-top: 0; }
+    .box { aspect-ratio: 1440 / 900; }
+    .frame { position: absolute; inset: 0; aspect-ratio: auto; max-width: none; margin: 0; }
+    .fig { left: var(--d-l); top: var(--d-t); width: var(--d-w); }
+    .exits { position: absolute; inset: 0; padding: 0; display: block; z-index: 3; }
+    .exit { position: absolute; width: 18cqw; min-width: 220px; }
+    .exit-1 { left: 10.4cqw; top: 36.7%; }
+    .exit-2 { left: 15.7cqw; top: 70%; }
+    .exit-3 { left: 79.9cqw; top: 28.9%; }
+    .exit-1 .n { font-size: 3.6cqw; }
+    .exit-2 .n { font-size: 5.1cqw; }
+    .exit-3 .n { font-size: 8cqw; }
+    .credit { position: absolute; right: var(--gutter); bottom: clamp(24px, 4vh, 40px); padding: 0; z-index: 3; }
   }
-  .pill {
-    position: absolute;
-    z-index: 2;
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    padding: 0 14px;
-    border-radius: var(--r-pill);
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    line-height: 1;
-    white-space: nowrap;
-  }
-  .pill--time { left: 5%; bottom: 7%; background: var(--inv-paper); color: var(--on-paper); font-size: var(--fs-sm); min-height: 36px; padding: 0 16px; }
-  .pill--example { right: 4%; top: 4%; border: 1px solid currentColor; min-height: 26px; padding: 0 11px; }
 
-  .text h3 {
-    font-weight: 300;
-    font-size: clamp(2rem, 1.35rem + 2.2vw, 3.25rem);
-    line-height: 1.04;
-    letter-spacing: -0.015em;
-  }
-  .text p { margin-top: var(--sp-4); max-width: 34ch; color: var(--page-soft); }
-
-  @media (min-width: 900px) {
-    .head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(40px, 6vw, 96px); align-items: end; }
-    .step {
-      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-      column-gap: clamp(40px, 6vw, 96px);
-      align-items: center;
+  /* ---------------------------------------------- live: pinned, the exits walk to their marks */
+  /* only where the pinned stage fits: a window at least 560 px tall (a phone on its side gets the still line-up) */
+  @media (min-height: 560px) {
+    :global(html.podium-live) .how { height: 320vh; height: 320svh; }
+    :global(html.podium-live) .pin {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      height: 100svh;
+      min-height: 560px;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 0;
     }
-    .plate { aspect-ratio: 6 / 5; }
-    .text { max-width: 30rem; }
+    :global(html.podium-live) .stage { flex: 1 1 auto; min-height: 0; container-type: size; }
+    :global(html.podium-live) .box {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      /* contain: the whole design box fits the stage */
+      width: min(100cqw, 100cqh * 390 / 700);
+      height: min(100cqh, 100cqw * 700 / 390);
+      transform: translateX(-50%);
+      aspect-ratio: auto;
+    }
+    :global(html.podium-live) .frame { position: absolute; inset: 0; aspect-ratio: auto; max-width: none; margin: 0; }
+    /* phones: one note at a time, over the foot of the stage */
+    :global(html.podium-live) .exits { position: absolute; left: 0; right: 0; bottom: 0; padding: 0; display: block; z-index: 3; }
+    :global(html.podium-live) .exit { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 0; padding-top: 44px; background: linear-gradient(0deg, rgba(8, 8, 10, 0.94) 60%, rgba(8, 8, 10, 0)); }
+    :global(html.podium-live) .exit .n { font-size: 2.75rem; }
+    :global(html.podium-live) .credit { padding: 12px var(--gutter) 0; }
+    :global(html.podium-live) .bar { display: block; position: relative; height: 1px; margin: 12px var(--gutter) max(18px, env(safe-area-inset-bottom)); background: var(--rule); }
+    .bar span { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--tally); transform-origin: 0 50%; transform: scaleX(0); }
 
-    /* Odd rows: sheet left, numeral at its inner (right) edge, subject on the outer side. */
-    .step:nth-child(odd) .numeral { left: auto; right: 5%; }
-    .step:nth-child(odd) .print { right: auto; left: 12%; }
-    .step:nth-child(odd) .model { right: auto; left: 6%; }
-    .step:nth-child(odd) .pill--time { left: auto; right: 6%; bottom: 9%; }
-    .step:nth-child(odd) .pill--example { right: auto; left: 4%; }
+    /* a note reached from the keyboard shows itself, wherever the walk is */
+    :global(html.podium-live) .exit:focus-within { opacity: 1 !important; transform: none !important; }
+    /* before the script has laid the stage out: nobody on the runway yet (Base drops the live mode after 3 s
+       if the script never takes over, so the still line-up shows) */
+    :global(html.podium-live) .how:not([data-ready]) :is(.fig, .exit) { opacity: 0; }
+  }
 
-    /* Even rows: text left, sheet right. */
-    .step:nth-child(even) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-    .step:nth-child(even) .plate { grid-column: 2; grid-row: 1; }
-    .step:nth-child(even) .text { grid-column: 1; grid-row: 1; justify-self: end; }
-
-    .numeral { font-size: 54cqw; top: -4%; }
-    .fan :global(img.fan-dress) { left: 47%; }
+  @media (min-width: 900px) and (min-aspect-ratio: 1/1) and (min-height: 560px) {
+    :global(html.podium-live) .box { width: min(100cqw, 100cqh * 1.6); height: min(100cqh, 100cqw / 1.6); }
+    :global(html.podium-live) .exits { inset: 0; }
+    :global(html.podium-live) .exit { right: auto; bottom: auto; padding: 0; background: none; }
+    :global(html.podium-live) .exit-1 { left: 10.4cqw; top: 36.7%; }
+    :global(html.podium-live) .exit-2 { left: 15.7cqw; top: 70%; }
+    :global(html.podium-live) .exit-3 { left: 79.9cqw; top: 28.9%; }
+    :global(html.podium-live) .exit-1 .n { font-size: 3.6cqw; }
+    :global(html.podium-live) .exit-2 .n { font-size: 5.1cqw; }
+    :global(html.podium-live) .exit-3 .n { font-size: 8cqw; }
+    :global(html.podium-live) .bar { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 var(--gutter) 18px; z-index: 3; width: 34%; }
+    :global(html.podium-live) .credit { padding: 0; }
   }
 </style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-how]');
+  if (root) {
+    const pin = root.querySelector<HTMLElement>('.pin')!;
+    const box = root.querySelector<HTMLElement>('.box')!;
+    const bar = root.querySelector<HTMLElement>('[data-bar]');
+    const figs = Array.from(root.querySelectorAll<HTMLElement>('.fig'));
+    const exits = Array.from(root.querySelectorAll<HTMLElement>('.exit'));
+    const wide = window.matchMedia('(min-width: 900px) and (min-aspect-ratio: 1/1)');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const tall = window.matchMedia('(min-height: 560px)');
+    const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+    const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+    // When each exit walks: [start, end] as shares of the scroll through the pin.
+    const WALK: Array<[number, number]> = [[0.02, 0.3], [0.3, 0.58], [0.58, 0.86]];
+
+    let live = false;
+    let top = 0;
+    let span = 1;
+    let bw = 1;
+    let bh = 1;
+    let raf = 0;
+    let lastP = -1;
+    let dirty = true;
+    const cs = getComputedStyle(root);
+    const num = (name: string) => Number(cs.getPropertyValue(name)) || 0;
+
+    const measure = () => {
+      top = root.getBoundingClientRect().top + window.scrollY;
+      span = Math.max(1, root.offsetHeight - pin.offsetHeight);
+      bw = box.clientWidth;
+      bh = box.clientHeight;
+      dirty = true;
+    };
+
+    const render = () => {
+      raf = 0;
+      const p = clamp((window.scrollY - top) / span);
+      // off-screen (progress pinned at 0 or 1) and nothing changed: no work
+      if (!dirty && p === lastP) return;
+      lastP = p;
+      dirty = false;
+      const m = wide.matches ? 'd' : 'm';
+      const W = m === 'd' ? 1440 : 390;
+      const H = m === 'd' ? 900 : 700;
+      const vx = num(`--${m}-vx`);
+      const vy = num(`--${m}-vy`);
+      const shown: number[] = [];
+      figs.forEach((fig, i) => {
+        const [a, b] = WALK[i];
+        const u = ease(clamp((p - a) / (b - a)));
+        const fcs = fig.style;
+        const cx = Number(fcs.getPropertyValue(`--${m}-cx`));
+        const fy = Number(fcs.getPropertyValue(`--${m}-fy`));
+        const dx = ((vx - cx) / W) * bw * (1 - u);
+        const dy = ((vy - fy) / H) * bh * (1 - u);
+        const s = 0.06 + 0.94 * u;
+        fig.style.transform = `translate3d(${dx.toFixed(1)}px,${dy.toFixed(1)}px,0) scale(${s.toFixed(4)})`;
+        fig.style.opacity = String(clamp(u * 3).toFixed(3));
+        shown.push(clamp((u - 0.55) / 0.35));
+      });
+      exits.forEach((ex, i) => {
+        // wide: every arrived exit keeps its note; phones: only the latest one
+        const o = m === 'd' ? shown[i] : shown[i] * (1 - (shown[i + 1] ?? 0));
+        ex.style.opacity = o.toFixed(3);
+        ex.style.transform = `translate3d(0,${((1 - o) * 14).toFixed(1)}px,0)`;
+        ex.style.pointerEvents = o > 0.5 ? 'auto' : 'none';
+      });
+      if (bar) bar.style.transform = `scaleX(${p.toFixed(4)})`;
+    };
+    const request = () => { if (live && !raf) raf = requestAnimationFrame(render); };
+
+    const clear = () => {
+      for (const el of [...figs, ...exits]) { el.style.transform = ''; el.style.opacity = ''; el.style.pointerEvents = ''; }
+    };
+    const setLive = (on: boolean) => {
+      live = on;
+      document.documentElement.classList.toggle('podium-live', on);
+      if (on) { measure(); render(); } else { if (raf) cancelAnimationFrame(raf); raf = 0; clear(); lastP = -1; }
+      root.dataset.ready = '';
+    };
+
+    const allowed = () => !reduce.matches && tall.matches;
+    setLive(allowed());
+    reduce.addEventListener('change', () => setLive(allowed()));
+    tall.addEventListener('change', () => setLive(allowed()));
+    window.addEventListener('scroll', request, { passive: true });
+    window.addEventListener('load', () => { if (live) { measure(); request(); } });
+    // One observer for every size change, at most once a frame.
+    let pending = 0;
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => {
+        if (!live || pending) return;
+        pending = requestAnimationFrame(() => { pending = 0; measure(); render(); });
+      }).observe(document.body);
+    }
+  }
+</script>

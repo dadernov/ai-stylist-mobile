@@ -1,83 +1,33 @@
 ---
-import { getImage } from 'astro:assets';
+/**
+ * The landing: the show, from the black of the opening to the white studio of the finale. Every section
+ * has its own staging: the runway photograph, the runway in perspective, the contact sheet, the line-up,
+ * the closed show, the passes, the questions and the finale.
+ */
 import Base from '../layouts/Base.astro';
-import Hero from '../components/landing/Hero.astro';
+import Opening from '../components/landing/Opening.astro';
 import How from '../components/landing/How.astro';
-import BeforeAfter from '../components/landing/BeforeAfter.astro';
-import Showcase from '../components/landing/Showcase.astro';
-import Ideas from '../components/landing/Ideas.astro';
-import Privacy from '../components/landing/Privacy.astro';
-import PricingPreview from '../components/landing/PricingPreview.astro';
-import Faq from '../components/landing/Faq.astro';
-import Download from '../components/landing/Download.astro';
-import { COVER_LOOKS, PERSON_WIDTHS, PERSON_SIZES } from '../data/looks';
-import { PAPERS } from '../data/papers';
-import coverLineFont from '@fontsource-variable/noto-serif-display/files/noto-serif-display-cyrillic-wght-italic.woff2?url';
-import coverLinePunct from '@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-wght-italic.woff2?url';
+import Sheet from '../components/landing/Sheet.astro';
+import Today from '../components/landing/Today.astro';
+import Closed from '../components/landing/Closed.astro';
+import Passes from '../components/landing/Passes.astro';
+import Questions from '../components/landing/Questions.astro';
+import Finale from '../components/landing/Finale.astro';
+import { WIDE, SIZES_HERO, heroImages } from '../data/stage';
 
-// The cover's first look is the largest paint: preload it (AVIF, the same files <Picture> lists).
-const [first] = COVER_LOOKS;
-const lcp = await getImage({ src: first.person, widths: PERSON_WIDTHS, format: 'avif' });
+// The largest paint is the runway photograph: preload the AVIF the screen will use.
+const hero = await heroImages();
 ---
 
-<Base cover footerMark={false}>
-  <script is:inline slot="head" define:vars={{ paper: first.paper }}>
-    // Scripts on: the cover's chips work; the page starts on the cover's paper (unless it
-    // opens further down, at an anchor).
-    document.documentElement.classList.add('js');
-    if (!location.hash) document.documentElement.dataset.page = paper;
-  </script>
-  {/* The landing opens on the cover's paper in both themes: the browser bar starts on it too. */}
-  <meta slot="theme-color" name="theme-color" content={PAPERS[first.paper].hex} />
-  <link slot="head" rel="preload" as="image" type="image/avif" imagesrcset={lcp.srcSet.attribute} imagesizes={PERSON_SIZES} fetchpriority="high" />
-  {/*
-    The cover lines are italic serif: Cyrillic letters from one file, spaces and punctuation from
-    the Latin one. Both are preloaded, so the title lands in one swap, its comma included.
-  */}
-  <link slot="head" rel="preload" href={coverLineFont} as="font" type="font/woff2" crossorigin />
-  <link slot="head" rel="preload" href={coverLinePunct} as="font" type="font/woff2" crossorigin />
-  <Hero />
+<Base light="show">
+  <link slot="head" rel="preload" as="image" type="image/avif" media={WIDE} imagesrcset={hero.lAvif.srcSet.attribute} imagesizes={SIZES_HERO} fetchpriority="high" />
+  <link slot="head" rel="preload" as="image" type="image/avif" media={`not all and ${WIDE}`} imagesrcset={hero.pAvif.srcSet.attribute} imagesizes="100vw" fetchpriority="high" />
+  <Opening />
   <How />
-  <BeforeAfter />
-  <Showcase />
-  <Ideas />
-  <Privacy />
-  <PricingPreview />
-  <Faq />
-  <Download />
+  <Sheet />
+  <Today />
+  <Closed />
+  <Passes />
+  <Questions />
+  <Finale />
 </Base>
-
-<script>
-  /*
-   * The page follows the paper. Every landing section declares `data-paper`; while a section
-   * crosses the middle of the viewport, the page background (and the ink of everything on it)
-   * turns to its paper over 600 ms. "white", or no section in the middle, is the plain page.
-   * The cover changes its own data-paper as it re-dresses, and the page follows that too.
-   */
-  const root = document.documentElement;
-  const main = document.querySelector('main');
-  const sections = Array.from(document.querySelectorAll<HTMLElement>('main section[data-paper]'));
-  const middle = new Set<Element>();
-
-  const apply = () => {
-    let current: HTMLElement | undefined;
-    for (const section of sections) if (middle.has(section)) current = section;
-    const paper = current?.dataset.paper;
-    if (paper && paper !== 'white') root.dataset.page = paper;
-    else delete root.dataset.page;
-  };
-
-  if (main && sections.length && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) middle.add(entry.target);
-        else middle.delete(entry.target);
-      }
-      apply();
-    }, { rootMargin: '-45% 0px -45% 0px' });
-    sections.forEach((section) => io.observe(section));
-    new MutationObserver(apply).observe(main, { subtree: true, attributeFilter: ['data-paper'] });
-  } else {
-    delete root.dataset.page;
-  }
-</script>

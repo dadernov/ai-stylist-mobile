@@ -1,6 +1,9 @@
 ---
+/**
+ * Поддержка. Its staging: backstage, the call sheet: who to write to, how soon we answer, then the
+ * usual questions as a quiet list.
+ */
 import Base from '../layouts/Base.astro';
-import PageHead from '../components/PageHead.astro';
 
 const items = [
   { q: 'Как удалить аккаунт?', a: 'В приложении: Профиль → «Удалить аккаунт». Сразу удаляются учётная запись, гардероб с фото и результаты примерок на сервере, а также данные приложения на устройстве.', link: { href: '/privacy', label: 'Что мы храним и как долго' } },
@@ -12,27 +15,53 @@ const items = [
 ---
 
 <Base title="Поддержка — TryLook" description="Напиши нам: support@trylook.ru. Ответы на частые вопросы и как удалить аккаунт.">
-  <PageHead label="Поддержка" title="Мы на связи" lead="Напиши на почту — ответим в течение 1–2 рабочих дней." />
-  <div class="container wrap">
-    <a class="btn mail" href="mailto:support@trylook.ru">support@trylook.ru</a>
-    <ul class="list">
-      {items.map((i) => (
+  <section class="call show" aria-labelledby="support-title">
+    <div class="wrap">
+      <p class="mono soft">За кулисами / поддержка</p>
+      <h1 id="support-title" class="disp title"><span>Мы на&nbsp;связи</span></h1>
+      <dl class="sheet">
+        <div><dt class="mono soft">Почта</dt><dd><a class="mail" href="mailto:support@trylook.ru">support@trylook.ru</a></dd></div>
+        <div><dt class="mono soft">Ответ</dt><dd>В&nbsp;течение 1–2 рабочих дней</dd></div>
+        <div><dt class="mono soft">Приложение</dt><dd>TryLook для iPhone, скоро в&nbsp;App Store</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="list show" aria-label="Частые вопросы">
+    <ol class="wrap items">
+      {items.map((i, n) => (
         <li>
-          <h2>{i.q}</h2>
-          <p>{i.a}</p>
-          <p class="more"><a href={i.link.href}>{i.link.label}</a></p>
+          <span class="n mono soft" aria-hidden="true">{String(n + 1).padStart(2, '0')}</span>
+          <div>
+            <h2>{i.q}</h2>
+            <p>{i.a}</p>
+            <p class="more"><a href={i.link.href}>{i.link.label}</a></p>
+          </div>
         </li>
       ))}
-    </ul>
-  </div>
+    </ol>
+  </section>
 </Base>
 
 <style>
-  .wrap { display: grid; gap: clamp(40px, 6vw, 64px); justify-items: start; padding-bottom: clamp(56px, 9vw, 112px); }
-  .mail { min-height: 52px; padding-inline: 26px; }
-  .list { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 70ch; border-top: 1px solid var(--hairline); }
-  li { padding: var(--sp-5) 0 var(--sp-6); border-bottom: 1px solid var(--hairline); display: grid; gap: var(--sp-3); }
-  h2 { font-size: clamp(1.5rem, 1.25rem + 0.9vw, 2rem); font-weight: 300; line-height: 1.12; }
-  p { max-width: 62ch; line-height: 1.6; }
-  .more a { font-weight: 500; }
+  .call { background: var(--black); padding: clamp(110px, 13vw, 170px) 0 clamp(48px, 6vw, 80px); }
+  /* «СВЯЗИ» is about 3.6 em wide; «МЫ НА СВЯЗИ» about 6.8 em */
+  .title { margin-top: 16px; font-size: min(8rem, (100vw - 2 * var(--gutter)) / 7); }
+  .sheet { margin-top: clamp(36px, 5vw, 56px); border-top: 1px solid var(--rule); max-width: 860px; }
+  .sheet > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 4px 20px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+  .sheet dd { font-size: 1.0625rem; color: var(--fg-body); }
+  .mail { font: 800 clamp(1.375rem, 1rem + 2vw, 2.5rem)/1.1 var(--disp); letter-spacing: -0.03em; color: var(--fg); overflow-wrap: anywhere; }
+  .list { background: var(--black); padding-bottom: clamp(64px, 9vw, 120px); }
+  .items { list-style: none; max-width: calc(860px + 2 * var(--gutter)); margin-inline: auto 0; padding-top: 8px; }
+  .items li { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 12px; padding: 24px 0 26px; border-bottom: 1px solid var(--rule); }
+  .items h2 { font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); letter-spacing: -0.01em; }
+  .items p { margin-top: 8px; max-width: 40em; font-size: 1.0625rem; line-height: 1.6; color: var(--fg-body); }
+  .more a { color: var(--fg); font-weight: 600; }
+  @media (max-width: 599px) {
+    .sheet > div { grid-template-columns: minmax(0, 1fr); }
+    .items li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  }
+  @media (min-width: 900px) {
+    .items { margin-inline: 0; }
+  }
 </style>

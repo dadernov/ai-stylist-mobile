@@ -1,0 +1,91 @@
+---
+/**
+ * A backstage pass: a lanyard slot, the show notes, the plan name, the price as the big number (digits
+ * in Inter Tight, the ruble sign in Golos, thousands split by a fixed-width gap), what it includes,
+ * a barcode strip and the action. The featured pass is the lit one (light card, the tally stripe).
+ * Prices come only from data/pricing.ts and are always shown as they are (never animated).
+ */
+import type { Plan } from '../data/pricing';
+import { formatRub, yearlyPer } from '../data/pricing';
+
+interface Props {
+  plan: Plan;
+  period?: 'month' | 'year';
+  featured?: boolean;
+  level?: 2 | 3;
+  serial: string;
+}
+const { plan, period = 'month', featured = false, level = 3, serial } = Astro.props;
+const Title = level === 2 ? 'h2' : 'h3';
+
+/** «4 490 ₽» → [«4», «490»]: the digit groups, formatted once in pricing.ts. */
+const groupsOf = (value: number) => formatRub(value).replace(/\s*₽$/, '').split(/\s+/);
+const yearly = period === 'year' && plan.yearly !== null;
+const figure = yearly ? (plan.yearly as number) : plan.monthly;
+const groups = groupsOf(figure);
+const per = plan.monthly === 0 ? 'навсегда' : yearly ? 'в год' : 'в месяц';
+const underGroups = plan.yearly !== null && !yearly ? groupsOf(plan.yearly) : null;
+const underText = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в год, /, '') : yearlyPer(plan);
+---
+
+<article class:list={['pass', { featured }]} data-light={featured ? 'studio' : 'show'}>
+  <span class="slot" aria-hidden="true"></span>
+  <p class="head mono"><span>TryLook / пропуск</span><span>SS26</span></p>
+  <Title class="name">{plan.name}</Title>
+  <p class="tagline">{plan.tagline}</p>
+  <p class="price">
+    <span class="fig">{groups.map((g, i) => (i ? <><span class="th" aria-hidden="true"></span>{g}</> : g))}</span><span class="rub">₽</span>
+    <span class="per">{per}</span>
+  </p>
+  <p class="under">
+    {underGroups && <span class="sum">{underGroups.map((g, i) => (i ? <><span class="th" aria-hidden="true"></span>{g}</> : g))}{' '}₽</span>}
+    {underGroups ? ` ${underText}` : underText}
+  </p>
+  <ul class="features">
+    {plan.features.map((f) => <li>{f}</li>)}
+  </ul>
+  <div class="code" aria-hidden="true"><span class="bars"></span><span class="mono">№ {serial}</span></div>
+  <div class="action"><slot /></div>
+</article>
+
+<style>
+  .pass {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    padding: 34px clamp(22px, 2.4vw, 30px) clamp(22px, 2.4vw, 28px);
+    background: var(--raised);
+    color: var(--fg);
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--hair-d), 0 30px 60px -30px rgba(0, 0, 0, 0.8);
+  }
+  .featured {
+    background: var(--paper);
+    box-shadow: 0 30px 70px -28px rgba(0, 0, 0, 0.9);
+  }
+  /* the tally stripe across the top of the lit pass */
+  .featured::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--tally); border-radius: 6px 6px 0 0; }
+  .slot { position: absolute; left: 50%; top: 12px; width: 58px; height: 9px; margin-left: -29px; border-radius: 5px; background: var(--slot-bg, var(--graphite)); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6); }
+  .head { display: flex; justify-content: space-between; margin-top: 8px; color: var(--fg-soft); }
+  .name { margin-top: 22px; font: 800 clamp(1.75rem, 1.4rem + 1vw, 2.25rem)/1 var(--disp); text-transform: uppercase; letter-spacing: -0.035em; }
+  .tagline { margin-top: 8px; font-size: 0.9375rem; color: var(--fg-soft); }
+  .price { margin-top: 26px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .fig { font: 900 clamp(3.5rem, 2.6rem + 3vw, 5.25rem)/0.85 var(--disp); letter-spacing: -0.05em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .price .rub { font-size: clamp(1.5rem, 1.2rem + 1vw, 2.125rem); margin-left: -4px; }
+  .per { font-size: 0.9375rem; color: var(--fg-soft); }
+  .under { margin-top: 10px; min-height: 1.4em; font-size: 0.875rem; color: var(--fg-soft); font-variant-numeric: tabular-nums; }
+  .sum { white-space: nowrap; }
+  .under .th { width: 0.22em; }
+  .features { list-style: none; margin: 22px 0 0; padding: 0; border-top: 1px solid var(--rule); }
+  .features li { padding: 11px 0; font-size: 0.9375rem; border-bottom: 1px solid var(--rule); }
+  .code { display: flex; align-items: center; gap: 12px; margin-top: 22px; color: var(--fg-soft); }
+  .bars {
+    flex: 1;
+    height: 26px;
+    opacity: 0.85;
+    background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px, currentColor 4px 5px, transparent 5px 8px, currentColor 8px 11px, transparent 11px 12px, currentColor 12px 13px, transparent 13px 16px);
+  }
+  .action { margin-top: auto; padding-top: 22px; display: grid; }
+  .action :global(.btn) { width: 100%; }
+</style>
