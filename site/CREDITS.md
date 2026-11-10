@@ -18,6 +18,18 @@ All photos on the site are **AI-generated for illustration** on fal.ai on 2026-1
 
 `look-after.jpg` is a real output of the product's try-on path on `look-before.jpg` (the same prompt and request the app sends for a dress, a bag and heels), so the slider shows what TryLook does, but the model and the garments are generated. The pair still needs the «пример» label wherever it appears. Both frames are 1536x2048, so they overlay in a slider with `object-fit: cover` and no extra alignment; the face matches to a few pixels, the body in the "after" is about 4% smaller and stands a little taller in heels.
 
+## Cover («Обложка»)
+
+Files in `src/assets/cover/` come from the redesign assets (`/root/ai-stylist-keep/redesign-assets/`), all made from the AI-generated images above or newly AI-generated; no real person, product or brand.
+
+| File | How it was made |
+|---|---|
+| looks/base.png, looks/emerald.png | Alpha cut-outs of `look-before.jpg` and `look-after.jpg` (fal.ai BiRefNet v2 matte, edge colours cleaned locally), same 1536x2048 canvas and framing |
+| looks/manifest.json | The looks, their paper and pieces (one entry per look; the cover is built from it) |
+| garments/*.png | Each look's first piece, cut out the same way from the garment shots, downscaled to 400 px for the round chips |
+| ../wordmark.json | «TryLook» outlined from Playfair (SIL Open Font License), opsz 1200, wdth 87.5, wght 500 |
+| public/grain.png | Generated noise tile, 256x256 |
+
 ## Notes
 
 - Do not present the generated woman as a user, a customer or a reviewer.

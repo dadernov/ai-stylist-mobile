@@ -7,7 +7,7 @@ const card = '(min-width: 900px) 360px, calc(100vw - 32px)';
 const mini = '(min-width: 900px) 140px, 34vw';
 ---
 
-<section id="how" class="section how" aria-labelledby="how-title">
+<section id="how" class="section how" data-paper="butter" aria-labelledby="how-title">
   <div class="container">
     <div class="head">
       <h2 id="how-title">Три шага до нового образа</h2>
@@ -16,7 +16,7 @@ const mini = '(min-width: 900px) 140px, 34vw';
 
     <ol class="steps">
       <li class="step">
-        <div class="stage visual" data-reveal>
+        <div class="stage visual">
           <Picture
             class="self"
             src={portraits.modelBefore.src}
@@ -33,7 +33,7 @@ const mini = '(min-width: 900px) 140px, 34vw';
       </li>
 
       <li class="step">
-        <div class="stage visual fan" data-reveal>
+        <div class="stage visual fan">
           {lookCollage.map((item, i) => (
             <div class={`chip chip-${i}`}>
               <WardrobeImage item={item} widths={[200, 400]} sizes={mini} sketchFrame="tight" />
@@ -45,7 +45,7 @@ const mini = '(min-width: 900px) 140px, 34vw';
       </li>
 
       <li class="step">
-        <div class="stage visual result" data-reveal>
+        <div class="stage visual result">
           <Picture
             class="result-img"
             src={portraits.modelAfter.src}
