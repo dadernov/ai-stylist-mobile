@@ -841,10 +841,10 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
       {/* The item's card, a stage sheet: the piece in the light with its exit number, its name, what can be done with it, its label. */}
       <StudioSheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
         {detail ? <>
-          <StageCover item={detail} number={formatExit(exitNumbers.get(detail.id) ?? 0, items.length)} light={detailLight} closeLabel={t('Закрыть')} onClose={closeDetail} />
+          <StageCover item={detail} number={formatExit(exitNumbers.get(detail.id) ?? 0, items.length + 1)} light={detailLight} closeLabel={t('Закрыть')} onClose={closeDetail} />
           <View style={styles.detailHead}>
             <Text style={[font('semibold'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 5, color: ink }]}>{detail.name}</Text>
-            <ShowNote numberOfLines={2}>{noteJoin(t('Выход {n}', { n: formatExit(exitNumbers.get(detail.id) ?? 0, items.length) }), ...detailFacts)}</ShowNote>
+            <ShowNote numberOfLines={2}>{noteJoin(t('Выход {n}', { n: formatExit(exitNumbers.get(detail.id) ?? 0, items.length + 1) }), ...detailFacts)}</ShowNote>
           </View>
           {detail.needsReview ? (
             <View style={styles.review}>

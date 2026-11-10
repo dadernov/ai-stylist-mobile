@@ -24,6 +24,8 @@ const NATIVE = Platform.OS !== 'web';
 const TICK_GAP_MS = 40;
 /** On the web `hidden` is still a scroll container: a click on a garment half off the stage would scroll the stage. */
 const WEB_CLIP = Platform.OS === 'web' ? ({ overflow: 'clip' } as unknown as ViewStyle) : null;
+/** A tap band is not a focus stop (the stage is): no focus ring around it on the web. */
+const NO_RING = Platform.OS === 'web' ? ({ outlineWidth: 0, outlineStyle: 'none' } as unknown as ViewStyle) : null;
 /** The empty place after the last garment, where a new one goes. */
 const ADD_ID = '__add__';
 type Entry = WardrobeItem | { id: typeof ADD_ID };
@@ -393,7 +395,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
           return (
             <AppPressable key={`hit:${band.d}`} accessibilityRole="button" accessibilityLabel={standing && !isAdd(standing) ? standing.name : t('Добавить вещь')}
               focusable={false} feedback={false} onPress={() => pressPlace(band.d)}
-              style={{ position: 'absolute', zIndex: 20, top: geometry.subjectTop, height: geometry.subjectHeight, left: band.left, width: band.right - band.left }}>{null}</AppPressable>
+              style={[{ position: 'absolute', zIndex: 20, top: geometry.subjectTop, height: geometry.subjectHeight, left: band.left, width: band.right - band.left }, NO_RING]}>{null}</AppPressable>
           );
         }) : null}
       </View>
