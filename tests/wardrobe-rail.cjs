@@ -137,6 +137,11 @@ assert.deepEqual(m.fitBox(0.5, 200), { width: 100, height: 200 });
 assert.deepEqual(m.fitBox(2, 200), { width: 200, height: 100 });
 assert.deepEqual(m.fitBox(undefined, 200), { width: 200, height: 200 });
 assert.deepEqual(m.fitBox(0, 200), { width: 200, height: 200 });
+// In a portrait room a piece takes the height it is given; a wide one is held by the width.
+assert.deepEqual(m.fitBox(0.8, 300, 375), { width: 300, height: 375 });
+assert.deepEqual(m.fitBox(0.5, 300, 375), { width: 187.5, height: 375 });
+assert.deepEqual(m.fitBox(2, 300, 375), { width: 300, height: 150 });
+assert.deepEqual(m.fitBox(null, 300, 375), { width: 300, height: 300 }, 'an unmeasured picture is a square within the room');
 // Native echoes count only off the finger and after the discard window.
 assert.equal(m.echoCounts({ dragging: true, now: 100, staleUntil: 0 }), false);
 assert.equal(m.echoCounts({ dragging: false, now: 100, staleUntil: 150 }), false);
@@ -171,51 +176,52 @@ assert.equal(plain.rotateY, undefined);
 assert.equal(plain.scale, undefined);
 assert.equal(plain.rise, undefined);
 assert.ok(plain.opacity && plain.translateX);
-// The light is the same ramp: the two pieces around the position always add up to the whole of it.
+// The focus is one ramp: the two pieces around the position always add up to the whole of it (the float follows it).
 const ramp = (range, x) => x <= range.inputRange[0] || x >= range.inputRange[2] ? 0 : 1 - Math.abs(x - range.inputRange[1]);
 for (const x of [5, 5.2, 5.5, 5.9]) assert.ok(Math.abs(ramp(m.depthKeyframes(5, 1, false).focus, x) + ramp(m.depthKeyframes(6, 1, false).focus, x) - 1) < 1e-9);
+// Nothing lights the pieces from behind: the whole screen is the focused piece's paper («Обложка»).
+assert.equal(depth.light, undefined);
+assert.equal(plain.light, undefined);
+// The neighbours peek in quieter than the piece in focus.
+assert.ok(depth.opacity.outputRange[1] <= 0.6 && depth.opacity.outputRange[5] <= 0.6, 'a neighbour is quiet');
 
-// The light going and the light coming, drawn over each other, cover nearly the whole of it at every point of a swipe.
-const lit = (at, x) => {
-  const { inputRange: i, outputRange: o } = m.depthKeyframes(at, 1, false).light;
-  if (x <= i[0] || x >= i[4]) return 0;
-  const k = i.findIndex((v, n) => x >= v && x <= i[n + 1]);
-  return o[k] + (o[k + 1] - o[k]) * (x - i[k]) / (i[k + 1] - i[k]);
-};
-assert.equal(lit(5, 5), 1, 'all of it at rest');
-assert.equal(lit(6, 5), 0, 'no neighbour\'s light at rest');
-for (let x = 5; x <= 6; x += 0.05) {
-  const together = 1 - (1 - lit(5, x)) * (1 - lit(6, x));
-  assert.ok(together >= 0.93, `the light dips to ${together} at ${x}`);
-  assert.ok(lit(5, x) + lit(6, x) >= 1 - 1e-9, `the two sum below the whole at ${x}`);
+// The stage: one floor line with room under it for the contact shadow, nothing mirrored below it.
+for (const height of [220, 320, 420, 700]) for (const width of [320, 390]) {
+  const g = m.showcaseGeometry(height, width);
+  assert.equal(g.reflection, undefined, 'no reflection');
+  assert.equal(g.floorY, g.top + g.height, 'a piece stands on the floor line');
+  assert.ok(g.floor >= 18 && g.floorY + g.floor <= height, 'the shadow has its room under the floor');
+  assert.ok(g.top >= 0);
+  assert.ok(g.width <= width - 90, 'the neighbours keep room to peek in');
+  assert.ok(g.height <= g.width * 1.25 + 1e-9, 'a long piece still has paper around it');
 }
-assert.ok(Math.abs(lit(5, 5.3) - lit(6, 5.7)) < 1e-9, 'symmetric');
-assert.deepEqual(m.depthKeyframes(5, 1, true).light, m.depthKeyframes(5, 1, false).light);
-
-// Reflections stay mounted two places out, so a swipe never meets one appearing.
-assert.deepEqual([2, 3, 4, 5, 6, 7, 8].filter(at => m.showsReflection(at, 5)), [3, 4, 5, 6, 7]);
-// Their copies are made for the whole mounted window, the focused piece's taken last off the list, i.e. first.
-assert.deepEqual(m.windowIndices(5, 20), [8, 2, 7, 3, 6, 4, 5]);
-assert.equal(m.windowIndices(0, 20).at(-1), 0);
-assert.ok(m.windowIndices(0, 20).includes(17), 'around the end of a looping list');
-assert.deepEqual(m.windowIndices(0, 0), []);
-assert.deepEqual(m.windowIndices(0, 1), [0]);
-assert.deepEqual(m.windowIndices(1, 2).sort(), [0, 1], 'a rail with ends goes no further than them');
-assert.equal(m.windowIndices(1, 4).length, 4, 'a short looping list: each once');
-assert.equal(m.windowIndices(1, 4).at(-1), 1);
-
-// The stage holds the piece and its reflection at any height, and the floor is where the piece ends.
-for (const height of [220, 320, 420, 700]) {
-  const g = m.showcaseGeometry(height, 390);
-  assert.ok(g.top + g.side + g.reflection <= height);
-  assert.equal(g.floorY, g.top + g.side);
-  assert.ok(g.reflection > 0);
-  assert.ok(g.side <= 300);
-}
+// The floor line keeps to the stage's foot: a name on two lines (a shorter stage) never moves the pieces' feet.
+assert.equal(460 - m.showcaseGeometry(460, 390).floorY, 424 - m.showcaseGeometry(424, 390).floorY);
+// A tall stage gives a portrait piece more than the old square: the garment is the large thing on the screen.
+assert.ok(m.showcaseGeometry(480, 390).height > m.showcaseGeometry(480, 390).width);
 assert.ok(m.showcaseGeometry(400, 390, true).pitch > m.showcaseGeometry(400, 390).pitch, 'flat neighbours sit farther out');
 // A print's picture is centred in its box.
 const printed = m.printRect({ width: 100, height: 100 });
 assert.ok(Math.abs(printed.x - 8) < 1e-9 && Math.abs(printed.y - 4) < 1e-9 && Math.abs(printed.width - 84) < 1e-9 && Math.abs(printed.height - 92) < 1e-9);
+// A name under a paper: its longest word fits the width, never broken across lines; short names keep the full size.
+assert.equal(m.wordFitSize('Шёлковая рубашка', 134, 17), 17);
+assert.ok(m.wordFitSize('Белая плиссированная юбка миди', 134, 17) < 17, 'a long word sets a long name smaller');
+assert.ok(m.wordFitSize('Белая плиссированная юбка миди', 134, 17) * 0.6 * 'плиссированная'.length <= 134, 'and then it fits');
+assert.equal(m.wordFitSize('Белая плиссированная юбка миди', 169, 17), 17, 'on a wider paper it fits as it is');
+assert.equal(m.wordFitSize('Аааааааааааааааааааааааааааааааа', 134, 17), 13, 'never below the floor');
+assert.equal(m.wordFitSize('', 134, 17), 17);
+assert.equal(m.wordFitSize('Платье', 0, 17), 17);
+// The name over the stage: a long one is set a step smaller, so it still reads as a title on two lines.
+assert.equal(m.stageNameSize('Шёлковая рубашка', 358), 32);
+assert.equal(m.stageNameSize('Шёлковая рубашка', 288), 30, 'a narrow phone');
+assert.ok(m.stageNameSize('Белая плиссированная юбка миди', 358) < 32);
+assert.ok(m.stageNameSize('Белая плиссированная юбка миди', 288) < m.stageNameSize('Белая плиссированная юбка миди', 358));
+// A print's white border: 6 px at stage size, thinner on a small print, never gone.
+assert.equal(m.printBorder(300), 6);
+assert.equal(m.printBorder(150), 6);
+assert.equal(m.printBorder(100), 4);
+assert.equal(m.printBorder(40), 2);
+assert.equal(m.printBorder(0), 2);
 
 // A spin's phases: fast above the top line, its tail only below the lower one, nothing back and forth around either.
 assert.ok(m.SPIN_CALM_SPEED >= 4 && m.SPIN_CALM_SPEED <= 5 && m.SPIN_CALM_SPEED < m.SPIN_SPEED);

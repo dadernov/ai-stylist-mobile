@@ -4,18 +4,23 @@ import { useT } from '../../constants/i18n';
 import { useTheme } from '../../constants/ThemeContext';
 import { AddEntry, queueSummary, canRetry } from '../../domain/addQueue';
 import { AppPressable } from '../AppPressable';
+import { RADII } from '../../constants/theme';
+import { PillButton } from '../ui/PillButton';
 import { Glass, Pill } from './Glass';
-import { font, INK, INK_ON_DARK, inkSoft } from './studio';
+import { font } from './studio';
 
 const TILE = 56;
 
-/** The batch as a strip of little photos, each with its state. Tap: a failed photo tries again, a finished one opens its item. */
+/**
+ * The batch as a strip of little prints on a white card above the wardrobe, each with its state. Tap: a failed photo
+ * tries again, a finished one opens its item.
+ */
 export function AddQueueStrip({ queue, onCancel, onRetry, onOpen, onClose, onConsent }: {
   queue: AddEntry[]; onCancel: () => void; onRetry: (id: string) => void; onOpen: (itemId: string) => void; onClose: () => void; onConsent: () => void;
 }) {
   const t = useT();
-  const { isDark, colors } = useTheme();
-  const ink = isDark ? INK_ON_DARK : INK;
+  const { colors } = useTheme();
+  const ink = colors.text;
   const visible = queue.filter(entry => entry.stage !== 'cancelled');
   if (!visible.length) return null;
   const summary = queueSummary(queue);
@@ -31,11 +36,11 @@ export function AddQueueStrip({ queue, onCancel, onRetry, onOpen, onClose, onCon
   const stateLabel = (entry: AddEntry) => entry.stage === 'waiting' ? t('В очереди') : entry.stage === 'analyzing' ? t('Распознаём') : entry.stage === 'flat' ? t('Выравниваем фото…')
     : entry.error === 'tooLarge' ? t('Фото слишком большое, выбери другое.')
     : entry.stage === 'failed' ? t('Не вышло, нажми, чтобы повторить') : entry.review ? t('Проверь вещь') : t('Готово');
-  return <Glass radius={22} style={styles.wrap}>
+  return <Glass radius={20} style={styles.wrap}>
     <View style={styles.inner}>
       <View style={styles.head}>
-        <Text style={[font('semibold'), styles.title, { color: ink }]} numberOfLines={2}>{head}</Text>
-        {summary.active ? <Pill size="sm" title={t('Отменить')} onPress={onCancel} />
+        <Text style={[font('medium'), styles.title, { color: ink }]} numberOfLines={2}>{head}</Text>
+        {summary.active ? <PillButton size="sm" variant="secondary" label={t('Отменить')} onPress={onCancel} />
           : <Pill size="sm" icon={X} accessibilityLabel={t('Закрыть')} onPress={onClose} />}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
@@ -44,7 +49,7 @@ export function AddQueueStrip({ queue, onCancel, onRetry, onOpen, onClose, onCon
           return <AppPressable key={entry.id} disabled={!press} onPress={press} accessibilityRole={press ? 'button' : undefined}
             accessibilityLabel={`${t('Фото {n} из {count}', { n: index + 1, count: visible.length })}: ${stateLabel(entry)}`} style={styles.tile}>
             <Image source={{ uri: entry.uri }} style={[styles.photo, entry.stage === 'waiting' && { opacity: 0.45 }]} />
-            <View style={[styles.badge, { backgroundColor: entry.stage === 'failed' ? colors.danger : 'rgba(18,20,23,0.72)' }]}>
+            <View style={[styles.badge, { backgroundColor: entry.stage === 'failed' ? colors.danger : 'rgba(0,0,0,0.72)' }]}>
               {entry.stage === 'analyzing' || entry.stage === 'flat' ? <ActivityIndicator size="small" color="#FFFFFF" style={{ transform: [{ scale: 0.6 }] }} />
                 : entry.stage === 'failed' ? (entry.error === 'consent' || entry.error === 'tooLarge' ? <AlertCircle size={12} color="#FFFFFF" /> : <RefreshCw size={12} color="#FFFFFF" />)
                 : entry.stage === 'done' ? (entry.review ? <CircleHelp size={12} color="#FFFFFF" /> : <Check size={12} color="#FFFFFF" />) : null}
@@ -52,18 +57,18 @@ export function AddQueueStrip({ queue, onCancel, onRetry, onOpen, onClose, onCon
           </AppPressable>;
         })}
       </ScrollView>
-      {note ? <Text style={[font('regular'), styles.note, { color: inkSoft(isDark) }]}>{note}</Text> : null}
+      {note ? <Text style={[font('regular'), styles.note, { color: colors.muted }]}>{note}</Text> : null}
     </View>
   </Glass>;
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginHorizontal: 12, marginBottom: 8 },
+  wrap: { marginBottom: 10 },
   inner: { padding: 12, gap: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { flex: 1, fontSize: 14, lineHeight: 19 },
   row: { flexDirection: 'row', gap: 8 },
-  tile: { width: TILE, height: TILE, borderRadius: 14, overflow: 'hidden' },
+  tile: { width: TILE, height: TILE, borderRadius: RADII.print, overflow: 'hidden' },
   photo: { width: TILE, height: TILE },
   badge: { position: 'absolute', right: 3, bottom: 3, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   note: { fontSize: 12, lineHeight: 17 }

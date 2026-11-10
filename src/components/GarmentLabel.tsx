@@ -1,33 +1,31 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../constants/ThemeContext';
-import { Glass } from './studio/Glass';
-import { font, hairline, INK, INK_ON_DARK, inkSoft } from './studio/studio';
+import { font, hairline } from './studio/studio';
 
 /**
- * A garment's facts set like the label sewn into it: a glass panel of name/value rows parted by hairlines.
- * Rows without a value are left out.
+ * A garment's facts set like the label sewn into it: name/value rows between hairlines, straight on the sheet (no card
+ * on a card). Rows without a value are left out.
  */
 export function GarmentLabel({ rows }: { rows: [string, string | undefined | null][] }) {
-  const { isDark } = useTheme();
+  const { colors, isDark } = useTheme();
   const filled = rows.filter(([, value]) => value && value.trim());
   if (!filled.length) return null;
+  const rule = hairline(isDark);
   return (
-    <Glass radius={24}>
-      <View style={styles.label} accessibilityRole="summary">
-        {filled.map(([name, value], index) => (
-          <View key={name} style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: hairline(isDark) }]}>
-            <Text style={[font('regular'), styles.name, { color: inkSoft(isDark) }]}>{name}</Text>
-            <Text style={[font('medium'), styles.value, { color: isDark ? INK_ON_DARK : INK }]} numberOfLines={2}>{value}</Text>
-          </View>
-        ))}
-      </View>
-    </Glass>
+    <View style={[styles.label, { borderColor: rule }]} accessibilityRole="summary">
+      {filled.map(([name, value], index) => (
+        <View key={name} style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: rule }]}>
+          <Text style={[font('regular'), styles.name, { color: colors.muted }]}>{name}</Text>
+          <Text style={[font('medium'), styles.value, { color: colors.text }]} numberOfLines={2}>{value}</Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  label: { paddingHorizontal: 16, paddingVertical: 2 },
+  label: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'baseline', gap: 16, paddingVertical: 12 },
-  name: { width: 96, fontSize: 13, lineHeight: 18 },
-  value: { flex: 1, fontSize: 14, lineHeight: 19 }
+  name: { width: 104, fontSize: 14, lineHeight: 18 },
+  value: { flex: 1, fontSize: 15, lineHeight: 20 }
 });
