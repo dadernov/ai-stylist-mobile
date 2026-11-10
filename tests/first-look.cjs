@@ -145,6 +145,7 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
   const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   for (const paper of ['peony', 'sky', 'cobalt']) assert.ok(contrast(mastheadInk(paper), PAPERS[paper].hex) >= 4.5, `${paper}: masthead contrast`);
   assert.equal(mastheadInk('peony'), '#7A0F2B');
-  assert.equal(mastheadInk('cobalt'), '#FFFFFF');
+  // «Примерочная»: every paper is a neutral print now, so the masthead takes the print's own ink.
+  assert.equal(mastheadInk('cobalt'), PAPERS.cobalt.ink);
   console.log('PASS: sign-up cover layout at 320–430 pt, re-dressing order and pauses, masthead contrast');
 }

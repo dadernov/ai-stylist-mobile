@@ -66,8 +66,8 @@ export function useAppDialog() {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  dialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 24, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
+  dialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 6, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { flex: 1, fontSize: 22, lineHeight: 26, letterSpacing: -0.2 },
+  title: { flex: 1, fontSize: 24, lineHeight: 29, letterSpacing: -0.2 },
   message: { fontSize: 15, lineHeight: 22, marginBottom: 8 },
 });

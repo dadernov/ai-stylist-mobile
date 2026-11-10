@@ -2,6 +2,11 @@
 // Generated from the Chinese dictionary's key set; keep both in sync (see scripts in tests/i18n-coverage.cjs).
 
 export const en: Record<string, string> = {
+  // «Примерочная»: the wardrobe rail.
+  'Все вещи, {count}': 'All pieces, {count}',
+  'Пустая вешалка': 'An empty hanger',
+  'Сфотографируй вещь или выбери фото из галереи: она повиснет здесь.': 'Take a photo of a piece or pick one from your gallery: it will hang here.',
+  'Другое': 'Other',
   "Начнём с твоего фото": "Let's start with your photo",
   "Нужно фото в полный рост": "We need a full-length photo",
   "Не вышло": "Didn't work",

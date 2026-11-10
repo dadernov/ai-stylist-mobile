@@ -1,75 +1,75 @@
 ---
 name: stylist-design
-description: TryLook's own design rules («Обложка», React Native). Load before changing any screen, component, copy or style in src/ or App.tsx, alongside frontend-design.
+description: TryLook's own design rules («Примерочная», React Native). Load before changing any screen, component, copy or style in src/ or App.tsx, alongside frontend-design.
 ---
 
-# TryLook design — «Обложка»
+# TryLook design — «Примерочная»
 
-A fashion magazine about you. Every garment is shot alone on its own sheet of coloured studio paper; every look is a
-cover. **The one memorable thing: colour that comes from your clothes.** The paper behind a piece is chosen to
-flatter it, and a screen takes the paper of what is in focus. Do not add other bold devices next to it.
-Spec: docs/superpowers/specs/2026-11-09-trylook-redesign-design.md.
+**TryLook is your private fitting room.** Not lists: a room with an arched mirror, an oxblood velvet curtain, a brass rail
+of clothes on walnut hangers, a bench, light. **Every screen is one object of that room; no two share a layout.** Light
+theme = the room by day (sun on limewash plaster), dark = the evening (lamps, deep shadow). Depth comes from photographs
+and light, never from colour fields. Spec: docs/superpowers/specs/2026-11-10-trylook-room-design.md (binding, incl. «Decisions after the spike»).
 
-## Tokens (src/constants/theme.ts, src/components/studio/*.ts — never invent values)
-- Papers `PAPERS[name] = { hex, ink, soft, shade }`: peony #F2A7C3, butter #F4E1A1, lilac #C9B8EC, pistachio #C3D69E,
-  sky #A9CDEB, mandarin #F27A3A (ink #000); cobalt #2340C8, cherry #8E1630, chocolate #4B2A1E (ink #FFF).
-  `soft` = secondary text on it (AA), `shade` = its contact shadow. Papers keep their hex in the dark theme.
-- Neutrals: ink #000000 (`INK`, never #0B0B0B/#111/#121417), white, stage #F2F2F2, secondary #5C5C5C, hairline
-  rgba(0,0,0,.10), danger #C62828. Dark: base #000, raised #161616, secondary #A3A3A3. Theme keys via `useTheme()`.
-- Type: `serif('light'|'lightItalic'|'regular'|'medium')` Noto Serif Display (titles, names, big numbers, prices: lining
-  figures); `font('regular'|'medium'|'semibold')` Jost (UI; 'bold' = 600); `hand()` Bad Script. Scale: `TYPE.screenTitle`
-  40/44 (34/38 under 360 pt; ScreenHeader does it), `itemTitle` 28/32 light, `sectionTitle` 22/26, `price`; buttons
-  16/20 medium, body 15/22, secondary 13/18, small 12/16. Sentence case.
-- Shapes: pills (999) for buttons and chips; paper tiles and covers `RADII.print` (6); sheets top 28. Shadows only under
-  floating garments (`PAPERS[p].shade`), the tab bar and lifted tiles.
+## Objects (one per screen)
+Гардероб = the rail (`WardrobeRail`) · Примерка = the photographed mirror (`ROOM_IMAGES.room*` + `ROOM_MIRROR`, user photo in the
+arch, cover fit; garments on a tray) · Идеи = the bench (linen flat-lay, `useRoomScene({ material: 'linen' })`) · Образы =
+prints taped to the wall · Профиль = the woven label in a collar, a quiet list below · Вход = the closed `Curtain`.
 
-## Paper API
-- `paperFor(item)` (colour family from profile hex or name, then a stable hash of the id), `paperForLook(items)` (first
-  top/one-piece), `onPaper(p)` → `{ ink, soft, isDark }`, `DEFAULT_PAPER` (lilac), `colourFamily(name, hex)`.
-- Whole screen: `useStudioPaper(paper)` (App backdrop, 600 ms cross-fade, null = white/black). A section:
-  `<PaperBackdrop paper>`. A tile or cover: `<PaperSurface paper />` behind its content (flat + sweep + grain).
-  `<Grain />` once per paper surface, never per small tile.
-- Text over a paper takes the paper's ink: `onPaper(p)` or `useGround()` (white surfaces reset it via `GroundProvider`
-  null: StudioSheet, AppDialog, Glass). White text on butter is unreadable: never the theme colour on a paper.
-- `useStudioTint`/`studioTint` are legacy (show only papers the theme text can stand on); don't use them in new code.
+## Tokens (src/constants/theme.ts — never invent values)
+- `ROOM`: plaster #EFE9DF, linen #E3DACB, travertine #CFC3B2, ivory #F3ECE0, espresso #1E1915 (ink), espressoSoft #6F655B;
+  evening wall #15110F, raised #211B18, lampPlaster #3A2F29, ivorySoft #A99C8D; velvet #5A1622 (fold #3A0D16, high #7C2632),
+  brass #B08A4F (rail, hooks, dots, focus rings; never text on light). `lightColors`/`darkColors` keep every old key;
+  `useRoomColors()` → `{ evening, ink, soft, faint, ground, raised, line, edge, brass, velvet, primaryFill, primaryInk, dim }`.
+- Type: `serif('regular'|'lightItalic'|'medium')` Playfair Display (titles, names; no ₽ glyph: prices in `font()`);
+  `font('regular'|'medium'|'semibold')` Golos Text; `hand()` = Playfair italic (pencil caption). Titles 34/40 (30/36 <360),
+  item names 27/32, sheet titles 24/29, body 15/22, buttons 16 medium. Sentence case.
+- Shapes: squared. Buttons and prints radius 2–3, sheets 14 at the top. `RADII.pill` is 3 too. `PAPERS` are neutral prints.
 
-## Components
-- `PillButton label icon? variant('primary'|'secondary'|'glass') paper? busy? disabled? size?`: primary ink pill (white
-  pill on a dark paper or black), secondary 1.5 px outline in the ground's text colour, glass only over photos. Selection
-  haptic. Legacy `Pill` keeps its props (default = outline pill filled with the page colour); prefer PillButton.
-- `ChoicePill`/`Chip` (ink when chosen), `ScreenHeader` (serif title in the ground's ink), `EmptyState` (a small cover
-  on `paper`, default lilac), `StudioSheet` (white, serif title), `Wordmark width color?` (SVG masthead/logo),
-  `Glass` = white chrome card with a hairline (`blur` only over a photo), `AppPressable haptics="selection"`.
-- Tab bar (App.tsx): ink capsule, the active tab a white pill with icon + name sliding on native springs.
+## Components (src/components/room, `import … from '../room'`)
+- `RoomBackdrop { children, material?: 'plaster'|'linen', floor?: number|null, still? }` — the wall in the current light,
+  day window light drifting, evening lamp + vignette, 700 ms cross-fade on theme switch, still under reduced motion. The App
+  draws one behind every screen; a screen asks it with `useRoomScene({ material, floor })`.
+- `RoomButton { label, onPress, variant: 'primary'|'secondary'|'link', icon?, size: 'md'|'sm', busy?, disabled?, light?, danger? }`
+  primary = velvet/ivory text by day, ivory/espresso by evening. `RoomIconButton { icon, label, onPress, primary?, size? }`.
+- `RoomTitle { title, right?, subtitle?, color? }`; `RoomEmpty { title, hint?, actionLabel?, onAction?, object: 'hanger'|'icon'|'none', icon? }`;
+  `RoomToast { message, tone, progress }`; `RoomSheet` (= StudioSheet: plaster panel, brass handle, Playfair title; props
+  `visible, onClose, title?, subtitle?, height?, scroll?, dismissOnBackdrop?`).
+- `Rail { width, height? }` brass rod + wall shadow. `Hanger { width, garmentHeight, uri?, aspect?, mount: 'hanger'|'hook',
+  empty: 'bare'|'add', dim?, shadow? }` — cut-out on the hanger, a photo as a print card clipped on, bags/shoes on an S-hook.
+- `Arch { width, height, edge?, glass?, children }` (clips to the arch, brass edge). `Curtain { open, children?, duration?,
+  gather?, fadeWhenOpen?, onSettled?, progress? }` (two velvet panels, transform/opacity only).
+- `ROOM_IMAGES` (each `{ source, width, height }`), `ROOM_MIRROR.day|evening` (glass box as shares), `HANGER_GEOMETRY`,
+  `coverRect(image, w, h)` (draw with resizeMode "stretch"; "cover" is banned by tests/generation-reveal).
+- Legacy shims still compile: `PillButton`, `Pill`, `Glass`, `ChoicePill`, `Chip`, `ScreenHeader`, `EmptyState`,
+  `StudioBackdrop`, `PaperBackdrop`/`PaperSurface`/`useGround` (neutral), `useStudioPaper` (no-op). New code uses room/.
 
-## Patterns
-- One paper fills a screen or section; several papers side by side only for several garments/looks (grids, rails, tags).
-  Chrome (bars, sheets, lists) is white or ink.
-- Garments float on their paper with a soft contact shadow, no frame. A photo with a ground (not a cut-out,
-  `isCutout`) is a print: thin white border on its paper. Unknown colour → paper by hash; never a grey void.
-- One primary action per screen. Empty states: a small cover, one line, one button.
-- Bad Script: at most one remark per screen, ≤ 4 words, never on a control.
-
-## Banned (they read as generated)
-ALL-CAPS eyebrows/labels above headings; middle-dot meta strings (two facts side by side instead); sparkles/✨ (Ideas uses
-Lightbulb); emoji; arrows in button text; gradient washes other than the paper sweep; glass on content cards; identical
-grey-shadowed cards; tinted near-black as black; many saturated colours fighting on one screen.
+## Banned
+Coloured fields or papers; gradient washes (only the floor fade and shades behind text over photos); a grain tile; pills
+and capsules; glass on content; tracked caps / eyebrow labels; middle-dot meta strings; sparkles/✨ (Идеи's tab is a
+sunrise); emoji; arrows in labels; kitsch skeuomorphism (stitches, cartoon wood); text over a busy photo without a shade;
+grey shadows (shadows are warm); brass text on a light ground.
 
 ## Copy
-Russian «ты», plain verbs, the button says what happens («Примерить», «В гардероб», «Сохранить обложку»). Errors say what
-happened and how to fix it. No exclamation marks (except the hand), no «умный», «магия», «AI-стилист». Every new string
-gets RU/EN/ZH (screen tasks list new keys; the dictionaries are merged in Task 9).
+Russian «ты», plain verbs: the button says what happens («Примерить», «С чем носить», «Добавить вещь»). Errors say what
+happened and how to fix it. No exclamation marks, no «умный», «магия», «AI-стилист». Every new t() string gets RU, EN and
+ZH (`src/constants/translations*.ts`); `node tests/i18n-coverage.cjs` must pass.
 
 ## Motion
-One orchestrated moment per screen plus motion that answers touches: paper cross-fade 600 ms; press scale 0.97 + selection
-haptic; success haptic (`successHaptic`) when a look is saved or a try-on starts; like pop 1 → 1.25 → 1; lift 4–6 px.
-Native driver only, no per-frame layout animation, no blur per tile. `useReducedMotion()`: no auto-cycling, instant
-colour, no idle float; touches still answer with opacity. Haptics never on web (services/haptics does it).
+One room-scale motion per screen plus answers to touch: light drift (26 s), lamp breath (9 s), theme cross-fade 700 ms,
+rail spring + sway on settle, curtain 1.1 s, press 0.97 + selection haptic. Native driver for transform and opacity only.
+`useReducedMotion()`: no drift, sway, swing or curtain travel; touches still answer.
+
+## iPhone pitfalls (the web shots lie)
+- Never `adjustsFontSizeToFit` with more than one line: use `fitLines(text, lines)` from studio.ts.
+- No `flex: 1`/`flexGrow` children inside ScrollView content unless the parent has a fixed height.
+- Give every image an explicit width and height (`ROOM_IMAGES` has the sizes; absolute fill counts).
+- Perspective first in the transform array: `[{ perspective }, { translateX }, …, { rotateY }]`; pivot about a hook with
+  `translateY(-h/2) … translateY(h/2)`. Rotated siblings each sit in a flat clipping view (see FLAT_PLANE in WardrobeRail).
+- Safe-area insets top (Dynamic Island) and bottom; no `overflow: visible` shadows on Android; shadow needs a fill on iOS.
+- Read every layout as Yoga would lay it out before trusting a render.
 
 ## Check before committing
-1. `flock /root/.heavy.lock nice -n 10 npx tsc --noEmit` (no new errors) and `... npm test`.
-2. Export YOUR worktree (a plain `expo export` there bundles main's App.tsx through the node_modules symlink):
-   `/root/ai-stylist-keep/qa-tools/export-worktree.sh <worktree> <scratch>/web`; its log must list your assets.
-3. `cd /root/ai-stylist-keep/qa-tools && flock /root/.heavy.lock node app-shots.cjs <scratch>/web <scratch>/shots <prefix>`,
-   then `W=320` again. Read every PNG: Cyrillic fonts, papers, nothing clipped at 320 (RU/EN/ZH), dark theme ink on
-   papers, no red errors. Delete the export when done. Generation files keep their logic: only tokens reach them.
+1. `flock /root/.heavy.lock nice -n 10 npx tsc --noEmit` and `… npm test`.
+2. `/root/ai-stylist-keep/qa-tools/export-worktree.sh <worktree> <scratch>/web` (a plain export bundles main).
+3. `cd /root/ai-stylist-keep/qa-tools && flock /root/.heavy.lock node app-shots.cjs <scratch>/web <scratch>/shots <prefix>`
+   (THEMES, W=320). Read every PNG, both lights, 320 pt, RU/EN/ZH. Delete the export after. Generation files: tokens only.

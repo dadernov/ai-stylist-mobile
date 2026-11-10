@@ -28,7 +28,7 @@ import { PhotoPrint } from '../PhotoPrint';
 import { AppPressable } from '../AppPressable';
 import { tryOnStatusLabel } from '../tryOnStatus';
 import { GroundProvider, PaperBackdrop, useGround } from '../studio/PaperBackdrop';
-import { onPaper, paperFor } from '../studio/paper';
+import { paperFor } from '../studio/paper';
 import { GenerationView } from '../studio/GenerationView';
 import { REVEAL_TOTAL_MS } from '../studio/generationReveal';
 import { PillButton } from '../ui/PillButton';
@@ -98,10 +98,12 @@ export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, o
   const piece = garment ? items.find(item => item.id === garment.id) || garment : null;
   // Every step stands on a sheet of studio paper: lilac for the person, butter while there is no garment yet, then the
   // first garment's own paper, which the try-on keeps. The colour comes from the person's clothes from the first minute.
+  const { isDark } = useTheme();
   const paper: PaperName = step === 'you' ? 'lilac' : piece ? paperFor(piece) : 'butter';
   const counter = t('Шаг {step} из {total}', { step: step === 'you' ? 1 : step === 'garment' ? 2 : 3, total: 3 });
   return <PaperBackdrop paper={paper}>
-    <StatusBar style={onPaper(paper).isDark ? 'light' : 'dark'} />
+    {/* The room's wall is behind every step: the status bar follows its light. */}
+    <StatusBar style={isDark ? 'light' : 'dark'} />
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <StepCounter.Provider value={counter}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">

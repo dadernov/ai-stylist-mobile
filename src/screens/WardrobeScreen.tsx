@@ -9,11 +9,9 @@ import {
   Linking,
   Modal,
   Platform,
-  StyleProp,
   StyleSheet,
   Text,
   TextInput,
-  TextStyle,
   View,
   useWindowDimensions
 } from 'react-native';
@@ -36,27 +34,27 @@ import { AppPressable } from '../components/AppPressable';
 import { isAutoItemName, suggestItemName } from '../domain/itemName';
 import { useAiConsent } from '../components/AiConsentContext';
 import { OverlayOutlet } from '../components/OverlayHost';
-import { ScreenHeader } from '../components/ui/ScreenHeader';
-import { EmptyState } from '../components/ui/EmptyState';
 import { PillButton } from '../components/ui/PillButton';
-import { PAPERS, PaperName, RADII, ThemeColors } from '../constants/theme';
+import { RADII, ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
 import { WardrobeItem } from '../data/mock';
 import { analyzeImage, AiResult, FlatAnalysis, FlatGarment, flattenGarment, prepareGarmentPhoto, sendCategoryFeedback } from '../services/ai';
 import { categoryFitsSection, mergeFlatReading, readingColourName } from '../domain/flatReading';
 import { GarmentLabel } from '../components/GarmentLabel';
-import { RoundButton, WardrobeStudio } from '../components/studio/WardrobeStudio';
+import { WardrobeRail } from '../components/wardrobe/WardrobeRail';
 import { ChoicePill, Glass } from '../components/studio/Glass';
-import { FloorShadow, FULL_FRAME, GarmentImage, usePieceAspect } from '../components/studio/Garment';
-import { paperFor } from '../components/studio/paper';
-import { GroundProvider, PaperSurface, useGround } from '../components/studio/PaperBackdrop';
-import { fitBox, printBorder, stageNameSize } from '../components/studio/railMotion';
-import { StudioBackdrop, useStudioPaper } from '../components/studio/StudioBackdrop';
-import { font, hairline, isCutout, serif, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
+import { usePieceAspect } from '../components/studio/Garment';
+import { stageNameSize } from '../components/studio/railMotion';
+import { StudioBackdrop } from '../components/studio/StudioBackdrop';
+import { font, hairline, serif, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
 import { StudioSheet } from '../components/studio/StudioSheet';
+import { HANGER_GEOMETRY } from '../components/room/materials';
+import { Hanger, Rail } from '../components/room/Rail';
+import { mountFor } from '../components/room/railHang';
+import { RoomButton, RoomIconButton } from '../components/room/RoomButton';
 import { decodeTraits } from '../domain/garmentTraits';
-import { Check, Shirt, Pencil, X, ScanLine, History, ChevronRight, Layers, PersonStanding, SwitchCamera, Wand2, Undo2 } from 'lucide-react-native';
+import { Check, Pencil, X, ScanLine, History, ChevronRight, SwitchCamera, Wand2, Undo2 } from 'lucide-react-native';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
 import { useGenerationDock } from '../components/GenerationDock';
 import { canTryOn } from '../components/onboarding/firstLookLogic';
@@ -284,7 +282,6 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   // On sheets and cards (white, raised black at night): the theme's text. Text on a paper takes the paper's ink instead.
   const ink = colors.text;
   const soft = colors.muted;
-  const danger = colors.danger;
   const [detailId, setDetailId] = useState<string | null>(initialDetailId || null);
   // «Примерить» opens the try-on window over this screen; the person stays in the wardrobe.
   const dock = useGenerationDock();
@@ -400,8 +397,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
     const timer = setTimeout(() => draftScroll.current?.scrollTo({ y: Math.max(0, draftCardY.current - 12), animated: !reduced }), 120);
     return () => clearTimeout(timer);
   }, [draftDetailsOpen]);
-  const draftFloat = useFloat(reduced, isModalVisible);
-  const detailFloat = useFloat(reduced, Boolean(detail));
+  const draftSwing = useSwing(reduced, isModalVisible);
+  const detailSwing = useSwing(reduced, Boolean(detail));
   const draftStageHeight = Math.round(Math.min(460, Math.max(300, height * 0.5)));
 
   const { pickPhoto: requestPhoto, cropModal, isPicking } = usePhotoPicker();
@@ -814,8 +811,6 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   // The card's facts under the name, side by side: what it is (and of what), and when it is worn.
   const detailFacts = detail ? [detail.category && detail.category !== 'Не определено' ? t(detail.category) : '', detail.profile?.material || detail.material,
     detail.season && detail.season !== 'Не определено' ? t(detail.season) : ''].filter(Boolean) as string[] : [];
-  // The draft's own paper: the colour read from the photo picks it, as it does for a piece in the wardrobe.
-  const draftPaper = paperFor({ id: draftExistingId || 'draft', color: draftColorHex || draftColor });
   // The card's name as the stage's: the sheet is at most 600 wide, its content inset by 20 a side.
   const detailNameSize = stageNameSize(detail?.name ?? '', Math.min(width, 600) - 40);
   const closeDetail = () => { setDetailId(null); };
@@ -836,23 +831,14 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
       {!isModalVisible && photoSources}
       <AddQueueStrip queue={addQueue.queue} onCancel={addQueue.cancel} onRetry={addQueue.retry} onClose={addQueue.close} onConsent={() => void retryConsent()}
         onOpen={id => { if (items.some(item => item.id === id)) setDetailId(id); }} />
-      {items.length ? (
-        // The wardrobe as a studio: one piece at a time in the key light (components/studio/WardrobeStudio).
-        <WardrobeStudio items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
-          addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId} />
-      ) : (
-        // Nothing yet: the title, a small cover with the way to the first piece (its one button), and the queue above while it runs.
-        <View style={{ flex: 1 }}>
-          <ScreenHeader title={t('Гардероб')} />
-          <EmptyState icon={Shirt} paper={EMPTY_PAPER} title={t('Гардероб ждёт первую вещь')} hint={t('Сфотографируй любимую вещь, а категорию, цвет и сезон мы определим сами.')}
-            actionLabel={t('Добавить вещь')} onAction={() => openPhotoSources()} />
-        </View>
-      )}
+      {/* The wardrobe as the rail of the fitting room; empty, the rod holds one empty hanger and the way to the first piece. */}
+      <WardrobeRail items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
+        addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId} />
 
-      {/* The item's card: the piece on its own paper, its name, what can be done with it, its label. */}
+      {/* The item's card, a plaster sheet: the piece on its hanger on a piece of the rod, its name, what can be done with it, its label. */}
       <StudioSheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
         {detail ? <>
-          <DetailCover item={detail} float={detailFloat} closeLabel={t('Закрыть')} onClose={closeDetail} />
+          <HangingCover item={detail} swing={detailSwing} closeLabel={t('Закрыть')} onClose={closeDetail} />
           <View style={styles.detailHead}>
             <Text style={[serif('light'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 4, color: ink }]}>{detail.name}</Text>
             {detailFacts.length ? (
@@ -873,8 +859,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
           {/* The try-on window opens over the wardrobe; only for what the try-on can dress. */}
           {canTryOn(detail) || onStyleWith ? (
             <View style={styles.detailMain}>
-              {canTryOn(detail) ? <PillButton label={t('Примерить')} icon={PersonStanding} onPress={() => fromCard(() => dock.prepare([detail]))} /> : null}
-              {onStyleWith ? <PillButton variant="secondary" label={t('С чем носить')} icon={Layers} onPress={() => { setDetailId(null); onStyleWith(detail); }} /> : null}
+              {canTryOn(detail) ? <RoomButton label={t('Примерить')} onPress={() => fromCard(() => dock.prepare([detail]))} style={width < 360 ? styles.detailEven : styles.detailPrimary} /> : null}
+              {onStyleWith ? <RoomButton variant="secondary" label={t('С чем носить')} onPress={() => { setDetailId(null); onStyleWith(detail); }} style={width < 360 ? styles.detailEven : styles.detailSecondary} /> : null}
             </View>
           ) : null}
           {/* The facts as on the label sewn into the garment; unknown ones are left out. */}
@@ -889,16 +875,12 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
           ) : null}
           {!detail.cutoutUri && flatBusyId !== detail.id && (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text> : null}
           {flatBusyId === detail.id ? <Text style={[font('regular'), styles.note]}>{t('Около 15 секунд. Для примерки останется исходное фото.')}</Text> : null}
-          {/* Looking after the piece: three quiet pills sharing a row (two and one on a narrow phone), deleting in the danger colour. */}
+          {/* Looking after the piece: three quiet squared buttons sharing a row (two and one on a narrow phone), deleting in the danger colour. */}
           <View style={styles.pillRow}>
-            <PillButton size="sm" variant="secondary" label={t('Изменить')} style={styles.carePill} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
-            <PillButton size="sm" variant="secondary" label={t('Новое фото')} accessibilityLabel={t('Заменить фото')} style={styles.carePill}
+            <RoomButton size="sm" variant="secondary" label={t('Изменить')} style={styles.carePill} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
+            <RoomButton size="sm" variant="secondary" label={t('Новое фото')} accessibilityLabel={t('Заменить фото')} style={styles.carePill}
               onPress={() => fromCard(() => openPhotoSources({ kind: 'existing', id: detail.id }))} />
-            <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Удалить')} onPress={() => handleDeleteItem(detail.id)} style={[styles.deletePress, styles.carePill]}>
-              <View style={[styles.deletePill, { borderColor: danger }]}>
-                <Text style={[font('medium'), styles.deleteText, { color: danger }]} numberOfLines={1}>{t('Удалить')}</Text>
-              </View>
-            </AppPressable>
+            <RoomButton size="sm" variant="secondary" danger label={t('Удалить')} style={styles.carePill} onPress={() => handleDeleteItem(detail.id)} />
           </View>
           <AppPressable accessibilityRole="button" accessibilityLabel={t('История вещи: {count}', { count: historyCount })}
             onPress={() => { setDetailId(null); onOpenHistory(detail); }} style={[styles.historyRow, { borderColor: hairline(isDark) }]}>
@@ -910,24 +892,23 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
         </> : null}
       </StudioSheet>
 
-      {/* Adding a piece (or reading it again): the photo on its own paper, a beam passing over it while it is read, what
-          was found set around it, and below a white card to name it and put it in the wardrobe. The paper takes the colour
-          read from the photo, as a piece in the wardrobe does. */}
+      {/* Adding a piece (or reading it again): the photo hanging on a hanger in the room (a print clipped on until it is cut
+          out), a beam passing over it while it is read, what was found set around it, and below an ivory slip to name it and
+          put it in the wardrobe. */}
       <Modal transparent animationType="slide" visible={isModalVisible} onRequestClose={closeDraft}>
         <SafeAreaProvider>
         <StudioBackdrop>
-          <DraftPaper paper={draftPaper} />
           <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
           <FormScrollView ref={draftScroll} contentContainerStyle={styles.draftContent}>
             <View style={styles.draftHeader}>
-              <RoundButton icon={X} label={t('Закрыть')} onPress={closeDraft} />
-              <GroundText style={[serif('regular'), styles.draftTitle]}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</GroundText>
-              <RoundButton icon={SwitchCamera} label={t('Заменить фото')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} />
+              <RoomIconButton icon={X} label={t('Закрыть')} onPress={closeDraft} size={44} />
+              <Text style={[serif('regular'), styles.draftTitle, { color: ink }]} numberOfLines={1}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</Text>
+              <RoomIconButton icon={SwitchCamera} label={t('Заменить фото')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} size={44} />
             </View>
 
             <View style={[styles.draftStage, { height: draftStageHeight }]}>
               {draftPhoto ? (
-                <DraftPhoto uri={draftPhoto} float={draftFloat} shade={PAPERS[draftPaper].shade} maxWidth={Math.min(width * 0.7, 320)} maxHeight={draftStageHeight - 70} />
+                <DraftHanging uri={draftPhoto} swing={draftSwing} section={draftSection} width={Math.min(width, 600)} height={draftStageHeight - 10} />
               ) : null}
               {isAnalyzing ? <ScanBeam height={draftStageHeight} reduced={reduced} /> : null}
               {!isAnalyzing ? draftTags.filter(tag => tag.label).map(({ key, label, swatch, at }, slot) => (
@@ -1056,66 +1037,75 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   );
 }
 
-/** The paper of an empty wardrobe's little cover. */
-const EMPTY_PAPER: PaperName = 'butter';
-/** How far a piece on a card drifts up off its paper at rest. */
-const FLOAT_PX = 5;
-
-/** The piece floats a little over its paper while shown; still when motion is reduced. */
-function useFloat(reduced: boolean, active: boolean) {
-  const float = useRef(new Animated.Value(0)).current;
+/**
+ * The piece swings once on its hook as it is shown, a little, and comes to rest (still when motion is reduced): a rotation
+ * for a view pivoted at its top.
+ */
+function useSwing(reduced: boolean, active: boolean) {
+  const swing = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    float.setValue(0);
+    swing.setValue(0);
     if (reduced || !active) return;
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(float, { toValue: 1, duration: 3000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      Animated.timing(float, { toValue: 0, duration: 3000, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [reduced, active, float]);
-  return float.interpolate({ inputRange: [0, 1], outputRange: [0, -FLOAT_PX] });
+    swing.setValue(0.9);
+    const run = Animated.spring(swing, { toValue: 0, stiffness: 60, damping: 3.6, mass: 1, restDisplacementThreshold: 0.002, restSpeedThreshold: 0.002, useNativeDriver: true });
+    run.start();
+    return () => run.stop();
+  }, [reduced, active, swing]);
+  return swing.interpolate({ inputRange: [-1, 1], outputRange: ['-3deg', '3deg'] });
 }
 
-/** Puts the draft's own studio on its paper. */
-function DraftPaper({ paper }: { paper: PaperName }) {
-  useStudioPaper(paper);
-  return null;
-}
-
-/** Text in the ink of the paper it stands on: it changes halfway through the paper's fade, with the paper. */
-function GroundText({ style, children }: { style: StyleProp<TextStyle>; children: ReactNode }) {
-  const { ink } = useGround();
-  return <Text style={[style, { color: ink }]} numberOfLines={1}>{children}</Text>;
-}
+/** A view of `height` turned by `rotate` about its top edge (the hook on the rod). */
+const hookPivot = (height: number, rotate: Animated.AnimatedInterpolation<string | number>) =>
+  [{ translateY: -height / 2 }, { rotate }, { translateY: height / 2 }];
 
 /**
- * The card's cover: the piece on its own paper (flat colour, sweep, grain), standing over its shadow in the paper's shade
- * and drifting a little; ✕ in the paper's ink. A photo with its ground is a print there, as on the stage.
+ * The card's cover: a piece of the brass rod across the plaster and the piece hanging from it on its walnut hanger (a
+ * print card clipped on for a photo with its ground; a bag or shoes on an S-hook), swinging once as the card opens.
  */
-function DetailCover({ item, float, closeLabel, onClose }: { item: WardrobeItem; float: Animated.AnimatedInterpolation<number>; closeLabel: string; onClose: () => void }) {
-  const { width } = useWindowDimensions();
-  const paper = paperFor(item);
+function HangingCover({ item, swing, closeLabel, onClose }: { item: WardrobeItem; swing: Animated.AnimatedInterpolation<string | number>; closeLabel: string; onClose: () => void }) {
+  const { width, height } = useWindowDimensions();
   const aspect = usePieceAspect(item);
   // The sheet is at most 600 wide, its content inset by 20 a side.
   const coverWidth = Math.min(width, 600) - 40;
-  const coverHeight = Math.round(Math.max(300, Math.min(400, coverWidth * 1.05)));
-  const floorY = Math.round(coverHeight * 0.87);
-  const box = fitBox(aspect, coverWidth * 0.68, coverHeight * 0.74);
-  const shadowWidth = Math.round(Math.max(box.width * 0.86, coverWidth * 0.32));
+  const coverHeight = Math.round(Math.max(300, Math.min(440, height * 0.5)));
+  const hangerWidth = Math.round(Math.min(coverWidth * 0.54, coverHeight * 0.5));
+  const hangerHeight = hangerWidth / HANGER_GEOMETRY.aspect;
+  const rodY = 22;
+  const top = rodY + 4.5 - hangerHeight * HANGER_GEOMETRY.hookY;
+  const garmentHeight = coverHeight - top - hangerHeight * HANGER_GEOMETRY.neckY - 8;
+  const total = hangerHeight * HANGER_GEOMETRY.neckY + garmentHeight;
   return (
-    <View style={[stageStyles.cover, { height: coverHeight }]}>
-      <PaperSurface paper={paper} />
-      <GroundProvider paper={paper}>
-        <View pointerEvents="none" style={{ position: 'absolute', top: floorY - 9, left: (coverWidth - shadowWidth) / 2 }}>
-          <FloorShadow width={shadowWidth} height={24} color={PAPERS[paper].shade} opacity={0.36} />
-        </View>
-        {/* Until its shape is known (or if it never can be) the piece stands in a square box: never an empty paper. */}
-        <Animated.View style={{ position: 'absolute', top: floorY - box.height, left: (coverWidth - box.width) / 2, transform: [{ translateY: float }] }}>
-          <GarmentImage item={item} print aspect={aspect} frame={FULL_FRAME} style={{ width: box.width, height: box.height }} />
-        </Animated.View>
-        <RoundButton icon={X} label={closeLabel} onPress={onClose} style={stageStyles.coverClose} />
-      </GroundProvider>
+    <View style={{ height: coverHeight }}>
+      <Rail width={coverWidth + 40} height={9} style={{ position: 'absolute', left: -20, top: rodY }} />
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: (coverWidth - hangerWidth) / 2, top, transform: hookPivot(total, swing) }}>
+        <Hanger width={hangerWidth} garmentHeight={garmentHeight} uri={item.imageUri} aspect={aspect ?? null} mount={mountFor(item.section)} />
+      </Animated.View>
+      <RoomIconButton icon={X} label={closeLabel} onPress={onClose} style={stageStyles.coverClose} />
+    </View>
+  );
+}
+
+/** The draft's photo on a hanger: a print card clipped on until the cut-out comes, then the garment itself. */
+function DraftHanging({ uri, swing, section, width, height }: { uri: string; swing: Animated.AnimatedInterpolation<string | number>; section: string; width: number; height: number }) {
+  const [ratio, setRatio] = useState<number | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setRatio(null);
+    Image.getSize(uri, (w, h) => { if (alive && w > 0 && h > 0) setRatio(w / h); }, () => {});
+    return () => { alive = false; };
+  }, [uri]);
+  const hangerWidth = Math.round(Math.min(width * 0.52, height * 0.46, 230));
+  const hangerHeight = hangerWidth / HANGER_GEOMETRY.aspect;
+  const rodY = 8;
+  const top = rodY + 4.5 - hangerHeight * HANGER_GEOMETRY.hookY;
+  const garmentHeight = Math.max(80, height - top - hangerHeight * HANGER_GEOMETRY.neckY - 6);
+  const total = hangerHeight * HANGER_GEOMETRY.neckY + garmentHeight;
+  return (
+    <View pointerEvents="none" style={{ width, height }}>
+      <Rail width={width + 40} height={9} style={{ position: 'absolute', left: -20, top: rodY }} />
+      <Animated.View style={{ position: 'absolute', left: (width - hangerWidth) / 2, top, transform: hookPivot(total, swing) }}>
+        <Hanger width={hangerWidth} garmentHeight={garmentHeight} uri={uri} aspect={ratio} mount={mountFor(section)} />
+      </Animated.View>
     </View>
   );
 }
@@ -1164,27 +1154,6 @@ function RevealTag({ label, swatch, delay, reduced, ink, style }: { label: strin
   );
 }
 
-/** The draft photo at its own proportions: a cut-out floats bare, a photo with its ground is a print in a white border. */
-function DraftPhoto({ uri, maxWidth, maxHeight, float, shade }: { uri: string; maxWidth: number; maxHeight: number; float: Animated.AnimatedInterpolation<number>; shade: string }) {
-  const [ratio, setRatio] = useState(0.8);
-  useEffect(() => {
-    let alive = true;
-    Image.getSize(uri, (w, h) => { if (alive && w > 0 && h > 0) setRatio(w / h); }, () => {});
-    return () => { alive = false; };
-  }, [uri]);
-  const width = Math.min(maxWidth, maxHeight * ratio);
-  const print = !isCutout(uri);
-  const border = print ? printBorder(Math.min(width, width / ratio)) : 0;
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <Animated.View style={[{ width, height: width / ratio, transform: [{ translateY: float }] }, print && [stageStyles.print, { padding: border }]]}>
-        <Image source={{ uri }} resizeMode="contain" style={{ flex: 1, width: '100%', borderRadius: print ? Math.max(0, RADII.print - border) : 0 }} />
-      </Animated.View>
-      <View style={{ marginTop: -8 }}><FloorShadow width={width * 0.8} height={26} color={shade} opacity={0.34} /></View>
-    </View>
-  );
-}
-
 const stageStyles = StyleSheet.create({
   beam: { position: 'absolute', left: 0, right: 0, top: 0, height: 70 },
   beamBand: { position: 'absolute', left: 30, right: 30, top: 0, height: 70 },
@@ -1194,10 +1163,7 @@ const stageStyles = StyleSheet.create({
   tagInner: { height: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   tagSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.2)' },
   tagText: { fontSize: 13, flexShrink: 1 },
-  print: { backgroundColor: '#FFFFFF', borderRadius: RADII.print, overflow: 'hidden' },
-  // The card's paper cover: a print's corners.
-  cover: { borderRadius: RADII.print, overflow: 'hidden' },
-  coverClose: { position: 'absolute', top: 12, right: 12 }
+  coverClose: { position: 'absolute', top: 44, right: 0 }
 });
 
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
@@ -1213,13 +1179,13 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   detailTitle: { fontSize: 32, lineHeight: 36, letterSpacing: -0.6 },
   detailFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 2 },
   detailFact: { fontSize: 14, lineHeight: 18, color: c.muted },
-  detailMain: { gap: 10 },
+  detailMain: { flexDirection: 'row', gap: 10 },
+  detailPrimary: { flex: 1.25 },
+  detailSecondary: { flex: 1 },
+  detailEven: { flex: 1 },
   review: { gap: 10, paddingVertical: 4 },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   carePill: { flexGrow: 1 },
-  deletePress: { borderRadius: 999 },
-  deletePill: { flexGrow: 1, minHeight: 40, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  deleteText: { fontSize: 14, lineHeight: 18 },
   // A plain row between hairlines on the sheet: no card on a card.
   historyRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   historyText: { flex: 1, fontSize: 15, lineHeight: 20 },
@@ -1230,20 +1196,20 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   draftContent: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, width: '100%', maxWidth: 600, alignSelf: 'center' },
   draftHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4 },
   draftTitle: { flex: 1, textAlign: 'center', fontSize: 22, lineHeight: 26, letterSpacing: -0.2 },
-  draftStage: { marginTop: 12, marginHorizontal: -16, paddingTop: 30, alignItems: 'center', overflow: 'hidden' },
+  draftStage: { marginTop: 12, marginHorizontal: -16, alignItems: 'center', overflow: 'hidden' },
   draftStatus: { position: 'absolute', bottom: 6, alignSelf: 'center' },
   draftStatusInner: { height: 38, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
   draftCard: { padding: 16, gap: 12 },
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   nameLabel: { fontSize: 12, color: c.muted },
   nameInput: { fontSize: 26, lineHeight: 30, letterSpacing: -0.4, marginTop: 2, padding: 0, minHeight: 32, textAlignVertical: 'top' },
-  sectionBadge: { marginTop: 4, height: 30, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', maxWidth: 140 },
+  sectionBadge: { marginTop: 4, height: 30, paddingHorizontal: 12, borderRadius: RADII.sm, justifyContent: 'center', maxWidth: 140 },
   cardBlock: { gap: 10 },
   flatOffer: { gap: 6 },
-  flatTrack: { flexDirection: 'row', borderRadius: 999, padding: 3 },
+  flatTrack: { flexDirection: 'row', borderRadius: RADII.sm, padding: 3 },
   flatBusy: { height: 40, alignItems: 'center', justifyContent: 'center', gap: 8 },
   flatBusyText: { fontSize: 13, color: c.muted },
-  flatTab: { flex: 1, height: 34, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  flatTab: { flex: 1, height: 34, borderRadius: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   draftActions: { flexDirection: 'row', gap: 8 },
   details: { gap: 4, paddingTop: 6 },
 
@@ -1254,9 +1220,9 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   modalInput: {
     ...font('regular'),
     backgroundColor: c.surface,
-    borderRadius: 12,
+    borderRadius: RADII.sm,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: c.border,
     paddingHorizontal: 16,
     paddingVertical: 12,
     minHeight: 48,
@@ -1264,6 +1230,6 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
     color: c.text
   },
   modalInputFocused: {
-    borderColor: c.muted
+    borderColor: c.brass
   }
 });

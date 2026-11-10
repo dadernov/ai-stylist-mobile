@@ -2,24 +2,27 @@ import { ReactNode, useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LucideIcon } from 'lucide-react-native';
+import { RADII } from '../../constants/theme';
 import { useTheme } from '../../constants/ThemeContext';
 import { AppPressable } from '../AppPressable';
+import { roomColors } from '../room/tokens';
 import { PILL_EDGE, pillColors } from '../ui/PillButton';
 import { GroundProvider } from './PaperBackdrop';
-import { font, glassEdge, glassFill, hairline, INK, useReducedMotion } from './studio';
+import { font, glassEdge, glassFill, hairline, useReducedMotion } from './studio';
 import { fitLines } from './studio';
 
 /**
- * A surface that carries content: white with a hairline (raised black in the dark theme), the chrome of «Обложка».
- * `blur` makes it frosted glass, for a surface over a photo only (never on content cards). Its children stand on the
- * page, not on any paper around it.
+ * A slip that carries content: ivory by day (raised wall in the evening) with a hairline, squared. `blur` makes it a
+ * translucent plaster for a surface over a photo only. Its children stand on the room's ground, not on any print.
+ * `radius` is capped at the sheet's (14): nothing in the room is a pill.
  */
-export function Glass({ children, style, radius = 999, blur = false, intensity = 40 }: { children?: ReactNode; style?: StyleProp<ViewStyle>; radius?: number; blur?: boolean; intensity?: number }) {
+export function Glass({ children, style, radius = RADII.sm, blur = false, intensity = 40 }: { children?: ReactNode; style?: StyleProp<ViewStyle>; radius?: number; blur?: boolean; intensity?: number }) {
   const { isDark } = useTheme();
+  const r = Math.min(radius, RADII.sheet);
   return (
-    <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: blur ? 'transparent' : isDark ? '#161616' : '#FFFFFF' }, style]}>
+    <View style={[{ borderRadius: r, overflow: 'hidden', backgroundColor: blur ? 'transparent' : roomColors(isDark).raised }, style]}>
       {blur ? <BlurView intensity={intensity} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 1,
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: r, borderWidth: StyleSheet.hairlineWidth * 2,
         borderColor: blur ? glassEdge(isDark) : hairline(isDark), backgroundColor: blur ? glassFill(isDark) : 'transparent' }]} />
       <GroundProvider paper={null}>{children}</GroundProvider>
     </View>
@@ -30,14 +33,14 @@ type PillProps = { title?: string; icon?: LucideIcon; onPress?: () => void; disa
   variant?: 'primary' | 'glass'; size?: 'md' | 'sm' | 'icon'; accessibilityLabel?: string; iconColor?: string;
   /** Fills the icon with its own colour, e.g. a saved heart. */ iconFill?: boolean;
   accessibilityState?: { selected?: boolean; disabled?: boolean; busy?: boolean };
-  /** Work in progress: a spinner takes the icon slot and presses are ignored, without dimming the pill. */ loading?: boolean;
+  /** Work in progress: a spinner takes the icon slot and presses are ignored, without dimming the button. */ loading?: boolean;
   /** Announced as busy to screen readers (implied by `loading`). */ busy?: boolean;
   /** A light tap on press (on by default). */ haptics?: boolean };
 
 /**
- * The buttons the screens already use. primary: the ink pill of the one main action (white on black). The default
- * (named glass in «Студия») is now the secondary pill: a 1.5 px outline in the text colour, filled with the page colour so
- * it reads over any paper or photo. New code uses PillButton, which also knows the paper it stands on.
+ * The buttons older screens use, squared like RoomButton. primary: velvet (ivory in the evening); the default (named
+ * glass in «Студия») is the secondary: a 1 px outline in the ink, filled with the room's raised surface so it reads over
+ * a photo. An icon-only one is a 44 px square. New code uses RoomButton / RoomIconButton.
  */
 export function Pill({ title, icon: Icon, onPress, disabled, style, variant = 'glass', size = 'md', accessibilityLabel, iconColor, iconFill, accessibilityState, loading, busy, haptics = true }: PillProps) {
   const { isDark } = useTheme();
@@ -61,14 +64,14 @@ export function Pill({ title, icon: Icon, onPress, disabled, style, variant = 'g
     <AppPressable haptics={haptics} accessibilityRole="button" accessibilityLabel={accessibilityLabel || title}
       accessibilityState={{ ...accessibilityState, disabled: Boolean(disabled || loading || accessibilityState?.disabled), busy: Boolean(loading || busy || accessibilityState?.busy) }}
       disabled={disabled || loading} onPress={onPress}
-      style={[{ borderRadius: 999, opacity: disabled ? 0.4 : 1 }, style]}>
-      {/* A titled pill fills a row that stretches it (pairs stay one height); an icon stays a circle. */}
-      <View style={{ flexGrow: title ? 1 : 0, minHeight: height, minWidth: height, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.fill,
+      style={[{ borderRadius: RADII.sm, opacity: disabled ? 0.4 : 1 }, style]}>
+      {/* A titled button fills a row that stretches it (pairs stay one height); an icon stays a square. */}
+      <View style={{ flexGrow: title ? 1 : 0, minHeight: height, minWidth: height, borderRadius: RADII.sm, overflow: 'hidden', backgroundColor: colors.fill,
         borderWidth: colors.edge ? PILL_EDGE : 0, borderColor: colors.edge || undefined,
         paddingHorizontal: size === 'icon' || !title ? 0 : size === 'sm' ? 14 : 16, paddingVertical: title ? 6 : 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
         {loading ? <View style={{ width: iconSize, height: iconSize, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="small" color={iconColor || ink} style={{ transform: [{ scale: size === 'md' ? 0.9 : 0.8 }] }} />
-        </View> : Icon ? <Animated.View style={{ transform: [{ scale: pop }] }}><Icon size={iconSize} strokeWidth={1.8} color={iconColor || ink} fill={iconFill ? iconColor || ink : 'none'} /></Animated.View> : null}
+        </View> : Icon ? <Animated.View style={{ transform: [{ scale: pop }] }}><Icon size={iconSize} strokeWidth={1.6} color={iconColor || ink} fill={iconFill ? iconColor || ink : 'none'} /></Animated.View> : null}
         {/* Never cut: a label of several words wraps at a space, a single word shrinks to fit (on the phone). */}
         {title ? <Text style={[font('medium'), { color: ink, fontSize: size === 'sm' ? 14 : 16, lineHeight: size === 'sm' ? 18 : 20, flexShrink: 1, textAlign: 'center' }]}
           {...fitLines(title, 3)}>{title}</Text> : null}
@@ -77,26 +80,25 @@ export function Pill({ title, icon: Icon, onPress, disabled, style, variant = 'g
   );
 }
 
-/** The ink fill of a primary pill (white on black). */
+/** The fill of a primary button: velvet by day, ivory in the evening. */
 export function PrimarySurface({ children, dark }: { children: ReactNode; dark: boolean }) {
-  return <View style={{ borderRadius: 999, overflow: 'hidden', backgroundColor: dark ? '#FFFFFF' : INK }}>{children}</View>;
+  return <View style={{ borderRadius: RADII.sm, overflow: 'hidden', backgroundColor: roomColors(dark).primaryFill }}>{children}</View>;
 }
 
-/** A choice among several: an ink pill when chosen, an outlined page-coloured pill otherwise. */
+/** A choice among several: a squared label, outlined; chosen, filled with the ink. */
 export function ChoicePill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   const { isDark } = useTheme();
-  const page = isDark ? '#000000' : '#FFFFFF';
-  const ink = isDark ? '#FFFFFF' : INK;
+  const c = roomColors(isDark);
   return (
-    <AppPressable haptics="selection" accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={{ borderRadius: 999 }}>
-      <View style={[styles.choice, active ? { backgroundColor: ink, borderColor: ink } : { backgroundColor: page, borderColor: isDark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.22)' }]}>
-        <Text style={[font('medium'), styles.choiceLabel, { color: active ? page : ink }]} numberOfLines={1}>{label}</Text>
+    <AppPressable haptics="selection" accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={{ borderRadius: RADII.sm }}>
+      <View style={[styles.choice, active ? { backgroundColor: c.ink, borderColor: c.ink } : { backgroundColor: 'transparent', borderColor: c.edge }]}>
+        <Text style={[font('medium'), styles.choiceLabel, { color: active ? c.ground : c.ink }]} numberOfLines={1}>{label}</Text>
       </View>
     </AppPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  choice: { height: 36, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+  choice: { height: 36, paddingHorizontal: 14, borderRadius: RADII.sm, borderWidth: 1, justifyContent: 'center' },
   choiceLabel: { fontSize: 14, lineHeight: 18 }
 });

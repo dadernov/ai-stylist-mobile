@@ -1,5 +1,6 @@
-// «Обложка»: the paper behind a garment is chosen to flatter its colour, stays the same for the same piece, and any
-// piece (an unknown colour, no colour, nothing at all) still gets a real paper. Text on a paper keeps AA contrast.
+// The old «Обложка» paper API, kept as shims for the screens not yet rebuilt: a piece still maps to the same paper name
+// every time (by its colour family, then a stable hash), but in «Примерочная» every paper is a neutral print of the room
+// (ivory or linen, espresso ink): no coloured field renders anywhere. Text on a print keeps AA contrast.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
@@ -13,13 +14,13 @@ const { NAMED_COLORS } = require('../src/domain/namedColors.ts');
 const NAMES = ['peony', 'butter', 'lilac', 'pistachio', 'sky', 'mandarin', 'cobalt', 'cherry', 'chocolate'];
 const isPaper = name => NAMES.includes(name);
 
-// The palette is the spec's, with the spec's text colour on each paper.
+// No colour: every paper is one of the room's neutral prints, with espresso ink, in both themes.
 assert.deepEqual(Object.keys(PAPERS).sort(), [...NAMES].sort());
-const HEX = { peony: '#F2A7C3', butter: '#F4E1A1', lilac: '#C9B8EC', pistachio: '#C3D69E', sky: '#A9CDEB', mandarin: '#F27A3A', cobalt: '#2340C8', cherry: '#8E1630', chocolate: '#4B2A1E' };
-for (const name of NAMES) assert.equal(PAPERS[name].hex, HEX[name], `${name} hex`);
-for (const name of ['cobalt', 'cherry', 'chocolate']) assert.equal(PAPERS[name].ink, '#FFFFFF', `${name} takes white text`);
-for (const name of ['peony', 'butter', 'lilac', 'pistachio', 'sky', 'mandarin']) assert.equal(PAPERS[name].ink, '#000000', `${name} takes ink`);
-
+const NEUTRALS = ['#F3ECE0', '#E3DACB'];
+for (const name of NAMES) {
+  assert.ok(NEUTRALS.includes(PAPERS[name].hex), `${name} is a neutral print, not a coloured field (${PAPERS[name].hex})`);
+  assert.equal(PAPERS[name].ink, '#1E1915', `${name} takes espresso ink`);
+}
 // Contrast: ink and secondary text read on their paper (WCAG AA, 4.5:1); the contact shade is a darker paper, not grey.
 const channel = v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 const luminance = hex => { const n = parseInt(hex.slice(1), 16); return 0.2126 * channel(n >> 16 & 255) + 0.7152 * channel(n >> 8 & 255) + 0.0722 * channel(n & 255); };
@@ -56,10 +57,11 @@ assert.ok(isPaper(paperFor({ id: 'q', color: 'Не определено' })), 'u
 assert.ok(isPaper(paperFor({ id: 'q', color: 'нечто небывалое' })), 'a colour name nobody knows');
 assert.ok(isPaper(paperFor({ id: 'q', color: '', profile: { hex: 'nonsense' } })), 'a broken hex');
 assert.ok(isPaper(paperFor(null)) && isPaper(paperFor(undefined)) && isPaper(paperFor({ id: '' })), 'nothing at all');
-assert.equal(onPaper('cobalt').isDark, true);
-assert.equal(onPaper('butter').ink, '#000000');
+assert.equal(onPaper('cobalt').isDark, false, 'a print is light in both themes');
+assert.equal(onPaper('butter').ink, '#1E1915');
 assert.equal(onPaper('butter').isDark, false);
 for (const name of NAMES) assert.deepEqual(onPaper(name), { ink: PAPERS[name].ink, soft: PAPERS[name].soft, isDark: PAPERS[name].ink === '#FFFFFF' });
+
 
 // Every family of the spec's table, by the app's colour names (ё or е, any case).
 const FAMILY_LISTS = { black: BLACK, white: WHITE, blue: BLUE, green: GREEN, red: RED, pink: PINK, yellow: YELLOW, orange: ORANGE, purple: PURPLE, turquoise: TURQUOISE, grey: GREY };
