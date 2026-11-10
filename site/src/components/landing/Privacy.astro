@@ -1,57 +1,43 @@
 ---
-/** «Твои фото — твои»: a white, calm reading spread in ink. The text is the same as before. */
-const facts = [
-  {
-    title: 'Фото — только для генерации',
-    text: 'Фото себя и вещей передаются сервису fal.ai только в момент генерации: для примерки и чтобы выровнять фото вещи на карточке. Свою копию готового кадра fal.ai удаляет через час, мы храним кадр примерки не дольше суток.',
-  },
-  {
-    title: 'Сначала — твоё согласие',
-    text: 'Перед первой отправкой фото приложение покажет, куда уходят снимки, и спросит разрешения. Без него примерка не запускается, остальное работает.',
-  },
-  {
-    title: 'Гардероб видишь только ты',
-    text: 'Фото на сервере хранятся зашифрованными и без метаданных и геометок. Рекламы и трекеров в приложении нет.',
-  },
-  {
-    title: 'Удалить можно в любой момент',
-    text: 'Профиль → «Удалить аккаунт»: сразу стираются учётная запись, гардероб с фото и результаты примерок.',
-  },
+/**
+ * «Твой гардероб — только твой»: three short promises on a calm white spread. Every line stays true to the privacy
+ * policy (consent before the first photo leaves, encrypted storage with no ads or trackers, instant account deletion);
+ * the details live on /privacy.
+ */
+const promises = [
+  { title: 'Ничего без твоего согласия', text: 'Фото уходят на примерку, только когда ты разрешишь.' },
+  { title: 'Видишь только ты', text: 'Гардероб хранится зашифрованным. Никакой рекламы и трекеров.' },
+  { title: 'Удаляется сразу', text: 'Удаляешь аккаунт — и фото, вещи, примерки стираются в ту же секунду.' },
 ];
 ---
 
 <section class="section privacy" data-paper="white" aria-labelledby="privacy-title">
-  <div class="container grid">
-    <header class="head">
-      <h2 id="privacy-title">Твои фото&nbsp;— твои</h2>
-      <p class="intro">Коротко о&nbsp;том, что происходит со&nbsp;снимками. Подробно&nbsp;— в&nbsp;<a href="/privacy">политике конфиденциальности</a>.</p>
-    </header>
-    <ul class="facts">
-      {facts.map((f) => (
+  <div class="container">
+    <h2 id="privacy-title">Твой гардероб&nbsp;— только&nbsp;твой</h2>
+    <ul class="promises">
+      {promises.map((p) => (
         <li>
-          <h3>{f.title}</h3>
-          <p>{f.text}</p>
+          <h3>{p.title}</h3>
+          <p>{p.text}</p>
         </li>
       ))}
     </ul>
+    <p class="more">Все детали&nbsp;— в&nbsp;<a href="/privacy">политике конфиденциальности</a>.</p>
   </div>
 </section>
 
 <style>
-  .grid { display: grid; gap: clamp(36px, 6vw, 64px); }
-  .head h2 { max-width: 8ch; }
-  .intro { margin-top: var(--sp-5); max-width: 30ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--page-soft); }
-  .intro a { color: var(--page-ink); }
+  h2 { max-width: 16ch; }
 
-  .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-6); }
-  .facts li { padding-top: var(--sp-5); border-top: 1px solid var(--hairline); }
-  .facts h3 { font-weight: 400; font-size: clamp(1.375rem, 1.15rem + 0.7vw, 1.75rem); line-height: 1.15; letter-spacing: -0.01em; }
-  .facts p { margin-top: var(--sp-3); max-width: 46ch; font-size: var(--fs-sm); line-height: 1.6; color: var(--page-soft); }
+  .promises { list-style: none; margin: clamp(36px, 6vw, 72px) 0 0; padding: 0; display: grid; gap: var(--sp-6); }
+  .promises li { padding-top: var(--sp-5); border-top: 1px solid var(--hairline); }
+  .promises h3 { font-weight: 300; font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.75rem); line-height: 1.05; letter-spacing: -0.015em; }
+  .promises p { margin-top: var(--sp-3); max-width: 30ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--page-soft); }
 
-  @media (min-width: 760px) {
-    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-7); row-gap: var(--sp-7); }
-  }
-  @media (min-width: 1100px) {
-    .grid { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(40px, 6vw, 96px); align-items: start; }
+  .more { margin-top: clamp(32px, 5vw, 56px); font-size: var(--fs-sm); color: var(--page-soft); }
+  .more a { color: var(--page-ink); }
+
+  @media (min-width: 900px) {
+    .promises { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--sp-7); }
   }
 </style>
