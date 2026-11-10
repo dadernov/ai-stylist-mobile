@@ -142,10 +142,13 @@ export function stripTick(place: number, lastPlace: number, now: number, lastAt:
   return near !== lastPlace && now - lastAt >= gapMs ? near : null;
 }
 
-/** The largest box of this width ÷ height within a square, so a cut-out stands on the floor at its full size. */
-export function fitBox(aspect: number | undefined, side: number) {
+/**
+ * The largest box of this width ÷ height within `side` × `height` (a square unless a height is given), so a piece stands
+ * on the floor at its full size. An unmeasured picture is a square.
+ */
+export function fitBox(aspect: number | null | undefined, side: number, height = side) {
   const ratio = aspect && aspect > 0 && Number.isFinite(aspect) ? aspect : 1;
-  return ratio >= 1 ? { width: side, height: side / ratio } : { width: side * ratio, height: side };
+  return ratio >= side / height ? { width: side, height: side / ratio } : { width: height * ratio, height };
 }
 
 /** The place nearest to a position, within the rail's ends. */
@@ -161,46 +164,58 @@ export const echoCounts = ({ dragging, now, staleUntil }: { dragging: boolean; n
 /** Where the focus goes when its piece has left the list: the piece that took its place, or the new last one. */
 export const neighbourIndex = (lastIndex: number, count: number) => Math.max(0, Math.min(lastIndex, count - 1));
 
-/** Where GarmentImage draws a photo with its own ground, as shares of its box; the reflection starts from this picture's foot. */
+/** Where GarmentImage lays a photo with its own ground (a print) in a box it was not made for, as shares of that box. */
 export const PRINT_FRAME = { width: 0.84, height: 0.92 };
 export function printRect(box: { width: number; height: number }) {
   const width = box.width * PRINT_FRAME.width;
   const height = box.height * PRINT_FRAME.height;
   return { x: (box.width - width) / 2, y: (box.height - height) / 2, width, height };
 }
+/** The white border of a print, by its shorter side: 6 px at stage size, thinner on a small one, never gone. */
+export const printBorder = (shortSide: number) => Math.max(2, Math.min(6, Math.round(shortSide * 0.04)));
 
-/** The stage's layout: the pieces stand on one floor line, the reflections take what is below it. */
-const REFLECTION_SHARE = 0.3;
-export function showcaseGeometry(stageHeight: number, stageWidth: number, reduced = false) {
-  const side = Math.max(150, Math.min((stageHeight - 8) / (1 + REFLECTION_SHARE), stageWidth - 90));
-  const reflection = Math.max(0, Math.min(side * REFLECTION_SHARE, stageHeight - side - 4));
-  const top = Math.max(4, (stageHeight - side - reflection) / 2);
-  // Flat neighbours need the room that turning and shrinking gives the others.
-  return { side, reflection, top, floorY: top + side, stageWidth, pitch: stageWidth * (reduced ? 0.75 : 0.5) };
+/** A glyph of the serif's width as a share of its size, on average and a little over (Cyrillic is wide). */
+const GLYPH_EM = 0.6;
+/** A name's size such that its longest word fits the width: a word is never broken across lines. At most `size`, at least `min`. */
+export function wordFitSize(text: string, width: number, size: number, min = Math.round(size * 0.75)) {
+  const longest = Math.max(0, ...text.split(/\s+/).map(word => word.length));
+  if (!longest || !(width > 0)) return size;
+  return Math.max(min, Math.min(size, Math.floor(width / (longest * GLYPH_EM))));
+}
+/** Longer than this, a name over the stage is set a step smaller, so it still reads as a title on two lines. */
+const LONG_NAME = 22;
+/** The size of the name over the stage, for the width of its line: 32 (30 on a phone under 360 pt), a step smaller when long. */
+export function stageNameSize(name: string, width: number) {
+  const base = width < 328 ? 30 : 32;
+  return wordFitSize(name, width, name.length > LONG_NAME ? base - 4 : base);
 }
 
-/** Double image layers wherever a swipe can reach before the centre moves on: two places out, so none appears mid-swipe. */
-export const REFLECTION_RADIUS = 2;
-export const showsReflection = (at: number, center: number) => Math.abs(at - center) <= REFLECTION_RADIUS;
-
-/** The list indices of the mounted window, the farthest first and the focused piece last. */
-export function windowIndices(index: number, count: number) {
-  const seen = new Set<number>();
-  for (let step = WINDOW_RADIUS; step >= 0; step--) for (const place of [index + step, index - step]) {
-    if (count && (railLoops(count) || (place >= 0 && place < count))) { const at = mod(place, count); seen.delete(at); seen.add(at); }
-  }
-  return [...seen];
+/** A piece is never taller than this many times the widest it may be: a long dress still has paper around it. */
+const TALLEST = 1.25;
+/**
+ * The stage's layout. The pieces stand on one floor line, kept at a fixed height above the stage's foot (a name on two
+ * lines makes the stage shorter from the top and never moves the feet); under it lies the contact shadow's room. A piece
+ * may be as wide as leaves its neighbours room to peek in, and as tall as the stage allows above the floor, up to TALLEST.
+ */
+export function showcaseGeometry(stageHeight: number, stageWidth: number, reduced = false) {
+  const width = Math.max(140, stageWidth - 90);
+  const floor = Math.round(Math.min(36, Math.max(18, width * 0.1)));
+  const floorY = Math.max(0, stageHeight - floor);
+  // A little paper above the tallest piece, so it never touches the name.
+  const air = Math.max(8, Math.round(stageHeight * 0.04));
+  const height = Math.max(0, Math.min(floorY - air, width * TALLEST));
+  // Flat neighbours need the room that turning and shrinking gives the others.
+  return { width, height, floor, top: floorY - height, floorY, stageWidth, pitch: stageWidth * (reduced ? 0.75 : 0.5) };
 }
 
 const SIDE_ANGLE = 40;
 const SIDE_SCALE = 0.72;
 const SIDE_RISE = 10;
-const SIDE_OPACITY = 0.62;
+/** The neighbours peek in quieter than the piece in focus: the paper shows through them. */
+const SIDE_OPACITY = 0.5;
 /** A piece holds its true colour around the centre: nearly whole until it is well on its way out. */
 const NEAR_CENTRE = 0.4;
 const NEAR_OPACITY = 0.95;
-/** Two lights half on each cover only 3/4 of the stage: this high, the one going and the one coming still make nearly the whole. */
-const MIDWAY_LIGHT = 0.8;
 
 /**
  * How one place moves with the position: each is an interpolation's ranges, so all of it runs on the native side.
@@ -211,10 +226,9 @@ export function depthKeyframes(at: number, pitch: number, reduced: boolean) {
   const near = [at - 1, at, at + 1];
   const translateX = { inputRange: [at - 1, at + 1], outputRange: [pitch, -pitch] };
   const focus = { inputRange: near, outputRange: [0, 1, 0] };
-  const light = { inputRange: [at - 1, at - 0.5, at, at + 0.5, at + 1], outputRange: [0, MIDWAY_LIGHT, 1, MIDWAY_LIGHT, 0] };
-  if (reduced) return { translateX, focus, light, opacity: { inputRange: near, outputRange: [0.3, 1, 0.3] } };
+  if (reduced) return { translateX, focus, opacity: { inputRange: near, outputRange: [0.3, 1, 0.3] } };
   return {
-    translateX, focus, light,
+    translateX, focus,
     opacity: { inputRange: [at - 2, at - 1, at - NEAR_CENTRE, at, at + NEAR_CENTRE, at + 1, at + 2], outputRange: [0, SIDE_OPACITY, NEAR_OPACITY, 1, NEAR_OPACITY, SIDE_OPACITY, 0] },
     scale: { inputRange: near, outputRange: [SIDE_SCALE, 1, SIDE_SCALE] },
     rise: { inputRange: near, outputRange: [-SIDE_RISE, 0, -SIDE_RISE] },

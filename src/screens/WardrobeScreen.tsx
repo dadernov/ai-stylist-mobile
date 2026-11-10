@@ -1,6 +1,5 @@
 import type { ScrollViewInstance } from 'react-native';
 import { NAMED_COLORS } from '../domain/namedColors';
-import { darkColors } from '../constants/theme';
 import {
   ActivityIndicator,
   Animated,
@@ -10,9 +9,11 @@ import {
   Linking,
   Modal,
   Platform,
+  StyleProp,
   StyleSheet,
   Text,
   TextInput,
+  TextStyle,
   View,
   useWindowDimensions
 } from 'react-native';
@@ -37,21 +38,25 @@ import { useAiConsent } from '../components/AiConsentContext';
 import { OverlayOutlet } from '../components/OverlayHost';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { EmptyState } from '../components/ui/EmptyState';
-import { SHADOWS, ThemeColors } from '../constants/theme';
+import { PillButton } from '../components/ui/PillButton';
+import { PAPERS, PaperName, RADII, ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
 import { WardrobeItem } from '../data/mock';
 import { analyzeImage, AiResult, FlatAnalysis, FlatGarment, flattenGarment, prepareGarmentPhoto, sendCategoryFeedback } from '../services/ai';
 import { categoryFitsSection, mergeFlatReading, readingColourName } from '../domain/flatReading';
 import { GarmentLabel } from '../components/GarmentLabel';
-import { WardrobeStudio } from '../components/studio/WardrobeStudio';
-import { ChoicePill, Glass, Pill } from '../components/studio/Glass';
-import { FloorShadow, GarmentImage } from '../components/studio/Garment';
-import { StudioBackdrop, useStudioTint } from '../components/studio/StudioBackdrop';
-import { font, INK, INK_FAINT, INK_ON_DARK, inkSoft, isCutout, SHEET_CLOSE_MS, studioTint, useReducedMotion } from '../components/studio/studio';
+import { RoundButton, WardrobeStudio } from '../components/studio/WardrobeStudio';
+import { ChoicePill, Glass } from '../components/studio/Glass';
+import { FloorShadow, FULL_FRAME, GarmentImage, usePieceAspect } from '../components/studio/Garment';
+import { paperFor } from '../components/studio/paper';
+import { GroundProvider, PaperSurface, useGround } from '../components/studio/PaperBackdrop';
+import { fitBox, printBorder, stageNameSize } from '../components/studio/railMotion';
+import { StudioBackdrop, useStudioPaper } from '../components/studio/StudioBackdrop';
+import { font, hairline, isCutout, serif, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
 import { StudioSheet } from '../components/studio/StudioSheet';
 import { decodeTraits } from '../domain/garmentTraits';
-import { Check, ImagePlus, Shirt, Pencil, Plus, Trash2, X, ScanLine, History, ChevronRight, Layers, PersonStanding, SwitchCamera, Wand2, Undo2 } from 'lucide-react-native';
+import { Check, Shirt, Pencil, X, ScanLine, History, ChevronRight, Layers, PersonStanding, SwitchCamera, Wand2, Undo2 } from 'lucide-react-native';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
 import { useGenerationDock } from '../components/GenerationDock';
 import { canTryOn } from '../components/onboarding/firstLookLogic';
@@ -276,8 +281,9 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   const t = useT();
   const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
-  const ink = isDark ? INK_ON_DARK : INK;
-  const soft = inkSoft(isDark);
+  // On sheets and cards (white, raised black at night): the theme's text. Text on a paper takes the paper's ink instead.
+  const ink = colors.text;
+  const soft = colors.muted;
   const danger = colors.danger;
   const [detailId, setDetailId] = useState<string | null>(initialDetailId || null);
   // «Примерить» opens the try-on window over this screen; the person stays in the wardrobe.
@@ -805,6 +811,13 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
     { key: 'season', label: draftSeason && draftSeason !== 'Не определено' ? t(draftSeason) : '', at: { right: 26, top: 0.63 } }
   ];
   const saveDisabled = isAnalyzing || !draftCategory || !categoryConfirmed;
+  // The card's facts under the name, side by side: what it is (and of what), and when it is worn.
+  const detailFacts = detail ? [detail.category && detail.category !== 'Не определено' ? t(detail.category) : '', detail.profile?.material || detail.material,
+    detail.season && detail.season !== 'Не определено' ? t(detail.season) : ''].filter(Boolean) as string[] : [];
+  // The draft's own paper: the colour read from the photo picks it, as it does for a piece in the wardrobe.
+  const draftPaper = paperFor({ id: draftExistingId || 'draft', color: draftColorHex || draftColor });
+  // The card's name as the stage's: the sheet is at most 600 wide, its content inset by 20 a side.
+  const detailNameSize = stageNameSize(detail?.name ?? '', Math.min(width, 600) - 40);
   const closeDetail = () => { setDetailId(null); };
   // From the card: the window opens once the card has slid away (iOS drops a window opened meanwhile).
   const fromCard = (action: () => void) => { closeDetail(); setTimeout(action, SHEET_CLOSE_MS); };
@@ -828,103 +841,93 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
         <WardrobeStudio items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
           addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId} />
       ) : (
-        // Nothing yet: the title, the way to the first piece, and the queue above while it runs.
+        // Nothing yet: the title, a small cover with the way to the first piece (its one button), and the queue above while it runs.
         <View style={{ flex: 1 }}>
-          <View style={styles.collectionHeader}>
-            <View style={{ flex: 1 }}><ScreenHeader title={t('Гардероб')} /></View>
-            <AppPressable accessibilityRole="button" accessibilityLabel={t('Добавить вещь')} disabled={isPicking || photoSourceOpen || isAdding} haptics style={styles.addButton} onPress={() => openPhotoSources()}>
-              <Plus size={23} strokeWidth={1.6} color={colors.buttonPrimaryText} />
-            </AppPressable>
-          </View>
-          <EmptyState icon={Shirt} title={t('Гардероб ждёт первую вещь')} hint={t('Сфотографируй любимую вещь, а категорию, цвет и сезон мы определим сами.')}
+          <ScreenHeader title={t('Гардероб')} />
+          <EmptyState icon={Shirt} paper={EMPTY_PAPER} title={t('Гардероб ждёт первую вещь')} hint={t('Сфотографируй любимую вещь, а категорию, цвет и сезон мы определим сами.')}
             actionLabel={t('Добавить вещь')} onAction={() => openPhotoSources()} />
         </View>
       )}
 
-      {/* The item's card: the piece floating in its own light, its label, what can be done with it. */}
+      {/* The item's card: the piece on its own paper, its name, what can be done with it, its label. */}
       <StudioSheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
         {detail ? <>
-          {/* At night the piece's light is only a hint of its colour over the dark studio. */}
-          <LinearGradient colors={isDark ? [darkColors.stage, darkColors.stage] : ['#FFFFFF', studioTint(detail) || '#F0F0EE']}
-            start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.detailStage}>
-            <View style={styles.detailFloor}><FloorShadow width={180} opacity={0.24} /></View>
-            <Animated.View style={{ width: '100%', alignItems: 'center', transform: [{ translateY: detailFloat }] }}>
-              <GarmentImage item={detail} print style={styles.detailGarment} />
-            </Animated.View>
-            <Pill icon={X} size="icon" style={styles.detailClose} onPress={closeDetail} accessibilityLabel={t('Закрыть')} />
-          </LinearGradient>
-          <Text style={[font('semibold'), styles.detailTitle, { color: ink }]}>{detail.name}</Text>
-          {detail.needsReview ? <Glass radius={20}>
-            <View style={{ padding: 14, gap: 10 }}>
+          <DetailCover item={detail} float={detailFloat} closeLabel={t('Закрыть')} onClose={closeDetail} />
+          <View style={styles.detailHead}>
+            <Text style={[serif('light'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 4, color: ink }]}>{detail.name}</Text>
+            {detailFacts.length ? (
+              <View style={styles.detailFacts}>
+                {detailFacts.map((fact, n) => <Text key={n} style={[font('regular'), styles.detailFact]} numberOfLines={1}>{fact}</Text>)}
+              </View>
+            ) : null}
+          </View>
+          {detail.needsReview ? (
+            <View style={styles.review}>
               <Text style={[font('regular'), styles.note]}>{t('Мы не уверены, что распознали вещь верно. Проверь категорию ниже.')}</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Pill size="sm" icon={Check} title={t('Всё верно')} onPress={() => onItemsChange(latest => latest.map(item => item.id === detail.id ? { ...item, needsReview: undefined } : item))} />
-                <Pill size="sm" icon={Pencil} title={t('Изменить')} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
+              <View style={styles.pillRow}>
+                <PillButton size="sm" variant="secondary" icon={Check} label={t('Всё верно')} onPress={() => onItemsChange(latest => latest.map(item => item.id === detail.id ? { ...item, needsReview: undefined } : item))} />
+                <PillButton size="sm" variant="secondary" icon={Pencil} label={t('Изменить')} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
               </View>
             </View>
-          </Glass> : null}
+          ) : null}
           {/* The try-on window opens over the wardrobe; only for what the try-on can dress. */}
-          {canTryOn(detail) ? <Pill variant="primary" title={t('Примерить')} icon={PersonStanding} onPress={() => fromCard(() => dock.prepare([detail]))} /> : null}
-          {onStyleWith ? <Pill title={t('С чем носить')} icon={Layers} onPress={() => { setDetailId(null); onStyleWith(detail); }} /> : null}
+          {canTryOn(detail) || onStyleWith ? (
+            <View style={styles.detailMain}>
+              {canTryOn(detail) ? <PillButton label={t('Примерить')} icon={PersonStanding} onPress={() => fromCard(() => dock.prepare([detail]))} /> : null}
+              {onStyleWith ? <PillButton variant="secondary" label={t('С чем носить')} icon={Layers} onPress={() => { setDetailId(null); onStyleWith(detail); }} /> : null}
+            </View>
+          ) : null}
           {/* The facts as on the label sewn into the garment; unknown ones are left out. */}
           <GarmentLabel rows={([['Категория', detail.category], ['Цвет', detail.color], ['Сезон', detail.season], ['Рисунок', detail.pattern]] as [string, string][])
             .map(([name, value]): [string, string] => [t(name), value && value !== 'Не определено' && !value.startsWith('#') ? t(value) : ''])
             .concat([[t('Размер'), detail.size || ''], [t('Материал'), detail.material || ''], [t('Магазин'), detail.store || '']])} />
           {detail.cutoutUri ? (
-            <Pill title={t('Вернуть прежнее фото')} icon={Undo2} onPress={() => restoreCutout(detail.id)} />
+            <PillButton variant="secondary" label={t('Вернуть прежнее фото')} icon={Undo2} onPress={() => restoreCutout(detail.id)} />
           ) : (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? (
-            <Pill title={t(flatBusyId === detail.id || flatRunningFor(addQueue.queue, detail.id) ? 'Выравниваем фото…' : 'Выровнять фото')} icon={Wand2}
+            <PillButton variant="secondary" label={t(flatBusyId === detail.id || flatRunningFor(addQueue.queue, detail.id) ? 'Выравниваем фото…' : 'Выровнять фото')} icon={Wand2}
               disabled={Boolean(flatBusyId) || flatRunningFor(addQueue.queue, detail.id)} onPress={() => { void flattenExisting(detail); }} />
           ) : null}
           {!detail.cutoutUri && flatBusyId !== detail.id && (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text> : null}
           {flatBusyId === detail.id ? <Text style={[font('regular'), styles.note]}>{t('Около 15 секунд. Для примерки останется исходное фото.')}</Text> : null}
-          <View style={styles.detailActions}>
-            {[
-              { icon: Pencil, label: 'Изменить', onPress: () => { setDetailId(null); handleEditItem(detail); } },
-              { icon: ImagePlus, label: 'Новое фото', a11y: 'Заменить фото', onPress: () => fromCard(() => openPhotoSources({ kind: 'existing', id: detail.id })) },
-              { icon: Trash2, label: 'Удалить', danger: true, onPress: () => handleDeleteItem(detail.id) },
-            ].map(({ icon: Icon, label, a11y, danger: isDanger, onPress }) => (
-              <AppPressable key={label} haptics accessibilityRole="button" accessibilityLabel={t(a11y || label)} onPress={onPress} style={styles.detailAction}>
-                <Glass>
-                  <View style={styles.detailActionInner}>
-                    <Icon size={17} strokeWidth={1.8} color={isDanger ? danger : ink} />
-                    <Text style={[font('semibold'), styles.detailActionText, { color: isDanger ? danger : ink }]} numberOfLines={1}>{t(label)}</Text>
-                  </View>
-                </Glass>
-              </AppPressable>
-            ))}
+          {/* Looking after the piece: three quiet pills sharing a row (two and one on a narrow phone), deleting in the danger colour. */}
+          <View style={styles.pillRow}>
+            <PillButton size="sm" variant="secondary" label={t('Изменить')} style={styles.carePill} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
+            <PillButton size="sm" variant="secondary" label={t('Новое фото')} accessibilityLabel={t('Заменить фото')} style={styles.carePill}
+              onPress={() => fromCard(() => openPhotoSources({ kind: 'existing', id: detail.id }))} />
+            <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Удалить')} onPress={() => handleDeleteItem(detail.id)} style={[styles.deletePress, styles.carePill]}>
+              <View style={[styles.deletePill, { borderColor: danger }]}>
+                <Text style={[font('medium'), styles.deleteText, { color: danger }]} numberOfLines={1}>{t('Удалить')}</Text>
+              </View>
+            </AppPressable>
           </View>
           <AppPressable accessibilityRole="button" accessibilityLabel={t('История вещи: {count}', { count: historyCount })}
-            onPress={() => { setDetailId(null); onOpenHistory(detail); }} style={{ borderRadius: 24 }}>
-            <Glass radius={24}>
-              <View style={styles.historyRow}>
-                <History size={19} strokeWidth={1.7} color={ink} />
-                <Text style={[font('medium'), styles.historyText, { color: ink }]}>{t('История примерок')}</Text>
-                <Text style={[font('regular'), styles.historyCount]}>{historyCount}</Text>
-                <ChevronRight size={18} color={INK_FAINT} />
-              </View>
-            </Glass>
+            onPress={() => { setDetailId(null); onOpenHistory(detail); }} style={[styles.historyRow, { borderColor: hairline(isDark) }]}>
+            <History size={19} strokeWidth={1.7} color={ink} />
+            <Text style={[font('medium'), styles.historyText, { color: ink }]}>{t('История примерок')}</Text>
+            <Text style={[serif('regular'), styles.historyCount]}>{historyCount}</Text>
+            <ChevronRight size={18} color={soft} />
           </AppPressable>
         </> : null}
       </StudioSheet>
 
-      {/* Adding a piece (or reading it again): the photo in the studio light, a beam passing over it while it is
-          read, what was found set around it, and below a glass card to name it and put it in the wardrobe. */}
+      {/* Adding a piece (or reading it again): the photo on its own paper, a beam passing over it while it is read, what
+          was found set around it, and below a white card to name it and put it in the wardrobe. The paper takes the colour
+          read from the photo, as a piece in the wardrobe does. */}
       <Modal transparent animationType="slide" visible={isModalVisible} onRequestClose={closeDraft}>
         <SafeAreaProvider>
         <StudioBackdrop>
-          <StudioTint color={studioTint({ color: draftColorHex || draftColor })} focusY={0.36} />
+          <DraftPaper paper={draftPaper} />
           <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
           <FormScrollView ref={draftScroll} contentContainerStyle={styles.draftContent}>
             <View style={styles.draftHeader}>
-              <Pill icon={X} size="icon" onPress={closeDraft} accessibilityLabel={t('Закрыть')} />
-              <Text style={[font('semibold'), styles.draftTitle, { color: ink }]} numberOfLines={1}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</Text>
-              <Pill icon={SwitchCamera} size="icon" onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} accessibilityLabel={t('Заменить фото')} />
+              <RoundButton icon={X} label={t('Закрыть')} onPress={closeDraft} />
+              <GroundText style={[serif('regular'), styles.draftTitle]}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</GroundText>
+              <RoundButton icon={SwitchCamera} label={t('Заменить фото')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} />
             </View>
 
             <View style={[styles.draftStage, { height: draftStageHeight }]}>
               {draftPhoto ? (
-                <DraftPhoto uri={draftPhoto} float={draftFloat} maxWidth={Math.min(width * 0.7, 320)} maxHeight={draftStageHeight - 70} />
+                <DraftPhoto uri={draftPhoto} float={draftFloat} shade={PAPERS[draftPaper].shade} maxWidth={Math.min(width * 0.7, 320)} maxHeight={draftStageHeight - 70} />
               ) : null}
               {isAnalyzing ? <ScanBeam height={draftStageHeight} reduced={reduced} /> : null}
               {!isAnalyzing ? draftTags.filter(tag => tag.label).map(({ key, label, swatch, at }, slot) => (
@@ -943,20 +946,20 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
 
             <View style={{ flex: 1 }} />
             <View onLayout={event => { draftCardY.current = event.nativeEvent.layout.y; }}>
-              <Glass radius={30}>
+              <Glass radius={RADII.sheet}>
                 <View style={styles.draftCard}>
                   <View style={styles.nameRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={[font('regular'), styles.nameLabel]}>{t('Название')}</Text>
-                      <TextInput style={[font('semibold'), styles.nameInput, { color: ink }]} value={draftName}
-                        placeholder={t('Например, Белая футболка')} placeholderTextColor={INK_FAINT} accessibilityLabel={t('Название вещи')}
+                      <TextInput style={[serif('light'), styles.nameInput, { color: ink }]} value={draftName}
+                        placeholder={t('Например, Белая футболка')} placeholderTextColor={soft} accessibilityLabel={t('Название вещи')}
                         // A textarea on the web is two rows high unless told otherwise; native grows with the text.
                         multiline numberOfLines={Platform.OS === 'web' ? 1 : undefined} scrollEnabled={false} maxLength={240} returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss}
                         onChangeText={value => { manualFields.current.add('name'); setDraftName(value); }} />
                     </View>
                     {draftSection ? (
-                      <View style={[styles.sectionBadge, { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.7)' }]}>
-                        <Text style={[font('semibold'), { fontSize: 12, color: ink }]} numberOfLines={1}>{t(draftSection)}</Text>
+                      <View style={[styles.sectionBadge, { backgroundColor: colors.surface }]}>
+                        <Text style={[font('medium'), { fontSize: 12, color: ink }]} numberOfLines={1}>{t(draftSection)}</Text>
                       </View>
                     ) : null}
                   </View>
@@ -964,12 +967,12 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
                   {!isAnalyzing && analysisError ? (
                     <View style={styles.cardBlock}>
                       <Text style={[font('regular'), styles.note]}>{analysisError}</Text>
-                      {sourcePhoto ? <Pill size="sm" icon={ScanLine} title={t('Распознать')} onPress={handleAnalyze} style={{ alignSelf: 'flex-start' }} /> : null}
+                      {sourcePhoto ? <PillButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} style={{ alignSelf: 'flex-start' }} /> : null}
                     </View>
                   ) : null}
                   {!isAnalyzing && analysis && !categoryConfirmed ? (
                     <View style={styles.cardBlock}>
-                      <Text style={[font('semibold'), { fontSize: 14, color: ink }]}>{t('Подтверди тип вещи')}</Text>
+                      <Text style={[font('medium'), { fontSize: 15, color: ink }]}>{t('Подтверди тип вещи')}</Text>
                       {analysis.categoryCandidates?.length ? renderChips(analysis.categoryCandidates.map(candidate => candidate.category), '', handleDraftCategoryChange) : null}
                     </View>
                   ) : null}
@@ -986,10 +989,10 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
                       {[[draftFlat.flat, 'Ровное фото'], [draftFlat.cutout, 'Исходное']].map(([uri, label]) => {
                         const on = draftPhoto === uri;
                         return (
-                          <AppPressable key={label} haptics accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setDraftPhoto(uri)}
-                            style={[styles.flatTab, on && [styles.flatTabOn, { backgroundColor: isDark ? '#3A3D42' : '#FFFFFF' }]]}>
-                            {label === 'Ровное фото' ? <Wand2 size={15} strokeWidth={1.8} color={on ? ink : soft} /> : null}
-                            <Text style={[font('semibold'), { fontSize: 13, color: on ? ink : soft }]} numberOfLines={1}>{t(label)}</Text>
+                          <AppPressable key={label} haptics="selection" accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setDraftPhoto(uri)}
+                            style={[styles.flatTab, on && { backgroundColor: ink }]}>
+                            {label === 'Ровное фото' ? <Wand2 size={15} strokeWidth={1.8} color={on ? colors.background : soft} /> : null}
+                            <Text style={[font('medium'), { fontSize: 13, color: on ? colors.background : soft }]} numberOfLines={1}>{t(label)}</Text>
                           </AppPressable>
                         );
                       })}
@@ -997,20 +1000,20 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
                   ) : !isAnalyzing && (sourcePhoto || draftPhoto) && FLAT_SECTIONS.includes(draftSection) ? (
                     // A new item's flat starts by itself; this is for when it failed, or for an item being re-read.
                     <View style={styles.flatOffer}>
-                      <Pill size="sm" icon={Wand2} title={t('Выровнять фото')} onPress={() => { void flattenDraft(); }} style={{ alignSelf: 'flex-start' }} />
+                      <PillButton size="sm" variant="secondary" icon={Wand2} label={t('Выровнять фото')} onPress={() => { void flattenDraft(); }} style={{ alignSelf: 'flex-start' }} />
                       <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text>
                     </View>
                   ) : null}
 
                   <View style={styles.draftActions}>
-                    <Pill variant="primary" title={t(draftExistingId ? 'Сохранить' : 'В гардероб')} style={{ flex: 1 }}
+                    <PillButton label={t(draftExistingId ? 'Сохранить' : 'В гардероб')} style={{ flex: 1 }}
                       onPress={() => handleSaveItem()} disabled={saveDisabled} />
-                    <Pill title={t(draftDetailsOpen ? 'Свернуть' : 'Подробнее')} onPress={() => { Keyboard.dismiss(); setDraftDetailsOpen(open => !open); }} />
+                    <PillButton variant="secondary" label={t(draftDetailsOpen ? 'Свернуть' : 'Подробнее')} onPress={() => { Keyboard.dismiss(); setDraftDetailsOpen(open => !open); }} />
                   </View>
 
                   {draftDetailsOpen ? (
                     <View style={styles.details}>
-                      <Pill size="sm" icon={ScanLine} title={t('Распознать')} onPress={handleAnalyze} disabled={isAnalyzing || !sourcePhoto} style={{ alignSelf: 'flex-start' }} />
+                      <PillButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} disabled={isAnalyzing || !sourcePhoto} style={{ alignSelf: 'flex-start' }} />
                       {renderField(t('Категория'), renderChips(categoryOptions, draftCategory, handleDraftCategoryChange))}
                       {renderField(t('Цвет'), renderChips(colorOptions, draftColor, handleDraftColorChange))}
                       {renderField(t('Сезон'), renderChips(seasonOptions, draftSeason, manual('season', setDraftSeason)))}
@@ -1044,16 +1047,21 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
         {renderField(t('Размер'), <AtelierInput placeholder={t('Например, M')} value={editSize} onChangeText={setEditSize} />)}
         {renderField(t('Бренд / магазин'), <AtelierInput placeholder={t('Например, Zara')} value={editStore} onChangeText={setEditStore} />)}
         {renderField(t('Материал'), <AtelierInput placeholder={t('Например, хлопок')} value={editMaterial} onChangeText={setEditMaterial} />)}
-        <View style={styles.draftActions}>
-          <Pill variant="primary" title={t('Сохранить')} style={{ flex: 1 }} onPress={handleSaveEdit} />
-          <Pill title={t('Отмена')} onPress={closeEditor} />
+        <View style={[styles.draftActions, { marginTop: 12 }]}>
+          <PillButton label={t('Сохранить')} style={{ flex: 1 }} onPress={handleSaveEdit} />
+          <PillButton variant="secondary" label={t('Отмена')} onPress={closeEditor} />
         </View>
       </StudioSheet>
     </View>
   );
 }
 
-/** The piece floats a little in its light while shown; still when motion is reduced. */
+/** The paper of an empty wardrobe's little cover. */
+const EMPTY_PAPER: PaperName = 'butter';
+/** How far a piece on a card drifts up off its paper at rest. */
+const FLOAT_PX = 5;
+
+/** The piece floats a little over its paper while shown; still when motion is reduced. */
 function useFloat(reduced: boolean, active: boolean) {
   const float = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -1066,13 +1074,50 @@ function useFloat(reduced: boolean, active: boolean) {
     loop.start();
     return () => loop.stop();
   }, [reduced, active, float]);
-  return float.interpolate({ inputRange: [0, 1], outputRange: [0, -9] });
+  return float.interpolate({ inputRange: [0, 1], outputRange: [0, -FLOAT_PX] });
 }
 
-/** Lights the draft's own studio in the colour read from the photo. */
-function StudioTint({ color, focusY }: { color: string | null; focusY: number }) {
-  useStudioTint(color, focusY);
+/** Puts the draft's own studio on its paper. */
+function DraftPaper({ paper }: { paper: PaperName }) {
+  useStudioPaper(paper);
   return null;
+}
+
+/** Text in the ink of the paper it stands on: it changes halfway through the paper's fade, with the paper. */
+function GroundText({ style, children }: { style: StyleProp<TextStyle>; children: ReactNode }) {
+  const { ink } = useGround();
+  return <Text style={[style, { color: ink }]} numberOfLines={1}>{children}</Text>;
+}
+
+/**
+ * The card's cover: the piece on its own paper (flat colour, sweep, grain), standing over its shadow in the paper's shade
+ * and drifting a little; ✕ in the paper's ink. A photo with its ground is a print there, as on the stage.
+ */
+function DetailCover({ item, float, closeLabel, onClose }: { item: WardrobeItem; float: Animated.AnimatedInterpolation<number>; closeLabel: string; onClose: () => void }) {
+  const { width } = useWindowDimensions();
+  const paper = paperFor(item);
+  const aspect = usePieceAspect(item);
+  // The sheet is at most 600 wide, its content inset by 20 a side.
+  const coverWidth = Math.min(width, 600) - 40;
+  const coverHeight = Math.round(Math.max(300, Math.min(400, coverWidth * 1.05)));
+  const floorY = Math.round(coverHeight * 0.87);
+  const box = fitBox(aspect, coverWidth * 0.68, coverHeight * 0.74);
+  const shadowWidth = Math.round(Math.max(box.width * 0.86, coverWidth * 0.32));
+  return (
+    <View style={[stageStyles.cover, { height: coverHeight }]}>
+      <PaperSurface paper={paper} />
+      <GroundProvider paper={paper}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: floorY - 9, left: (coverWidth - shadowWidth) / 2 }}>
+          <FloorShadow width={shadowWidth} height={24} color={PAPERS[paper].shade} opacity={0.36} />
+        </View>
+        {/* Until its shape is known (or if it never can be) the piece stands in a square box: never an empty paper. */}
+        <Animated.View style={{ position: 'absolute', top: floorY - box.height, left: (coverWidth - box.width) / 2, transform: [{ translateY: float }] }}>
+          <GarmentImage item={item} print aspect={aspect} frame={FULL_FRAME} style={{ width: box.width, height: box.height }} />
+        </Animated.View>
+        <RoundButton icon={X} label={closeLabel} onPress={onClose} style={stageStyles.coverClose} />
+      </GroundProvider>
+    </View>
+  );
 }
 
 /** The photo being read: a band of light with a bright line passes down over it; held still when motion is reduced. */
@@ -1112,15 +1157,15 @@ function RevealTag({ label, swatch, delay, reduced, ink, style }: { label: strin
       <Glass>
         <View style={[stageStyles.tagInner, swatch ? { paddingLeft: 8 } : null]}>
           {swatch ? <View style={[stageStyles.tagSwatch, { backgroundColor: swatch }]} /> : null}
-          <Text style={[font('semibold'), stageStyles.tagText, { color: ink }]} numberOfLines={1}>{label}</Text>
+          <Text style={[font('medium'), stageStyles.tagText, { color: ink }]} numberOfLines={1}>{label}</Text>
         </View>
       </Glass>
     </Animated.View>
   );
 }
 
-/** The draft photo at its own proportions: a cut-out stands bare, a photo with its ground as a rounded print. */
-function DraftPhoto({ uri, maxWidth, maxHeight, float }: { uri: string; maxWidth: number; maxHeight: number; float: Animated.AnimatedInterpolation<number> }) {
+/** The draft photo at its own proportions: a cut-out floats bare, a photo with its ground is a print in a white border. */
+function DraftPhoto({ uri, maxWidth, maxHeight, float, shade }: { uri: string; maxWidth: number; maxHeight: number; float: Animated.AnimatedInterpolation<number>; shade: string }) {
   const [ratio, setRatio] = useState(0.8);
   useEffect(() => {
     let alive = true;
@@ -1128,12 +1173,14 @@ function DraftPhoto({ uri, maxWidth, maxHeight, float }: { uri: string; maxWidth
     return () => { alive = false; };
   }, [uri]);
   const width = Math.min(maxWidth, maxHeight * ratio);
-  const cutout = isCutout(uri);
+  const print = !isCutout(uri);
+  const border = print ? printBorder(Math.min(width, width / ratio)) : 0;
   return (
     <View style={{ alignItems: 'center' }}>
-      <Animated.Image source={{ uri }} resizeMode="contain"
-        style={{ width, height: width / ratio, borderRadius: cutout ? 0 : 28, transform: [{ translateY: float }] }} />
-      <View style={{ marginTop: -10 }}><FloorShadow width={width * 0.7} opacity={0.22} /></View>
+      <Animated.View style={[{ width, height: width / ratio, transform: [{ translateY: float }] }, print && [stageStyles.print, { padding: border }]]}>
+        <Image source={{ uri }} resizeMode="contain" style={{ flex: 1, width: '100%', borderRadius: print ? Math.max(0, RADII.print - border) : 0 }} />
+      </Animated.View>
+      <View style={{ marginTop: -8 }}><FloorShadow width={width * 0.8} height={26} color={shade} opacity={0.34} /></View>
     </View>
   );
 }
@@ -1145,8 +1192,12 @@ const stageStyles = StyleSheet.create({
     shadowColor: '#FFFFFF', shadowOpacity: 0.9, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
   tag: { position: 'absolute', maxWidth: '50%' },
   tagInner: { height: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tagSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(18,20,23,0.2)' },
-  tagText: { fontSize: 13, flexShrink: 1 }
+  tagSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.2)' },
+  tagText: { fontSize: 13, flexShrink: 1 },
+  print: { backgroundColor: '#FFFFFF', borderRadius: RADII.print, overflow: 'hidden' },
+  // The card's paper cover: a print's corners.
+  cover: { borderRadius: RADII.print, overflow: 'hidden' },
+  coverClose: { position: 'absolute', top: 12, right: 12 }
 });
 
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
@@ -1156,35 +1207,36 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
     maxWidth: 900,
     alignSelf: 'center'
   },
-  collectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  addButton: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.buttonPrimaryBg, marginBottom: 18, ...SHADOWS.button },
 
   // The item's card
-  detailStage: { height: 340, borderRadius: 30, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  detailGarment: { width: '100%', height: 270 },
-  detailFloor: { position: 'absolute', left: 0, right: 0, bottom: 22, alignItems: 'center' },
-  detailClose: { position: 'absolute', top: 12, right: 12 },
-  detailTitle: { fontSize: 26, lineHeight: 32, letterSpacing: -0.6, marginTop: 4 },
-  detailActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  detailAction: { flexGrow: 1, flexBasis: '46%', borderRadius: 999 },
-  detailActionInner: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14 },
-  detailActionText: { fontSize: 14 },
-  historyRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
-  historyText: { flex: 1, fontSize: 15 },
-  historyCount: { fontSize: 13, color: c.muted },
+  detailHead: { gap: 6, marginTop: 2 },
+  detailTitle: { fontSize: 32, lineHeight: 36, letterSpacing: -0.6 },
+  detailFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 2 },
+  detailFact: { fontSize: 14, lineHeight: 18, color: c.muted },
+  detailMain: { gap: 10 },
+  review: { gap: 10, paddingVertical: 4 },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  carePill: { flexGrow: 1 },
+  deletePress: { borderRadius: 999 },
+  deletePill: { flexGrow: 1, minHeight: 40, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  deleteText: { fontSize: 14, lineHeight: 18 },
+  // A plain row between hairlines on the sheet: no card on a card.
+  historyRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  historyText: { flex: 1, fontSize: 15, lineHeight: 20 },
+  historyCount: { fontSize: 17, lineHeight: 20, color: c.muted },
   note: { fontSize: 13, lineHeight: 18, color: c.muted },
 
   // Adding a piece
   draftContent: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, width: '100%', maxWidth: 600, alignSelf: 'center' },
   draftHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4 },
-  draftTitle: { flex: 1, textAlign: 'center', fontSize: 15 },
+  draftTitle: { flex: 1, textAlign: 'center', fontSize: 22, lineHeight: 26, letterSpacing: -0.2 },
   draftStage: { marginTop: 12, marginHorizontal: -16, paddingTop: 30, alignItems: 'center', overflow: 'hidden' },
   draftStatus: { position: 'absolute', bottom: 6, alignSelf: 'center' },
   draftStatusInner: { height: 38, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
   draftCard: { padding: 16, gap: 12 },
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   nameLabel: { fontSize: 12, color: c.muted },
-  nameInput: { fontSize: 22, lineHeight: 28, letterSpacing: -0.5, marginTop: 2, padding: 0, minHeight: 30, textAlignVertical: 'top' },
+  nameInput: { fontSize: 26, lineHeight: 30, letterSpacing: -0.4, marginTop: 2, padding: 0, minHeight: 32, textAlignVertical: 'top' },
   sectionBadge: { marginTop: 4, height: 30, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', maxWidth: 140 },
   cardBlock: { gap: 10 },
   flatOffer: { gap: 6 },
@@ -1192,7 +1244,6 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   flatBusy: { height: 40, alignItems: 'center', justifyContent: 'center', gap: 8 },
   flatBusyText: { fontSize: 13, color: c.muted },
   flatTab: { flex: 1, height: 34, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  flatTabOn: { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   draftActions: { flexDirection: 'row', gap: 8 },
   details: { gap: 4, paddingTop: 6 },
 
@@ -1203,7 +1254,7 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   modalInput: {
     ...font('regular'),
     backgroundColor: c.surface,
-    borderRadius: 18,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: 'transparent',
     paddingHorizontal: 16,
