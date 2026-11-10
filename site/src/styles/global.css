@@ -203,3 +203,35 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; 
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 }
+
+/*
+ * Reading pages (privacy, terms, support): white, serif headings, Jost body at about 70
+ * characters a line, ink type.
+ */
+.legal-doc { padding-block: clamp(40px, 8vw, 104px); }
+.legal-doc > :is(p, ul, ol, h2, h3, .meta, .draft) { max-width: 70ch; }
+.legal-doc > table { max-width: 64rem; }
+.legal-doc h1 { font-size: clamp(2.5rem, 1.4rem + 4.6vw, 5.5rem); max-width: 20ch; margin-bottom: var(--sp-5); }
+.legal-doc h2 { font-size: clamp(1.625rem, 1.25rem + 1.3vw, 2.375rem); font-weight: 300; line-height: 1.1; margin: clamp(40px, 6vw, 64px) 0 var(--sp-4); }
+.legal-doc :is(p, li, td) { font-size: var(--fs-base); line-height: 1.62; }
+.legal-doc p + p, .legal-doc ul, .legal-doc table { margin-top: var(--sp-4); }
+.legal-doc .meta { font-size: var(--fs-sm); color: var(--page-soft); }
+.legal-doc ul { padding-left: 1.2em; display: grid; gap: var(--sp-3); }
+.legal-doc li::marker { color: var(--page-soft); }
+.legal-doc a { color: inherit; font-weight: 500; overflow-wrap: anywhere; }
+.legal-doc :is(b, strong) { font-weight: 600; }
+.legal-doc table { width: 100%; border-collapse: collapse; }
+.legal-doc :is(td, th) { padding: var(--sp-3) var(--sp-4) var(--sp-3) 0; text-align: left; vertical-align: top; border-top: 1px solid var(--hairline); }
+.legal-doc th { font-family: var(--font-display); font-weight: 400; font-size: var(--fs-lg); line-height: 1.2; padding-top: 0; border-top: 0; }
+.legal-doc td { font-size: var(--fs-sm); line-height: 1.55; }
+/* Phones: each row of the data table becomes a short block with its column names. */
+@media (max-width: 699px) {
+  .legal-doc :is(table, tbody, tr, td) { display: block; }
+  .legal-doc tr:has(th) { display: none; }
+  .legal-doc tr { padding-block: var(--sp-4); border-top: 1px solid var(--hairline); }
+  .legal-doc td { padding: 0 0 var(--sp-3); border: 0; }
+  .legal-doc td::before { display: block; font-family: var(--font-display); font-size: var(--fs-base); line-height: 1.3; margin-bottom: 2px; color: var(--page-ink); }
+  .legal-doc td:nth-child(1)::before { content: 'Данные'; }
+  .legal-doc td:nth-child(2)::before { content: 'Зачем'; }
+  .legal-doc td:nth-child(3)::before { content: 'Где и сколько'; }
+}

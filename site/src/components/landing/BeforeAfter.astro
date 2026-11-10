@@ -1,95 +1,162 @@
 ---
+/**
+ * «Та же ты. Новый образ»: the before/after slider as a fitting-room curtain. The same model in
+ * the same pose (the pair is aligned), only the clothes change. The handle is a thin ink line
+ * with a round knob of peony paper; drag it, click anywhere on the photo, or use the keyboard
+ * (arrows, Page Up/Down, Home/End). The page takes lilac, the paper of the «before» look.
+ */
 import { Picture } from 'astro:assets';
 import { portraits } from '../../assets/images';
 
-const sizes = '(min-width: 900px) 560px, calc(100vw - 32px)';
+const sizes = '(min-width: 900px) min(560px, calc((100vh - 180px) * 0.75)), calc(100vw - 32px)';
 const widths = [360, 560, 720, 1120];
 ---
 
-<section class="section compare" data-paper="white" aria-labelledby="compare-title">
+<section class="section compare" data-paper="lilac" aria-labelledby="compare-title">
   <div class="container grid">
     <div class="copy">
-      <h2 id="compare-title">Та же ты. Новый образ.</h2>
-      <p class="intro">
-        Примерка меняет только одежду: лицо, причёска, поза и фон остаются твоими. Потяни ползунок и сравни.
-      </p>
+      <h2 id="compare-title">Та же ты. Новый образ</h2>
+      <p class="intro">Примерка меняет только одежду: лицо, причёска, поза и&nbsp;фон остаются твоими. Потяни ползунок и&nbsp;сравни.</p>
+      <p class="caption">Исходное фото и&nbsp;оно же после примерки платья, сумки и&nbsp;туфель. Модель и&nbsp;вещи сгенерированы ИИ.</p>
     </div>
 
     <figure class="figure">
-      <div class="stage slider" data-slider style="--pos: 50%">
+      <div class="slider" data-slider style="--pos: 50%">
         <Picture
           class="layer"
-          src={portraits.modelAfter.src}
-          alt={portraits.modelAfter.alt}
+          src={portraits.after.src}
+          alt={portraits.after.alt}
           formats={['avif', 'webp']}
           fallbackFormat="jpg"
           widths={widths}
           sizes={sizes}
           loading="lazy"
+          decoding="async"
         />
         <div class="before">
           <Picture
             class="layer"
-            src={portraits.modelBefore.src}
-            alt={portraits.modelBefore.alt}
+            src={portraits.before.src}
+            alt={portraits.before.alt}
             formats={['avif', 'webp']}
             fallbackFormat="jpg"
             widths={widths}
             sizes={sizes}
             loading="lazy"
+            decoding="async"
           />
         </div>
-        <span class="pill glass side side-before" aria-hidden="true">До</span>
-        <span class="pill glass side side-after" aria-hidden="true">После</span>
-        <span class="pill glass tag">пример</span>
+        <span class="side side--before" aria-hidden="true">До</span>
+        <span class="side side--after" aria-hidden="true">После</span>
+        <span class="example">пример</span>
         <div
           class="handle"
           role="slider"
           tabindex="0"
           aria-label="Сравнение до и после"
+          aria-orientation="horizontal"
           aria-valuemin="0"
           aria-valuemax="100"
           aria-valuenow="50"
           aria-valuetext="Слева «до», справа «после», граница посередине"
         >
-          <span class="knob glass" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6" /></svg>
+          <span class="knob" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5 4.5 12 9 16.5M15 7.5l4.5 4.5-4.5 4.5" /></svg>
           </span>
         </div>
       </div>
-      <figcaption class="caption">Исходное фото и оно же после примерки платья, сумки и туфель. Модель и вещи сгенерированы ИИ.</figcaption>
     </figure>
   </div>
 </section>
 
 <style>
   .grid { display: grid; gap: var(--sp-6); }
-  .intro { margin-top: var(--sp-4); max-width: 34ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
-  h2 { max-width: 12ch; }
+  .copy h2 { max-width: 9ch; }
+  .intro { margin-top: var(--sp-5); max-width: 32ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--page-soft); }
+  .caption { margin-top: var(--sp-5); max-width: 40ch; font-size: var(--fs-xs); line-height: 1.45; color: var(--page-soft); }
 
   .figure { margin: 0; }
-  .slider { position: relative; aspect-ratio: 3 / 4; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
+  .slider {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    border-radius: var(--r-paper);
+    background: var(--stage);
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: ew-resize;
+  }
   .slider :global(picture) { display: contents; }
   .slider :global(img.layer) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .before { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
 
-  .pill { position: absolute; z-index: 2; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; color: var(--text); pointer-events: none; }
-  .side { top: 14px; }
-  .side-before { left: 14px; }
-  .side-after { right: 14px; }
-  .tag { left: 14px; bottom: 14px; font-family: var(--font-label); font-weight: 400; letter-spacing: 0.04em; }
+  /* Captions printed on the photo, as in a magazine. */
+  .side {
+    position: absolute;
+    z-index: 2;
+    top: 14px;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 300;
+    font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.75rem);
+    line-height: 1;
+    color: var(--ink);
+    pointer-events: none;
+  }
+  .side--before { left: 16px; }
+  .side--after { right: 16px; }
+  .example {
+    position: absolute;
+    z-index: 2;
+    left: 14px;
+    bottom: 14px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 11px;
+    border: 1px solid var(--ink);
+    border-radius: var(--r-pill);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    line-height: 1;
+    color: var(--ink);
+    pointer-events: none;
+  }
 
-  .handle { position: absolute; z-index: 3; top: 0; bottom: 0; left: var(--pos); width: 44px; margin-left: -22px; display: grid; place-items: center; cursor: ew-resize; border-radius: 0; }
-  .handle::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18); }
-  .knob { position: relative; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--text); transition: transform 0.2s ease; }
-  .handle:focus-visible { outline: none; }
-  .handle:focus-visible .knob { outline: 2px solid var(--focus); outline-offset: 3px; }
+  /* The curtain's edge: a thin ink line and a round knob of paper. */
+  .handle {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    bottom: 0;
+    left: var(--pos);
+    width: 48px;
+    margin-left: -24px;
+    display: grid;
+    place-items: center;
+    cursor: ew-resize;
+    outline: none;
+  }
+  .handle::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px; margin-left: -0.75px; background: var(--ink); }
+  .knob {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--paper-peony);
+    border: 1.5px solid var(--ink);
+    color: var(--ink);
+    transition: transform 0.2s ease;
+  }
+  .handle:focus-visible .knob { outline: 2px solid var(--ink); outline-offset: 4px; }
   .slider.is-dragging .knob { transform: scale(1.08); }
 
-  .caption { margin-top: var(--sp-3); font-family: var(--font-label); font-size: var(--fs-xs); color: var(--muted); }
-
   @media (min-width: 900px) {
-    .grid { grid-template-columns: minmax(0, 1fr) 560px; align-items: center; column-gap: var(--sp-8); }
+    .grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(40px, 6vw, 96px); align-items: center; }
+    .slider { width: min(100%, 560px, calc((100vh - 180px) * 0.75)); min-width: 360px; margin-inline: auto; }
   }
 </style>
 

@@ -11,6 +11,8 @@ interface Props {
   noindex?: boolean;
   /** The page opens on a full-bleed cover: the header lies transparent over it until scrolled. */
   cover?: boolean;
+  /** The footer's giant wordmark (off where the page ends on a cover that carries it). */
+  footerMark?: boolean;
 }
 
 const {
@@ -19,6 +21,7 @@ const {
   ogImage = '/og.png',
   noindex = false,
   cover = false,
+  footerMark = true,
 } = Astro.props;
 const hideFromSearch = noindex || process.env.SITE_INDEX !== '1';
 
@@ -49,7 +52,7 @@ const ogUrl = new URL(ogImage, Astro.site);
     <meta property="og:image" content={ogUrl} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="TryLook: до и после примерки платья, сумки и туфель (пример)" />
+    <meta property="og:image:alt" content="Обложка TryLook: девушка в изумрудном платье на розовой бумаге, надпись «Примерь платье до того, как купить» (пример)" />
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
   </head>
@@ -57,6 +60,6 @@ const ogUrl = new URL(ogImage, Astro.site);
     <a class="skip-link" href="#main">К содержимому</a>
     <Header cover={cover} />
     <main id="main"><slot /></main>
-    <Footer />
+    <Footer mark={footerMark} />
   </body>
 </html>

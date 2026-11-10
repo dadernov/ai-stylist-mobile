@@ -1,97 +1,178 @@
 import type { ImageMetadata } from 'astro';
+import type { PaperName } from '../../data/papers';
 
-import lookBefore from './look-before.jpg';
-import lookAfter from './look-after.jpg';
-import garmentDress from './garment-dress.jpg';
-import garmentBag from './garment-bag.jpg';
-import garmentHeels from './garment-heels.jpg';
-import garmentJacket from './garment-jacket.jpg';
-import garmentShirt from './garment-shirt.jpg';
-import garmentJeans from './garment-jeans.jpg';
-import moodLook from './mood-look.jpg';
+import baseFull from './base-full.jpg';
+import emeraldFull from './emerald-full.jpg';
+import dressEmerald from '../garments/dress-emerald.png';
+import dressRed from '../garments/dress-red.png';
+import bagPink from '../garments/bag-pink.png';
+import bagBlack from '../garments/bag-black.png';
+import heelsBlack from '../garments/heels-black.png';
+import sandalsGold from '../garments/sandals-gold.png';
+import blouseCobalt from '../garments/blouse-cobalt.png';
+import skirtWhite from '../garments/skirt-white.png';
+import blazerButter from '../garments/blazer-butter.png';
+import shirtSilk from '../garments/shirt-silk.png';
+import jacketLeather from '../garments/jacket-leather.png';
+import jeansBlue from '../garments/jeans-blue.png';
 
 /**
- * Every photo here is AI-generated for illustration (see CREDITS.md): the woman is not a real
- * person, and the garments are not real products.
+ * Every image here is AI-generated for illustration (see CREDITS.md): the woman is not a real
+ * person, and the garments are not real products. Wherever she appears, the «пример» label stays.
  */
 export interface SiteImage {
   src: ImageMetadata;
   alt: string;
 }
 
-/** The before/after pair: one generated model, one studio. */
+/**
+ * The before/after pair: the same model in the same pose, 1536×2048 each and aligned by the eyes,
+ * so they stack in the slider with no extra alignment. Only the clothes change.
+ */
 export const portraits = {
-  /**
-   * "Before": the generated source photo. 3:4 (1536x2048), the whole figure from head to feet.
-   * `modelAfter` is the product's try-on of this very photo, shifted so the faces coincide, so the
-   * two stack in a slider with `object-fit: cover; object-position: center` and no extra alignment.
-   */
-  modelBefore: {
-    src: lookBefore,
-    alt: 'Девушка в белой футболке, светлых джинсах и бежевых балетках в полный рост на светло-сером студийном фоне',
+  before: {
+    src: baseFull,
+    alt: 'Девушка в белой футболке, голубых джинсах и бежевых балетках в полный рост на светло-сером студийном фоне',
   },
-  /** "After": the same photo after the try-on of the dress, bag and heels. 3:4, aligned to `modelBefore`. */
-  modelAfter: {
-    src: lookAfter,
-    alt: 'Та же девушка в изумрудном шёлковом платье на бретелях, с чёрной сумкой в руке и в чёрных туфлях на шпильке на том же фоне',
+  after: {
+    src: emeraldFull,
+    alt: 'Та же девушка в той же позе в изумрудном шёлковом платье, с чёрной сумкой и в чёрных туфлях на шпильке, фон тот же',
   },
 } satisfies Record<string, SiteImage>;
 
-/** Garments alone on white (the showcase and the collage read them through `wardrobe` below). */
-export const garments = {
-  dress: { src: garmentDress, alt: 'Изумрудное шёлковое платье макси на тонких бретелях на белом фоне' },
-  bag: { src: garmentBag, alt: 'Чёрная кожаная сумка с жёсткой ручкой и золотистым замком на белом фоне' },
-  heels: { src: garmentHeels, alt: 'Пара чёрных лакированных туфель на шпильке на белом фоне' },
-  jacket: { src: garmentJacket, alt: 'Чёрная кожаная косуха на молнии на белом фоне' },
-  shirt: { src: garmentShirt, alt: 'Светлая шёлковая рубашка цвета слоновой кости на белом фоне' },
-  jeans: { src: garmentJeans, alt: 'Синие прямые джинсы с высокой посадкой на белом фоне' },
-} satisfies Record<string, SiteImage>;
-
-/** Lifestyle / mood shots. */
-export const moods = {
-  look: {
-    src: moodLook,
-    alt: 'Девушка в изумрудном шёлковом платье с чёрной сумкой и в туфлях на шпильке в светлой студии',
-  },
-} satisfies Record<string, SiteImage>;
+export type GarmentId =
+  | 'dress-emerald'
+  | 'dress-red'
+  | 'bag-pink'
+  | 'bag-black'
+  | 'heels-black'
+  | 'sandals-gold'
+  | 'blouse-cobalt'
+  | 'skirt-white'
+  | 'blazer-butter'
+  | 'shirt-silk'
+  | 'jacket-leather'
+  | 'jeans-blue';
 
 /**
- * The boutique wardrobe: one entry per slot, shared by the showcase grid and the collage in
- * «Как это работает». To swap in a new photo, import the file at the top of this module and
- * set `image: { src, alt }` on its entry; a slot without `image` renders the line sketch named
- * in `sketch` (see components/GarmentSketch.astro) on the same studio stage.
- *
- * Photos work best on a plain white or very light background: the stage multiplies them onto
- * its light-grey sweep, so a white backdrop disappears into it.
+ * A garment of the sample wardrobe. `src` is a cut-out (PNG with alpha) that stands on its paper;
+ * a photo with its own ground (JPEG) would be shown as a print with a white border instead
+ * (see components/WardrobeImage.astro).
  */
-export type SketchKind = 'dress' | 'bag' | 'heels';
-
-export interface WardrobeItem {
-  id: string;
-  /** Card title in the showcase. */
+export interface Garment {
+  id: GarmentId;
+  src: ImageMetadata;
+  alt: string;
+  /** The title on its tile, in the serif. */
   name: string;
-  /** Small line under the title: the wardrobe section the item lives in. */
+  /** The wardrobe section it lives in, in Jost. */
   kind: string;
-  image?: SiteImage;
-  /** Shown while `image` is missing. */
-  sketch?: SketchKind;
-  /** Accessible name of the sketch placeholder. */
-  sketchAlt?: string;
-  /** CSS object-position for the photo inside the 4:5 card. */
-  fit?: string;
+  /** The paper that flatters it (the site's fixed version of the app's paperFor). */
+  paper: PaperName;
 }
 
-export const wardrobe = {
-  dress: { id: 'dress', name: 'Платье', kind: 'Платья', image: garments.dress },
-  bag: { id: 'bag', name: 'Сумка', kind: 'Сумки', image: garments.bag },
-  heels: { id: 'heels', name: 'Туфли на шпильке', kind: 'Обувь', image: garments.heels },
-  jacket: { id: 'jacket', name: 'Кожаная куртка', kind: 'Верхняя одежда', image: garments.jacket },
-  shirt: { id: 'shirt', name: 'Шёлковая рубашка', kind: 'Верх', image: garments.shirt },
-  jeans: { id: 'jeans', name: 'Джинсы', kind: 'Низ', image: garments.jeans },
-} satisfies Record<string, WardrobeItem>;
+export const garments: Record<GarmentId, Garment> = {
+  'dress-emerald': {
+    id: 'dress-emerald', src: dressEmerald, paper: 'peony',
+    name: 'Изумрудное платье', kind: 'Платья',
+    alt: 'Изумрудное шёлковое платье макси на тонких бретелях',
+  },
+  'dress-red': {
+    id: 'dress-red', src: dressRed, paper: 'sky',
+    name: 'Красное платье', kind: 'Платья',
+    alt: 'Красное атласное платье миди на широких бретелях',
+  },
+  'bag-pink': {
+    id: 'bag-pink', src: bagPink, paper: 'pistachio',
+    name: 'Розовая сумочка', kind: 'Сумки',
+    alt: 'Розовая мини-сумка с жёсткой ручкой и золотистой застёжкой',
+  },
+  'bag-black': {
+    // Black leather and gold hardware on the orange of a gift box.
+    id: 'bag-black', src: bagBlack, paper: 'mandarin',
+    name: 'Чёрная сумка', kind: 'Сумки',
+    alt: 'Чёрная кожаная сумка с двумя ручками и золотистым замком',
+  },
+  'heels-black': {
+    id: 'heels-black', src: heelsBlack, paper: 'lilac',
+    name: 'Лодочки', kind: 'Обувь',
+    alt: 'Пара чёрных лакированных туфель на шпильке',
+  },
+  'sandals-gold': {
+    id: 'sandals-gold', src: sandalsGold, paper: 'chocolate',
+    name: 'Золотые босоножки', kind: 'Обувь',
+    alt: 'Пара золотых босоножек на шпильке с тонкими ремешками',
+  },
+  'blouse-cobalt': {
+    id: 'blouse-cobalt', src: blouseCobalt, paper: 'butter',
+    name: 'Синяя блуза', kind: 'Верх',
+    alt: 'Синяя шёлковая блуза с V-образным вырезом и длинными рукавами',
+  },
+  'skirt-white': {
+    id: 'skirt-white', src: skirtWhite, paper: 'cherry',
+    name: 'Юбка плиссе', kind: 'Низ',
+    alt: 'Белая плиссированная юбка миди',
+  },
+  'blazer-butter': {
+    id: 'blazer-butter', src: blazerButter, paper: 'cobalt',
+    name: 'Жёлтый пиджак', kind: 'Верхняя одежда',
+    alt: 'Однобортный пиджак нежно-жёлтого цвета',
+  },
+  'shirt-silk': {
+    id: 'shirt-silk', src: shirtSilk, paper: 'sky',
+    name: 'Шёлковая рубашка', kind: 'Верх',
+    alt: 'Шёлковая рубашка цвета слоновой кости',
+  },
+  'jacket-leather': {
+    id: 'jacket-leather', src: jacketLeather, paper: 'peony',
+    name: 'Косуха', kind: 'Верхняя одежда',
+    alt: 'Чёрная кожаная куртка-косуха на молнии',
+  },
+  'jeans-blue': {
+    id: 'jeans-blue', src: jeansBlue, paper: 'mandarin',
+    name: 'Джинсы', kind: 'Низ',
+    alt: 'Синие прямые джинсы с высокой посадкой',
+  },
+};
 
-/** Showcase order: the look first (dress, bag, heels), then the everyday pieces. */
-export const wardrobeList: WardrobeItem[] = Object.values(wardrobe);
+/**
+ * «Гардероб как витрина»: feminine pieces first (dresses, bags, heels and sandals, the blouse, the
+ * skirt, the blazer), then the rest. Papers never repeat side by side or one above the other at 2,
+ * 3 or 4 columns (checked below, at build time).
+ */
+export const showcase: Garment[] = (
+  [
+    'dress-emerald', 'dress-red',
+    'bag-pink', 'bag-black',
+    'heels-black', 'sandals-gold',
+    'blouse-cobalt', 'skirt-white', 'blazer-butter',
+    'shirt-silk', 'jacket-leather', 'jeans-blue',
+  ] satisfies GarmentId[]
+).map((id) => garments[id]);
 
-/** «Как это работает», step 2: the pieces of the evening look tried on in the before/after pair. */
-export const lookCollage: WardrobeItem[] = [wardrobe.dress, wardrobe.bag, wardrobe.heels];
+for (const cols of [2, 3, 4]) {
+  showcase.forEach((g, i) => {
+    const right = i % cols < cols - 1 ? showcase[i + 1] : undefined;
+    const below = showcase[i + cols];
+    for (const next of [right, below]) {
+      if (next && next.paper === g.paper) {
+        throw new Error(`[showcase] ${g.id} and ${next.id} touch on the same paper (${g.paper}) at ${cols} columns`);
+      }
+    }
+  });
+}
+
+/** «Как это работает», step 2: the pieces of the emerald look, fanned on butter. */
+export const lookPieces = {
+  dress: garments['dress-emerald'],
+  bag: garments['bag-black'],
+  heels: garments['heels-black'],
+};
+
+/** «Что надеть сегодня»: the outfit for a cool dry +12°, a light layer instead of a coat. */
+export const dayOutfit = {
+  blazer: garments['blazer-butter'],
+  jeans: garments['jeans-blue'],
+  heels: garments['heels-black'],
+  bag: garments['bag-black'],
+};

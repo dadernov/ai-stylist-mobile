@@ -1,4 +1,5 @@
 ---
+/** The head of an inner page: the page's name in small Jost, a big light serif title, a lead. */
 interface Props { title: string; lead?: string; label?: string }
 const { title, lead, label } = Astro.props;
 ---
@@ -8,7 +9,7 @@ const { title, lead, label } = Astro.props;
   {lead && <p class="lead">{lead}</p>}
 </header>
 <style>
-  .page-head { display: grid; gap: var(--sp-4); padding-top: clamp(40px, 8vw, 96px); padding-bottom: var(--sp-7); }
-  h1 { font-size: clamp(1.75rem, 1.2rem + 3vw, 4rem); }
-  .lead { max-width: 52ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
+  .page-head { display: grid; gap: var(--sp-4); justify-items: start; padding-top: clamp(40px, 8vw, 104px); padding-bottom: clamp(32px, 5vw, 56px); }
+  h1 { font-size: clamp(2.5rem, 1.4rem + 4.6vw, 5.5rem); max-width: 14ch; }
+  .lead { max-width: 46ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--page-soft); }
 </style>

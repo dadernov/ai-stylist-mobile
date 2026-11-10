@@ -1,14 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
-import PageHead from '../components/PageHead.astro';
 import { plans, formatRub } from '../data/pricing';
 
 const [, start, plus] = plans;
 ---
 
 <Base title="Оферта — TryLook" description="Проект публичной оферты TryLook. Черновик, будет опубликован после регистрации ООО.">
-  <PageHead label="Оферта" title="Публичная оферта" />
-  <div class="container legal-doc">
+  <article class="container legal-doc">
+    <h1>Публичная оферта</h1>
     <p class="draft" role="note"><strong>Черновик, будет опубликован после регистрации ООО.</strong> Текст ниже не является действующим договором и может измениться. Подписка на сайте пока не продаётся.</p>
 
     <h2>1. Стороны и реквизиты</h2>
@@ -37,14 +36,10 @@ const [, start, plus] = plans;
 
     <h2>9. Контакты</h2>
     <p>Вопросы по оферте и оплате: <a href="mailto:support@trylook.ru">support@trylook.ru</a>.</p>
-  </div>
+  </article>
 </Base>
 
 <style>
-  .legal-doc { max-width: 760px; padding-bottom: clamp(40px, 8vw, 96px); }
-  .draft { padding: var(--sp-4) var(--sp-5); border: 1px solid var(--text); border-radius: var(--r-card); }
-  h2 { font-size: var(--fs-xl); margin: var(--sp-7) 0 var(--sp-3); }
-  p { color: var(--muted); }
-  .draft, .draft strong { color: var(--text); }
-  a { color: var(--text); font-weight: 600; }
+  /* The draft notice: a ruled box in ink, above the text it qualifies. */
+  .draft { padding: var(--sp-4) var(--sp-5); border: 1px solid var(--page-ink); border-radius: var(--r-paper); }
 </style>
