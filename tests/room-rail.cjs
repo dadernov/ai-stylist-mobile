@@ -81,6 +81,24 @@ const spike = r.railGeometry(390, 477);
 assert.ok(Math.abs(spike.hangerWidth - 182) <= 4);
 assert.ok(Math.abs(spike.pitch - 110) <= 6);
 
+// Taps: one band per place, side by side, never overlapping, inside the stage; the centre one is the hanger's width.
+for (const reduced of [false, true]) {
+  const bands = r.hitBands(390, 182, [-3, -2, -1, 0, 1, 2, 3], reduced).sort((a, b) => a.left - b.left);
+  assert.ok(bands.every(b => b.left >= 0 && b.right <= 390 && b.right > b.left));
+  assert.ok(bands.every((b, n) => n === 0 || b.left >= bands[n - 1].right - 1e-9), 'no two bands overlap');
+  assert.deepEqual(bands.map(b => b.d), reduced ? bands.map(b => b.d) : [-3, -2, -1, 0, 1, 2, 3]);
+  const mid = bands.find(b => b.d === 0);
+  assert.ok(Math.abs(mid.right - mid.left - 182) < 1e-9 && Math.abs(mid.left + mid.right - 390) < 1e-9);
+}
+{
+  const bands = r.hitBands(390, 182, [-3, -2, -1, 0, 1, 2, 3]);
+  const far = bands.find(b => b.d === 3);
+  assert.equal(far.right, 390, 'the last band runs to the edge');
+  assert.ok(far.left < 390 && (far.left + far.right) / 2 < 390, 'its middle is on screen');
+  const two = r.hitBands(390, 182, [0, 1]);
+  assert.equal(two.find(b => b.d === 1).right, 390, 'a rail with an end: the last neighbour takes the rest');
+}
+
 // How things hang.
 assert.equal(r.mountFor('Верх'), 'hanger');
 assert.equal(r.mountFor('Платья'), 'hanger');

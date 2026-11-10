@@ -776,7 +776,7 @@ function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: 
 }
 
 const tabStyles = StyleSheet.create({
-  strip: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', maxWidth: 560, alignSelf: 'center', width: '100%' },
+  strip: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tab: { minWidth: TAB_TOUCH, height: TAB_TOUCH, alignItems: 'center', justifyContent: 'center' },
   activeTab: { flexShrink: 1, paddingHorizontal: 4 },
   named: { alignItems: 'center' },

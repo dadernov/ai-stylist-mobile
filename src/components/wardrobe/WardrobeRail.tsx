@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, PanResponder, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Image, PanResponder, Platform, ScrollView, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { WardrobeItem } from '../../data/mock';
 import { useT } from '../../constants/i18n';
 import { selectionHaptic } from '../../services/haptics';
@@ -9,7 +9,7 @@ import { centreTick, ECHO_DISCARD_MS, echoCounts, mod, nearestPlace, neighbourIn
 import { fitLines, font, serif, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
 import { canTryOn } from '../onboarding/firstLookLogic';
 import { Hanger, Rail } from '../room/Rail';
-import { hangKeyframes, hangRadius, mountFor, railGeometry } from '../room/railHang';
+import { hangKeyframes, hangRadius, hitBands, mountFor, railGeometry } from '../room/railHang';
 import { RoomButton } from '../room/RoomButton';
 import { RoomTitle } from '../room/RoomTitle';
 import { useRoomColors } from '../room/tokens';
@@ -17,6 +17,12 @@ import { ClosetView } from './ClosetView';
 
 const NATIVE = Platform.OS !== 'web';
 const PERSPECTIVE = 1100;
+/**
+ * On the web a box with overflow hidden is still a scroll container: a browser (or a test clicking a piece half off the
+ * stage) scrolls it, and every ancestor, to show the whole piece, and the page stays shifted. `clip` cuts the same edge
+ * without being scrollable. Native keeps `hidden` (it is what flattens each plane on iOS, see FLAT_PLANE).
+ */
+const WEB_CLIP = Platform.OS === 'web' ? ({ overflow: 'clip' } as unknown as ViewStyle) : null;
 const TICK_GAP_MS = 40;
 /** The empty hanger at the end of the rod, where a new piece goes. */
 const ADD_ID = '__add__';
@@ -35,8 +41,6 @@ type SlotProps = {
   evening: boolean;
   reduced: boolean;
   depth: number;
-  addLabel: string;
-  onPress: (at: number) => void;
 };
 
 /**
@@ -52,7 +56,7 @@ type SlotProps = {
  * edge-on and shrinks about its hook, darkens (in the evening) and sways with the rail, perspective first in the
  * transforms (iOS needs it there).
  */
-const HangSlot = memo(function HangSlot({ at, entry, geometry, position, sway, evening, reduced, depth, addLabel, onPress }: SlotProps) {
+const HangSlot = memo(function HangSlot({ at, entry, geometry, position, sway, evening, reduced, depth }: SlotProps) {
   const item = entry && !isAdd(entry) ? entry : undefined;
   const aspect = usePieceAspect(item);
   // A piece whose shape is not known yet waits out of sight rather than hanging square and then jumping.
@@ -84,16 +88,13 @@ const HangSlot = memo(function HangSlot({ at, entry, geometry, position, sway, e
   const transform = deep
     ? [{ perspective: PERSPECTIVE }, { translateX: motion.translateX }, { translateY: -pivot }, { rotate: deep.rotate }, { scale: deep.scale }, { rotateY: deep.rotateY }, { translateY: pivot }]
     : [{ translateX: motion.translateX }];
-  const label = item ? item.name : addLabel;
   return (
-    <View collapsable={false} pointerEvents="box-none" style={[styles.flatPlane, { zIndex: depth }]}>
-      <Animated.View pointerEvents="box-none"
+    <View collapsable={false} pointerEvents="none" style={[styles.flatPlane, WEB_CLIP, { zIndex: depth }]}>
+      <Animated.View pointerEvents="none"
         style={{ position: 'absolute', left: slotLeft, top: slotTop, width: hangerWidth, height: slotHeight, opacity: pending && !waited ? 0 : motion.opacity, transform }}>
         <Hanger width={hangerWidth} garmentHeight={garmentHeight} uri={item?.imageUri} aspect={aspect ?? null} mount={mountFor(item?.section)}
           empty={entry && isAdd(entry) ? 'add' : 'bare'} dim={deep ? deep.dim : 0} />
         {/* Its own label for the web and tests; on a phone the stage above is the one accessible element. */}
-        {/* Not focusable: on the web a focused piece half off the stage would scroll the stage to it. */}
-        <AppPressable accessibilityRole="button" accessibilityLabel={label} focusable={false} feedback={false} onPress={() => onPress(at)} style={StyleSheet.absoluteFill}>{null}</AppPressable>
       </Animated.View>
     </View>
   );
@@ -231,7 +232,7 @@ export function WardrobeRail({ items, sections, onOpen, onAdd, onTryOn, onStyleW
     if (target === live.target) return;
     const direction = Math.sign(delta);
     const from = Math.round(live.now);
-    settleSway(live.lean, -direction * 2.2);
+    settleSway(live.lean, -direction * 3);
     if (Math.abs(target - from) <= 3) { runTo(target, 0); return; }
     // Too far to slide past every piece: start two places short of it, the last stretch is the slide people see.
     const landing = mod(live.index + target - live.center, live.entries.length);
@@ -407,7 +408,7 @@ export function WardrobeRail({ items, sections, onOpen, onAdd, onTryOn, onStyleW
       ) : <View style={styles.filterGap} />}
 
       {/* The rod and what hangs on it. */}
-      <View style={styles.stage} onLayout={event => { const { width: w, height: h } = event.nativeEvent.layout; setStage(current => current && current.width === w && current.height === h ? current : { width: w, height: h }); }}
+      <View style={[styles.stage, WEB_CLIP]} onLayout={event => { const { width: w, height: h } = event.nativeEvent.layout; setStage(current => current && current.width === w && current.height === h ? current : { width: w, height: h }); }}
         {...pan.panHandlers}
         accessible focusable={Platform.OS === 'web'} accessibilityRole={count > 1 ? 'adjustable' : 'button'} accessibilityLabel={stageLabel}
         accessibilityValue={count > 1 && placeText ? { text: placeText } : undefined}
@@ -421,8 +422,18 @@ export function WardrobeRail({ items, sections, onOpen, onAdd, onTryOn, onStyleW
         {stage ? <Rail width={stage.width + 40} height={geometry.rodHeight} style={{ position: 'absolute', left: -20, top: geometry.rodY }} /> : null}
         {stage ? slots.map(({ at, entry: hanging }) => (
           <HangSlot key={`${at}:${reduced}`} at={at} entry={hanging} geometry={geometry} position={position} sway={sway} evening={c.evening} reduced={reduced}
-            depth={10 - Math.abs(at - center)} addLabel={addLabel} onPress={pressSlot} />
+            depth={10 - Math.abs(at - center)} />
         )) : null}
+        {/* Taps: a band per place, side by side (garments overlap; the bands do not). Not focusable: the stage is the one
+            accessible element, and on the web a focused band would ask to be scrolled to. */}
+        {stage ? hitBands(stage.width, geometry.hangerWidth, slots.map(({ at }) => at - center), reduced).map(band => {
+          const hanging = slots.find(({ at }) => at - center === band.d)?.entry;
+          return (
+            <AppPressable key={`hit:${band.d}`} accessibilityRole="button" accessibilityLabel={hanging && !isAdd(hanging) ? hanging.name : addLabel}
+              focusable={false} feedback={false} onPress={() => pressSlot(center + band.d)}
+              style={{ position: 'absolute', zIndex: 20, top: geometry.rodY, bottom: 0, left: band.left, width: band.right - band.left }}>{null}</AppPressable>
+          );
+        }) : null}
       </View>
 
       {/* The piece in focus: its name in the serif, where it is on the rail, its facts. */}
@@ -465,7 +476,7 @@ const styles = StyleSheet.create({
   filterText: { fontSize: 14.5, lineHeight: 20 },
   flatPlane: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   // The stage runs edge to edge under the rod; it has a height because it is the one flexible child of a screen of fixed height.
-  stage: { flex: 1, minHeight: 180, marginTop: 6, marginHorizontal: -24, overflow: 'hidden' },
+  stage: { flex: 1, minHeight: 150, marginTop: 6, marginHorizontal: -24, overflow: 'hidden' },
   info: { marginTop: 4, minHeight: 58 },
   nameRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
   name: { flexShrink: 1, fontSize: 27, lineHeight: 32, letterSpacing: -0.3 },

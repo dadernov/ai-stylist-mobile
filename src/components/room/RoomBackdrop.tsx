@@ -106,7 +106,7 @@ export function RoomBackdrop({ children, style, material, floor, still = false }
 
   const ground = isDark ? ROOM.wall : ROOM.plaster;
   return (
-    <View style={[styles.fill, { backgroundColor: ground }, style]} onLayout={onLayout}>
+    <View style={[styles.fill, WEB_CLIP, { backgroundColor: ground }, style]} onLayout={onLayout}>
       {size ? layers.map((layer, index) => (
         <Animated.View key={layer.key} pointerEvents="none" style={[StyleSheet.absoluteFill, index > 0 ? { opacity: layer.opacity } : null]}>
           <RoomLight evening={layer.evening} material={layer.material} width={size.width} height={size.height} still={still || reduced} />
@@ -220,6 +220,8 @@ function LampGlow() {
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: 'hidden' }
 });
+/** On the web `hidden` is still a scroll container: anything that asks to be scrolled into view would shift the whole room. */
+const WEB_CLIP = Platform.OS === 'web' ? ({ overflow: 'clip' } as unknown as ViewStyle) : null;
 
 /** The plain ground of the room for the current light: for a surface that needs a colour, never a material. */
 export function useRoomGround() {

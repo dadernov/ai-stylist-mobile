@@ -29,6 +29,29 @@ export const HANG = {
 const FLAT_SPREAD = [0, 0.66, 1.3, 1.9, 2.5];
 const FLAT_OPACITY = [1, 0.55, 0, 0, 0];
 
+/**
+ * Where a tap lands on the rail: one vertical band per hanging place, side by side and never overlapping, so a tap (or a
+ * test's click) always reaches the place it is over even where the turned garments overlap. The centre band is the
+ * hanger's width; each neighbour's band runs to halfway to the next one out, and the last runs to the stage's edge.
+ * `places` are distances from the centre (…, -1, 0, 1, …); bands are in px from the stage's left edge.
+ */
+export function hitBands(width: number, hangerWidth: number, places: number[], reduced = false) {
+  const spread = reduced ? FLAT_SPREAD : HANG.spread;
+  const x = (d: number) => width / 2 + Math.sign(d) * (spread[Math.min(Math.abs(d), spread.length - 1)] ?? 0) * width;
+  const half = hangerWidth / 2;
+  const bands: Array<{ d: number; left: number; right: number }> = [];
+  for (const d of places) {
+    if (d === 0) { bands.push({ d, left: width / 2 - half, right: width / 2 + half }); continue; }
+    const outward = Math.sign(d);
+    const inner = Math.abs(d) === 1 ? width / 2 + outward * half : (x(d - outward) + x(d)) / 2;
+    const farther = places.includes(d + outward);
+    const outer = farther ? (x(d) + x(d + outward)) / 2 : outward > 0 ? width : 0;
+    const left = Math.max(0, Math.min(inner, outer)), right = Math.min(width, Math.max(inner, outer));
+    if (right - left >= 1) bands.push({ d, left, right });
+  }
+  return bands;
+}
+
 /** How many neighbours a side, so that no garment shows twice at once: 2r + 1 places for `count` things on a loop. */
 export function hangRadius(count: number, loops: boolean) {
   if (!loops) return HANG_RADIUS;

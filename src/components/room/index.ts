@@ -16,7 +16,7 @@ export { RoomTitle } from './RoomTitle';
 export type { RoomTitleProps } from './RoomTitle';
 export { RoomToast } from './RoomToast';
 export type { RoomToastProps } from './RoomToast';
-export { HANGER_GEOMETRY, ROOM_IMAGES, ROOM_MIRROR } from './materials';
+export { coverRect, HANGER_GEOMETRY, ROOM_IMAGES, ROOM_MIRROR } from './materials';
 export type { RoomImage } from './materials';
 export { roomColors, useRoomColors } from './tokens';
 export type { RoomColors } from './tokens';
