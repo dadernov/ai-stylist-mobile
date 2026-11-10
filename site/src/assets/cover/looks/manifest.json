@@ -1,4 +1,7 @@
 [
  {"id": "base", "paper": "lilac", "pieces": ["jeans-blue"], "alt": "Девушка в белой футболке, голубых джинсах и бежевых балетках"},
- {"id": "emerald", "paper": "peony", "pieces": ["dress-emerald", "bag-black", "heels-black"], "alt": "Та же девушка в изумрудном шёлковом платье с чёрной сумкой и чёрными туфлями на шпильке"}
+ {"id": "emerald", "paper": "peony", "pieces": ["dress-emerald", "bag-black", "heels-black"], "alt": "Та же девушка в изумрудном шёлковом платье, с чёрной сумкой и в чёрных туфлях на шпильке"},
+ {"id": "red", "paper": "sky", "pieces": ["dress-red", "sandals-gold"], "alt": "Та же девушка в красном атласном платье миди и золотых босоножках"},
+ {"id": "blazer", "paper": "cobalt", "pieces": ["blazer-butter", "jeans-blue", "heels-black"], "alt": "Та же девушка в жёлтом пиджаке поверх белой футболки, в голубых джинсах и чёрных туфлях"},
+ {"id": "cobalt", "paper": "butter", "pieces": ["blouse-cobalt", "skirt-white", "sandals-gold"], "alt": "Та же девушка в синей шёлковой блузе, белой плиссированной юбке и золотых босоножках"}
 ]

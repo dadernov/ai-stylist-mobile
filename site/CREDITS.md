@@ -20,15 +20,18 @@ All photos on the site are **AI-generated for illustration** on fal.ai on 2026-1
 
 ## Cover («Обложка»)
 
-Files in `src/assets/cover/` come from the redesign assets (`/root/ai-stylist-keep/redesign-assets/`), all made from the AI-generated images above or newly AI-generated; no real person, product or brand.
+Files in `src/assets/cover/` come from the redesign assets (`/root/ai-stylist-keep/redesign-assets/`, full credits in its `CREDITS.md`). Everything is AI-generated on fal.ai; the woman is not a real person and the garments are not real products. The cover keeps the «пример» label.
 
 | File | How it was made |
 |---|---|
-| looks/base.png, looks/emerald.png | Alpha cut-outs of `look-before.jpg` and `look-after.jpg` (fal.ai BiRefNet v2 matte, edge colours cleaned locally), same 1536x2048 canvas and framing |
+| looks/base.png, looks/emerald.png | Cut-outs of `look-before.jpg` and of `look-after.jpg` (TryLook's own try-on of it) |
+| looks/red.png, looks/blazer.png, looks/cobalt.png | Seedream 5.0 Lite edit (`fal-ai/bytedance/seedream/v5/lite/edit`) of `look-before.jpg` with new garment shots and the production pose-keeping try-on prompt, aligned to the same 1536x2048 canvas, the face restored from the base photo the way TryLook does for a user's photo, then cut out |
 | looks/manifest.json | The looks, their paper and pieces (one entry per look; the cover is built from it) |
-| garments/*.png | Each look's first piece, cut out the same way from the garment shots, downscaled to 400 px for the round chips |
-| ../wordmark.json | «TryLook» outlined from Playfair (SIL Open Font License), opsz 1200, wdth 87.5, wght 500 |
-| public/grain.png | Generated noise tile, 256x256 |
+| garments/*.png | Each look's first piece, downscaled to 400 px for the round chips. dress-emerald and jeans-blue are the shots above; dress-red, blazer-butter and blouse-cobalt are new ghost-mannequin shots (Seedream 5.0 Flash text-to-image) |
+| ../wordmark.json | «TryLook» outlined from Playfair (SIL Open Font License 1.1), opsz 1200, wdth 87.5, wght 500; paths only, no font file |
+| public/grain.png | Generated seamless noise tile, 256x256 |
+
+Cut-outs: BiRefNet v2 matte on fal (`fal-ai/birefnet/v2`), edge colours cleaned locally so no fringe is left.
 
 ## Notes
 

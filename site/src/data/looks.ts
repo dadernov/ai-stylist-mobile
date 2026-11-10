@@ -34,13 +34,17 @@ const garments = import.meta.glob<ImageMetadata>('../assets/cover/garments/*.png
 const NAMES: Record<string, string> = {
   emerald: 'Изумрудное платье',
   red: 'Красное платье',
-  blazer: 'Жёлтый жакет',
-  cobalt: 'Синяя блузка и белая юбка',
+  blazer: 'Жёлтый пиджак и джинсы',
+  cobalt: 'Синяя блуза и белая юбка',
   base: 'Белая футболка и джинсы',
 };
 
-/** The cover opens on the most striking look; the rest follow in manifest order. */
-const FIRST = 'emerald';
+/**
+ * Cover order: it opens on the evening dress, goes through the colour looks, and ends on the
+ * plain tee and jeans before dressing up again (peony, sky, cobalt, butter, lilac). Looks the
+ * list does not name follow in manifest order.
+ */
+const ORDER = ['emerald', 'red', 'blazer', 'cobalt', 'base'];
 
 function isPaper(name: string): name is PaperName {
   return Object.hasOwn(PAPERS, name);
@@ -61,10 +65,12 @@ function toLook(entry: ManifestLook): CoverLook | null {
 
 const all = (manifest as ManifestLook[]).map(toLook).filter((look): look is CoverLook => look !== null);
 
-export const COVER_LOOKS: CoverLook[] = [
-  ...all.filter((look) => look.id === FIRST),
-  ...all.filter((look) => look.id !== FIRST),
-];
+const rank = (id: string) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
+
+export const COVER_LOOKS: CoverLook[] = all
+  .map((look, i) => ({ look, i }))
+  .sort((a, b) => rank(a.look.id) - rank(b.look.id) || a.i - b.i)
+  .map(({ look }) => look);
 
 /** Responsive widths of the person cut-outs, and their rendered width (in step with Hero.astro). */
 export const PERSON_WIDTHS = [480, 720, 960, 1200];
