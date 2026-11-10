@@ -2,64 +2,101 @@ import type { ViewInstance } from 'react-native';
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { Image, PixelRatio, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { WardrobeItem } from '../data/mock';
-import { useT } from '../constants/i18n';
+import { PaperName, RADII } from '../constants/theme';
+import { Lang, localeFor, useLanguage, useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
 import { decodeDailyLook, isDailyLook, localDay } from '../domain/dailyLook';
-import { lookName } from '../domain/lookName';
 import { accountKey } from '../services/accountStorage';
 import { loadValidated } from '../services/storage';
 import { shareLocalFile, shareTryOn } from '../services/tryOnExport';
-import { cachedWeather, describeWeatherCode } from '../services/weather';
-import { Pill } from './studio/Glass';
-import { GarmentImage } from './studio/Garment';
+import { coverLines } from './ResultKit';
+import { PillButton } from './ui/PillButton';
+import { fitRect, pictureFit } from './studio/imageFit';
+import { onPaper, paperForLook } from './studio/paper';
+import { PaperSurface } from './studio/PaperBackdrop';
+import { RESULT_RADIUS } from './studio/resultLayout';
 import { StudioSheet } from './studio/StudioSheet';
-import { font, INK, isCutout } from './studio/studio';
-import { pictureFit } from './studio/imageFit';
 import { useImageAspect } from './studio/useImageAspect';
-import { FittedFrame } from './ui/FittedFrame';
+import { Wordmark, WORDMARK_RATIO } from './studio/Wordmark';
+import { font, serif } from './studio/studio';
 
 /** What can be shared: the finished try-on and the look's garments. */
 export type ShareRequest = { uri: string; items: WardrobeItem[]; title: string; daily?: boolean };
 
-const PIECES = 4;
 const OUTPUT_WIDTH = 1080;
 // iOS does not always report the end of loading a local file: the poster does not wait for it for ever.
 const LOAD_PATIENCE = 2500;
-const PAPER = '#F4F0EA';
+// In units of a 360-wide cover (640 tall): the paper around the print, above the masthead, and the issue's line.
+const EDGE = 20;
+const TOP = 14;
+const ISSUE = 16;
+// The least the foot of the cover keeps for the headline and the pieces, and the air above and below them there.
+const STRIP_MIN = 100;
+const FOOT_AIR = 14;
+// The masthead takes its paper's ink; on peony the spec's deep cherry.
+const MASTHEAD_INK: Partial<Record<PaperName, string>> = { peony: '#7A0F2B' };
 
-/** The 9:16 card, on its own paper in either theme. Everything scales with `width`: it is shown small and captured at full size. */
+/** The issue's date in words: «10 ноября 2026», «November 10, 2026», «2026年11月10日». */
+export function issueDate(at: number, lang: Lang) {
+  const date = new Date(at);
+  // A cover writes the Russian year bare, without «г.».
+  if (lang === 'ru') return `${date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} ${date.getFullYear()}`;
+  return date.toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+const lower = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1);
+
+/**
+ * The look as a 9:16 magazine cover, the same in either theme, all of it on the look's own paper: the TryLook masthead
+ * across the top with the issue's line under it, the try-on printed whole below (never cropped, never under a word: a
+ * full-length photo leaves no room above the head for a masthead), and at the foot its headline and the pieces it does
+ * not name. Everything scales with `width`: it is shown small and captured at full size.
+ */
 export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; width: number; onReady?: () => void }>(function SharePoster({ request, width, onReady }, ref) {
   const t = useT();
+  const { lang } = useLanguage();
   const s = width / 360;
+  const height = width * 16 / 9;
+  const paper = paperForLook(request.items);
+  const { ink, soft } = onPaper(paper);
+  const cover = coverLines(request.title, request.items, t('и'));
+  const headline = cover.title || t('Мой образ');
+  const credits = cover.rest.map((item, index) => index ? lower(item.name) : item.name).join(', ');
+  // The issue is the day the cover is made, said in the language the app speaks now.
+  const [madeAt] = useState(Date.now);
+  const issued = issueDate(madeAt, lang);
   const aspect = useImageAspect(request.uri);
-  const pieces = request.items.filter(item => item.imageUri).slice(0, PIECES);
-  const generated = request.items.map(item => item.name).join(' + ');
-  // A name the user gave stands; the pieces' list that serves as a default reads better as a phrase.
-  const title = request.title && request.title !== generated ? request.title : lookName(request.items, t('и')) || request.title;
-  // Only weather already known: the poster never asks for location, and a city never leaves the device on it.
-  const [weather] = useState(cachedWeather);
-  const degrees = weather ? Math.round(weather.temperature) : 0;
-  const weatherText = weather ? `${degrees > 0 ? '+' : degrees < 0 ? '−' : ''}${Math.abs(degrees)}°, ${t(describeWeatherCode(weather.code))}` : '';
-  const loaded = useRef(0);
+  // The masthead spans the cover's column; the print stands under it as large as the foot allows (3:4 until measured).
+  // The foot's words are measured: a headline of two or three lines takes its room from the print, never from the margin.
+  const [words, setWords] = useState(0);
+  const column = width - EDGE * 2 * s;
+  const head = TOP * s + column * WORDMARK_RATIO + ISSUE * s;
+  const foot = Math.max(STRIP_MIN * s, words + FOOT_AIR * 2 * s);
+  const photo = fitRect(aspect || 3 / 4, column, height - head - foot);
   const told = useRef(false);
   const ready = () => { if (!told.current) { told.current = true; onReady?.(); } };
-  const settled = () => { loaded.current += 1; if (loaded.current >= pieces.length + 1) ready(); };
   useEffect(() => { const timer = setTimeout(ready, LOAD_PATIENCE); return () => clearTimeout(timer); }, []);
-  return <View ref={ref} collapsable={false} style={{ width, height: width * 16 / 9, backgroundColor: PAPER, padding: 16 * s }}>
-    <FittedFrame aspect={aspect} radius={24 * s} style={{ flex: 1, width: '100%' }}>
-      <Image source={{ uri: request.uri }} resizeMode={pictureFit(aspect)} onLoadEnd={settled} style={StyleSheet.absoluteFill} />
-    </FittedFrame>
-    <View style={{ paddingTop: 14 * s, gap: 4 * s }}>
-      <Text style={[font('regular'), { color: INK, opacity: 0.6, fontSize: 12 * s, lineHeight: 16 * s, letterSpacing: 0.4 * s }]} numberOfLines={1}>{t(request.daily ? 'Образ дня' : 'Мой образ')}{weatherText ? ` · ${weatherText}` : ''}</Text>
-      <Text style={[font('semibold'), { color: INK, fontSize: 22 * s, lineHeight: 27 * s, letterSpacing: -0.5 * s }]} numberOfLines={2}>{title}</Text>
-    </View>
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingTop: 12 * s }}>
-      <View style={{ flexDirection: 'row', gap: 6 * s }}>
-        {pieces.map(item => <View key={item.id} style={{ width: 58 * s, height: 58 * s, borderRadius: 14 * s, backgroundColor: isCutout(item.imageUri) ? 'transparent' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-          <GarmentImage item={item} print printRadius={10 * s} onLoadEnd={settled} style={{ width: 54 * s, height: 54 * s }} />
-        </View>)}
+  const small = { fontSize: 10.5 * s, lineHeight: 14 * s, letterSpacing: 0.3 * s };
+  return <View ref={ref} collapsable={false} style={{ width, height, overflow: 'hidden' }}>
+    <PaperSurface paper={paper} />
+    <View style={{ paddingTop: TOP * s, paddingHorizontal: EDGE * s }}>
+      <Wordmark width={column} color={MASTHEAD_INK[paper] || ink} />
+      {/* The issue: what it is and its date, two facts side by side, tucked under the masthead's baseline. */}
+      <View style={[styles.issue, { height: ISSUE * s, marginTop: -4 * s }]}>
+        <Text style={[font('medium'), small, { color: ink }]} numberOfLines={1}>{t(request.daily ? 'Образ дня' : 'Мой образ')}</Text>
+        <Text style={[font('medium'), small, { color: ink }]} numberOfLines={1}>{issued}</Text>
       </View>
-      <Text style={[font('medium'), { color: INK, opacity: 0.55, fontSize: 11 * s, lineHeight: 14 * s }]}>{t('AI Стилист')}</Text>
+    </View>
+    <View style={[styles.photo, { width: photo.width, height: photo.height, marginTop: 4 * s, borderRadius: RADII.print * s }]}>
+      <Image source={{ uri: request.uri }} resizeMode={pictureFit(aspect)} onLoadEnd={ready} style={StyleSheet.absoluteFill} />
+    </View>
+    <View style={[styles.strip, { paddingHorizontal: EDGE * s }]}>
+      <View style={{ gap: 6 * s }} onLayout={event => { const next = Math.ceil(event.nativeEvent.layout.height); setWords(value => value === next ? value : next); }}>
+        {/* A long name the look was given sets smaller, in three lines at most. */}
+        <Text style={[serif('light'), { color: ink, letterSpacing: -0.4 * s }, headline.length > 34 ? { fontSize: 23 * s, lineHeight: 27 * s } : { fontSize: 30 * s, lineHeight: 34 * s }]}
+          numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.8}>{headline}</Text>
+        {credits ? <Text style={[font('regular'), { color: soft, fontSize: 13 * s, lineHeight: 18 * s }]} numberOfLines={3}>{credits}</Text> : null}
+      </View>
     </View>
   </View>;
 });
@@ -99,20 +136,21 @@ function ShareChoiceSheet({ request, visible, login, onClose }: { request: Share
     catch { setBusy(null); setShareFailed(true); return; }
     setBusy(null); onClose();
   };
-  return <StudioSheet visible={visible} title={t('Как поделиться?')} subtitle={t('Сначала посмотри: без твоего выбора ничего не отправится.')} onClose={close} dismissOnBackdrop={!busy}>
+  return <StudioSheet visible={visible} title={t('Как поделиться?')} onClose={close} dismissOnBackdrop={!busy}>
+    <Text style={[font('regular'), styles.note, { color: colors.muted }]}>{t('Сначала посмотри: без твоего выбора ничего не отправится.')}</Text>
     <View style={styles.preview}><View style={styles.frame}>
       <SharePoster ref={poster} request={request} width={Math.min(240, Math.round(height * 0.5 * 9 / 16))} onReady={() => setReady(true)} />
     </View></View>
-    {failed ? <Text style={[font('regular'), styles.error, { color: colors.danger }]}>{t('Постер не получился. Попробуй ещё раз или отправь только фото.')}</Text> : null}
-    {shareFailed ? <Text style={[font('regular'), styles.error, { color: colors.danger }]}>{t('Не удалось открыть меню «Поделиться». Попробуй ещё раз или обнови приложение.')}</Text> : null}
-    <Pill variant="primary" title={t(ready ? 'Постер' : 'Собираю постер…')} disabled={!ready || busy === 'photo'} loading={busy === 'poster'} onPress={() => { void sendPoster(); }} />
-    <Pill title={t('Только фото')} disabled={busy === 'poster'} loading={busy === 'photo'} onPress={() => { void sendPhoto(); }} />
+    {failed ? <Text style={[font('regular'), styles.note, { color: colors.danger }]}>{t('Обложка не получилась. Попробуй ещё раз или отправь только фото.')}</Text> : null}
+    {shareFailed ? <Text style={[font('regular'), styles.note, { color: colors.danger }]}>{t('Не удалось открыть меню «Поделиться». Попробуй ещё раз или обнови приложение.')}</Text> : null}
+    <PillButton label={t(ready ? 'Сохранить обложку' : 'Собираю обложку…')} disabled={!ready || busy === 'photo'} busy={busy === 'poster'} onPress={() => { void sendPoster(); }} />
+    <PillButton variant="secondary" label={t('Только фото')} disabled={busy === 'poster'} busy={busy === 'photo'} onPress={() => { void sendPhoto(); }} />
   </StudioSheet>;
 }
 
 /**
- * The share action of a finished look: `offer` asks poster or photo in a sheet (draw `sheet` where the
- * button lives, so it opens over that window). A browser has no captured poster: the plain photo goes.
+ * The share action of a finished look: `offer` asks cover or photo in a sheet (draw `sheet` where the
+ * button lives, so it opens over that window). A browser has no captured cover: the plain photo goes.
  */
 export function useShareChoice(login: string) {
   const [request, setRequest] = useState<ShareRequest | null>(null);
@@ -130,7 +168,10 @@ export function useShareChoice(login: string) {
 }
 
 const styles = StyleSheet.create({
+  issue: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  photo: { alignSelf: 'center', overflow: 'hidden' },
+  strip: { flex: 1, justifyContent: 'center' },
   preview: { alignItems: 'center' },
-  frame: { borderRadius: 18, overflow: 'hidden' },
-  error: { fontSize: 13, lineHeight: 18 }
+  frame: { borderRadius: RESULT_RADIUS, overflow: 'hidden' },
+  note: { fontSize: 13, lineHeight: 18 }
 });
