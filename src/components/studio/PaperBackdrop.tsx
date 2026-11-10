@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PAPERS, PaperName } from '../../constants/theme';
 import { useTheme } from '../../constants/ThemeContext';
 import { Grain } from './Grain';
-import { onPaper } from './paper';
+import { inkSwitch, onPaper } from './paper';
 import { useReducedMotion } from './studio';
 
 /** How long a new paper takes to cover the old one. */
@@ -51,7 +51,8 @@ type Layer = { key: number; paper: PaperName | null; opacity: Animated.Value };
 
 /**
  * A full-bleed studio paper behind its children. A new paper is laid over the old one and fades in (600 ms, on the
- * native side); the old one goes once it is covered. With reduced motion the colour changes at once.
+ * native side); the old one goes once it is covered. Text on it (useGround) takes the new ink halfway through, when the
+ * new paper is most of what shows. With reduced motion the colour and the ink change at once.
  */
 export function PaperBackdrop({ paper, style, children }: { paper: PaperName | null; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const reduced = useReducedMotion();
@@ -60,13 +61,17 @@ export function PaperBackdrop({ paper, style, children }: { paper: PaperName | n
   const asked = useRef(paper);
   const started = useRef(new Set<number>([0]));
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  const [ground, setGround] = useState<PaperName | null>(paper);
+  const ink = useRef<ReturnType<typeof inkSwitch> | null>(null);
+  if (!ink.current) ink.current = inkSwitch(setGround, PAPER_FADE_MS / 2);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; ink.current?.dispose(); }; }, []);
 
   useEffect(() => {
     if (paper === asked.current) return;
     asked.current = paper;
     counter.current += 1;
     const key = counter.current;
+    ink.current?.change(paper, reduced);
     if (reduced) {
       started.current = new Set([key]);
       setLayers([{ key, paper, opacity: new Animated.Value(1) }]);
@@ -98,7 +103,7 @@ export function PaperBackdrop({ paper, style, children }: { paper: PaperName | n
           <PaperSurface paper={layer.paper} />
         </Animated.View>
       ))}
-      <GroundProvider paper={paper}>{children}</GroundProvider>
+      <GroundProvider paper={ground}>{children}</GroundProvider>
     </View>
   );
 }

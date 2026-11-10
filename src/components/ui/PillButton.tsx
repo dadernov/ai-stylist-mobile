@@ -5,6 +5,7 @@ import { PaperName } from '../../constants/theme';
 import { useTheme } from '../../constants/ThemeContext';
 import { AppPressable } from '../AppPressable';
 import { onPaper } from '../studio/paper';
+import { useGround } from '../studio/PaperBackdrop';
 import { font, glassEdge, glassFill } from '../studio/studio';
 
 export type PillVariant = 'primary' | 'secondary' | 'glass';
@@ -31,7 +32,8 @@ type PillButtonProps = {
   icon?: LucideIcon;
   /** primary (the one main action), secondary (outline), glass (only over photos). */
   variant?: PillVariant;
-  /** The paper it stands on: the pill takes that paper's ink. Without it, the theme's. */
+  /** The paper it stands on: the pill takes that paper's ink. Left out, the ground it stands on (useGround: the screen's
+   *  paper, or the page inside sheets, dialogs and cards); null forces the page. */
   paper?: PaperName | null;
   onPress?: () => void;
   disabled?: boolean;
@@ -46,7 +48,8 @@ type PillButtonProps = {
 /** «Обложка» buttons: pills that say what happens. A long label wraps at a space or shrinks; it is never cut. */
 export function PillButton({ label, icon: Icon, variant = 'primary', paper, onPress, disabled, busy, size = 'md', style, accessibilityLabel, accessibilityHint }: PillButtonProps) {
   const { isDark } = useTheme();
-  const colors = pillColors(variant, isDark, paper);
+  const ground = useGround();
+  const colors = pillColors(variant, isDark, paper !== undefined ? paper : ground.paper);
   const md = size === 'md';
   const iconSize = md ? 18 : 16;
   return (

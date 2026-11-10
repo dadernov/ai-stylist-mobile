@@ -120,6 +120,27 @@ export function onPaper(name: PaperName): { ink: string; soft: string; isDark: b
   return { ink: paper.ink, soft: paper.soft, isDark: paper.ink === '#FFFFFF' };
 }
 
+type Timers = { set: (run: () => void, ms: number) => unknown; clear: (id: any) => void };
+const realTimers: Timers = { set: (run, ms) => setTimeout(run, ms), clear: id => clearTimeout(id) };
+
+/**
+ * When text over a changing paper takes the new paper's ink: halfway through the cross-fade, once the new paper is most
+ * of what shows (butter to cobalt never shows white on butter), or at once when the colour itself changes at once.
+ * Each change is applied in turn, so over a run of papers the ink follows the colours as they take over.
+ */
+export function inkSwitch(apply: (paper: PaperName | null) => void, halfway: number, timers: Timers = realTimers) {
+  const waiting = new Set<unknown>();
+  const cancel = () => { waiting.forEach(id => timers.clear(id)); waiting.clear(); };
+  return {
+    change(paper: PaperName | null, instant: boolean) {
+      if (instant) { cancel(); apply(paper); return; }
+      const id = timers.set(() => { waiting.delete(id); apply(paper); }, halfway);
+      waiting.add(id);
+    },
+    dispose: cancel
+  };
+}
+
 /** The paper a hex stands for (a paper's own hex, as studioTint hands it around), or null for any other colour. */
 export function paperOfHex(hex?: string | null): PaperName | null {
   if (!hex) return null;

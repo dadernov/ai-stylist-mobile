@@ -118,4 +118,59 @@ assert.equal(paperForLook([shoes, jeans]), paperFor(shoes), 'no top or layer: th
 assert.ok(isPaper(paperForLook([])), 'an empty look still has a paper');
 assert.equal(paperForLook([]), paperFor(null));
 
+// Text over a changing paper takes the new ink halfway through the fade, when the new paper is most of what shows:
+// never white on butter while cobalt is still arriving.
+const { inkSwitch } = require('../src/components/studio/paper.ts');
+const clock = () => {
+  let now = 0, seq = 0;
+  const queue = new Map();
+  return {
+    set: (fn, ms) => { seq += 1; queue.set(seq, { at: now + ms, fn }); return seq; },
+    clear: id => { queue.delete(id); },
+    advance: ms => {
+      now += ms;
+      for (const [id, task] of [...queue].sort((a, b) => a[1].at - b[1].at)) if (task.at <= now) { queue.delete(id); task.fn(); }
+    },
+    pending: () => queue.size
+  };
+};
+{
+  const time = clock(), seen = [];
+  const ink = inkSwitch(paper => seen.push(paper), 300, time);
+  ink.change('cobalt', false);
+  time.advance(299);
+  assert.deepEqual(seen, [], 'the old ink holds while the old paper is still most of what shows');
+  time.advance(1);
+  assert.deepEqual(seen, ['cobalt'], 'the new ink at the middle of the fade');
+}
+{
+  const time = clock(), seen = [];
+  const ink = inkSwitch(paper => seen.push(paper), 300, time);
+  ink.change('butter', false);
+  time.advance(100);
+  ink.change('cobalt', false);
+  time.advance(200);
+  assert.deepEqual(seen, ['butter'], 'a run of papers: each ink in turn, as each colour takes over');
+  time.advance(100);
+  assert.deepEqual(seen, ['butter', 'cobalt']);
+}
+{
+  const time = clock(), seen = [];
+  const ink = inkSwitch(paper => seen.push(paper), 300, time);
+  ink.change('cobalt', false);
+  ink.change(null, true);
+  assert.deepEqual(seen, [null], 'reduced motion: the colour and the ink change at once');
+  time.advance(1000);
+  assert.deepEqual(seen, [null], 'and an ink still waiting from before does not come back over it');
+}
+{
+  const time = clock(), seen = [];
+  const ink = inkSwitch(paper => seen.push(paper), 300, time);
+  ink.change('lilac', false);
+  ink.dispose();
+  time.advance(1000);
+  assert.deepEqual(seen, [], 'gone from the screen: nothing is set afterwards');
+  assert.equal(time.pending(), 0);
+}
+
 console.log('paper: ok');

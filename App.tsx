@@ -723,7 +723,8 @@ type TabLayout = { x: number; width: number };
  * The floating ink capsule (white in the dark theme): icons only, the active tab a white pill with its icon and name.
  * The pill slides to the tab it is given, on measured layouts, with a ~250 ms spring run on the native side: two round
  * ends move to its edges and a bar between them is scaled to the gap, so its width changes without a layout per frame.
- * Each icon fades to the pill's ink as the pill arrives. With reduced motion it all moves at once.
+ * Each icon and the name fade from the capsule's colour to the pill's ink as the pill arrives, so both stay legible all the
+ * way. With reduced motion it all moves at once.
  */
 function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: TabKey) => void; bottom: number }) {
   const { isDark } = useTheme();
@@ -788,7 +789,7 @@ function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: 
           const isActive = tab.key === active;
           const TabIcon = tab.icon;
           return (
-            <AppPressable key={tab.key} haptics="selection" onLayout={measured(tab.key)} hitSlop={{ top: 8, bottom: 8 }}
+            <AppPressable key={tab.key} haptics="selection" onLayout={measured(tab.key)} hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
               style={[tabStyles.tab, isActive ? (narrow ? tabStyles.activeNarrow : tabStyles.active) : (narrow ? tabStyles.idleNarrow : tabStyles.idle)]}
               accessibilityRole="tab" accessibilityLabel={t(tab.label)} accessibilityState={{ selected: isActive }} onPress={() => onSelect(tab.key)}>
               <View style={{ width: iconSize, height: iconSize }}>
@@ -799,7 +800,12 @@ function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: 
                   <TabIcon size={iconSize} strokeWidth={1.8} color={capsule} />
                 </Animated.View>
               </View>
-              {isActive ? <Text style={[tabStyles.label, { color: capsule }]} numberOfLines={1}>{t(tab.label)}</Text> : null}
+              {/* The name in the capsule's colour until the pill is under it, then in the pill's ink. */}
+              {isActive ? <View style={tabStyles.labelBox}>
+                <Animated.Text style={[tabStyles.label, { color: capsule, opacity: covered[tab.key] }]} numberOfLines={1}>{t(tab.label)}</Animated.Text>
+                <Animated.Text style={[tabStyles.label, tabStyles.labelOver, { color: onCapsule, opacity: uncovered[tab.key] }]} numberOfLines={1}
+                  accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{t(tab.label)}</Animated.Text>
+              </View> : null}
             </AppPressable>
           );
         })}
@@ -823,7 +829,9 @@ const tabStyles = StyleSheet.create({
   idleNarrow: { width: 40, flexShrink: 0 },
   active: { flexShrink: 1, minWidth: TAB_PILL, paddingLeft: 12, paddingRight: 16 },
   activeNarrow: { flexShrink: 1, minWidth: 40, paddingLeft: 10, paddingRight: 14 },
-  label: { ...font('medium'), fontSize: 13, lineHeight: 17, flexShrink: 1 }
+  labelBox: { flexShrink: 1 },
+  label: { ...font('medium'), fontSize: 13, lineHeight: 17 },
+  labelOver: { position: 'absolute', top: 0, left: 0, right: 0 }
 });
 
 export default function App() {
