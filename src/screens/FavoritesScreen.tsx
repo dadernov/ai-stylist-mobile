@@ -1,13 +1,12 @@
-import { PersonStanding, Heart, Palette, Pencil, Scissors, Shirt, Trash2 } from 'lucide-react-native';
+import { PersonStanding, Heart, Palette, Pencil, Scissors, Trash2 } from 'lucide-react-native';
 import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SheetStrip } from '../components/ui/FormScrollView';
 import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
 import { Chip } from '../components/Chip';
 import { formatLookDate } from '../domain/lookDate';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAppDialog } from '../components/AppDialog';
-import { ThemeColors } from '../constants/theme';
+import { RADII, ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../constants/ThemeContext';
 import { useT, localeFor, useLanguage } from '../constants/i18n';
 import { GeneratedLook } from '../types/looks';
@@ -18,17 +17,19 @@ import { bareTwin, piecesChanged } from '../domain/favorites';
 import { LookEditor } from '../components/LookEditor';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { EmptyState } from '../components/ui/EmptyState';
-import { FadeInView } from '../components/ui/FadeInView';
-import { Glass, Pill } from '../components/studio/Glass';
+import { PillButton } from '../components/ui/PillButton';
+import { Pill } from '../components/studio/Glass';
 import { GarmentImage } from '../components/studio/Garment';
-import { gridCount, gridLook } from '../components/studio/lookLayout';
 import { FittedImage } from '../components/ui/FittedFrame';
 import { useImageAspect } from '../components/studio/useImageAspect';
 import { StudioSheet } from '../components/studio/StudioSheet';
+import { PaperSurface } from '../components/studio/PaperBackdrop';
+import { paperFor, paperForLook } from '../components/studio/paper';
 import { PhotoViewer, ResultActions, ResultPhotoControls, ResultPicture, ResultPieces, useGallerySave } from '../components/ResultKit';
 import { useSaveLook, useFavorites } from '../components/SaveLook';
 import { useShareChoice } from '../components/SharePoster';
-import { font, INK_FAINT, SHEET_CLOSE_MS, studioTint } from '../components/studio/studio';
+import { font, hairline, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
+import { coverDate, LookCover } from '../components/LookCollage';
 import { GenerationHistory } from '../components/GenerationHistory';
 import { TryOnPreset, useGenerationDock } from '../components/GenerationDock';
 import { canTryOn } from '../components/onboarding/firstLookLogic';
@@ -58,70 +59,40 @@ type FavoritesScreenProps = {
 
 type Filter = 'all' | 'tried';
 
-// Card heights from the mock-up, so the two columns step against each other.
-const HEIGHTS = [[250, 210, 236], [210, 250, 224]];
 const GAP = 12;
-const CAPTION_ROOM = 62;
-const PIECES_LOW = 112;
-const PIECES_TALL = 156;
-const RIGHT_OFFSET = 32;
 
 const lookTitle = (look: GeneratedLook, t: (key: string) => string) => look.title.split(' + ').map(part => t(part)).join(' + ');
 
-type CardProps = {
+type CoverProps = {
   look: GeneratedLook;
-  height: number;
   width: number;
-  index: number;
   itemsById: Record<string, WardrobeItem>;
   onOpen: (id: string) => void;
 };
 
-// Memoised like the wardrobe's item card: a card with a try-on picture should not redraw on unrelated updates.
-const FavoriteCard = memo(function FavoriteCard({ look, height, width, index, itemsById, onOpen }: CardProps) {
+// Memoised like the wardrobe's item card: a cover with a try-on picture should not redraw on unrelated updates.
+const FavoriteCover = memo(function FavoriteCover({ look, width, itemsById, onOpen }: CoverProps) {
   const t = useT();
-  const { colors: c, isDark } = useTheme();
-  const styles = useThemedStyles(makeStyles);
+  const { lang } = useLanguage();
   const lookItems = useMemo(() => look.itemIds.map(id => itemsById[id]).filter(Boolean) as WardrobeItem[], [look.itemIds, itemsById]);
   const tryOnUri = reanchorTryOnUri(look.tryOnImageUri);
-  // A picture that can't be read any more (an old link long gone) leaves its look to the pieces, with no empty frame.
+  // A picture that can't be read any more (an old link long gone) leaves its look to the collage, with no empty frame.
   const aspect = useImageAspect(tryOnUri);
   const shownTryOn = aspect === null ? null : tryOnUri;
-  const piecesHeight = shownTryOn ? (gridCount(lookItems) >= 4 ? PIECES_TALL : PIECES_LOW) : height - CAPTION_ROOM;
-  const placed = useMemo(() => (!width ? [] : gridLook(lookItems, width, piecesHeight)), [lookItems, width, piecesHeight]);
-  // The try-on on top in its own shape, the pieces under it: the card is as tall as the two together, so neither stands in a blank frame.
-  const tryOnHeight = shownTryOn ? Math.round(Math.min(width * 1.7, Math.max(width * 0.9, width / (aspect || 0.75)))) : 0;
-  const cardHeight = shownTryOn ? tryOnHeight + (placed.length ? piecesHeight : 0) + CAPTION_ROOM : height;
-  const byId = new Map(lookItems.map(item => [item.id, item]));
-  const tint = studioTint(lookItems.find(item => item.id === placed[0]?.id));
   const title = lookTitle(look, t);
-  return (
-    <FadeInView delay={Math.min(index, 6) * 70}>
-      <AppPressable accessibilityRole="button" accessibilityLabel={title} onPress={() => onOpen(look.id)} style={[styles.card, { height: cardHeight }]}>
-        <LinearGradient colors={isDark ? ['#2A2D32', '#1C1F23'] : ['#FFFFFF', tint || '#E4E4E1']} style={StyleSheet.absoluteFill} />
-        {shownTryOn ? <FittedImage uri={shownTryOn} radius={26} style={{ width, height: tryOnHeight }} /> : null}
-            {placed.length ? placed.map(piece => (
-              <View key={piece.id} pointerEvents="none" style={{ position: 'absolute', left: piece.x, top: tryOnHeight + piece.y, width: piece.w, height: piece.h }}>
-                <GarmentImage item={byId.get(piece.id)} print printRadius={Math.min(16, piece.w * 0.14)} style={{ width: piece.w, height: piece.h }} />
-              </View>
-            )) : shownTryOn ? null : <View style={[styles.emptyPieces, { bottom: CAPTION_ROOM }]}><Shirt size={40} strokeWidth={1} color={INK_FAINT} /></View>}
-        <Glass radius={18} style={styles.caption}>
-          <View style={styles.captionText}>
-            <Text style={[font('semibold'), styles.captionTitle]} numberOfLines={2}>{title}</Text>
-            {look.event ? <Text style={[font('regular'), styles.captionEvent, { color: isDark ? '#D0D3D8' : '#4F555C' }]} numberOfLines={1}>{t(look.event)}</Text> : null}
-          </View>
-        </Glass>
-      </AppPressable>
-    </FadeInView>
-  );
+  // Two facts at most, side by side in one quiet line: when it was tried on, else how many pieces it has.
+  const meta = shownTryOn && look.tryOnUpdatedAt ? coverDate(look.tryOnUpdatedAt, localeFor(lang)) : lookItems.length ? t('Вещей: {count}', { count: lookItems.length }) : '';
+  return <LookCover items={lookItems} paper={paperForLook(lookItems)} width={width} title={title} meta={meta} onPress={() => onOpen(look.id)}
+    picture={shownTryOn ? <FittedImage uri={shownTryOn} radius={3} style={StyleSheet.absoluteFill} /> : null} />;
 });
 
 export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGoToBuilder, beautyAdvice, initialPart = 'favorites', historyItemId, request, onOpenItem }: FavoritesScreenProps) {
   const Alert = useAppDialog();
   const styles = useThemedStyles(makeStyles);
-  const { colors: c } = useTheme();
+  const { colors: c, isDark } = useTheme();
   const t = useT();
   const { lang } = useLanguage();
+  const reduced = useReducedMotion();
   const dock = useGenerationDock();
   const [part, setPart] = useState<FavoritesPart>(initialPart);
   const [historyFilter, setHistoryFilter] = useState(historyItemId);
@@ -133,16 +104,17 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
     setPart(initialPart);
     setHistoryFilter(historyItemId);
   }, [request, initialPart, historyItemId]);
-  // A glass track with the open part as a black pill sliding along it.
+  // An outlined track with the open part as an ink pill sliding along it.
   const segmentAnim = useRef(new Animated.Value(part === 'history' ? 1 : 0)).current;
   const [segmentWidth, setSegmentWidth] = useState(0);
   useEffect(() => {
+    if (reduced) { segmentAnim.setValue(part === 'history' ? 1 : 0); return; }
     Animated.spring(segmentAnim, { toValue: part === 'history' ? 1 : 0, friction: 9, tension: 90, useNativeDriver: true }).start();
-  }, [part, segmentAnim]);
-  const segmentThumbWidth = segmentWidth > 0 ? (segmentWidth - 6) / 2 : 0;
+  }, [part, segmentAnim, reduced]);
+  const segmentThumbWidth = segmentWidth > 0 ? (segmentWidth - 2 * SEGMENT_INSET) / 2 : 0;
   const segmentTab = (value: FavoritesPart, label: string) => (
-    <AppPressable haptics accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: part === value }} style={styles.segmentTab} onPress={() => setPart(value)}>
-      <Text style={[styles.segmentText, part === value && styles.segmentTextActive]}>{label}</Text>
+    <AppPressable haptics="selection" accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: part === value }} style={styles.segmentTab} onPress={() => setPart(value)}>
+      <Text style={[font('medium'), styles.segmentText, { color: part === value ? c.background : c.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
     </AppPressable>
   );
   const [filter, setFilter] = useState<Filter>('all');
@@ -154,7 +126,6 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
 
   const shown = useMemo(() => (filter === 'tried' ? looks.filter(look => reanchorTryOnUri(look.tryOnImageUri)) : looks), [filter, looks]);
   const columnWidth = gridWidth > 0 ? Math.floor((gridWidth - GAP) / 2) : 0;
-  const columns = [0, 1].map(col => shown.map((look, index) => ({ look, index })).filter(({ index }) => index % 2 === col));
   const current = looks.find(look => look.id === openId) || null;
   // The sheet keeps the look it showed while it slides out (also after the look was deleted or the list emptied).
   const lastOpen = useRef<GeneratedLook | null>(null);
@@ -210,16 +181,14 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
       title={t('Образы')}
       right={part === 'favorites' && looks.length ? <Text style={[font('regular'), styles.count]}>{t('Образов: {count}', { count: shown.length })}</Text> : undefined}
     />
-    <Glass style={styles.segmentGlass}>
-      <View accessibilityRole="tablist" style={styles.segment} onLayout={(e) => setSegmentWidth(e.nativeEvent.layout.width)}>
-        {segmentThumbWidth > 0 ? (
-          <Animated.View pointerEvents="none" style={[styles.segmentThumb, { width: segmentThumbWidth,
-            transform: [{ translateX: segmentAnim.interpolate({ inputRange: [0, 1], outputRange: [0, segmentThumbWidth] }) }] }]} />
-        ) : null}
-        {segmentTab('favorites', t('Избранное'))}
-        {segmentTab('history', t('Все примерки'))}
-      </View>
-    </Glass>
+    <View accessibilityRole="tablist" style={[styles.segment, { borderColor: hairline(isDark) }]} onLayout={(e) => setSegmentWidth(e.nativeEvent.layout.width)}>
+      {segmentThumbWidth > 0 ? (
+        <Animated.View pointerEvents="none" style={[styles.segmentThumb, { width: segmentThumbWidth,
+          transform: [{ translateX: segmentAnim.interpolate({ inputRange: [0, 1], outputRange: [0, segmentThumbWidth] }) }] }]} />
+      ) : null}
+      {segmentTab('favorites', t('Избранное'))}
+      {segmentTab('history', t('Все примерки'))}
+    </View>
   </>;
 
   const openItems = open ? (open.itemIds.map(id => itemsById[id]).filter(Boolean) as WardrobeItem[]) : [];
@@ -227,7 +196,7 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
   const openTryable = openItems.some(canTryOn);
   const openTryOn = open ? reanchorTryOnUri(open.tryOnImageUri) : undefined;
   const meta = open
-    ? [t(open.event), t(open.style).toLocaleLowerCase(), open.weather?.toLocaleLowerCase(), open.tryOnUpdatedAt ? formatLookDate(open.tryOnUpdatedAt, localeFor(lang)) : ''].filter(Boolean)
+    ? [t(open.event), t(open.style).toLocaleLowerCase(), open.weather, open.tryOnUpdatedAt ? formatLookDate(open.tryOnUpdatedAt, localeFor(lang)) : ''].filter(Boolean)
     : [];
 
   const beautyPanel = open && beautyAdvice && (open.makeup || open.hair) ? (
@@ -236,7 +205,7 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
         <View style={styles.beautyRow}>
           <Palette size={19} strokeWidth={1.6} color={c.muted} />
           <View style={styles.beautyBody}>
-            <Text style={[font('semibold'), styles.beautyTitle]}>{t('Макияж')}</Text>
+            <Text style={[font('medium'), styles.beautyTitle]}>{t('Макияж')}</Text>
             <Text style={[font('regular'), styles.beautyText]}>{t(open.makeup)}</Text>
           </View>
         </View>
@@ -246,7 +215,7 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
         <View style={styles.beautyRow}>
           <Scissors size={19} strokeWidth={1.6} color={c.muted} />
           <View style={styles.beautyBody}>
-            <Text style={[font('semibold'), styles.beautyTitle]}>{t('Укладка')}</Text>
+            <Text style={[font('medium'), styles.beautyTitle]}>{t('Укладка')}</Text>
             <Text style={[font('regular'), styles.beautyText]}>{t(open.hair)}</Text>
           </View>
         </View>
@@ -279,14 +248,11 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
         {!shown.length ? (
           <EmptyState title={t('Пока ничего не примерено')} hint={t('Примерь любой образ на себе, и он появится здесь.')} />
         ) : (
+          // A grid of covers, each look on its own paper; covers side by side share a height.
           <View style={styles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
-            {columns.map((column, col) => (
-              <View key={col} style={[styles.column, col === 1 && { paddingTop: RIGHT_OFFSET }]}>
-                {column.map(({ look, index }, k) => (
-                  <FavoriteCard key={look.id} look={look} index={index} width={columnWidth} height={HEIGHTS[col][k % 3]} itemsById={itemsById} onOpen={setOpenId} />
-                ))}
-              </View>
-            ))}
+            {columnWidth ? shown.map(look => (
+              <FavoriteCover key={look.id} look={look} width={columnWidth} itemsById={itemsById} onOpen={setOpenId} />
+            )) : null}
           </View>
         )}
       </ScrollView>
@@ -302,16 +268,18 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
             onTryOn={openTryable ? () => tryOnLook(open) : undefined} />
         ) : open ? (
           <>
-            <Text style={[font('regular'), styles.meta]}>{meta.join(', ')}</Text>
+            {meta.length ? <Text style={[font('regular'), styles.meta]}>{meta.join(', ')}</Text> : null}
 
             {openItems.length ? (
               <SheetStrip showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.pieces}>
                 {openItems.map(item => (
                   <View key={item.id} style={styles.piece}>
+                    {/* Each piece on its own paper, as in the wardrobe. */}
                     <View style={styles.pieceStage}>
-                      <GarmentImage item={item} print printRadius={14} style={styles.pieceImage} />
+                      <PaperSurface paper={paperFor(item)} />
+                      <GarmentImage item={item} print printRadius={3} style={styles.pieceImage} />
                     </View>
-                    <Text style={[font('regular'), styles.pieceName]} numberOfLines={1}>{item.name}</Text>
+                    <Text style={[font('regular'), styles.pieceName]} numberOfLines={2}>{item.name}</Text>
                   </View>
                 ))}
               </SheetStrip>
@@ -321,10 +289,12 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
 
             <View style={styles.actions}>
               {openTryable ? (
-                <Pill variant="primary" icon={PersonStanding} title={t('Примерить')} onPress={() => tryOnLook(open)} />
+                <PillButton icon={PersonStanding} label={t('Примерить')} onPress={() => tryOnLook(open)} />
               ) : null}
-              <Pill icon={Pencil} title={t('Изменить')} onPress={() => setEditing(true)} />
-              <Pill icon={Trash2} title={t('Удалить')} iconColor={c.danger} onPress={() => handleRemove(open.id)} />
+              <View style={styles.actionPair}>
+                <PillButton variant="secondary" icon={Pencil} label={t('Изменить')} onPress={() => setEditing(true)} style={styles.half} />
+                <PillButton variant="secondary" icon={Trash2} label={t('Удалить')} onPress={() => handleRemove(open.id)} style={styles.half} />
+              </View>
             </View>
           </>
         ) : null}
@@ -364,54 +334,41 @@ function FavoriteResult({ look, uri, items, meta, beauty, onPreview, onRemove, o
         </ResultPhotoControls>
       </ResultPicture>
     )}
-    {look.tryOnWarning ? <Text style={[font('regular'), styles.meta]} numberOfLines={2}>{look.tryOnWarning.split(' · ').map(part => t(part)).join(' · ')}</Text> : null}
+    {/* Several warnings stand one under another, not strung on dots. */}
+    {look.tryOnWarning ? <Text style={[font('regular'), styles.meta]} numberOfLines={3}>{look.tryOnWarning.split(' · ').map(part => t(part)).join('\n')}</Text> : null}
     <ResultPieces items={items.map(item => ({ id: item.id, name: item.name, imageUri: item.imageUri }))} />
     <ResultActions gallery={gallery} save={save} onUnsave={onRemove} againDisabled={!onTryOn || !items.length} onAgain={() => onTryOn?.()} />
     {sharing.sheet}
   </>;
 }
 
+const SEGMENT_INSET = 3;
+
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
   resultPhoto: { flex: 1, minHeight: 150 },
   container: { flex: 1 },
-  count: { fontSize: 13, color: c.muted },
-  segmentGlass: { marginBottom: 14 },
-  segment: { flexDirection: 'row', padding: 3, height: 44 },
-  segmentThumb: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 999, backgroundColor: c.text },
-  segmentTab: { flex: 1, flexBasis: 0, minWidth: 0, borderRadius: 999, justifyContent: 'center', alignItems: 'center' },
-  segmentText: { ...font('semibold'), fontSize: 13, color: c.text, opacity: 0.78 },
-  segmentTextActive: { color: c.background, opacity: 1 },
-  filters: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  word: { fontSize: 13, lineHeight: 18, color: c.muted },
+  count: { fontSize: 13, lineHeight: 18, color: c.muted },
+  segment: { flexDirection: 'row', padding: SEGMENT_INSET, height: 46, borderRadius: 999, borderWidth: 1, marginBottom: 14 },
+  segmentThumb: { position: 'absolute', top: SEGMENT_INSET, bottom: SEGMENT_INSET, left: SEGMENT_INSET, borderRadius: 999, backgroundColor: c.text },
+  segmentTab: { flex: 1, flexBasis: 0, minWidth: 0, borderRadius: 999, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8 },
+  segmentText: { fontSize: 15, lineHeight: 19 },
+  filters: { flexDirection: 'row', gap: 0, marginBottom: 14 },
   scroll: { paddingBottom: 32 },
-  grid: { flexDirection: 'row', gap: GAP, alignItems: 'flex-start' },
-  column: { flex: 1, gap: GAP },
-  card: {
-    borderRadius: 26,
-    overflow: 'hidden',
-    backgroundColor: c.surface,
-    shadowColor: '#14191E',
-    shadowOpacity: 0.3,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 14 }
-  },
-  emptyPieces: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
-  caption: { position: 'absolute', left: 8, right: 8, bottom: 8 },
-  captionText: { paddingHorizontal: 12, paddingVertical: 8 },
-  captionTitle: { fontSize: 13, lineHeight: 17, color: c.text },
-  captionEvent: { fontSize: 12, lineHeight: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
   meta: { fontSize: 13, lineHeight: 19, color: c.muted },
   bleed: { marginHorizontal: -20 },
-  pieces: { gap: 12, paddingHorizontal: 20 },
+  pieces: { gap: 10, paddingHorizontal: 20 },
   piece: { width: 96, gap: 6 },
-  pieceStage: { width: 96, height: 120, borderRadius: 18, backgroundColor: c.stage, overflow: 'hidden' },
-  pieceImage: { width: 96, height: 120 },
+  pieceStage: { width: 96, height: 120, borderRadius: RADII.print, overflow: 'hidden' },
+  pieceImage: { position: 'absolute', left: 10, top: 10, width: 76, height: 100 },
   pieceName: { fontSize: 12, lineHeight: 16, color: c.muted },
   beauty: { gap: 12 },
   beautyRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
   beautyBody: { flex: 1, gap: 2 },
-  beautyTitle: { fontSize: 14, lineHeight: 20, color: c.text },
-  beautyText: { fontSize: 13, lineHeight: 19, color: c.muted },
+  beautyTitle: { fontSize: 15, lineHeight: 20, color: c.text },
+  beautyText: { fontSize: 14, lineHeight: 20, color: c.muted },
   hairline: { height: StyleSheet.hairlineWidth * 2, backgroundColor: c.border, marginLeft: 33 },
-  actions: { gap: 10, marginTop: 4 }
+  actions: { gap: 10, marginTop: 4 },
+  actionPair: { flexDirection: 'row', gap: 10 },
+  half: { flex: 1 }
 });

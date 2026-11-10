@@ -1,23 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Keyboard, Linking, PanResponder, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ArrowRightLeft, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, CloudRain, CloudSnow, CloudSun, Lightbulb, MapPin, PersonStanding, RefreshCw, Shirt, Thermometer, X } from 'lucide-react-native';
-import { SaveLookButton, useFavorites } from '../components/SaveLook';
+import { Animated, Easing, Keyboard, Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ArrowRightLeft, ChevronDown, ChevronUp, CloudRain, CloudSnow, CloudSun, Lightbulb, MapPin, PersonStanding, RefreshCw, Thermometer, X } from 'lucide-react-native';
+import { useFavorites } from '../components/SaveLook';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { EmptyState } from '../components/ui/EmptyState';
 import { FormScrollView, SheetStrip } from '../components/ui/FormScrollView';
+import { PillButton, pillColors, PILL_EDGE } from '../components/ui/PillButton';
+import { SectionLabel } from '../components/ui/SectionLabel';
 import { useFavoriteColors } from '../components/useFavoriteColors';
 import { OptionPicker } from '../components/ui/OptionPicker';
 import { AppPressable } from '../components/AppPressable';
-import { ChoicePill, Glass, Pill } from '../components/studio/Glass';
+import { ChoicePill } from '../components/studio/Glass';
 import { GarmentImage } from '../components/studio/Garment';
-import { gridCount, gridLook, gridStageHeight } from '../components/studio/lookLayout';
 import { StudioSheet } from '../components/studio/StudioSheet';
-import { useStudioTint } from '../components/studio/StudioBackdrop';
-import { font, glassFill, hairline, INK, INK_ON_DARK, inkSoft, studioTint, useReducedMotion } from '../components/studio/studio';
-
-// The one-shot "there are more looks" nudge, once per app session.
-let nudged = false;
-import { ThemeColors } from '../constants/theme';
+import { useStudioPaper } from '../components/studio/StudioBackdrop';
+import { PaperSurface, useGround } from '../components/studio/PaperBackdrop';
+import { DEFAULT_PAPER, paperFor, paperForLook } from '../components/studio/paper';
+import { font, hairline, serif, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
+import { coverArtHeight, LookCollage, LookCover } from '../components/LookCollage';
+import { LookActionRow, RoundButton, VoteHandler } from '../components/LookVote';
+import { PaperName, RADII, ThemeColors, TYPE } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../constants/ThemeContext';
 import { useLanguage, useT } from '../constants/i18n';
 import { GeneratedLook } from '../types/looks';
@@ -31,9 +33,9 @@ import { useStylistLooks } from '../services/stylistLooks';
 import { LookAction, sendLookFeedback } from '../services/ai';
 import { hasAiConsent } from '../services/aiConsent';
 import { DailyLookHero } from '../components/DailyLookHero';
+import { formatDegrees } from '../components/studio/coverFacts';
 import { lookName } from '../domain/lookName';
 import { buildTaste, LookVote, lookExact, stylistAvoid } from '../domain/lookTaste';
-import { VoteHandler } from '../components/LookVote';
 import { useGenerationDock } from '../components/GenerationDock';
 
 type Props = {
@@ -57,24 +59,41 @@ type PrecipitationChoice = 'auto' | 'none' | 'rain' | 'snow';
 type T = ReturnType<typeof useT>;
 
 const onePiece = (item: WardrobeItem) => ['Платье', 'Сарафан', 'Комбинезон'].includes(item.category);
+const GRID_GAP = 12;
+
+/** The pieces of a look as it stands now (after any swap), and its name: cheap enough for every cover. */
+function lookOf(look: GeneratedLook, ids: string[], index: number, items: WardrobeItem[], t: T) {
+  const selection = ids.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
+  // The stylist's own words hold while the look is as it put it together; after a swap the rules explain it.
+  const asComposed = look.source === 'stylist' && ids.join(',') === look.itemIds.join(',');
+  // A rule-made look is named by its pieces, top first: «Свитшот с вышивкой и голубые джинсы».
+  const title = asComposed && look.title ? look.title : lookName(selection, t('и')) || t('Образ {number}', { number: index + 1 });
+  return { selection, asComposed, title };
+}
 
 /** Everything said about one look as it stands now (after any swap of a piece). */
 function describeLook(look: GeneratedLook, ids: string[], index: number, items: WardrobeItem[], anchorId: string | undefined, precipitation: Precipitation, t: T) {
-  const selection = ids.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
+  const { selection, asComposed, title } = lookOf(look, ids, index, items, t);
   const context: OutfitContext = { style: look.style, event: look.event, temperature: look.temperature ?? null, precipitation };
   const advice = getOutfitAdvice(selection, context, t);
   const match = evaluateLook(selection, context, t);
   const swaps = getOutfitSwaps(selection, items, context, anchorId, t);
   const savedId = `${look.id}:${ids.join(',')}`;
   const palette = [...new Set(selection.map(item => item.color))].filter(color => color && color !== 'Не определено');
-  // The stylist's own words hold while the look is as it put it together; after a swap the rules explain it.
-  const asComposed = look.source === 'stylist' && ids.join(',') === look.itemIds.join(',');
   const tips = asComposed ? [...(look.why ? [look.why] : []), ...(look.stylingTips || [])] : advice.tips;
-  // A rule-made look is named by its pieces, top first: «Свитшот с вышивкой и голубые джинсы».
-  const title = asComposed && look.title ? look.title : lookName(selection, t('и')) || t('Образ {number}', { number: index + 1 });
-  // The light takes the colour of what is worn on the body: a one-piece, else the top, else the outer layer.
-  const main = selection.find(onePiece) || selection.find(item => item.section === 'Верх') || selection.find(item => item.section === 'Верхняя одежда') || selection[0];
-  return { selection, advice, match, swaps, savedId, palette, tips, title, main };
+  return { selection, advice, match, swaps, savedId, palette, tips, title };
+}
+
+/** An occasion: an outline pill in the ink of the paper it stands on, filled with that ink when chosen. */
+function OccasionChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { isDark } = useTheme();
+  const { paper } = useGround();
+  const colors = pillColors(active ? 'primary' : 'secondary', isDark, paper);
+  return <AppPressable haptics="selection" accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={chip.press}>
+    <View style={[chip.pill, { backgroundColor: colors.fill, borderColor: colors.edge || colors.fill }]}>
+      <Text style={[font('medium'), chip.label, { color: colors.ink }]} numberOfLines={1}>{label}</Text>
+    </View>
+  </AppPressable>;
 }
 
 export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe, anchorRequest, dismissed, onDismiss, login, initialStyle, initialEvent, displayName, onContext, votes = [], onVote }: Props) {
@@ -89,7 +108,9 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const [event, setEvent] = useState(initialEvent && EVENTS.includes(initialEvent) ? initialEvent : 'Прогулка');
   const [style, setStyle] = useState(initialStyle && STYLES.includes(initialStyle) ? initialStyle : 'Кэжуал');
   const [anchorId, setAnchorId] = useState(anchorRequest?.id || 'any');
-  useEffect(() => { if (anchorRequest) { setAnchorId(anchorRequest.id); setAt(0); } }, [anchorRequest?.at]);
+  // The idea open in its sheet; pieces swapped in a look are kept while the screen is open.
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => { if (anchorRequest) { setAnchorId(anchorRequest.id); setOpenId(null); } }, [anchorRequest?.at]);
   useEffect(() => { onContext?.({ style, event }); }, [style, event]);
   const [weather, setWeather] = useState('');
   const [precipitationChoice, setPrecipitationChoice] = useState<PrecipitationChoice>('auto');
@@ -97,10 +118,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const [tuning, setTuning] = useState(false);
   const { weather: live, error: weatherError, loading: weatherLoading, reload } = useWeather();
   const [hidden, setHidden] = useState<string[]>([]);
-  // One look on the stage at a time; pieces swapped in a look are kept while the screen is open.
-  const [at, setAt] = useState(0);
   const [swapped, setSwapped] = useState<Record<string, string[]>>({});
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [replaceId, setReplaceId] = useState<string | null>(null);
   // Saving a look updates its heart without shuffling the list under the user's finger.
@@ -146,31 +164,54 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   }, [stylist.looks, ruleLooks, items, dismissedAtStart]);
   const thinking = stylist.status === 'loading';
   const dislikedNow = useMemo(() => new Set(votes.filter(entry => entry.vote === 'dislike').map(entry => entry.exact)), [votes]);
-  const exactOf = (other: GeneratedLook) => lookExact((swapped[other.id] || other.itemIds).map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[]);
+  const piecesOf = (other: GeneratedLook) => (swapped[other.id] || other.itemIds).map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
+  const exactOf = (other: GeneratedLook) => lookExact(piecesOf(other));
+
+  // The look of the day: the screen is its paper, and the ideas below leave it out (it is already on the cover).
+  const [heroLook, setHeroLook] = useState<WardrobeItem[] | null>(null);
+  const screenPaper: PaperName | null = heroLook ? paperForLook(heroLook) : null;
+  useStudioPaper(screenPaper);
+  const heroExact = heroLook ? lookExact(heroLook) : '';
   const visible = thinking ? [] : looks.filter(look => !hidden.includes(look.id) && !dislikedNow.has(exactOf(look)));
-  const index = Math.min(at, Math.max(0, visible.length - 1));
-  const look = visible[index] as GeneratedLook | undefined;
+  const ideas = visible.filter(look => !heroExact || exactOf(look) !== heroExact);
+
+  // The idea open in the sheet; the sheet keeps the last one while it slides away.
+  const openIndex = ideas.findIndex(look => look.id === openId);
+  const current = openIndex >= 0 ? ideas[openIndex] : undefined;
+  const lastOpen = useRef<{ look: GeneratedLook; index: number } | null>(null);
+  if (current) lastOpen.current = { look: current, index: openIndex };
+  const look = current || lastOpen.current?.look;
+  const index = current ? openIndex : lastOpen.current?.index ?? 0;
   const ids = look ? swapped[look.id] || look.itemIds : [];
   const about = look ? describeLook(look, ids, index, items, anchor?.id, precipitation, t) : null;
-  useStudioTint(studioTint(about?.main), 0.42);
+  const lookPaper = about ? paperForLook(about.selection) : DEFAULT_PAPER;
 
   // A new occasion, style, weather or anchor starts again from the first look.
-  const fresh = () => { Keyboard.dismiss(); setHidden([]); setAt(0); };
+  const fresh = () => { Keyboard.dismiss(); setHidden([]); setOpenId(null); };
   // What is done with the idea teaches the ideas' order; only with the AI consent given.
   const told = (action: LookAction) => {
     if (login && look && about) { const { selection } = about; const shownAt = index; void hasAiConsent(login).then(ok => { if (ok) sendLookFeedback(action, look, selection, shownAt, precipitation); }); }
   };
   const replace = (from: string, to: string) => { if (look) setSwapped(previous => ({ ...previous, [look.id]: ids.map(id => id === from ? to : id) })); setReplaceId(null); };
+  const close = () => { setOpenId(null); setReplaceId(null); setExpanded(false); };
   const hide = () => {
     if (!look || !about) return;
     told('dismiss');
-    setDetailsOpen(false);
+    close();
     setHidden(previous => [...previous, look.id]);
     onDismiss?.(lookCore(about.selection));
   };
+  // From the sheet: it slides away first, as iOS drops a window opened meanwhile.
+  const tryOnIdea = () => {
+    if (!about) return;
+    told('tryon');
+    const pieces = about.selection;
+    close();
+    setTimeout(() => tryOn(pieces), SHEET_CLOSE_MS);
+  };
   const toSave: GeneratedLook | null = look && about ? { ...look, title: about.title, id: about.savedId, itemIds: ids, fitReasons: about.advice.reasons, stylingTips: about.tips, warnings: about.advice.warnings, tuckMode: about.advice.tuckMode } : null;
 
-  // The hero's own look, with the same saved form and the same teaching as the stage below; only the live weather decides it.
+  // The hero's own look, with the same saved form and the same teaching as the ideas; only the live weather decides it.
   const heroPrecipitation: Precipitation = live?.precipitation ?? null;
   const dailyAbout = (daily: GeneratedLook) => {
     const { selection, advice, savedId, tips, title } = describeLook(daily, daily.itemIds, 0, items, undefined, heroPrecipitation, t);
@@ -181,7 +222,6 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const skipDaily = (core: string) => {
     const known = new Map(items.map(item => [item.id, item]));
     const same = looks.filter(other => lookCore(other.itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[]) === core).map(other => other.id);
-    setDetailsOpen(false);
     setHidden(previous => [...previous, ...same]);
     onDismiss?.(core);
   };
@@ -189,272 +229,227 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   // The heart keeps the look and counts as a like.
   const saved = () => { told('favorite'); if (about) onVote?.(about.selection, 'like'); };
 
-  // Changing the look: the composition slides out to one side and the next comes in from the other, as in the wardrobe.
-  const slide = useRef(new Animated.Value(0)).current;
-  const fade = useRef(new Animated.Value(1)).current;
-  const busy = useRef(false);
-  // Arrows, swipes and the numbers below all page here; the ends do not wrap, so position stays readable.
-  const go = (dir: 1 | -1, to = index + dir) => {
-    if (busy.current || visible.length < 2 || to === index || to < 0 || to >= visible.length) return;
-    const target = to;
-    setReplaceId(null); setExpanded(false);
-    if (reduced) { setAt(target); return; }
-    busy.current = true;
-    Animated.parallel([
-      Animated.timing(slide, { toValue: -dir, duration: 220, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-      Animated.timing(fade, { toValue: 0, duration: 200, useNativeDriver: true })
-    ]).start(() => {
-      setAt(target);
-      slide.setValue(dir);
-      Animated.parallel([
-        Animated.spring(slide, { toValue: 0, damping: 18, stiffness: 160, mass: 0.9, useNativeDriver: true }),
-        Animated.timing(fade, { toValue: 1, duration: 320, useNativeDriver: true })
-      ]).start(() => { busy.current = false; });
-    });
-  };
-  const goRef = useRef(go);
-  goRef.current = go;
-  // The first time several looks are offered, the stage leans once towards the next one: there is more to swipe.
-  const many = visible.length > 1;
-  useEffect(() => {
-    if (!many || reduced || nudged) return;
-    nudged = true;
-    const hint = Animated.sequence([
-      Animated.delay(900),
-      Animated.timing(slide, { toValue: -0.35, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.spring(slide, { toValue: 0, damping: 12, stiffness: 140, useNativeDriver: true })
-    ]);
-    hint.start();
-    return () => hint.stop();
-  }, [many, reduced]);
-  const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy),
-    onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 40) goRef.current(g.dx < 0 ? 1 : -1); }
-  })).current;
-
-  // While the stylist thinks, the empty stage breathes; still when motion is reduced.
+  // While the stylist thinks, the places of its covers breathe; still when motion is reduced.
   const breath = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !thinking) return;
     const loop = Animated.loop(Animated.sequence([
-      Animated.timing(breath, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      Animated.timing(breath, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
+      Animated.timing(breath, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(breath, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
     ]));
     loop.start();
     return () => loop.stop();
-  }, [reduced]);
+  }, [reduced, thinking]);
 
-  const [stageWidth, setStageWidth] = useState(0);
-  // One height for every look, however few its pieces and whatever the filters: leafing, thinking and refiltering never move the page.
-  const stageHeight = gridStageHeight(4);
-  const placed = about && stageWidth ? gridLook(about.selection, stageWidth, stageHeight, many ? { sideInset: ARROWS_INSET } : undefined) : [];
-  const byId = new Map(about?.selection.map(item => [item.id, item]));
+  const ground = useGround();
+  const [gridWidth, setGridWidth] = useState(0);
+  const coverWidth = gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP) / 2) : 0;
+  const [sheetWidth, setSheetWidth] = useState(0);
   const why = about ? (look?.source === 'stylist' && look.why ? look.why : about.tips[0]) || '' : '';
+  const otherTips = about ? about.tips.filter(tip => tip !== why) : [];
   const WeatherIcon = precipitation === 'rain' ? CloudRain : precipitation === 'snow' ? CloudSnow : CloudSun;
-  const degrees = temperature === null ? '' : `${temperature > 0 ? '+' : temperature < 0 ? '−' : ''}${Math.abs(temperature)}°`;
+  const degrees = temperature === null ? '' : formatDegrees(temperature);
   const selectedForSwap = about?.selection.find(item => item.id === replaceId);
   const alternatives = selectedForSwap ? items.filter(item => item.section === selectedForSwap.section && !ids.includes(item.id) && onePiece(item) === onePiece(selectedForSwap)) : [];
-  const textFade = { opacity: fade };
+  // A cover lying on a paper of its own colour would vanish: the empty cover takes another.
+  const emptyPaper: PaperName = screenPaper === DEFAULT_PAPER ? 'butter' : DEFAULT_PAPER;
 
   return <FormScrollView contentContainerStyle={styles.content}>
-    {/* The weather the looks are chosen for, as a small glass pill; it opens the weather, the style and the piece to build around. */}
-    <ScreenHeader title={t('Идеи')} right={<Pill size="sm" icon={WeatherIcon} title={degrees || undefined}
-      accessibilityLabel={degrees ? `${t('Погода и основа образа')}: ${degrees}` : t('Погода и основа образа')} onPress={() => { Keyboard.dismiss(); setTuning(true); }} />} />
+    {/* The weather the ideas are chosen for opens the weather, the style and the piece to build around. The cover
+        already says the temperature: the button says it only when a temperature of one's own replaces it. */}
+    <ScreenHeader title={t('Идеи')} right={<RoundButton icon={WeatherIcon} size={44} text={manualTemperature !== null ? degrees : undefined}
+      label={degrees ? `${t('Погода и основа образа')}: ${degrees}` : t('Погода и основа образа')} onPress={() => { Keyboard.dismiss(); setTuning(true); }} />} />
 
     <DailyLookHero items={items} gender={gender} beautyAdvice={beautyAdvice} favoriteItemIds={favoriteItemIds} dismissed={dismissedAtStart} login={login} displayName={displayName}
       weather={live} weatherSettled={Boolean((live && !weatherLoading) || weatherError)} precipitation={heroPrecipitation} about={dailyAbout}
-      onTryOn={heroIds => tryOn(heroIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[])} taste={taste} votes={votes} onVote={onVote || (() => {})} onSkip={skipDaily} />
+      onTryOn={heroIds => tryOn(heroIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[])} taste={taste} votes={votes} onVote={onVote || (() => {})} onSkip={skipDaily}
+      onLook={setHeroLook} />
 
-    {/* The occasion; the style lives with the weather */}
+    {/* More ideas, for the occasion chosen here: each a small cover on its own paper. */}
+    {heroLook ? <Text accessibilityRole="header" style={[TYPE.sectionTitle, styles.sectionTitle, { color: ground.ink }]}>{t('Ещё идеи')}</Text> : null}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chipRow} keyboardShouldPersistTaps="handled">
-      {EVENTS.map(value => <ChoicePill key={value} label={t(value)} active={event === value} onPress={() => { setEvent(value); fresh(); }} />)}
+      {EVENTS.map(value => <OccasionChip key={value} label={t(value)} active={event === value} onPress={() => { setEvent(value); fresh(); }} />)}
     </ScrollView>
     {anchor ? <View style={styles.anchor}>
-      <Text style={[font('regular'), styles.muted, { flex: 1 }]} numberOfLines={1}>{t('Образы вокруг «{name}»', { name: anchor.name })}</Text>
-      <Pill icon={X} size="icon" accessibilityLabel={t('Без привязки к вещи')} onPress={() => { setAnchorId('any'); fresh(); }} />
+      <Text style={[font('regular'), styles.anchorText, { color: ground.ink }]}>{t('Образы вокруг «{name}»', { name: anchor.name })}</Text>
+      <RoundButton icon={X} size={36} label={t('Без привязки к вещи')} onPress={() => { setAnchorId('any'); fresh(); }} />
     </View> : null}
 
-    {/* The look on the stage: the same grid as the look of the day */}
-    {thinking ? <View style={[styles.stage, { height: stageHeight }]}>
-      <Animated.View style={{ opacity: reduced ? 0.5 : breath.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0.7] }) }}>
-        <Shirt size={64} strokeWidth={1} color={c.muted} />
-      </Animated.View>
-      <Text style={[font('regular'), styles.muted, { marginTop: 14 }]}>{t('Стилист подбирает образы…')}</Text>
+    {thinking ? <View accessibilityLiveRegion="polite">
+      <Text style={[font('regular'), styles.note, { color: ground.soft }]}>{t('Стилист подбирает образы…')}</Text>
+      <View style={styles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
+        {[0, 1].map(n => <Animated.View key={n} style={[styles.placeholder, { width: coverWidth || '48%', height: coverWidth ? coverArtHeight(coverWidth) + 64 : 260, backgroundColor: ground.ink,
+          opacity: reduced ? 0.07 : breath.interpolate({ inputRange: [0, 1], outputRange: [0.04, 0.1] }) }]} />)}
+      </View>
     </View> : null}
 
-    {!visible.length && !thinking ? <EmptyState title={t(!items.length ? 'Начнём с гардероба' : hidden.length ? 'Все варианты просмотрены' : 'Пока нет подходящих вещей')}
+    {!ideas.length && !thinking ? <EmptyState paper={emptyPaper} title={t(!items.length ? 'Начнём с гардероба' : hidden.length ? 'Все варианты просмотрены' : 'Пока нет подходящих вещей')}
       hint={t(!items.length ? 'Добавь вещи в гардероб, чтобы подобрать сочетания.' : hidden.length ? 'Верни отложенные варианты или выбери другой повод.' : 'Добавь вещи или выбери другой повод и стиль.')}
-      actionLabel={t(hidden.length ? 'Вернуть варианты' : 'К гардеробу')} onAction={hidden.length ? () => { setHidden([]); setAt(0); } : onWardrobe} /> : null}
+      actionLabel={t(hidden.length ? 'Вернуть варианты' : 'К гардеробу')} onAction={hidden.length ? () => { setHidden([]); setOpenId(null); } : onWardrobe} /> : null}
 
-    {look && about ? <>
-      <View style={[styles.stage, { height: stageHeight }]} onLayout={e => setStageWidth(e.nativeEvent.layout.width)} {...pan.panHandlers}>
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade, transform: [
-          { translateX: slide.interpolate({ inputRange: [-1, 1], outputRange: [-70, 70] }) },
-          { scale: slide.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.92, 1, 0.92] }) }] }]}>
-          {placed.map(piece => <View key={piece.id} pointerEvents="none" style={{ position: 'absolute', left: piece.x, top: piece.y, width: piece.w, height: piece.h }}>
-            <GarmentImage item={byId.get(piece.id)} print printRadius={Math.min(18, piece.w * 0.16)} style={{ width: piece.w, height: piece.h }} />
-          </View>)}
-          {/* Nothing the grid draws (only tights in the look): the usual empty picture, not an empty stage. */}
-          {!gridCount(about.selection) ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-            <GarmentImage style={{ width: 120, height: 120 }} />
-          </View> : null}
-        </Animated.View>
-        {many && index > 0 ? <Pill size="sm" icon={ChevronLeft} style={[styles.arrow, { left: 16 }]} accessibilityLabel={t('Предыдущий образ')} onPress={() => go(-1)} /> : null}
-        {many && index < visible.length - 1 ? <Pill size="sm" icon={ChevronRight} style={[styles.arrow, { right: 16 }]} accessibilityLabel={t('Следующий образ')} onPress={() => go(1)} /> : null}
+    {ideas.length ? <View style={styles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
+      {coverWidth ? ideas.map((idea, n) => {
+        const { selection, title } = lookOf(idea, swapped[idea.id] || idea.itemIds, n, items, t);
+        return <LookCover key={idea.id} items={selection} paper={paperForLook(selection)} width={coverWidth} title={title}
+          onPress={() => { setReplaceId(null); setExpanded(false); setOpenId(idea.id); }} />;
+      }) : null}
+    </View> : null}
+
+    {gaps.length && items.length ? <View style={styles.gaps}>
+      <Lightbulb size={18} strokeWidth={1.6} color={ground.ink} style={{ marginTop: 2 }} />
+      <View style={styles.gapsText}>
+        <Text style={[font('regular'), styles.body, { color: ground.ink }]}>{t('Для точного подбора под «{event}» не хватает: {items}.', { event: t(event).toLocaleLowerCase(), items: gaps.slice(0, 4).join(', ') })}</Text>
+        <PillButton variant="secondary" size="sm" label={t('Добавить вещи')} onPress={onWardrobe} style={styles.gapsAction} />
       </View>
-      {many ? <View style={styles.pager} accessibilityRole="tablist">
-        {visible.map((other, n) => {
-          const current = n === index;
-          return <AppPressable key={other.id} accessibilityRole="tab" accessibilityState={{ selected: current }} hitSlop={6}
-            accessibilityLabel={t('Образ {n} из {count}', { n: n + 1, count: visible.length })} onPress={() => go(n > index ? 1 : -1, n)}
-            style={[styles.page, { backgroundColor: current ? (isDark ? INK_ON_DARK : INK) : glassFill(isDark), borderColor: current ? 'transparent' : hairline(isDark) }]}>
-            <Text style={[font(current ? 'semibold' : 'medium'), styles.pageNumber, { color: current ? (isDark ? INK : '#FFFFFF') : inkSoft(isDark) }]}>{n + 1}</Text>
-          </AppPressable>;
-        })}
-      </View> : null}
+    </View> : null}
 
-      <Animated.View style={textFade}>
-        <Text style={[font('semibold'), styles.lookTitle]} numberOfLines={2}>{about.title}</Text>
-        <Text style={[font('regular'), styles.why]} numberOfLines={3}>{why}</Text>
-        <AppPressable accessibilityRole="button" onPress={() => setDetailsOpen(true)} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 6 }}>
-          <Text style={[font('semibold'), styles.link]}>{t('Подробнее')}</Text>
-        </AppPressable>
-      </Animated.View>
-
-      {/* The same row as the look of the day: try it on, keep it, not now */}
-      <View style={styles.actions}>
-        <Pill variant="primary" icon={PersonStanding} title={t('Примерить')} style={{ flex: 1 }} onPress={() => { told('tryon'); tryOn(about.selection); }} />
-        {toSave ? <SaveLookButton look={toSave} iconOnly onAdded={saved} /> : null}
-        <Pill icon={X} accessibilityLabel={t('Не сейчас')} onPress={hide} />
-      </View>
-    </> : null}
-
-    {gaps.length && items.length ? <Glass radius={24} style={styles.gaps}>
-      <View style={styles.gapsInner}>
-        <Lightbulb size={18} strokeWidth={1.8} color={c.muted} />
-        <View style={{ flex: 1, gap: 8 }}>
-          <Text style={[font('regular'), styles.body]}>{t('Для точного подбора под «{event}» не хватает: {items}.', { event: t(event).toLocaleLowerCase(), items: gaps.slice(0, 4).join(', ') })}</Text>
-          <AppPressable accessibilityRole="button" onPress={onWardrobe} style={{ alignSelf: 'flex-start' }}><Text style={[font('semibold'), styles.link]}>{t('Добавить вещи')}</Text></AppPressable>
-        </View>
-      </View>
-    </Glass> : null}
-
-    {/* Weather, precipitation, the style and the piece to build around, from the pill in the header */}
+    {/* Weather, precipitation, the style and the piece to build around, from the button in the header */}
     <StudioSheet visible={tuning} title={t('Погода и основа образа')} onClose={() => { Keyboard.dismiss(); setTuning(false); }}>
-      <Text style={[font('semibold'), styles.sheetLabel]}>{t('Погода рядом с тобой')}</Text>
-      <Glass radius={22}>
-        <View style={styles.sheetRow}>
-          <MapPin size={16} color={c.muted} />
-          <Text style={[font('regular'), styles.muted, { flex: 1 }]}>{liveText}</Text>
-          {weatherError === 'permission' ? <AppPressable accessibilityRole="button" onPress={() => { void Linking.openSettings().catch(() => {}); }}><Text style={[font('semibold'), styles.link]}>{t('Открыть настройки')}</Text></AppPressable>
-            : !weatherLoading ? <AppPressable accessibilityRole="button" accessibilityLabel={t('Обновить погоду')} onPress={() => { void reload(); }} hitSlop={8}><RefreshCw size={16} color={c.text} /></AppPressable> : null}
+      <View>
+        <SectionLabel>{t('Погода рядом с тобой')}</SectionLabel>
+        <View style={styles.liveRow}>
+          <MapPin size={16} strokeWidth={1.7} color={c.muted} style={{ marginTop: 3 }} />
+          <Text style={[font('regular'), styles.body, { flex: 1 }]}>{liveText}</Text>
+          {weatherError === 'permission' ? <PillButton variant="secondary" size="sm" label={t('Открыть настройки')} onPress={() => { void Linking.openSettings().catch(() => {}); }} />
+            : !weatherLoading ? <RoundButton icon={RefreshCw} size={36} label={t('Обновить погоду')} onPress={() => { void reload(); }} /> : null}
         </View>
-      </Glass>
-      <View style={styles.controlRow}>
-        <Glass style={styles.temperature}>
-          <View style={styles.temperatureInner}>
-            <Thermometer size={17} color={c.muted} />
-            <TextInput value={weather} onChangeText={value => { setWeather(value); setHidden([]); setAt(0); }}
-              accessibilityLabel={t('Температура')} placeholder={live ? String(Math.round(live.temperature)) : '—'} placeholderTextColor={c.muted} keyboardType="numbers-and-punctuation" returnKeyType="done" onSubmitEditing={Keyboard.dismiss} maxLength={5}
-              style={[font('medium'), { flex: 1, minWidth: 0, color: c.text, fontSize: 16 }]} />
-            <Text style={[font('regular'), { color: c.muted, fontSize: 14 }]}>°C</Text>
-          </View>
-        </Glass>
-        <Text style={[font('regular'), styles.muted, { flex: 1, alignSelf: 'center' }]}>{t(weather.trim() ? 'Своя температура вместо текущей' : 'Температура подставлена автоматически; можно ввести свою')}</Text>
       </View>
-      {weather.trim() && temperature === null ? <Text style={[font('regular'), { color: c.danger, fontSize: 13 }]}>{t('Температура от −60 до +60 °C')}</Text> : null}
-      <Text style={[font('semibold'), styles.sheetLabel]}>{t('Осадки')}</Text>
-      <View style={styles.wrap}>{([['auto', live ? t('По погоде: {value}', { value: t(live.precipitation === 'rain' ? 'дождь' : live.precipitation === 'snow' ? 'снег' : 'без осадков') }) : t('По погоде')],
-        ['none', t('Без осадков')], ['rain', t('Дождь')], ['snow', t('Снег')]] as [PrecipitationChoice, string][]).map(([value, label]) =>
-        <ChoicePill key={value} label={label} active={precipitationChoice === value} onPress={() => { setPrecipitationChoice(value); fresh(); }} />)}</View>
-      <Text style={[font('semibold'), styles.sheetLabel]}>{t('Стиль')}</Text>
-      <View style={styles.wrap}>{STYLES.map(value =>
-        <ChoicePill key={value} label={t(value)} active={style === value} onPress={() => { setStyle(value); fresh(); }} />)}</View>
-      <Text style={[font('semibold'), styles.sheetLabel]}>{t('Вокруг какой вещи')}</Text>
-      <OptionPicker options={['any', ...items.map(item => item.id)]} value={anchor?.id || 'any'} labels={Object.fromEntries([['any', t('Без привязки к вещи')], ...items.map(item => [item.id, item.name])])}
-        onChange={value => { setAnchorId(value); fresh(); }} label={t('Основа образа')} />
+      <View style={styles.rule} />
+      <View>
+        <SectionLabel>{t('Температура')}</SectionLabel>
+        <View style={styles.controlRow}>
+          <View style={[styles.field, { borderColor: hairline(isDark) }]}>
+            <Thermometer size={17} strokeWidth={1.7} color={c.muted} />
+            <TextInput value={weather} onChangeText={value => { setWeather(value); setHidden([]); setOpenId(null); }}
+              accessibilityLabel={t('Температура')} placeholder={live ? String(Math.round(live.temperature)) : '—'} placeholderTextColor={c.muted} keyboardType="numbers-and-punctuation" returnKeyType="done" onSubmitEditing={Keyboard.dismiss} maxLength={5}
+              style={[serif('regular'), styles.fieldInput]} />
+            <Text style={[font('regular'), styles.muted]}>°C</Text>
+          </View>
+          <Text style={[font('regular'), styles.muted, { flex: 1, alignSelf: 'center' }]}>{t(weather.trim() ? 'Своя температура вместо текущей' : 'Температура подставлена автоматически; можно ввести свою')}</Text>
+        </View>
+        {weather.trim() && temperature === null ? <Text style={[font('regular'), styles.error]}>{t('Температура от −60 до +60 °C')}</Text> : null}
+      </View>
+      <View>
+        <SectionLabel>{t('Осадки')}</SectionLabel>
+        <View style={styles.wrap}>{([['auto', live ? t('По погоде: {value}', { value: t(live.precipitation === 'rain' ? 'дождь' : live.precipitation === 'snow' ? 'снег' : 'без осадков') }) : t('По погоде')],
+          ['none', t('Без осадков')], ['rain', t('Дождь')], ['snow', t('Снег')]] as [PrecipitationChoice, string][]).map(([value, label]) =>
+          <ChoicePill key={value} label={label} active={precipitationChoice === value} onPress={() => { setPrecipitationChoice(value); fresh(); }} />)}</View>
+      </View>
+      <View>
+        <SectionLabel>{t('Стиль')}</SectionLabel>
+        <View style={styles.wrap}>{STYLES.map(value =>
+          <ChoicePill key={value} label={t(value)} active={style === value} onPress={() => { setStyle(value); fresh(); }} />)}</View>
+      </View>
+      <View>
+        <SectionLabel>{t('Вокруг какой вещи')}</SectionLabel>
+        <OptionPicker options={['any', ...items.map(item => item.id)]} value={anchor?.id || 'any'} labels={Object.fromEntries([['any', t('Без привязки к вещи')], ...items.map(item => [item.id, item.name])])}
+          onChange={value => { setAnchorId(value); fresh(); }} label={t('Основа образа')} />
+      </View>
     </StudioSheet>
 
-    {/* The look in detail: its pieces (each can be swapped), how well it fits, the advice; ✕ under the look puts it aside */}
-    {look && about ? <StudioSheet visible={detailsOpen} title={about.title} onClose={() => { setDetailsOpen(false); setReplaceId(null); }}>
-      {/* The pieces; tapping one offers what could replace it (the anchor piece stays) */}
-      <SheetStrip showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={styles.pieces}>
-        {about.selection.map(item => {
-          const swappable = item.id !== anchor?.id;
-          const on = replaceId === item.id;
-          return <AppPressable key={item.id} disabled={!swappable} accessibilityRole="button" accessibilityLabel={swappable ? t('Заменить {name}', { name: item.name }) : item.name}
-            accessibilityState={{ selected: on }} onPress={() => setReplaceId(on ? null : item.id)} style={styles.piece}>
-            <Glass radius={22} style={[styles.pieceTile, on && { borderWidth: 1.5, borderColor: c.text }]}>
-              <GarmentImage item={item} print printRadius={14} style={{ width: 84, height: 84 }} />
-              {swappable ? <View style={[styles.swapBadge, { backgroundColor: on ? c.text : c.card }]}><ArrowRightLeft size={12} strokeWidth={2} color={on ? c.card : c.text} /></View> : null}
-            </Glass>
-            <Text style={[font('medium'), styles.pieceName]} numberOfLines={2}>{item.name}</Text>
-          </AppPressable>;
-        })}
-      </SheetStrip>
-      {selectedForSwap ? <Glass radius={22}><View style={{ gap: 8, padding: 14 }}>
-        <Text style={[font('semibold'), styles.sheetLabel]}>{t('Вместо «{name}»', { name: selectedForSwap.name })}</Text>
-        {alternatives.length ? <OptionPicker options={alternatives.map(item => item.id)} labels={Object.fromEntries(alternatives.map(item => [item.id, item.name]))} value="" label={t('Выбрать замену')} onChange={id => replace(selectedForSwap.id, id)} />
-          : <Text style={[font('regular'), styles.muted]}>{t('Других вещей в этой категории нет.')}</Text>}
-      </View></Glass> : null}
-      <MatchSummary percent={about.match.percent} criteria={about.match.criteria} detailed={expanded} />
-      {about.palette.length ? <Text style={[font('regular'), styles.muted]}>{about.palette.map(color => t(color)).join(', ')}</Text> : null}
-      {about.tips.slice(0, 1).map(tip => <Text key={tip} style={[font('regular'), styles.body]}>{tip}</Text>)}
-      {about.advice.warnings.slice(0, expanded ? undefined : 1).map(warning => <View key={warning} style={styles.warning}><Text style={[font('regular'), styles.body]}>{warning}</Text></View>)}
-      {about.swaps.length ? <Glass radius={24}>{about.swaps.map((swap, n) => <AppPressable key={swap.from.id} accessibilityRole="button" onPress={() => replace(swap.from.id, swap.to.id)}
-        style={[styles.swap, n > 0 && styles.hairline]}>
-        <ArrowRightLeft size={18} strokeWidth={1.8} color={c.text} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[font('semibold'), { color: c.text, fontSize: 14 }]}>{swap.to.name}</Text>
-          <Text style={[font('regular'), styles.muted]}>{swap.reason}</Text>
-          <Text style={[font('regular'), styles.muted]}>{t('Вместо «{name}»', { name: swap.from.name })}</Text>
+    {/* An idea opened from its cover: the cover large, the row Примерить / ♡ / ✕, then its pieces (each can be swapped),
+        how well it fits and the advice. */}
+    <StudioSheet visible={Boolean(current)} title={about?.title} onClose={close}>
+      {look && about && toSave ? <>
+        <View style={styles.sheetCover} onLayout={event => setSheetWidth(event.nativeEvent.layout.width)}>
+          <PaperSurface paper={lookPaper} />
+          <LookCollage items={about.selection} paper={lookPaper} width={sheetWidth} height={SHEET_COVER} pad={16} shadows />
         </View>
-      </AppPressable>)}</Glass> : null}
-      {expanded ? <View style={{ gap: 10 }}>{about.tips.slice(1).map(text => <Text key={text} style={[font('regular'), styles.body]}>{text}</Text>)}
-        {beautyAdvice ? <Text style={[font('regular'), styles.body]}>{[look.makeup, look.hair].filter(Boolean).map(text => t(text)).join('\n')}</Text> : null}
-      </View> : null}
-      <AppPressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.details}>
-        <Text style={[font('semibold'), styles.link]}>{t(expanded ? 'Свернуть' : 'Почему сочетается')}</Text>
-        {expanded ? <ChevronUp size={16} color={c.text} /> : <ChevronDown size={16} color={c.text} />}
-      </AppPressable>
-    </StudioSheet> : null}
+        <LookActionRow look={toSave} paper={lookPaper} onAdded={saved} skipLabel={t('Не сейчас')} onSkip={hide}>
+          <PillButton label={t('Примерить')} icon={PersonStanding} onPress={tryOnIdea} />
+        </LookActionRow>
+        {why ? <Text style={[font('regular'), styles.body]}>{why}</Text> : null}
+        {/* The pieces, each on its paper; tapping one offers what could replace it (the anchor piece stays) */}
+        <SheetStrip showsHorizontalScrollIndicator={false} style={styles.stripBleed} contentContainerStyle={styles.pieces}>
+          {about.selection.map(item => {
+            const swappable = item.id !== anchor?.id;
+            const on = replaceId === item.id;
+            const piecePaper = paperFor(item);
+            return <AppPressable key={item.id} haptics="selection" disabled={!swappable} accessibilityRole="button" accessibilityLabel={swappable ? t('Заменить {name}', { name: item.name }) : item.name}
+              accessibilityState={{ selected: on }} onPress={() => setReplaceId(on ? null : item.id)} style={styles.piece}>
+              <View style={[styles.pieceTile, on && { borderColor: c.text }]}>
+                <PaperSurface paper={piecePaper} style={styles.pieceTileInner} />
+                <GarmentImage item={item} print printRadius={3} style={styles.pieceImage} />
+                {swappable ? <View style={[styles.swapBadge, { backgroundColor: on ? c.text : c.card }]}><ArrowRightLeft size={12} strokeWidth={2} color={on ? c.card : c.text} /></View> : null}
+              </View>
+              <Text style={[font('regular'), styles.pieceName]} numberOfLines={2}>{item.name}</Text>
+            </AppPressable>;
+          })}
+        </SheetStrip>
+        {selectedForSwap ? <View style={styles.swapPick}>
+          <SectionLabel>{t('Вместо «{name}»', { name: selectedForSwap.name })}</SectionLabel>
+          {alternatives.length ? <OptionPicker options={alternatives.map(item => item.id)} labels={Object.fromEntries(alternatives.map(item => [item.id, item.name]))} value="" label={t('Выбрать замену')} onChange={id => replace(selectedForSwap.id, id)} />
+            : <Text style={[font('regular'), styles.muted]}>{t('Других вещей в этой категории нет.')}</Text>}
+        </View> : null}
+        <MatchSummary percent={about.match.percent} criteria={about.match.criteria} detailed={expanded} />
+        {about.palette.length ? <Text style={[font('regular'), styles.muted]}>{about.palette.map(color => t(color)).join(', ')}</Text> : null}
+        {about.advice.warnings.slice(0, expanded ? undefined : 1).map(warning => <View key={warning} style={styles.warning}><Text style={[font('regular'), styles.body]}>{warning}</Text></View>)}
+        {about.swaps.length ? <View>{about.swaps.map((swap, n) => <AppPressable key={swap.from.id} accessibilityRole="button" onPress={() => replace(swap.from.id, swap.to.id)}
+          style={[styles.swap, n > 0 && styles.hairline]}>
+          <ArrowRightLeft size={18} strokeWidth={1.6} color={c.text} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[serif('regular'), styles.swapName]}>{swap.to.name}</Text>
+            <Text style={[font('regular'), styles.muted]}>{swap.reason}</Text>
+            <Text style={[font('regular'), styles.muted]}>{t('Вместо «{name}»', { name: swap.from.name })}</Text>
+          </View>
+        </AppPressable>)}</View> : null}
+        {expanded ? <View style={{ gap: 10 }}>{otherTips.map(text => <Text key={text} style={[font('regular'), styles.body]}>{text}</Text>)}
+          {beautyAdvice ? <Text style={[font('regular'), styles.body]}>{[look.makeup, look.hair].filter(Boolean).map(text => t(text)).join('\n')}</Text> : null}
+        </View> : null}
+        <AppPressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.details}>
+          <Text style={[font('medium'), styles.link]}>{t(expanded ? 'Свернуть' : 'Почему сочетается')}</Text>
+          {expanded ? <ChevronUp size={16} color={c.text} /> : <ChevronDown size={16} color={c.text} />}
+        </AppPressable>
+      </> : null}
+    </StudioSheet>
   </FormScrollView>;
 }
 
-// The arrows stand 16 from the stage's sides and are 38 wide. The same for every look, whatever its pieces: nothing jumps on leafing.
-const ARROWS_INSET = 58;
+// The idea's cover at the top of its sheet.
+const SHEET_COVER = 260;
+
+const chip = StyleSheet.create({
+  press: { borderRadius: 999 },
+  pill: { height: 38, paddingHorizontal: 16, borderRadius: 999, borderWidth: PILL_EDGE, justifyContent: 'center' },
+  label: { fontSize: 15, lineHeight: 19 }
+});
 
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
-  content: { paddingBottom: 24, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  content: { paddingBottom: 28, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  sectionTitle: { marginBottom: 12 },
   bleed: { marginHorizontal: -16, flexGrow: 0 },
   chipRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
-  anchor: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  stage: { marginHorizontal: -16, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
-  arrow: { position: 'absolute', top: '50%', marginTop: -19 },
-  pager: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4, marginBottom: 10 },
-  page: { minWidth: 28, height: 28, paddingHorizontal: 8, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  pageNumber: { fontSize: 12, lineHeight: 16 },
-  lookTitle: { color: c.text, fontSize: 26, lineHeight: 30, letterSpacing: -0.7 },
-  why: { color: c.muted, fontSize: 14, lineHeight: 20, marginTop: 6 },
-  link: { color: c.text, fontSize: 13, lineHeight: 18 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
-  gaps: { marginTop: 16 },
-  gapsInner: { flexDirection: 'row', gap: 10, padding: 14 },
-  muted: { color: c.muted, fontSize: 13, lineHeight: 19 },
-  body: { color: c.text, fontSize: 14, lineHeight: 20, flexShrink: 1 },
-  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
-  sheetLabel: { color: c.text, fontSize: 13, lineHeight: 18 },
+  anchor: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  anchorText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  note: { fontSize: 14, lineHeight: 20, marginTop: 14 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, marginTop: 16 },
+  placeholder: { borderRadius: RADII.print },
+  gaps: { flexDirection: 'row', gap: 12, marginTop: 28 },
+  gapsText: { flex: 1, gap: 12 },
+  gapsAction: { alignSelf: 'flex-start' },
+  link: { color: c.text, fontSize: 14, lineHeight: 20 },
+  muted: { color: c.muted, fontSize: 13, lineHeight: 18 },
+  body: { color: c.text, fontSize: 15, lineHeight: 22, flexShrink: 1 },
+  error: { color: c.danger, fontSize: 13, lineHeight: 18, marginTop: 8 },
+  liveRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: c.border },
   controlRow: { flexDirection: 'row', gap: 12 },
-  temperature: { width: 132, height: 48 },
-  temperatureInner: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14 },
+  field: { width: 118, height: 50, borderRadius: 999, borderWidth: PILL_EDGE, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16 },
+  fieldInput: { flex: 1, minWidth: 0, color: c.text, fontSize: 20, fontVariant: ['lining-nums'] },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   warning: { paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: c.danger },
-  swap: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  swap: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
+  swapName: { color: c.text, fontSize: 17, lineHeight: 22 },
+  swapPick: { gap: 2 },
   hairline: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
-  details: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
+  details: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  sheetCover: { height: SHEET_COVER, borderRadius: RADII.print, overflow: 'hidden' },
+  stripBleed: { marginHorizontal: -20, flexGrow: 0 },
   pieces: { gap: 10, paddingHorizontal: 20 },
-  piece: { width: 96, gap: 6 },
-  pieceTile: { width: 96, height: 104, alignItems: 'center', justifyContent: 'center' },
-  pieceName: { color: c.text, fontSize: 12, lineHeight: 15 },
-  swapBadge: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }
+  piece: { width: 88, gap: 6 },
+  pieceTile: { width: 88, height: 104, borderRadius: RADII.print + 2, borderWidth: 1.5, borderColor: 'transparent', padding: 2 },
+  pieceTileInner: { margin: 2, borderRadius: RADII.print, overflow: 'hidden' },
+  pieceImage: { position: 'absolute', left: 10, top: 10, width: 64, height: 80 },
+  pieceName: { color: c.muted, fontSize: 12, lineHeight: 16 },
+  swapBadge: { position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }
 });
