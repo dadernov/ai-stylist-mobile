@@ -1,12 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { darkColors } from '../constants/theme';
-import { AppState, StyleSheet, Text, View } from 'react-native';
-import { PersonStanding, X } from 'lucide-react-native';
-import { SaveLookButton } from './SaveLook';
+import { useEffect, useMemo, useState } from 'react';
+import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { PersonStanding } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
-import { useT } from '../constants/i18n';
-import { ThemeColors } from '../constants/theme';
-import { useThemedStyles } from '../constants/ThemeContext';
+import { localeFor, useLanguage, useT } from '../constants/i18n';
+import { PaperName } from '../constants/theme';
 import { DAILY_EVENT, DAILY_STYLE, DailyLookRecord, dayPart, decodeDailyLook, greetingName, localDay, pickDailyLook, skipDailyLook } from '../domain/dailyLook';
 import { buildLooks, lookCore, Precipitation } from '../domain/outfits';
 import { accountKey } from '../services/accountStorage';
@@ -15,11 +12,14 @@ import { describeWeatherCode, Weather } from '../services/weather';
 import { GeneratedLook } from '../types/looks';
 import { Gender } from '../types/profile';
 import { LookTaste, LookVote, lookExact } from '../domain/lookTaste';
-import { VoteHandler } from './LookVote';
-import { Glass, Pill } from './studio/Glass';
-import { GarmentImage } from './studio/Garment';
-import { gridCount, gridLook, gridStageHeight } from './studio/lookLayout';
-import { font } from './studio/studio';
+import { LookActionRow, VoteHandler } from './LookVote';
+import { LookCollage } from './LookCollage';
+import { FACT_GAP, factSize, formatDegrees } from './studio/coverFacts';
+import { collageShown } from './studio/lookLayout';
+import { paperForLook } from './studio/paper';
+import { useGround } from './studio/PaperBackdrop';
+import { font, serif } from './studio/studio';
+import { PillButton } from './ui/PillButton';
 import { useFavoriteColors } from './useFavoriteColors';
 
 const HERO_STYLE = DAILY_STYLE;
@@ -40,15 +40,20 @@ type Props = {
   taste?: LookTaste; votes: LookVote[]; onVote: VoteHandler;
   /** ✕: goes to the same «not now» store as the ✕ under the ideas below. */
   onSkip: (core: string) => void;
+  /** The look on the cover, as it changes (null while there is none): the screen takes its paper, the ideas leave it out. */
+  onLook?: (selection: WardrobeItem[] | null) => void;
 };
 
 /**
- * «Что надеть сегодня»: one look for today, on the wardrobe's own rules and the weather. It never
- * generates anything itself: a try-on costs real money, so only its «Примерить» hands the look on (onTryOn).
+ * «Что надеть сегодня» as the cover of the Ideas screen: the date and the weather as two facts, the day's look as a
+ * collage on its paper (the screen takes that paper), its name, and the row Примерить / ♡ / ✕. It never generates
+ * anything itself: a try-on costs real money, so only its «Примерить» hands the look on (onTryOn).
  */
-export function DailyLookHero({ items, gender, beautyAdvice, favoriteItemIds, dismissed, login, displayName, weather, weatherSettled, precipitation, about, onTryOn, taste, votes, onVote, onSkip }: Props) {
+export function DailyLookHero({ items, gender, beautyAdvice, favoriteItemIds, dismissed, login, displayName, weather, weatherSettled, precipitation, about, onTryOn, taste, votes, onVote, onSkip, onLook }: Props) {
   const t = useT();
-  const styles = useThemedStyles(makeStyles);
+  const { lang } = useLanguage();
+  const { ink, soft } = useGround();
+  const screen = useWindowDimensions();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') setNow(new Date()); });
@@ -105,68 +110,86 @@ export function DailyLookHero({ items, gender, beautyAdvice, favoriteItemIds, di
   const tryOn = () => { if (current && info) { info.told('tryon'); onTryOn(current.itemIds); } };
   const saved = () => { if (info) { info.told('favorite'); onVote(info.selection, 'like'); } };
 
+  // What the cover shows: the look while any of its pieces can be drawn, else nothing (the screen goes back to the page).
+  const shown = selection && look && collageShown(selection).length ? selection : null;
+  const shownKey = shown ? shown.map(item => item.id).join(',') : '';
+  useEffect(() => { onLook?.(shown); }, [shownKey]);
+  const paper: PaperName | null = shown ? paperForLook(shown) : null;
+
+  // The stage is as wide as the screen and about square, short enough on a small phone for the row under it to show.
+  // It depends on the screen alone, never on the look: a skip or the next day moves nothing below it.
   const [width, setWidth] = useState(0);
-  // Sized for the fullest look a skip can reach, so the page below does not jump when the next look comes in.
-  const fullest = useMemo(() => {
-    const byItemId = new Map(items.map(item => [item.id, item]));
-    return Math.max(0, ...candidates.map(candidate => gridCount(candidate.itemIds.flatMap(id => byItemId.get(id) ?? []))));
-  }, [candidates, items]);
-  // A skip takes looks out of the candidates: the size reached today stays until tomorrow.
-  const selected = selection ? gridCount(selection) : 0;
-  const dayStage = useRef({ day, count: 0 });
-  dayStage.current = { day, count: Math.max(dayStage.current.day === day ? dayStage.current.count : 0, fullest, selected) };
-  const stageHeight = gridStageHeight(dayStage.current.count);
-  const placed = selection && width ? gridLook(selection, width, stageHeight) : [];
-  const byId = new Map(selection?.map(item => [item.id, item]));
+  const stageWidth = width || Math.min(screen.width - 32, 720);
+  const stageHeight = Math.round(Math.max(236, Math.min(stageWidth, screen.height * 0.44, 440)));
 
   const part = dayPart(now.getHours());
   const hello = t(part === 'morning' ? 'Доброе утро' : part === 'day' ? 'Добрый день' : part === 'evening' ? 'Добрый вечер' : 'Доброй ночи');
   const name = greetingName(displayName, login);
-  const degrees = temperature === null ? '' : `${temperature > 0 ? '+' : temperature < 0 ? '−' : ''}${Math.abs(temperature)}°`;
-  const weatherLine = weather ? `${degrees}, ${t(describeWeatherCode(weather.code))}` : settled ? t('Погоду пока не вижу, так что образ на любой день') : '';
+  const locale = localeFor(lang);
+  const date = now.toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+  const weekday = now.toLocaleDateString(locale, { weekday: 'long' });
+  const degrees = temperature === null ? '' : formatDegrees(temperature);
+  const size = factSize(stageWidth, degrees ? [date, degrees] : [date]);
+  const fact = { fontSize: size, lineHeight: Math.round(size * 1.12), color: ink };
+  // Two facts side by side, not a dotted string: the date, and the weather when it is known. Without it the cover says so.
   const header = <View style={styles.head}>
-    <Text style={[font('regular'), styles.muted]} numberOfLines={1}>{name ? `${hello}, ${name}` : hello}</Text>
-    <Text accessibilityRole="header" style={[font('semibold'), styles.title]}>{t('Что надеть сегодня')}</Text>
-    {weatherLine ? <Text style={[font('regular'), styles.muted]} numberOfLines={2}>{weatherLine}</Text> : null}
+    <Text style={[font('regular'), styles.hello, { color: soft }]} numberOfLines={1}>{name ? `${hello}, ${name}` : hello}</Text>
+    <View style={styles.facts}>
+      <View style={styles.fact}>
+        <Text style={[serif('light'), styles.factText, fact]}>{date}</Text>
+        <Text style={[font('regular'), styles.caption, { color: soft }]} numberOfLines={1}>{weekday}</Text>
+      </View>
+      {weather ? <View style={[styles.fact, styles.factEnd]}>
+        <Text style={[serif('light'), styles.factText, fact]} accessibilityLabel={`${degrees}C`}>{degrees}</Text>
+        <Text style={[font('regular'), styles.caption, styles.captionEnd, { color: soft }]} numberOfLines={1}>{t(describeWeatherCode(weather.code))}</Text>
+      </View> : null}
+    </View>
+    {!weather && settled ? <Text style={[font('regular'), styles.note, { color: soft }]}>{t('Погоду пока не вижу, так что образ на любой день')}</Text> : null}
   </View>;
+  const measure = (event: { nativeEvent: { layout: { width: number } } }) => setWidth(event.nativeEvent.layout.width);
 
   // An empty wardrobe has nothing to wait for: the state below explains it.
   if (!items.length && !current) return null;
-  // Still reading or waiting for the weather: the place is kept, nothing jumps later.
-  if (record === undefined || (!settled && !current)) return <View style={styles.wrap}>{header}
-    <Glass radius={28}><Text style={[font('regular'), styles.muted, styles.note]}>{t('Смотрим, что у тебя есть…')}</Text></Glass></View>;
-  // Nothing of the look left to show (its pieces are gone): no empty card.
-  if (!look || !info || !selected) {
+  // Still reading or waiting for the weather: the place of the look is kept, so nothing jumps when it comes.
+  if (record === undefined || (!settled && !current)) return <View style={styles.wrap} onLayout={measure}>{header}
+    <View style={[styles.stage, styles.waiting, { height: stageHeight }]}>
+      <Text style={[font('regular'), styles.note, { color: soft }]}>{t('Смотрим, что у тебя есть…')}</Text>
+    </View></View>;
+  // Nothing of the look left to show (its pieces are gone): no empty stage.
+  if (!look || !info || !shown || !paper) {
     // Too few things: the state below already explains it. All skipped: a word here, the ideas below still work.
     if (!record?.skipped.length || record.day !== day) return null;
-    return <View style={styles.wrap}>{header}
-      <Glass radius={28}><Text style={[font('regular'), styles.muted, styles.note]}>{t('На сегодня идеи закончились. Ниже есть ещё варианты.')}</Text></Glass></View>;
+    return <View style={styles.wrap} onLayout={measure}>{header}
+      <Text style={[font('regular'), styles.body, { color: ink }]}>{t('На сегодня идеи закончились. Ниже есть ещё варианты.')}</Text></View>;
   }
 
-  return <View style={styles.wrap}>
+  return <View style={styles.wrap} onLayout={measure}>
     {header}
-    <Glass radius={28}>
-      <View style={{ height: stageHeight }} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-        {placed.map(piece => <View key={piece.id} pointerEvents="none" style={{ position: 'absolute', left: piece.x, top: piece.y, width: piece.w, height: piece.h, backgroundColor: darkColors.stage, borderRadius: 18 }}>
-          <GarmentImage item={byId.get(piece.id)} print printRadius={Math.min(18, piece.w * 0.16)} style={{ width: piece.w, height: piece.h }} />
-        </View>)}
-      </View>
-    </Glass>
-    <Text style={[font('semibold'), styles.lookTitle]} numberOfLines={2}>{info.title}</Text>
-    <View style={styles.actions}>
-      <Pill variant="primary" icon={PersonStanding} title={t('Примерить')} style={{ flex: 1 }} onPress={tryOn} />
-      <SaveLookButton look={info.look} iconOnly onAdded={saved} />
-      <Pill icon={X} accessibilityLabel={t('Не сегодня')} onPress={skip} />
+    {/* The outfit stands straight on the paper: no card, no frame. */}
+    <View style={[styles.stage, { height: stageHeight }]} accessible accessibilityRole="image" accessibilityLabel={`${t('Образ дня')}: ${info.title}`}>
+      <LookCollage items={shown} paper={paper} width={stageWidth} height={stageHeight} pad={10} shadows />
     </View>
+    {/* One serif line names the look; a long stylist's name wraps, never cut. */}
+    <Text style={[serif('light'), styles.lookTitle, { color: ink }]}>{info.title}</Text>
+    <LookActionRow look={info.look} paper={paper} onAdded={saved} skipLabel={t('Не сегодня')} onSkip={skip}>
+      <PillButton label={t('Примерить')} icon={PersonStanding} onPress={tryOn} />
+    </LookActionRow>
   </View>;
 }
 
-const makeStyles = (c: ThemeColors) => StyleSheet.create({
-  wrap: { gap: 10, marginBottom: 20 },
-  head: { gap: 2 },
-  title: { color: c.text, fontSize: 24, lineHeight: 29, letterSpacing: -0.6 },
-  muted: { color: c.muted, fontSize: 13, lineHeight: 19 },
-  note: { padding: 16 },
-  lookTitle: { color: c.text, fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 }
+const styles = StyleSheet.create({
+  wrap: { marginBottom: 36 },
+  head: { marginBottom: 6 },
+  hello: { fontSize: 15, lineHeight: 22 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', columnGap: FACT_GAP, marginTop: 2 },
+  fact: { flexShrink: 1 },
+  factEnd: { alignItems: 'flex-end' },
+  factText: { letterSpacing: -0.5, fontVariant: ['lining-nums'] },
+  caption: { fontSize: 13, lineHeight: 18, marginTop: -2 },
+  captionEnd: { textAlign: 'right' },
+  note: { fontSize: 13, lineHeight: 18, marginTop: 6 },
+  body: { fontSize: 15, lineHeight: 22, marginTop: 10 },
+  stage: { marginTop: 4 },
+  waiting: { alignItems: 'center', justifyContent: 'center' },
+  lookTitle: { fontSize: 28, lineHeight: 32, letterSpacing: -0.3, marginTop: 10, marginBottom: 16 }
 });

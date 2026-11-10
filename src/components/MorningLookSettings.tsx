@@ -5,9 +5,10 @@ import { useTheme } from '../constants/ThemeContext';
 import { formatMorningTime } from '../domain/morningLook';
 import { useAppDialog } from './AppDialog';
 import { SettingsRow } from './SettingsRows';
-import { ChoicePill, Pill } from './studio/Glass';
+import { ChoicePill } from './studio/Glass';
 import { StudioSheet } from './studio/StudioSheet';
-import { font, INK, INK_ON_DARK } from './studio/studio';
+import { font, handleTint, INK, INK_ON_DARK } from './studio/studio';
+import { PillButton } from './ui/PillButton';
 import { MorningControl } from './useMorningLook';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -36,24 +37,25 @@ export function MorningLookSettings({ morning }: { morning: MorningControl }) {
     <SettingsRow title={t('Образ дня утром')}
       hint={permissionLost && on ? t('Уведомления выключены в настройках телефона, поэтому пока ничего не придёт.') : t('Напоминание с идеей, что надеть. Погоду оно не знает: её покажем в приложении.')}
       right={<Switch accessibilityLabel={t('Образ дня утром')} value={on} disabled={asking} onValueChange={next => { void toggle(next); }}
-        trackColor={{ false: isDark ? '#3A3D42' : '#D7D9DC', true: isDark ? INK_ON_DARK : INK }}
+        trackColor={{ false: handleTint(isDark), true: isDark ? INK_ON_DARK : INK }}
         thumbColor={on && isDark ? INK : '#FFFFFF'} {...{ activeThumbColor: on && isDark ? INK : '#FFFFFF' }} />} />
     {on ? <SettingsRow title={t('Время')} value={formatMorningTime(settings)} onPress={() => { setDraft({ hour: settings.hour, minute: settings.minute }); setPicking(true); }} /> : null}
     <StudioSheet visible={picking} title={t('Время')} onClose={() => setPicking(false)}>
-      <Text style={[font('regular'), styles.label, { color: c.muted }]}>{t('Часы')}</Text>
+      <Text style={[font('medium'), styles.label, { color: c.muted }]}>{t('Часы')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} contentOffset={{ x: Math.max(0, settings.hour - 2) * 58, y: 0 }}>
         {HOURS.map(hour => <ChoicePill key={hour} label={String(hour)} active={draft.hour === hour} onPress={() => setDraft(previous => ({ ...previous, hour }))} />)}
       </ScrollView>
-      <Text style={[font('regular'), styles.label, { color: c.muted }]}>{t('Минуты')}</Text>
+      <Text style={[font('medium'), styles.label, { color: c.muted }]}>{t('Минуты')}</Text>
       <View style={styles.row}>
         {[...new Set([...MINUTES, draft.minute])].sort((a, b) => a - b).map(minute => <ChoicePill key={minute} label={String(minute).padStart(2, '0')} active={draft.minute === minute} onPress={() => setDraft(previous => ({ ...previous, minute }))} />)}
       </View>
-      <Pill variant="primary" title={`${t('Готово')}: ${formatMorningTime(draft)}`} style={{ marginTop: 16 }} onPress={() => { morning.setTime(draft.hour, draft.minute); setPicking(false); }} />
+      <PillButton label={`${t('Готово')}: ${formatMorningTime(draft)}`} style={styles.done} onPress={() => { morning.setTime(draft.hour, draft.minute); setPicking(false); }} />
     </StudioSheet>
   </>;
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 13, marginTop: 10, marginBottom: 8 },
-  row: { flexDirection: 'row', gap: 8 }
+  label: { fontSize: 13, lineHeight: 18, marginTop: 10, marginBottom: 8 },
+  row: { flexDirection: 'row', gap: 8 },
+  done: { marginTop: 16 }
 });

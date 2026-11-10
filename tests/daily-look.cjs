@@ -74,6 +74,36 @@ assert.equal([...hero.matchAll(/\bonTryOn\(/g)].length, 1, 'one call of onTryOn'
 assert.match(hero, /onPress=\{tryOn\}/);
 console.log('daily-look ok');
 
+// «Обложка»: the look of the day is the cover of the Ideas screen.
+{
+  const { factSize, formatDegrees, FACT_GAP, FACT_MIN, FACT_MAX } = require('../src/components/studio/coverFacts.ts');
+  assert.equal(formatDegrees(12), '+12°');
+  assert.equal(formatDegrees(-3), '–3°', 'the face has no minus sign: an en dash stands in');
+  assert.equal(formatDegrees(0), '0°');
+  // The two facts stay on one line from the narrowest phone up, in every language: checked against the font's own
+  // advance widths (Noto Serif Display Light, measured with fontTools) of the widest dates and temperatures.
+  const measured = { '10 ноября': 4.843, '30 сентября': 5.791, 'November 10': 6.194, 'September 30': 6.277, '12月31日': 4.236, '+28°': 2.077, '–28°': 2.018 };
+  for (const width of [288, 320, 343, 358, 398, 688]) for (const date of ['10 ноября', '30 сентября', 'November 10', 'September 30', '12月31日']) for (const degrees of ['+28°', '–28°']) {
+    const size = factSize(width, [date, degrees]);
+    assert.ok(size >= FACT_MIN && size <= FACT_MAX, `${size}`);
+    assert.ok(size * (measured[date] + measured[degrees]) + FACT_GAP <= width, `«${date}» and «${degrees}» at ${size}px overflow ${width}px`);
+  }
+  assert.ok(factSize(358, ['10 ноября', '+12°']) >= 40, 'large on a usual phone');
+  assert.ok(factSize(288, ['10 ноября']) <= 38, 'never larger than about the title on a narrow phone');
+  assert.ok(factSize(358, ['10 ноября']) >= factSize(358, ['10 ноября', '+12°']), 'the date alone is no smaller');
+
+  // The screen takes the look's paper in both themes (no legacy tint); the outfit is the collage on it with its
+  // shadows; the heart and ✕ are the row's; without the weather the cover says so plainly.
+  assert.match(hero, /paperForLook\(shown\)/);
+  assert.match(hero, /<LookCollage items=\{shown\} paper=\{paper\}[^>]*shadows/);
+  assert.match(hero, /<LookActionRow /);
+  assert.match(hero, /Погоду пока не вижу, так что образ на любой день/);
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/RecommendationsScreen.tsx'), 'utf8');
+  assert.match(screen, /useStudioPaper\(screenPaper\)/);
+  assert.ok(!/useStudioTint|studioTint/.test(screen), 'Ideas no longer uses the legacy tint');
+  console.log('PASS: the cover — facts on one line in every language, the look\'s paper, the collage, the row');
+}
+
 {
   const { isDailyLook } = require('../src/domain/dailyLook.ts');
   const record = { day: '2026-11-01', lookId: 'l', itemIds: ['a', 'b'], temperature: null, skipped: [] };

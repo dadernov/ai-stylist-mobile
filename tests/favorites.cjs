@@ -177,12 +177,15 @@ const run = async () => {
   for (const file of ['components/GenerationStage.tsx', 'components/GenerationHistory.tsx', 'components/FittingRoom.tsx', 'screens/FavoritesScreen.tsx']) {
     assert.match(read(file), /<ResultActions/, `${file} has the three buttons`);
   }
-  for (const file of ['components/DailyLookHero.tsx', 'screens/RecommendationsScreen.tsx', 'components/onboarding/FirstLook.tsx']) {
-    assert.match(read(file), /<SaveLookButton/, `${file} has the button`);
+  assert.match(read('components/onboarding/FirstLook.tsx'), /<SaveLookButton/, 'FirstLook has the button');
+  // Under a look on a paper the heart is the row's own (Примерить / ♡ / ✕), and it saves through the same one way.
+  for (const file of ['components/DailyLookHero.tsx', 'screens/RecommendationsScreen.tsx']) {
+    assert.match(read(file), /<LookActionRow/, `${file} has the heart`);
   }
+  assert.match(read('components/LookVote.tsx'), /useSaveLook\(look, \{ onAdded/, 'the row\'s heart saves through useSaveLook');
   // One heart per result: the history's cards and the setup step have none of their own; a result's «Сохранить» is the one.
   for (const file of ['components/GenerationHistory.tsx', 'components/GenerationStage.tsx']) {
-    assert.ok(!/<SaveLookButton/.test(read(file)), `${file}: no second heart`);
+    assert.ok(!/<SaveLookButton|<LookActionRow/.test(read(file)), `${file}: no second heart`);
   }
   // The window is drawn by the root outlet, above the provider in the tree: without the hand-over the button would throw.
   assert.match(read('components/GenerationDock.tsx'), /<FavoritesProvider value=\{favorites\}><GenerationStage/);
