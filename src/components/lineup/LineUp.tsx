@@ -200,6 +200,7 @@ export function LineUp({ exits, index, onFocus, onOpen, total, paused }: Props) 
     for (let at = Math.max(0, index - RADIUS); at <= Math.min(count - 1, index + RADIUS); at++) out.push(at);
     return out;
   }, [index, count]);
+  // «Выход 02» here is today's line-up's own order (its looks for today, 01…N), on purpose not the journal's exits.
   const stageLabel = exit ? (exit.kind === 'look' ? `${t('Выход {n}', { n: formatExit(exit.number, total) })}: ${exit.name}` : exit.kind === 'search' ? exit.note : exit.label) : '';
 
   return (
