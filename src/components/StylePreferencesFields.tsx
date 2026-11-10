@@ -3,14 +3,14 @@ import { Switch } from 'react-native';
 import { Gender, genderOptions } from '../types/profile';
 import { useTheme } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
-import { INK, INK_ON_DARK } from './studio/studio';
+import { handleTint, INK, INK_ON_DARK } from './studio/studio';
 import { ChoiceSheet, SettingsRow } from './SettingsRows';
 
-/** The settings switch: black track when on; on dark ground the track turns light so it stays visible. */
+/** The settings switch: an ink track when on (white on the dark page), a neutral grey one when off. */
 export function SettingSwitch({ value, onValueChange, accessibilityLabel }: { value: boolean; onValueChange: (on: boolean) => void; accessibilityLabel: string }) {
   const { isDark } = useTheme();
   return <Switch accessibilityLabel={accessibilityLabel} value={value} onValueChange={onValueChange}
-    trackColor={{ false: isDark ? '#3A3D42' : '#D7D9DC', true: isDark ? INK_ON_DARK : INK }}
+    trackColor={{ false: handleTint(isDark), true: isDark ? INK_ON_DARK : INK }} ios_backgroundColor={handleTint(isDark)}
     thumbColor={value && isDark ? INK : '#FFFFFF'} {...{ activeThumbColor: value && isDark ? INK : '#FFFFFF' }} />;
 }
 
