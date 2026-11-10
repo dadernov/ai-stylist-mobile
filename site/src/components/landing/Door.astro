@@ -55,7 +55,15 @@ const [avif, webp, cur, wallImg, wallAvif] = await Promise.all([
   .door { position: relative; isolation: isolate; overflow: hidden; padding-block: clamp(72px, 10vw, 128px); background: var(--plaster); }
   .wall,
   .wall img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
-  .wall img { object-fit: cover; object-position: 30% 50%; }
+  .wall img { object-fit: cover; object-position: 30% 50%; transform: scale(1.06); }
+  /* the window light drifts very slowly across the wall (still under reduced motion) */
+  @media (prefers-reduced-motion: no-preference) {
+    .wall img { animation: drift 48s ease-in-out infinite alternate; will-change: transform; }
+    @keyframes drift {
+      from { transform: scale(1.06) translate3d(-1.6%, 0.6%, 0); }
+      to { transform: scale(1.06) translate3d(1.6%, -0.6%, 0); }
+    }
+  }
   .door::before {
     content: '';
     position: absolute;

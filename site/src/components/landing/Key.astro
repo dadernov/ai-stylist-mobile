@@ -13,7 +13,7 @@ const promises = [
   { title: 'Удаляется сразу', text: 'Удаляешь аккаунт — и фото, вещи, примерки стираются в ту же секунду.' },
 ];
 
-const SIZES = '(min-width: 900px) 46vw, 100vw';
+const SIZES = '(min-width: 900px) 45vw, 100vw';
 const [avif, webp] = await Promise.all([
   getImage({ src: key, widths: [640, 960, 1280, 1600], format: 'avif', quality: 58 }),
   getImage({ src: key, widths: [640, 960, 1280, 1600], format: 'webp', quality: 78 }),

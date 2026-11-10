@@ -119,6 +119,7 @@ const bgPAvif = await getImage({ src: linenP, widths: [640, 1152], format: 'avif
 
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
+      .morning { view-timeline: --dawn block; }
       .morning::after {
         content: '';
         position: absolute;
@@ -126,8 +127,8 @@ const bgPAvif = await getImage({ src: linenP, widths: [640, 1152], format: 'avif
         z-index: 5;
         pointer-events: none;
         background: var(--velvet-fold);
-        animation: dawn linear both;
-        animation-timeline: view();
+        animation: dawn auto linear both;
+        animation-timeline: --dawn;
         animation-range: entry 0% entry 85%;
       }
       @keyframes dawn {

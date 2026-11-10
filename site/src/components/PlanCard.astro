@@ -17,7 +17,8 @@ const Title = level === 2 ? 'h2' : 'h3';
 
 const yearly = period === 'year' && plan.yearly !== null;
 const figure = yearly ? (plan.yearly as number) : plan.monthly;
-const digits = formatRub(figure).replace(/\s?₽$/, '');
+// «4 490 ₽» → «4», «490»: Playfair has no narrow no-break space, so the gap between thousands is set in Golos.
+const groups = formatRub(figure).replace(/\s?₽$/, '').split(/\s/);
 const per = plan.monthly === 0 ? 'навсегда' : yearly ? 'в год' : 'в месяц';
 const under = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в год, /, '') : `${formatRub(plan.yearly)} ${yearlyPer(plan)}`;
 ---
@@ -25,7 +26,7 @@ const under = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в 
 <article class:list={['plan', { velvet }]} data-light={velvet ? 'eve' : 'day'}>
   <Title class="name">{plan.name}</Title>
   <p class="tagline">{plan.tagline}</p>
-  <p class="price"><span class="figure">{digits}</span><span class="rub">₽</span> <span class="per">{per}</span></p>
+  <p class="price"><span class="figure">{groups.map((g, i) => (i ? <><span class="thin">{'\u202F'}</span>{g}</> : g))}</span><span class="rub">₽</span> <span class="per">{per}</span></p>
   <p class="under">{under}</p>
   <ul class="features">
     {plan.features.map((f) => <li>{f}</li>)}
@@ -62,11 +63,12 @@ const under = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в 
   .tagline { margin-top: 8px; font-size: 0.9375rem; color: var(--ink-soft); }
   .price {
     margin-top: clamp(26px, 3vw, 38px);
-    font: 400 clamp(3.75rem, 3.2rem + 1.6vw, 4.75rem)/1 var(--serif);
+    font: 400 clamp(3rem, 2.3rem + 3vw, 4.75rem)/1 var(--serif);
     letter-spacing: -0.02em;
     white-space: nowrap;
     text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
   }
+  .thin { display: inline-block; width: 0.17em; overflow: hidden; vertical-align: top; }
   .price .rub { font-size: 0.5em; vertical-align: 0.06em; text-shadow: none; }
   .per { font: 400 1rem var(--sans); letter-spacing: 0; color: var(--ink-soft); text-shadow: none; }
   .under { margin-top: 8px; min-height: 1.4em; font-size: 0.875rem; color: var(--ink-soft); }

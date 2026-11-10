@@ -1,36 +1,45 @@
 # Image credits
 
-All photos on the site are **AI-generated for illustration** on fal.ai (2026-11-08 to 2026-11-10). The woman in them is not a real person, and the garments are not real products or brands. No stock photos and no user photos are used, and only these AI images were sent to fal. Wherever she appears, the «пример» label stays. Do not present the woman as a user, a customer or a reviewer.
+All photos on the site are **AI-generated for illustration** on fal.ai (2026-11-08 to 2026-11-10). The woman in them is not a real person, the garments are not real products or brands, and the rooms, textures and objects do not exist. No stock photos and no user photos are used, and only these AI images were sent to fal. Wherever the woman appears, the «пример» label stays («Пример: девушка и одежда созданы ИИ»). Do not present her as a user, a customer or a reviewer.
 
-The source files and their full history live in the redesign assets (`/root/ai-stylist-keep/redesign-assets/`, see its `CREDITS.md`, one line per fal call in `spend.jsonl`).
+No new image was generated for this build. Everything comes from two earlier sets of assets, each with its prompts and one log line per fal call:
 
-## Photos and cut-outs
+- the room assets of the «Примерочная» concept: `/root/ai-stylist-keep/room-assets/` (prompts word for word in `raw/<id>.txt`, calls in `spend.jsonl`, how they were made in `spike/REPORT.md`);
+- the redesign assets: `/root/ai-stylist-keep/redesign-assets/` (the five aligned looks of the same model, the twelve garment cut-outs and the wordmark; see its `CREDITS.md` and `spend.jsonl`).
 
-| File | Made with | How | Used for |
-|---|---|---|---|
-| `src/assets/images/base-full.jpg` | ByteDance Seedream 5.0 Lite text-to-image (`fal-ai/bytedance/seedream/v5/lite/text-to-image`), 2026-11-08 | Young woman in a white T-shirt, light jeans and ballet flats, studio. Best of 4; one iris with colour noise retouched by a Seedream 5.0 Flash edit pasted back over the eyes only. 1536x2048 (3:4). It is the canvas for every look. | «Как это работает» step 1 (a print on lilac), the before/after slider («до») |
-| `src/assets/images/emerald-full.jpg` | Seedream 5.0 Lite edit (`fal-ai/bytedance/seedream/v5/lite/edit`), 2026-11-10 | `base-full.jpg` dressed in the emerald dress, the black bag and the heels with the production pose-keeping try-on prompt, aligned by the eyes, the base photo's own head laid back in (the production face restore), so the pose and the face stay and only the clothes change | The before/after slider («после») |
-| `src/assets/cover/looks/*.png` | Cut-outs of `base-full.jpg` and of the four looks made like `emerald-full.jpg` (emerald 2026-11-10; red, blazer, cobalt 2026-11-09) | See «Cover» below | The cover; `emerald.png` also stands on peony in «Как это работает», step 3 |
-| `src/assets/garments/dress-emerald.png`, `bag-black.png`, `heels-black.png`, `jacket-leather.png`, `shirt-silk.png`, `jeans-blue.png` | Seedream 5.0 Flash text-to-image (`bytedance/seedream/v5/flash/text-to-image`), 2026-11-08 | Product shots on white, then cut out | The showcase, step 2 (dress, bag, heels), the weather card (jeans, heels, bag) |
-| `src/assets/garments/dress-red.png`, `blazer-butter.png`, `blouse-cobalt.png`, `skirt-white.png`, `sandals-gold.png`, `bag-pink.png` | Seedream 5.0 Flash text-to-image, 2026-11-09 | Ghost-mannequin product shots on pure white, then cut out | The showcase; the blazer in the weather card |
-| `public/og.png` | Composed by `scripts/make-og.mjs` (headless Chromium + sharp) | A mini cover: peony paper with its sweep and grain, the wordmark, `cover/looks/emerald.png`, the cover line in Noto Serif Display | Link previews |
+The site's own files in `src/assets/room/` are local edits of those images, made by `scripts/prep-room-assets.py` (Pillow and NumPy; no fal calls): scaling, cropping, compositing, shadows and tints.
 
-Garment cut-outs are downscaled to 1000 px on the long side for the site (the largest use is the dress in step 2). Cut-outs: BiRefNet v2 matte on fal (`fal-ai/birefnet/v2`), edge colours cleaned locally so no white or grey fringe is left; bag-handle and strap gaps stay transparent.
+## Sources
 
-## Cover («Обложка»)
+| Source | Made with | Prompt in brief |
+|---|---|---|
+| `room-assets/raw/room-eve-l.jpg`, `room-eve-p.jpg` | Seedream 5.0 Lite text-to-image (`fal-ai/bytedance/seedream/v5/lite/text-to-image`) | A frontal boutique fitting room in the evening: an arched brass-framed floor mirror with an empty dark reflection on dark plaster, oxblood velvet curtains, a walnut bench, one sconce, no people |
+| `room-assets/raw/room-day-l.jpg`, `room-day-p.jpg` | Seedream 5.0 Lite edit (`fal-ai/bytedance/seedream/v5/lite/edit`) of the evening rooms | The same room relit by day: only the light and the surface colours change |
+| `room-assets/raw/curtain-closed.jpg`, `key-hook.jpg`, `linen-light.jpg`, `plaster-day.jpg`, `plaster-day-light.jpg`, `plaster-eve.jpg`, `travertine.jpg` | Seedream 5.0 Flash text-to-image (`bytedance/seedream/v5/flash/text-to-image`) | A closed velvet curtain; a brass key on an oxblood ribbon on a hook in sunlight; linen with window and leaf shadows; limewash plaster (flat and with a window shadow); dark plaster with a lamp pool; honed travertine with a window shadow |
+| `room-assets/cut/curtain-panel.png`, `hanger.png`, `hook.png`, `label.png`, `rail.png` | Seedream 5.0 Flash text-to-image, then BiRefNet v2 (`fal-ai/birefnet/v2`) cut-outs | One gathered velvet panel; a walnut hanger with a brass hook; a brass wall hook; a blank woven label; a straight aged-brass tube |
+| `redesign-assets/looks/<look>.png`, `<look>-full.jpg` (base, emerald, red, blazer, cobalt) | Base photo: Seedream 5.0 Lite text-to-image; the four looks: Seedream 5.0 Lite edit of the base photo with TryLook's pose-keeping try-on prompt, aligned and face-restored the way the app does; BiRefNet cut-outs | The same model in the same pose in five outfits |
+| `redesign-assets/garments/*.png` | Seedream 5.0 Flash text-to-image product shots on white, BiRefNet cut-outs | Jacket, shirt, blazer, two dresses, blouse, skirt, jeans, bag, heels |
+| `src/assets/wordmark.json` | «TryLook» outlined from Playfair Display (SIL Open Font License 1.1) | Paths only, no font file |
 
-Files in `src/assets/cover/` come from the same redesign assets.
+## What the site shows, and how each file was made
 
-| File | How it was made |
-|---|---|
-| looks/base.png | Cut-out of `base-full.jpg` |
-| looks/emerald.png, looks/red.png, looks/blazer.png, looks/cobalt.png | Seedream 5.0 Lite edit (`fal-ai/bytedance/seedream/v5/lite/edit`) of `base-full.jpg` with the garment shots (emerald: the dress, bag and heels above, made again on 2026-11-10 so it matches the others' scale; the rest: the new shots) and the production pose-keeping try-on prompt, aligned to the same 1536x2048 canvas, the face restored from the base photo the way TryLook does for a user's photo, then cut out |
-| looks/manifest.json | The looks, their paper and pieces (one entry per look; the cover is built from it) |
-| garments/*.png | Each look's first piece, downscaled to 400 px for the round chips |
-| ../wordmark.json | «TryLook» outlined from Playfair (SIL Open Font License 1.1), opsz 1200, wdth 87.5, wght 500; paths only, no font file |
-| public/grain.png | Generated seamless noise tile, 256x256 |
+| File in `src/assets/room/` | Used for | From |
+|---|---|---|
+| `hero/scene-l.jpg` (2400×1500), `hero/scene-p.jpg` (1350×2400) | The entrance | The evening room scaled down, with the emerald look composited into the mirror as a reflection: a blurred, darkened closed curtain behind her, a strip of the room's own floor, the cut-out tinted to the lamp light, a contact shadow, haze, a diagonal sheen and a darker rim (after `room-assets/tools/compose.py`) |
+| `hero/glass-<l\|p>-<look>.jpg` | The re-dressing mirror | The same composite for each of the five looks, cropped to the glass |
+| `hero/swatch-<look>.jpg` | The look buttons | A square of fabric cropped from each look photo |
+| `hero/curtain.png` | The curtains that part on load | The curtain panel cut-out, darkened and softened |
+| `rail/*.png`, `rail/rod.png`, `rail/wall.jpg` | «Как это работает» | Hanger and garment cut-outs composited on one scale with a baked wall shadow; two prints of the look photos (base and red) on ivory paper with a brass clip; the brass tube; the dark plaster |
+| `mirror/before.jpg`, `mirror/after.jpg` | «Та же ты» | The base and emerald cut-outs composited on a mirrored sunlit plaster wall with a parquet floor from the day room, a contact shadow and a glass sheen |
+| `morning/flatlay.png`, `morning/linen-<l\|p>.jpg` | «Что надеть сегодня» | The blazer, jeans, bag and heels laid out with two baked shadows; the linen in window light (the landscape one turned 90°) |
+| `key/key.jpg` | «Твой гардероб — только твой», /privacy | The key on its hook, unchanged |
+| `plans/travertine.jpg`, `plans/paper.jpg`, `plans/velvet.jpg` | The membership cards, /pricing | Travertine, flat limewash (card paper), the closed curtain |
+| `door/day-p.jpg`, `door/curtain.png` | The door | The day room with the cobalt look composited into the mirror the same way (day light); the curtain panel by day |
+| `scenes/room-empty-p.jpg` | 404 | The evening room with its empty mirror |
+| `scenes/plaster-day-light.jpg`, `scenes/hook.png`, `scenes/label.png` | The door, /support, /terms | Sunlit plaster; the brass hook; the woven label |
+| `public/og.jpg` | Link previews | `scripts/make-og.mjs`: the entrance scene with the headline around the mirror, in the site's fonts |
+| `public/favicon.svg`, `public/apple-touch-icon.png` | Icons | `scripts/make-icons.mjs`: the «T» of the wordmark in ivory on velvet |
 
-## Notes
+## Fonts
 
-- Prompts asked for no text, logos or brand marks; the generated items were checked for legible marks (the bags' clasps are plain).
-- Fonts are self-hosted from `@fontsource` (Noto Serif Display and Jost: SIL Open Font License 1.1; Bad Script: SIL Open Font License 1.1).
+Self-hosted from `@fontsource`: Playfair Display (`@fontsource/playfair-display`) and Golos Text (`@fontsource-variable/golos-text`), both SIL Open Font License 1.1. Only the Cyrillic and Latin subsets are served; the ruble sign comes from Golos (Playfair has none).
