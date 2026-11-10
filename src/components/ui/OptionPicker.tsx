@@ -17,7 +17,7 @@ export function OptionPicker({ options, value, onChange, label = 'Выбрать
   const display = (value: string) => labels[value] || t(value);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const swatchEdge = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(18,20,23,0.14)';
+  const swatchEdge = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.14)';
   return <>
     <AppPressable accessibilityRole="button" accessibilityLabel={`${t(label)}: ${display(value) || t('Не выбрано')}`} onPress={() => { Keyboard.dismiss(); setSearch(''); setOpen(true); }}
       style={[styles.trigger, { backgroundColor: c.surface }]}>

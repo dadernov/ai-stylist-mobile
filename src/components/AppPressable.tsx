@@ -6,7 +6,7 @@ import {
   PressableProps,
   StyleSheet
 } from 'react-native';
-import { tapHaptic } from '../services/haptics';
+import { selectionHaptic, tapHaptic } from '../services/haptics';
 import { useReducedMotion } from './studio/studio';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -14,8 +14,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 type AppPressableProps = PressableProps & {
   children: ReactNode;
   feedback?: boolean;
-  // Лёгкая хаптика при нажатии (по умолчанию выключена).
-  haptics?: boolean;
+  // A haptic on press (off by default): true is a light tap, 'selection' the selection tick of chips, tabs and tiles.
+  haptics?: boolean | 'selection';
 };
 
 export function AppPressable({
@@ -45,7 +45,8 @@ export function AppPressable({
           useNativeDriver: true
         }).start();
       }
-      if (haptics) tapHaptic();
+      if (haptics === 'selection') selectionHaptic();
+      else if (haptics) tapHaptic();
       onPressIn?.(event);
     },
     [animate, haptics, onPressIn, scale]

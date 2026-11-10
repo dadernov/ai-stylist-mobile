@@ -326,5 +326,5 @@ export function SheetHandle({ onClose, color, style, canDismiss = true, onDismis
 
 const styles = StyleSheet.create({
   hit: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', height: 44, marginBottom: -14 },
-  bar: { width: 38, height: 5, borderRadius: 3 }
+  bar: { width: 36, height: 4, borderRadius: 2 }
 });

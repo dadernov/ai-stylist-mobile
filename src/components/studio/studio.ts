@@ -1,59 +1,54 @@
 import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Platform, TextStyle } from 'react-native';
 import { WardrobeItem } from '../../data/mock';
-import { darkColors } from '../../constants/theme';
+import { darkColors, FONTS, PAPERS } from '../../constants/theme';
+import { paperFor } from './paper';
 
-/** «Студия»: Manrope at the weights the screens use, by family name (custom fonts ignore fontWeight). */
-export const MANROPE = { regular: 'Manrope_400Regular', medium: 'Manrope_500Medium', semibold: 'Manrope_600SemiBold', bold: 'Manrope_700Bold' };
-export const font = (weight: keyof typeof MANROPE = 'regular'): TextStyle => ({ fontFamily: MANROPE[weight] });
+/** «Обложка» UI text: Jost at the weights the screens use, by family name (custom fonts ignore fontWeight). Bold is 600. */
+export const JOST = { regular: FONTS.text, medium: FONTS.textMedium, semibold: FONTS.textSemibold, bold: FONTS.textSemibold };
+export const font = (weight: 'regular' | 'medium' | 'semibold' | 'bold' = 'regular'): TextStyle => ({ fontFamily: JOST[weight] });
+
+/** The display face, Noto Serif Display: titles, garment and look names, big numbers and prices (its figures are lining). */
+const SERIF_FACES = { light: FONTS.display, lightItalic: FONTS.displayItalic, regular: FONTS.displayRegular, medium: FONTS.displayMedium };
+export const serif = (style: 'light' | 'lightItalic' | 'regular' | 'medium' = 'light'): TextStyle => ({ fontFamily: SERIF_FACES[style] });
+
+/** The stylist's hand (Bad Script): one short remark a screen at most, never on a control. */
+export const hand = (): TextStyle => ({ fontFamily: FONTS.hand });
 
 /** How long a closing sheet stays on screen: iOS drops a window opened before it has gone. */
 export const SHEET_CLOSE_MS = 450;
 
-export const INK = '#121417';
-export const INK_SOFT = '#5F646C';
-export const INK_FAINT = '#9A9EA4';
-/** Ink on the dark studio and dark sheets. */
-export const INK_ON_DARK = '#F4F5F7';
-/** Secondary text that stays legible on whichever studio it sits on (INK_SOFT is too dark on the night one). */
+/** True black: ink is never a tinted near-black. */
+export const INK = '#000000';
+/** Secondary text on white. */
+export const INK_SOFT = '#5C5C5C';
+/** Placeholders and quiet icons on white. */
+export const INK_FAINT = '#8C8C8C';
+/** Text on black and on dark sheets. */
+export const INK_ON_DARK = '#FFFFFF';
+/** Secondary text in the theme (on a paper use onPaper(paper).soft instead). */
 export const inkSoft = (isDark: boolean) => (isDark ? darkColors.muted : INK_SOFT);
-/** Glass without the blur: its tint and light edge, for many small surfaces at once (a blur each is costly). */
-export const glassFill = (isDark: boolean) => (isDark ? 'rgba(40,43,48,0.55)' : 'rgba(255,255,255,0.55)');
-export const glassEdge = (isDark: boolean) => (isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.75)');
-/** The near-opaque fill of sheets, dialogs and floating cards that carry text. */
-export const sheetFill = (isDark: boolean) => (isDark ? 'rgba(24,26,30,0.97)' : 'rgba(250,250,249,0.97)');
-/** The dim laid over the screen behind a modal (the blur alone does not dim on Android). */
-export const backdropDim = (isDark: boolean) => (isDark ? 'rgba(0,0,0,0.45)' : 'rgba(18,20,23,0.28)');
+/** Glass without the blur, for surfaces over photos only: a tint and a hairline edge. */
+export const glassFill = (isDark: boolean) => (isDark ? 'rgba(22,22,22,0.62)' : 'rgba(255,255,255,0.62)');
+export const glassEdge = (isDark: boolean) => (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)');
+/** The fill of sheets, dialogs and floating cards that carry text: chrome is white, or raised black. */
+export const sheetFill = (isDark: boolean) => (isDark ? '#161616' : '#FFFFFF');
+/** The dim laid over the screen behind a modal. */
+export const backdropDim = (isDark: boolean) => (isDark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.32)');
 /** The grab handle of a sheet. */
-export const handleTint = (isDark: boolean) => (isDark ? '#3A3D42' : '#D5D7DA');
+export const handleTint = (isDark: boolean) => (isDark ? '#3A3A3A' : '#D6D6D6');
 /** The black behind a picture shown full screen. */
 export const VIEWER_BLACK = 'rgba(0,0,0,0.92)';
-/** The hairline between rows on a glass panel or a sheet. */
-export const hairline = (isDark: boolean) => (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)');
+/** The hairline between rows on white or on a sheet. */
+export const hairline = (isDark: boolean) => (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.10)');
 
-// The key light takes a pale version of the piece's colour: by its stored hex when the profile has one,
-// else by its colour name.
-const NAMED: Record<string, string> = {
-  Белый: '#E6E9EE', Молочный: '#ECE7DB', Черный: '#C9CDD6', Чёрный: '#C9CDD6', Серый: '#D9D9D5', Бежевый: '#E5D9C5',
-  Синий: '#C3D3EA', 'Синий деним': '#C3D3EA', Голубой: '#CFE0F0', Зеленый: '#BFDCCF', Зелёный: '#BFDCCF', Оливковый: '#D6DABF',
-  Хаки: '#D6D8C2', Красный: '#F0C9C6', Розовый: '#F2D3DD', Бордовый: '#E6C4CC', Коричневый: '#E2D2C3', Желтый: '#F3E4B5',
-  Жёлтый: '#F3E4B5', Оранжевый: '#F5D6BC', Фиолетовый: '#DCD0EC', Лавандовый: '#E2DAF0',
-  Кремовый: '#F3EBD6', Песочный: '#EDE2C8', Карамельный: '#EBD6BD', Графит: '#CFD1D4', Серебристый: '#DDE0E2', Бирюзовый: '#C4E5E8',
-  Горчичный: '#EDDFB4', Пудровый: '#F0DCE2'
-};
-
-const mixWithWhite = (hex: string, amount: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  const channel = (shift: number) => Math.round(((n >> shift) & 255) * (1 - amount) + 255 * amount);
-  return `#${[16, 8, 0].map(shift => channel(shift).toString(16).padStart(2, '0')).join('')}`;
-};
-
-export function studioTint(item?: Pick<WardrobeItem, 'color' | 'profile'> | null) {
+/**
+ * The colour a screen takes from a piece: its paper's hex («Обложка» shows every piece on its own paper). Kept for the
+ * callers of the «Студия» tint; StudioBackdrop turns the hex back into that paper. Null for no piece.
+ */
+export function studioTint(item?: (Pick<WardrobeItem, 'color' | 'profile'> & { id?: string }) | null) {
   if (!item) return null;
-  const hex = item.profile?.hex;
-  if (hex && /^#[0-9a-f]{6}$/i.test(hex)) return mixWithWhite(hex, 0.62);
-  if (/^#[0-9a-f]{6}$/i.test(item.color)) return mixWithWhite(item.color, 0.62);
-  return NAMED[item.color] || null;
+  return PAPERS[paperFor({ id: item.id ?? '', color: item.color, profile: item.profile })].hex;
 }
 
 /** A cut-out garment (PNG with a transparent background) floats on its own; a photo with a ground is shown as a print. */

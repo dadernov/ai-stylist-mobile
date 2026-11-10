@@ -1,77 +1,54 @@
 import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { PaperName } from '../../constants/theme';
 import { useTheme } from '../../constants/ThemeContext';
+import { PaperBackdrop } from './PaperBackdrop';
+import { onPaper, paperOfHex } from './paper';
 
 /**
- * The seamless studio backdrop behind every screen: a soft key light in the middle, tinted by whatever the
- * screen puts in focus (useStudioTint). A new tint fades in over the old one, so the light changes colour
- * rather than jumping.
+ * The backdrop behind every screen: the plain page (white, black in the dark theme) until a screen puts something in
+ * focus; then the paper of that piece fills the screen, a new paper fading in over the old one (PaperBackdrop).
  */
-type TintState = { color: string | null; focusY: number };
-const StudioContext = createContext<(tint: TintState) => void>(() => {});
+type Asked = { paper: PaperName | null; legacy: boolean };
+type Setter = (owner: object, asked: Asked) => void;
+const StudioContext = createContext<Setter>(() => {});
 
-/** Screens call this with the colour of the piece in focus, or null for plain light. */
-export function useStudioTint(color: string | null, focusY = 0.44) {
+function useAsk(asked: Asked) {
   const set = useContext(StudioContext);
-  useEffect(() => { set({ color, focusY }); }, [color, focusY, set]);
-  useEffect(() => () => set({ color: null, focusY: 0.44 }), [set]);
+  const owner = useRef({}).current;
+  useEffect(() => { set(owner, asked); }, [asked.paper, asked.legacy, set, owner]);
+  useEffect(() => () => set(owner, { paper: null, legacy: false }), [set, owner]);
 }
 
-function Light({ id, color, y, opacity }: { id: string; color: string; y: number; opacity: number }) {
-  return (
-    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
-      <Defs>
-        <RadialGradient id={id} cx="50%" cy={`${Math.round(y * 100)}%`} rx="62%" ry="36%" fx="50%" fy={`${Math.round(y * 100)}%`}>
-          <Stop offset="0" stopColor={color} stopOpacity={opacity} />
-          <Stop offset="0.5" stopColor={color} stopOpacity={opacity * 0.5} />
-          <Stop offset="1" stopColor={color} stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
-  );
+/**
+ * A screen gives the backdrop the paper of what it has in focus (paperFor(item) / paperForLook(items)), or null for the
+ * page. Its text over the paper takes the paper's ink: useGround() or onPaper(paper).
+ */
+export function useStudioPaper(paper: PaperName | null) {
+  useAsk({ paper, legacy: false });
+}
+
+/**
+ * The «Студия» call, kept for the screens not yet in «Обложка»: the colour is studioTint(item), a paper's hex. Their
+ * text follows the theme, so only a paper that takes the theme's text colour is shown (a light paper in the light
+ * theme, a dark one in the dark theme); any other leaves the page. focusY no longer matters.
+ */
+export function useStudioTint(color: string | null, _focusY = 0.44) {
+  useAsk({ paper: paperOfHex(color), legacy: true });
 }
 
 export function StudioBackdrop({ children }: { children: ReactNode }) {
   const { isDark } = useTheme();
-  const [layers, setLayers] = useState<{ key: number; tint: TintState }[]>([{ key: 0, tint: { color: null, focusY: 0.44 } }]);
-  const fade = useRef(new Animated.Value(1)).current;
-  const counter = useRef(0);
-  const set = useRef((tint: TintState) => {
-    setLayers(current => {
-      const last = current[current.length - 1];
-      if (last.tint.color === tint.color && last.tint.focusY === tint.focusY) return current;
-      counter.current += 1;
-      return [last, { key: counter.current, tint }];
-    });
+  const [asked, setAsked] = useState<Asked>({ paper: null, legacy: false });
+  // The last screen to ask holds the backdrop; when it lets go, the page comes back.
+  const holder = useRef<object | null>(null);
+  const set = useRef<Setter>((owner, next) => {
+    if (next.paper) { holder.current = owner; setAsked(next); return; }
+    if (holder.current === owner) { holder.current = null; setAsked({ paper: null, legacy: false }); }
   }).current;
-  useEffect(() => {
-    if (layers.length < 2) return;
-    fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 1000, useNativeDriver: true }).start(({ finished }) => {
-      if (finished) setLayers(current => current.slice(-1));
-    });
-  }, [layers.length > 1 ? layers[1].key : 0]);
-  const base = isDark ? ['#24272C', '#181A1E', '#101215'] : ['#FFFFFF', '#F2F2F0', '#E4E4E1'];
+  const paper = asked.paper && asked.legacy && onPaper(asked.paper).isDark !== isDark ? null : asked.paper;
   return (
-    <View style={{ flex: 1, backgroundColor: base[2] }}>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
-        <Defs>
-          <RadialGradient id="studio-base" cx="50%" cy="44%" rx="80%" ry="50%" fx="50%" fy="44%">
-            <Stop offset="0" stopColor={base[0]} />
-            <Stop offset="0.6" stopColor={base[1]} />
-            <Stop offset="1" stopColor={base[2]} />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#studio-base)" />
-      </Svg>
-      {layers.map((layer, index) => layer.tint.color ? (
-        <Animated.View key={layer.key} pointerEvents="none" style={[StyleSheet.absoluteFill, index === layers.length - 1 && layers.length > 1 ? { opacity: fade } : null]}>
-          <Light id={`tint-${layer.key}`} color={layer.tint.color} y={layer.tint.focusY} opacity={isDark ? 0.35 : 0.85} />
-        </Animated.View>
-      ) : null)}
+    <PaperBackdrop paper={paper}>
       <StudioContext.Provider value={set}>{children}</StudioContext.Provider>
-    </View>
+    </PaperBackdrop>
   );
 }

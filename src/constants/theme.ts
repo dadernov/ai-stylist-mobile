@@ -1,32 +1,70 @@
 // Светлая и тёмная палитры. Ключи в обеих палитрах ОБЯЗАНЫ совпадать.
 // Тематизируем только структурные поверхности (фон/карточки/текст/границы/таб-бар/тосты).
-// Семантические акценты (цвета вещей, статусы, предупреждения) остаются как есть в компонентах.
+// Цвет в приложение приносят бумаги (PAPERS): у каждой вещи и каждого образа своя.
 
-import { TextStyle, ViewStyle } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
+
+// --- «Обложка»: цветная студийная бумага ---
+
+export type PaperName = 'peony' | 'butter' | 'lilac' | 'pistachio' | 'sky' | 'mandarin' | 'cobalt' | 'cherry' | 'chocolate';
+
+/**
+ * The seamless studio papers garments and looks are shown on. `ink` is the text on the paper, `soft` the secondary text
+ * (AA on the paper), `shade` the contact shadow under a garment standing on it: a deeper tone of the paper, never grey.
+ * Papers keep their hex in both themes.
+ */
+export const PAPERS: Record<PaperName, { hex: string; ink: string; soft: string; shade: string }> = {
+  peony: { hex: '#F2A7C3', ink: '#000000', soft: '#5C3F4A', shade: '#991345' },
+  butter: { hex: '#F4E1A1', ink: '#000000', soft: '#665F44', shade: '#9C7B0E' },
+  lilac: { hex: '#C9B8EC', ink: '#000000', soft: '#4E485C', shade: '#46238E' },
+  pistachio: { hex: '#C3D69E', ink: '#000000', soft: '#4E563F', shade: '#596F2D' },
+  sky: { hex: '#A9CDEB', ink: '#000000', soft: '#44525E', shade: '#1D5A8C' },
+  mandarin: { hex: '#F27A3A', ink: '#000000', soft: '#4B2612', shade: '#792D05' },
+  cobalt: { hex: '#2340C8', ink: '#FFFFFF', soft: '#BFC8EF', shade: '#0F1F66' },
+  cherry: { hex: '#8E1630', ink: '#FFFFFF', soft: '#DBB4BD', shade: '#490917' },
+  chocolate: { hex: '#4B2A1E', ink: '#FFFFFF', soft: '#AC9D98', shade: '#26150E' }
+};
+
+/** Every paper, in the spec's order: the order the hash picks from for a garment of unknown colour. */
+export const PAPER_NAMES = Object.keys(PAPERS) as PaperName[];
+
+/**
+ * The faces, by family name (custom fonts ignore fontWeight). Display: Noto Serif Display (titles, names, big numbers,
+ * prices); text and UI: Jost; the stylist's hand: Bad Script (one short remark a screen, never on a control).
+ */
+export const FONTS = {
+  display: 'NotoSerifDisplay_300Light',
+  displayItalic: 'NotoSerifDisplay_300Light_Italic',
+  displayRegular: 'NotoSerifDisplay_400Regular',
+  displayMedium: 'NotoSerifDisplay_500Medium',
+  text: 'Jost_400Regular',
+  textMedium: 'Jost_500Medium',
+  textSemibold: 'Jost_600SemiBold',
+  hand: 'BadScript_400Regular'
+} as const;
 
 export const lightColors = {
-  // Чёрно-белый fashion-минимализм: белый фон, чёрный текст и кнопки, светло-серая
-  // подложка под фото вещей. Цвет в приложение приносят сами вещи и фото.
+  // Chrome is white and true black; colour comes from the papers.
   background: '#FFFFFF',
   card: '#FFFFFF',
-  surface: 'rgba(18,20,23,0.06)',
+  surface: 'rgba(0,0,0,0.05)',
   chip: '#F2F2F2',
-  accent: '#E5E5E5',
-  border: '#E5E5E5',
-  text: '#121417',
-  muted: '#6E737B',
+  accent: '#E6E6E6',
+  border: 'rgba(0,0,0,0.10)',
+  text: '#000000',
+  muted: '#5C5C5C',
   success: '#2E7D32',
-  tabActiveBg: '#F2F2F2',
-  tabBarBorder: '#E5E5E5',
+  tabActiveBg: '#FFFFFF',
+  tabBarBorder: 'rgba(0,0,0,0.10)',
   toastBg: '#000000',
   toastText: '#FFFFFF',
-  buttonPrimaryBg: '#121417',
+  buttonPrimaryBg: '#000000',
   buttonPrimaryText: '#FFFFFF',
   overlay: 'rgba(0,0,0,0.4)',
   // Legacy token names keep existing screens on the shared accent palette.
   accentGold: '#000000',
   accentGoldSoft: '#F2F2F2',
-  goldHairline: 'rgba(0,0,0,0.14)',
+  goldHairline: 'rgba(0,0,0,0.10)',
   goldTransparent: 'rgba(255,255,255,0)',
   goldFrom: '#000000',
   goldTo: '#000000',
@@ -42,24 +80,24 @@ export const lightColors = {
 
 export const darkColors: typeof lightColors = {
   background: '#000000',
-  card: '#0D0D0D',
-  surface: '#1A1A1A',
-  chip: '#1A1A1A',
+  card: '#161616',
+  surface: 'rgba(255,255,255,0.08)',
+  chip: '#161616',
   accent: '#2A2A2A',
-  border: '#2A2A2A',
+  border: 'rgba(255,255,255,0.12)',
   text: '#FFFFFF',
-  muted: '#A0A0A0',
+  muted: '#A3A3A3',
   success: '#6FBF73',
-  tabActiveBg: '#1A1A1A',
-  tabBarBorder: '#2A2A2A',
+  tabActiveBg: '#000000',
+  tabBarBorder: 'rgba(255,255,255,0.12)',
   toastBg: '#FFFFFF',
   toastText: '#000000',
   buttonPrimaryBg: '#FFFFFF',
   buttonPrimaryText: '#000000',
   overlay: 'rgba(0,0,0,0.6)',
   accentGold: '#FFFFFF',
-  accentGoldSoft: '#1A1A1A',
-  goldHairline: 'rgba(255,255,255,0.18)',
+  accentGoldSoft: '#161616',
+  goldHairline: 'rgba(255,255,255,0.12)',
   goldTransparent: 'rgba(0,0,0,0)',
   goldFrom: '#FFFFFF',
   goldTo: '#FFFFFF',
@@ -69,7 +107,7 @@ export const darkColors: typeof lightColors = {
   heroFrom: '#000000',
   heroTo: '#000000',
   skeleton: '#1F1F1F',
-  stage: '#EDEDED'
+  stage: '#F2F2F2'
 };
 
 export type ThemeColors = typeof lightColors;
@@ -79,23 +117,20 @@ export const COLORS = lightColors;
 
 // --- Дизайн-константы ---
 
-// Заголовки — Tenor Sans: широкий спокойный шрифт модной этикетки, с кириллицей; одно
-// начертание, поэтому fontWeight к нему не добавляется. Интерфейс — системный шрифт и Onest.
-// Имена SERIF/SERIF_BOLD/DISPLAY остались от прежних шрифтов, чтобы не трогать все экраны.
-export const LABEL_FACE = 'TenorSans_400Regular';
-export const SERIF = LABEL_FACE;
-export const SERIF_BOLD = LABEL_FACE;
-export const DISPLAY = LABEL_FACE;
+// Older names of the display face, kept for callers: all are Noto Serif Display now.
+export const LABEL_FACE = FONTS.display;
+export const SERIF = FONTS.display;
+export const SERIF_BOLD = FONTS.displayMedium;
+export const DISPLAY = FONTS.display;
 
-// Почти прямые углы, как у fashion-витрин: фото и кнопки — 4 px, только листы снизу скруглены сильнее.
-export const RADII = { sm: 12, md: 18, lg: 24, xl: 30, sheet: 32, pill: 999 } as const;
+// Paper tiles and covers are prints (6); sheets round their top (28); buttons and chips are pills.
+export const RADII = { print: 6, sm: 12, md: 18, lg: 24, xl: 30, sheet: 28, pill: 999 } as const;
 
 // Базовая шкала отступов.
 export const SPACING = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
-// Тени мягкие: карточкам едва заметная, кнопкам и плавающей панели — объём, чтобы они выделялись.
+// Shadows only under floating garments, the floating tab bar and lifted tiles: everything else is flat.
 export const SHADOWS: Record<'card' | 'floating' | 'button', ViewStyle> = {
-  // Витрина плоская: карточки и кнопки без теней, объём остаётся только у плавающих окон.
   card: {
     shadowColor: '#000000',
     shadowOpacity: 0,
@@ -119,34 +154,20 @@ export const SHADOWS: Record<'card' | 'floating' | 'button', ViewStyle> = {
   }
 };
 
-// Типографика. Цвет задаётся на месте использования из токенов темы.
-export const TYPE: Record<'display' | 'title' | 'eyebrow' | 'body' | 'caption', TextStyle> = {
-  // Заголовок экрана: шрифт этикетки, крупно и спокойно.
-  display: {
-    fontFamily: LABEL_FACE,
-    fontSize: 30,
-    letterSpacing: 0,
-    lineHeight: 36
-  },
-  // Заголовок карточки/секции.
-  title: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0
-  },
-  // Подпись поля или группы: мелко и спокойно, без капса.
-  eyebrow: {
-    fontSize: 13,
-    fontWeight: '500',
-    letterSpacing: 0
-  },
-  body: {
-    fontSize: 15,
-    lineHeight: 22
-  },
-  caption: {
-    fontSize: 12.5,
-    lineHeight: 17,
-    letterSpacing: 0.1
-  }
+// Типографика. Цвет задаётся на месте использования из токенов темы (или onPaper на бумаге).
+export const TYPE: Record<'display' | 'title' | 'eyebrow' | 'body' | 'caption' | 'screenTitle' | 'itemTitle' | 'sectionTitle' | 'price', TextStyle> = {
+  // Screen title: the Didone light, large, tight.
+  screenTitle: { fontFamily: FONTS.display, fontSize: 40, lineHeight: 44, letterSpacing: -0.5 },
+  // A garment's or a look's name.
+  itemTitle: { fontFamily: FONTS.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.3 },
+  // A section inside a screen or a sheet.
+  sectionTitle: { fontFamily: FONTS.displayRegular, fontSize: 22, lineHeight: 26, letterSpacing: -0.2 },
+  // Prices and big numbers: always lining figures.
+  price: { fontFamily: FONTS.displayRegular, fontSize: 22, lineHeight: 26, fontVariant: ['lining-nums'] },
+  display: { fontFamily: FONTS.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.3 },
+  title: { fontFamily: FONTS.textSemibold, fontSize: 16, lineHeight: 22 },
+  // A field's or a group's label: small, sentence case, never capitals.
+  eyebrow: { fontFamily: FONTS.textMedium, fontSize: 13, lineHeight: 18 },
+  body: { fontFamily: FONTS.text, fontSize: 15, lineHeight: 22 },
+  caption: { fontFamily: FONTS.text, fontSize: 12, lineHeight: 16 }
 };
