@@ -20,9 +20,10 @@ const lcp = await getImage({ src: first.person, widths: PERSON_WIDTHS, format: '
 
 <Base cover>
   <script is:inline slot="head" define:vars={{ paper: first.paper }}>
-    // Scripts on: the cover's chips work; the page starts on the cover's paper.
+    // Scripts on: the cover's chips work; the page starts on the cover's paper (unless it
+    // opens further down, at an anchor).
     document.documentElement.classList.add('js');
-    document.documentElement.dataset.page = paper;
+    if (!location.hash) document.documentElement.dataset.page = paper;
   </script>
   <link slot="head" rel="preload" as="image" type="image/avif" imagesrcset={lcp.srcSet.attribute} imagesizes={PERSON_SIZES} fetchpriority="high" />
   <link slot="head" rel="preload" href={coverLineFont} as="font" type="font/woff2" crossorigin />
