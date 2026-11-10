@@ -1,4 +1,5 @@
 ---
+/** «Твои фото — твои»: a white, calm reading spread in ink. The text is the same as before. */
 const facts = [
   {
     title: 'Фото — только для генерации',
@@ -20,44 +21,37 @@ const facts = [
 ---
 
 <section class="section privacy" data-paper="white" aria-labelledby="privacy-title">
-  <div class="container">
-    <div class="panel">
-      <div class="head">
-        <h2 id="privacy-title">Твои фото — твои</h2>
-        <p class="intro">Коротко о том, что происходит со снимками. Подробно — в <a href="/privacy">политике конфиденциальности</a>.</p>
-      </div>
-      <ul class="facts">
-        {facts.map((f) => (
-          <li>
-            <h3>{f.title}</h3>
-            <p>{f.text}</p>
-          </li>
-        ))}
-      </ul>
-    </div>
+  <div class="container grid">
+    <header class="head">
+      <h2 id="privacy-title">Твои фото&nbsp;— твои</h2>
+      <p class="intro">Коротко о&nbsp;том, что происходит со&nbsp;снимками. Подробно&nbsp;— в&nbsp;<a href="/privacy">политике конфиденциальности</a>.</p>
+    </header>
+    <ul class="facts">
+      {facts.map((f) => (
+        <li>
+          <h3>{f.title}</h3>
+          <p>{f.text}</p>
+        </li>
+      ))}
+    </ul>
   </div>
 </section>
 
 <style>
-  /* Inverted panel: black on white pages, white on black ones. */
-  .panel {
-    --muted-inv: color-mix(in srgb, var(--bg) 68%, var(--text));
-    background: var(--text); color: var(--bg);
-    border-radius: var(--r-stage);
-    padding: clamp(28px, 6vw, 72px) clamp(20px, 5vw, 72px);
-    display: grid; gap: var(--sp-7);
-  }
-  .intro { margin-top: var(--sp-4); max-width: 34ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted-inv); }
-  .intro a { color: var(--bg); }
+  .grid { display: grid; gap: clamp(36px, 6vw, 64px); }
+  .head h2 { max-width: 8ch; }
+  .intro { margin-top: var(--sp-5); max-width: 30ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--page-soft); }
+  .intro a { color: var(--page-ink); }
+
   .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-6); }
-  .facts li { border-top: 1px solid color-mix(in srgb, var(--bg) 22%, transparent); padding-top: var(--sp-4); }
-  .facts p { margin-top: var(--sp-2); color: var(--muted-inv); font-size: var(--fs-sm); line-height: 1.55; max-width: 44ch; }
-  .panel :focus-visible { outline-color: var(--bg); }
+  .facts li { padding-top: var(--sp-5); border-top: 1px solid var(--hairline); }
+  .facts h3 { font-weight: 400; font-size: clamp(1.375rem, 1.15rem + 0.7vw, 1.75rem); line-height: 1.15; letter-spacing: -0.01em; }
+  .facts p { margin-top: var(--sp-3); max-width: 46ch; font-size: var(--fs-sm); line-height: 1.6; color: var(--page-soft); }
 
   @media (min-width: 760px) {
-    .facts { grid-template-columns: 1fr 1fr; column-gap: var(--sp-7); }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-7); row-gap: var(--sp-7); }
   }
   @media (min-width: 1100px) {
-    .panel { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: var(--sp-8); }
+    .grid { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(40px, 6vw, 96px); align-items: start; }
   }
 </style>

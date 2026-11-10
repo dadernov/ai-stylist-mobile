@@ -1,11 +1,16 @@
 ---
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
-import { plans, formatRub, yearlyNote, appStoreNote } from '../data/pricing';
+import PriceTag from '../components/PriceTag.astro';
+import FaqList from '../components/FaqList.astro';
+import type { FaqItem } from '../data/faq';
+import { plans, yearlyNote, appStoreNote } from '../data/pricing';
+import { TAG_STYLE } from '../data/tags';
 
 const [free, start, plus] = plans;
+const periods = ['month', 'year'] as const;
 
-const faq = [
+const faq: FaqItem[] = [
   {
     q: 'Как оплатить?',
     a: 'Оплата на сайте картой или СБП появится после запуска. Сейчас приём платежей не включён, поэтому оформить подписку пока нельзя.',
@@ -31,135 +36,135 @@ const faq = [
 ---
 
 <Base title="Тарифы — TryLook" description="Тарифы TryLook: бесплатно, «Старт» и «Плюс». Два месяца в подарок при оплате за год.">
-  <PageHead label="Тарифы" title="Плати за примерки, а не за гардероб" lead="Начни бесплатно. Подписка — когда примерок захочется больше." />
-  <div class="container soon-wrap">
-    <p class="soon-note" role="note">
-      <span class="dot" aria-hidden="true"></span>
-      Оплата картой и через СБП откроется на сайте совсем скоро. Пока оформить подписку нельзя.
-    </p>
+  <PageHead label="Тарифы" title="Плати за примерки, а не за гардероб" lead="Начни бесплатно. Подписка — когда примерок захочется больше." />
+  <div class="container">
+    <p class="soon-note" role="note">Оплата картой и через СБП откроется на сайте совсем скоро. Пока оформить подписку нельзя.</p>
   </div>
 
-  <fieldset class="container plans-wrap">
+  <fieldset class="container billing">
     <legend class="sr-only">Период оплаты</legend>
-    <input class="bill bill-m" type="radio" name="billing" id="bill-m" checked />
-    <input class="bill bill-y" type="radio" name="billing" id="bill-y" />
-    <div class="toggle glass">
-      <label for="bill-m">В месяц</label>
-      <label for="bill-y">За год</label>
+    <input class="bill" type="radio" name="billing" id="bill-m" value="month" checked />
+    <input class="bill" type="radio" name="billing" id="bill-y" value="year" />
+    <div class="switch">
+      <div class="toggle">
+        <label for="bill-m">В месяц</label>
+        <label for="bill-y">За год</label>
+      </div>
+      <p class="year-note">{yearlyNote}.</p>
     </div>
-    <p class="year-note">{yearlyNote}.</p>
 
-    <ul class="plans">
-      {plans.map((plan) => (
-        <li class:list={['plan', `plan--${plan.id}`]}>
-          <h2>{plan.name}</h2>
-          <p class="tagline">{plan.tagline}</p>
-          <p class="price">
-            {plan.monthly === 0 ? (
-              <>
-                <span class="amount">0&nbsp;₽</span>
-                <span class="per">без подписки</span>
-              </>
-            ) : (
-              <>
-                <span class="when-m">
-                  <span class="amount">{formatRub(plan.monthly)}</span>
-                  <span class="per">в месяц</span>
-                </span>
-                <span class="when-y">
-                  <span class="amount">{formatRub(plan.yearly ?? 0)}</span>
-                  <span class="per">в год, два месяца в подарок</span>
-                </span>
-              </>
-            )}
-          </p>
-          <ul class="features">
-            {plan.features.map((f) => <li>{f}</li>)}
-          </ul>
-          {plan.monthly === 0 ? (
-            <a class="btn btn--ghost" href="/#download">Скоро в App Store</a>
-          ) : (
-            <span class="btn btn--ghost soon">Скоро</span>
-          )}
-        </li>
-      ))}
-    </ul>
+    {periods.map((period) => (
+      <ul class:list={['rail', `rail--${period}`]}>
+        {plans.map((plan) => (
+          <li>
+            <PriceTag plan={plan} paper={TAG_STYLE[plan.id].paper} tilt={TAG_STYLE[plan.id].tilt} period={period} size="full" level={2}>
+              {plan.monthly === 0 ? (
+                <a class="btn btn--ghost tag-cta" href="/#download">Скоро в App Store</a>
+              ) : (
+                <p class="tag-cta soon">Скоро</p>
+              )}
+            </PriceTag>
+          </li>
+        ))}
+      </ul>
+    ))}
 
     <p class="notes">Оплата картой или СБП появится на сайте после запуска. {appStoreNote}.</p>
   </fieldset>
 
-  <section class="container faq-wrap section" aria-labelledby="pf-title">
+  <section class="container section faq-wrap" aria-labelledby="pf-title">
     <h2 id="pf-title">Вопросы об оплате</h2>
-    <div class="list">
-      {faq.map((item) => (
-        <details>
-          <summary>
-            <span>{item.q}</span>
-            <svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-          </summary>
-          <div class="answer">
-            <p>{item.a}</p>
-            {item.link && <p class="more"><a href={item.link.href}>{item.link.label}</a></p>}
-          </div>
-        </details>
-      ))}
-    </div>
+    <FaqList items={faq} />
   </section>
 </Base>
 
 <style>
-  .soon-wrap { margin-top: calc(-1 * var(--sp-4)); margin-bottom: var(--sp-6); }
   .soon-note {
-    display: inline-flex; align-items: baseline; gap: var(--sp-3);
-    padding: var(--sp-3) var(--sp-5); border: 1px solid var(--hairline); border-radius: var(--r-card);
-    font-size: var(--fs-sm); line-height: 1.45; max-width: 60ch;
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--sp-3);
+    max-width: 60ch;
+    font-size: var(--fs-sm);
+    line-height: 1.5;
   }
-  .soon-note .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; transform: translateY(-1px); }
-  .plans-wrap { border: 0; margin-inline: auto; min-width: 0; display: grid; gap: var(--sp-5); justify-items: start; }
-  .bill { position: absolute; opacity: 0; pointer-events: none; }
-  .toggle { display: inline-flex; padding: 4px; border-radius: var(--r-pill); gap: 4px; }
-  .toggle label { padding: 10px 20px; border-radius: var(--r-pill); cursor: pointer; font-size: var(--fs-sm); font-weight: 600; }
-  #bill-m:checked ~ .toggle label[for='bill-m'],
-  #bill-y:checked ~ .toggle label[for='bill-y'] { background: var(--btn-bg); color: var(--btn-text); }
-  #bill-m:focus-visible ~ .toggle label[for='bill-m'],
-  #bill-y:focus-visible ~ .toggle label[for='bill-y'] { outline: 2px solid var(--focus); outline-offset: 3px; }
-  .year-note { font-size: var(--fs-sm); color: var(--muted); }
+  .soon-note::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--paper-peony); box-shadow: 0 0 0 1px var(--page-ink); transform: translateY(-1px); }
 
-  .when-y { display: none; }
-  #bill-y:checked ~ .plans .when-m { display: none; }
-  #bill-y:checked ~ .plans .when-y { display: grid; }
-  .when-m { display: grid; }
+  .billing { border: 0; margin: clamp(28px, 4vw, 48px) auto 0; min-width: 0; display: grid; gap: var(--sp-4); }
+  .bill { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 
-  .plans { width: 100%; list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--hairline); }
-  .plan { padding: var(--sp-6) 0; border-bottom: 1px solid var(--hairline); display: grid; gap: var(--sp-3); align-content: start; justify-items: start; }
-  .plan h2 { font-size: var(--fs-xl); }
-  .tagline { font-family: var(--font-label); font-size: var(--fs-xs); color: var(--muted); }
-  .price { margin-top: var(--sp-3); }
-  .amount { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); letter-spacing: -0.03em; line-height: 1.04; white-space: nowrap; }
-  .price { display: grid; }
-  .per { font-size: var(--fs-xs); color: var(--muted); margin-top: 4px; }
-  .features { list-style: none; margin: var(--sp-3) 0 var(--sp-4); padding: 0; display: grid; gap: var(--sp-2); font-size: var(--fs-sm); }
-  .features li { display: flex; gap: var(--sp-3); align-items: baseline; }
-  .features li::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; transform: translateY(-2px); }
-  .soon { opacity: 0.6; cursor: default; }
-  .notes { font-size: var(--fs-sm); color: var(--muted); max-width: 60ch; }
+  .switch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); }
+  .toggle { display: inline-flex; padding: 4px; gap: 4px; border: 1.5px solid var(--page-ink); border-radius: var(--r-pill); }
+  .toggle label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 20px;
+    border-radius: var(--r-pill);
+    cursor: pointer;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    transition: background-color 0.25s ease, color 0.25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #bill-m:checked ~ .switch label[for='bill-m'],
+  #bill-y:checked ~ .switch label[for='bill-y'] { background: var(--page-ink); color: var(--page-paper); }
+  #bill-m:focus-visible ~ .switch label[for='bill-m'],
+  #bill-y:focus-visible ~ .switch label[for='bill-y'] { outline: 2px solid var(--page-ink); outline-offset: 3px; }
+  .year-note { font-size: var(--fs-sm); color: var(--page-soft); }
+
+  /* The tags hang in a row (stacked and alternating on phones). Only the chosen period shows. */
+  .rail {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    justify-items: center;
+    gap: var(--sp-3);
+  }
+  .rail > li { width: 100%; display: flex; justify-content: center; }
+  .rail--year { display: none; }
+  #bill-y:checked ~ .rail--month { display: none; }
+  #bill-y:checked ~ .rail--year { display: grid; }
+
+  .tag-cta { margin-top: 20px; }
+  .soon {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 1.5px dashed currentColor;
+    border-radius: var(--r-pill);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+  .btn.tag-cta { min-height: 44px; font-size: var(--fs-sm); padding-inline: 20px; }
+
+  .notes { max-width: 60ch; margin-top: var(--sp-5); font-size: var(--fs-sm); color: var(--page-soft); }
 
   .faq-wrap { display: grid; gap: var(--sp-6); }
-  .list { border-top: 1px solid var(--hairline); }
-  details { border-bottom: 1px solid var(--hairline); }
-  summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: var(--sp-4); padding: var(--sp-5) 0; font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; }
-  summary::-webkit-details-marker { display: none; }
-  .chev { flex: none; transition: transform 0.25s ease; }
-  details[open] .chev { transform: rotate(180deg); }
-  .answer { padding-bottom: var(--sp-5); display: grid; gap: var(--sp-4); max-width: 60ch; color: var(--muted); }
-  .more a { color: var(--text); font-weight: 600; }
-  @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 
+  @media (max-width: 759px) {
+    .rail { gap: 0; }
+    .rail > li { position: relative; }
+    .rail > li + li { margin-top: -44px; }
+    .rail > li:nth-child(1) { z-index: 3; }
+    .rail > li:nth-child(2) { z-index: 2; }
+    .rail > li:nth-child(odd) { justify-content: flex-start; padding-left: 2%; }
+    .rail > li:nth-child(even) { justify-content: flex-end; padding-right: 2%; }
+  }
+  @media (min-width: 760px) {
+    .rail { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: var(--sp-5); }
+    .rail > li:nth-child(2) { margin-top: clamp(16px, 3vw, 40px); }
+    #bill-y:checked ~ .rail--year { display: grid; }
+  }
   @media (min-width: 900px) {
-    .plans { grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--hairline); }
-    .plan { border-bottom: 0; padding: var(--sp-6) var(--sp-6) var(--sp-7); }
-    .plan + .plan { border-left: 1px solid var(--hairline); }
-    .plan:first-child { padding-left: 0; }
-    .faq-wrap { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: var(--sp-8); align-items: start; }
+    .faq-wrap { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(40px, 6vw, 96px); align-items: start; }
   }
 </style>
+
+<script>
+  // The new prices swing in on their strings when the period changes.
+  for (const input of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="billing"]'))) {
+    input.addEventListener('change', () => document.dispatchEvent(new Event('tags:swing')));
+  }
+</script>

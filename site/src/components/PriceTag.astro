@@ -1,0 +1,216 @@
+---
+/**
+ * A plan as a garment's hang tag: a sheet of cardstock in the plan's paper with clipped top
+ * corners, a punched hole with a thin string curving up out of it, hung at a slight tilt.
+ * On hover, focus or a press it swings a few degrees around the hole and settles (not under
+ * reduced motion); a page can swing every visible tag with `document.dispatchEvent(new
+ * Event('tags:swing'))` (/pricing does when the period changes). Prices are set in the serif
+ * with lining figures; the rouble sign is set in Jost.
+ *
+ * The tag turns about the hole, so the hole never moves: the string is drawn outside the
+ * turning part and ends exactly there.
+ */
+import type { PaperName } from '../data/papers';
+import { formatRub, type Plan } from '../data/pricing';
+
+interface Props {
+  plan: Plan;
+  paper: PaperName;
+  period: 'month' | 'year';
+  /** Resting angle in degrees (a few degrees either way). */
+  tilt: number;
+  /** The whole tag becomes a link (the landing's preview). */
+  href?: string;
+  size?: 'preview' | 'full';
+  /** Heading level of the plan name: 3 under a section title, 2 under the page title. */
+  level?: 2 | 3;
+}
+
+const { plan, paper, period, tilt, href, size = 'preview', level = 3 } = Astro.props;
+
+const Root = href ? 'a' : 'article';
+const Name = level === 2 ? 'h2' : 'h3';
+
+const free = plan.monthly === 0;
+const value = free ? 0 : period === 'year' && plan.yearly !== null ? plan.yearly : plan.monthly;
+// «4 490 ₽» → «4 490» in the serif and «₽» in Jost.
+const amount = formatRub(value).replace(/\u00A0₽$/, '');
+const per = free ? 'без подписки' : period === 'year' && plan.yearly !== null ? 'в год, два месяца в подарок' : 'в месяц';
+---
+
+<div class:list={['slot', `slot--${size}`]} data-paper={paper} style={`--tilt: ${tilt}deg`}>
+  <svg class="string" viewBox="0 0 48 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path d="M24 100C24 82 33 70 30 52S17 22 22 0" />
+  </svg>
+  <Root class="tag" href={href} data-swing data-tilt={tilt}>
+    <div class="card paper">
+      <span class="eyelet" aria-hidden="true"></span>
+      <Name class="name">{plan.name}</Name>
+      <p class="tagline">{plan.tagline}</p>
+      <p class="price">
+        <span class="figure"><span class="amount">{amount}</span><span class="cur">₽</span></span>
+        <span class="per">{per}</span>
+      </p>
+      <ul class="features">
+        {plan.features.map((f) => <li>{f}</li>)}
+      </ul>
+      <slot />
+    </div>
+  </Root>
+</div>
+
+<style>
+  .slot {
+    --w: clamp(244px, 24vw, 284px);
+    --cut: 26px;
+    --hole-y: 30px;
+    --hole-r: 7px;
+    --string: 64px;
+    --name: 1.75rem;
+    --amount: 3.75rem;
+    position: relative;
+    /* Room to tilt: a turned tag reaches a little wider than itself. */
+    width: min(var(--w), calc(100% - 28px));
+    padding-top: var(--string);
+  }
+  .slot--full {
+    --w: clamp(268px, 27vw, 336px);
+    --cut: 32px;
+    --hole-y: 36px;
+    --hole-r: 8px;
+    --string: 84px;
+    --name: 2.125rem;
+    --amount: clamp(3.75rem, 3rem + 2.4vw, 4.75rem);
+  }
+
+  /* The string: from the hole up and out of the tag, in the page's ink. */
+  .string {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    top: 0;
+    width: 48px;
+    height: calc(var(--string) + var(--hole-y));
+    margin-left: -24px;
+    overflow: visible;
+    pointer-events: none;
+    -webkit-mask: linear-gradient(to bottom, transparent, #000 55%);
+    mask: linear-gradient(to bottom, transparent, #000 55%);
+  }
+  .string path { fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
+  .tag {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transform: rotate(var(--tilt));
+    transform-origin: 50% var(--hole-y);
+    /* The tag floats: a soft shadow in the paper's own darker colour follows its cut shape. */
+    filter: drop-shadow(0 16px 18px color-mix(in srgb, var(--shade-paper) 38%, transparent));
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* On the black page of the dark theme a tinted shadow would read as a glow. */
+  @media (prefers-color-scheme: dark) {
+    .tag { filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.55)); }
+  }
+  a.tag { cursor: pointer; }
+  a.tag:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: 4px; }
+
+  /* Cardstock: clipped top corners and a punched hole (the page shows through). */
+  .card {
+    /* A pill on the tag takes the paper's ink, not the page's. */
+    --btn-bg: var(--on-paper);
+    --btn-text: var(--inv-paper);
+    --focus: var(--on-paper);
+    display: grid;
+    justify-items: center;
+    gap: 0;
+    padding: calc(var(--hole-y) + var(--hole-r) + 22px) 22px 28px;
+    text-align: center;
+    border-radius: 0 0 4px 4px;
+    clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut));
+    -webkit-mask: radial-gradient(circle at 50% var(--hole-y), transparent var(--hole-r), #000 calc(var(--hole-r) + 0.5px));
+    mask: radial-gradient(circle at 50% var(--hole-y), transparent var(--hole-r), #000 calc(var(--hole-r) + 0.5px));
+  }
+  /* The reinforcement ring round the hole. */
+  .eyelet {
+    position: absolute;
+    left: 50%;
+    top: var(--hole-y);
+    width: calc(2 * var(--hole-r) + 9px);
+    height: calc(2 * var(--hole-r) + 9px);
+    border: 1.5px solid color-mix(in srgb, var(--shade-paper) 55%, transparent);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .name {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--name);
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+  }
+  .tagline { margin-top: 6px; font-size: var(--fs-xs); line-height: 1.35; color: var(--soft-paper); max-width: 24ch; }
+
+  .price { display: grid; justify-items: center; margin-top: 18px; }
+  .figure { display: inline-flex; align-items: flex-start; }
+  .amount {
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: var(--amount);
+    line-height: 0.95;
+    letter-spacing: -0.025em;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+  }
+  .cur { margin: 0.35em 0 0 0.18em; font-family: var(--font-text); font-size: calc(var(--amount) * 0.36); font-weight: 400; line-height: 1; }
+  .per { margin-top: 8px; font-size: var(--fs-xs); line-height: 1.35; color: var(--soft-paper); }
+
+  /* A dashed tear line, then what the plan gives. */
+  .features {
+    list-style: none;
+    width: 100%;
+    margin: 20px 0 0;
+    padding: 16px 0 0;
+    border-top: 1px dashed color-mix(in srgb, var(--on-paper) 34%, transparent);
+    display: grid;
+    gap: 4px;
+    font-size: var(--fs-sm);
+    line-height: 1.4;
+  }
+
+</style>
+
+<script>
+  /*
+   * The swing runs to the end once started (a CSS :hover animation would snap back when the
+   * pointer leaves), about the hole, a few degrees either way of the resting tilt.
+   */
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const ANGLES = [0, -5, 3.5, -2, 0.8, 0];
+  const OFFSETS = [0, 0.16, 0.38, 0.58, 0.78, 1];
+
+  const swing = (tag: HTMLElement, delay = 0) => {
+    if (reduced.matches || typeof tag.animate !== 'function') return;
+    if (tag.getAnimations().some((a) => a.id === 'swing' && a.playState === 'running')) return;
+    const tilt = Number(tag.dataset.tilt) || 0;
+    const anim = tag.animate(
+      ANGLES.map((d, i) => ({ transform: `rotate(${tilt + d}deg)`, offset: OFFSETS[i] })),
+      { duration: 1300, delay, easing: 'cubic-bezier(0.37, 0, 0.63, 1)' },
+    );
+    anim.id = 'swing';
+  };
+
+  for (const tag of Array.from(document.querySelectorAll<HTMLElement>('[data-swing]'))) {
+    tag.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') swing(tag); });
+    tag.addEventListener('pointerdown', () => swing(tag));
+    tag.addEventListener('focusin', () => swing(tag));
+  }
+
+  // Every tag on screen swings, one after another (e.g. when /pricing switches the period).
+  document.addEventListener('tags:swing', () => {
+    const shown = Array.from(document.querySelectorAll<HTMLElement>('[data-swing]')).filter((t) => t.offsetParent !== null);
+    shown.forEach((tag, i) => swing(tag, i * 90));
+  });
+</script>

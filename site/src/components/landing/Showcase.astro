@@ -1,79 +1,82 @@
 ---
-import { wardrobeList } from '../../assets/images';
-import WardrobeImage from '../WardrobeImage.astro';
+/**
+ * «Гардероб как витрина»: the colourful rack. Twelve pieces, each standing on its own paper
+ * (feminine pieces first), the name in the serif and the kind in Jost. Two columns on phones,
+ * three on tablets, four on wide screens; no horizontal scroll. The rack is one tab stop: the
+ * arrow keys (and Home/End) move between the tiles, and the tile in focus lifts its piece.
+ */
+import PaperTile from '../PaperTile.astro';
+import { showcase } from '../../assets/images';
 
-const sizes = '(min-width: 1200px) 384px, (min-width: 760px) 31vw, calc(50vw - 22px)';
-const widths = [240, 400, 600, 800];
+const sizes = '(min-width: 1248px) 282px, (min-width: 1100px) calc((100vw - 64px - 72px) / 4), (min-width: 760px) calc((100vw - 64px - 48px) / 3), calc((100vw - 32px - 12px) / 2)';
 ---
 
-<section class="showcase" data-paper="white" aria-labelledby="showcase-title">
-  <div class="band">
-    <div class="container">
-      <div class="head">
-        <h2 id="showcase-title">Гардероб как витрина</h2>
-        <p class="intro">Платье, сумка, туфли, любимая куртка&nbsp;— каждая вещь на своей карточке, как в бутике. Собери из них образ и примерь на себе.</p>
-      </div>
+<section class="section showcase" data-paper="white" aria-labelledby="showcase-title">
+  <div class="container">
+    <header class="head">
+      <h2 id="showcase-title">Гардероб как витрина</h2>
+      <p class="intro">Платье, сумка, туфли, любимая куртка&nbsp;— каждая вещь на&nbsp;своём цвете, как в&nbsp;бутике. Собери из&nbsp;них образ и&nbsp;примерь на&nbsp;себе.</p>
+    </header>
 
-      <ul class="grid" aria-label="Пример гардероба">
-        {wardrobeList.map((item) => (
-          <li class="card">
-            <div class="sweep">
-              <WardrobeImage item={item} widths={widths} sizes={sizes} />
-            </div>
-            <p class="name">{item.name}</p>
-            <p class="kind">{item.kind}</p>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul class="rack" data-rack aria-label="Пример гардероба">
+      {showcase.map((g, i) => (
+        <li>
+          <PaperTile paper={g.paper} image={g.src} title={g.name} kind={g.kind} alt={g.alt} sizes={sizes} tabindex={i === 0 ? 0 : -1} />
+        </li>
+      ))}
+    </ul>
   </div>
 </section>
 
 <style>
-  /*
-   * A boutique window after dark: a black band, and each piece lit on its own pale studio
-   * sweep, so black leather and white silk both hold their edges.
-   */
-  .band {
-    --band: #000;
-    --band-text: #fff;
-    --band-muted: #a3a3a3;
-    background:
-      radial-gradient(ellipse 70% 40% at 50% 0%, rgba(255, 255, 255, 0.09), transparent 70%),
-      var(--band);
-    color: var(--band-text);
-    padding-block: clamp(56px, 10vw, 120px);
-  }
-  @media (prefers-color-scheme: dark) {
-    .band { --band: #1a1a1a; }
-  }
+  .head { display: grid; gap: var(--sp-5); margin-bottom: clamp(36px, 6vw, 72px); }
+  .head h2 { max-width: 12ch; }
+  .intro { max-width: 40ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--page-soft); }
 
-  .head { display: grid; gap: var(--sp-4); margin-bottom: clamp(32px, 6vw, 64px); }
-  .intro { max-width: 38ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--band-muted); }
-
-  .grid {
-    list-style: none; margin: 0; padding: 0;
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sp-6) var(--sp-3);
+  .rack {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-6) 12px;
   }
-  .card { min-width: 0; }
-
-  .sweep {
-    position: relative; isolation: isolate; overflow: hidden;
-    aspect-ratio: 4 / 5; border-radius: var(--r-card);
-    background: radial-gradient(ellipse 95% 75% at 50% 36%, #ffffff 0%, #efefef 52%, #d9d9d9 100%);
-  }
-  .sweep :global(picture) { display: contents; }
-  .sweep :global(img.garment-photo) { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
-  .sweep :global(svg.garment-sketch) { position: absolute; inset: 6% 8% 4%; width: 84%; height: 90%; }
-
-  .name { margin-top: var(--sp-4); font-family: var(--font-label); font-size: clamp(1rem, 0.92rem + 0.4vw, 1.25rem); line-height: 1.25; letter-spacing: 0.01em; }
-  .kind { margin-top: 4px; font-size: var(--fs-xs); color: var(--band-muted); }
+  .rack > li { min-width: 0; }
 
   @media (min-width: 760px) {
-    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-7) var(--sp-5); }
+    .rack { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-7) var(--sp-5); }
   }
   @media (min-width: 900px) {
-    .head { grid-template-columns: 1fr 1fr; align-items: end; }
+    .head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(40px, 6vw, 96px); align-items: end; }
+  }
+  @media (min-width: 1100px) {
+    .rack { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-7) var(--sp-5); }
   }
 </style>
+
+<script>
+  // One tab stop for the rack; arrows move between tiles in reading order and by rows.
+  const rack = document.querySelector<HTMLElement>('[data-rack]');
+  if (rack) {
+    const tiles = Array.from(rack.querySelectorAll<HTMLElement>('[data-tile]'));
+    const columns = () => getComputedStyle(rack).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+    rack.addEventListener('keydown', (e) => {
+      const at = tiles.indexOf(document.activeElement as HTMLElement);
+      if (at < 0) return;
+      const cols = columns();
+      const moves: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols };
+      let next = -1;
+      if (e.key in moves) next = at + moves[e.key];
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tiles.length - 1;
+      else return;
+      e.preventDefault();
+      if (next < 0 || next >= tiles.length) return;
+      tiles[at].tabIndex = -1;
+      tiles[next].tabIndex = 0;
+      tiles[next].focus();
+    });
+    // A tap on a tile lifts it while pressed (iOS applies :active only with a touch listener).
+    rack.addEventListener('touchstart', () => {}, { passive: true });
+  }
+</script>

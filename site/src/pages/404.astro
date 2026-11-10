@@ -1,18 +1,40 @@
 ---
+/** A small cover on the white page: lilac paper, the masthead, one line, one button home. */
 import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
 ---
 
 <Base title="Страница не найдена — TryLook" noindex>
-  <section class="container nf">
-    <p class="label">Ошибка 404</p>
-    <h1>Тут ничего нет</h1>
-    <p class="lead">Страница переехала или её никогда не было.</p>
-    <a class="btn" href="/">На главную</a>
-  </section>
+  <div class="container page">
+    <section class="cover paper" data-paper="lilac" aria-labelledby="nf-title">
+      <Wordmark class="mast" />
+      <div class="lines">
+        <h1 id="nf-title">Такой страницы нет</h1>
+        <p class="lead">Страница переехала или её никогда не&nbsp;было.</p>
+        <a class="btn" href="/">На главную</a>
+      </div>
+    </section>
+  </div>
 </Base>
 
 <style>
-  .nf { display: grid; gap: var(--sp-5); justify-items: start; padding-block: clamp(64px, 14vw, 160px); }
-  h1 { font-size: var(--fs-hero); }
-  .lead { font-size: var(--fs-lg); color: var(--muted); }
+  .page { padding-block: clamp(24px, 5vw, 64px) clamp(56px, 9vw, 112px); }
+  .cover {
+    --btn-bg: var(--on-paper);
+    --btn-text: var(--inv-paper);
+    --focus: var(--on-paper);
+    display: grid;
+    align-content: space-between;
+    gap: clamp(48px, 10vw, 120px);
+    min-height: min(78vh, 760px);
+    max-width: 960px;
+    margin-inline: auto;
+    padding: clamp(20px, 4vw, 44px);
+    border-radius: var(--r-paper);
+  }
+  .cover :global(.mast) { width: 100%; color: var(--mast-paper); }
+  .lines { display: grid; gap: var(--sp-5); justify-items: start; }
+  h1 { max-width: 9ch; font-style: italic; }
+  .lead { max-width: 34ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--soft-paper); }
+  .btn { min-height: 52px; padding-inline: 28px; margin-top: var(--sp-2); }
 </style>

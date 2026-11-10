@@ -18,7 +18,7 @@ const [first] = COVER_LOOKS;
 const lcp = await getImage({ src: first.person, widths: PERSON_WIDTHS, format: 'avif' });
 ---
 
-<Base cover>
+<Base cover footerMark={false}>
   <script is:inline slot="head" define:vars={{ paper: first.paper }}>
     // Scripts on: the cover's chips work; the page starts on the cover's paper (unless it
     // opens further down, at an anchor).

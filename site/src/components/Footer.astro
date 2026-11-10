@@ -1,6 +1,15 @@
 ---
 import Wordmark from './Wordmark.astro';
 
+interface Props {
+  /**
+   * The giant wordmark across the width. The landing turns it off: its final cover already
+   * carries the wordmark as a masthead right above, and two in a row read as a repeat.
+   */
+  mark?: boolean;
+}
+const { mark = true } = Astro.props;
+
 const links = [
   { href: '/pricing', label: 'Тарифы' },
   { href: '/privacy', label: 'Конфиденциальность' },
@@ -9,13 +18,13 @@ const links = [
 ];
 ---
 
-<footer class="site-footer">
+<footer class:list={['site-footer', { 'no-mark': !mark }]}>
   <div class="container inner">
     <nav aria-label="Ссылки в подвале">
       {links.map((l) => <a href={l.href}>{l.label}</a>)}
     </nav>
     <p class="copy">© 2026 TryLook</p>
-    <a class="mark" href="/" aria-label="TryLook, на главную"><Wordmark class="mark-svg" /></a>
+    {mark && <a class="mark" href="/" aria-label="TryLook, на главную"><Wordmark class="mark-svg" /></a>}
   </div>
 </footer>
 
@@ -33,6 +42,7 @@ const links = [
   nav a { font-size: var(--fs-sm); font-weight: 500; text-decoration: none; padding: 12px 0; }
   nav a:hover { text-decoration: underline; }
   .copy { font-size: var(--fs-sm); color: #a3a3a3; }
+  .no-mark { padding-bottom: clamp(28px, 5vw, 56px); }
   .mark { display: block; margin-top: clamp(24px, 5vw, 64px); padding-bottom: clamp(16px, 3vw, 40px); color: inherit; }
   .mark :global(.mark-svg) { width: 100%; }
   @media (min-width: 768px) {

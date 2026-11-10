@@ -1,99 +1,120 @@
 ---
-import { Picture } from 'astro:assets';
-import { garments, moods } from '../../assets/images';
+/**
+ * «Что надеть сегодня»: an editorial weather card on sky paper. «+12°» set huge in the serif,
+ * the day's outfit as a small collage of cut-outs laid on the same paper, and one line saying
+ * why. The honest note about location permission stays beside it.
+ */
+import WardrobeImage from '../WardrobeImage.astro';
+import { dayOutfit } from '../../assets/images';
 
-const look = [
-  { ...garments.dress, name: 'Платье' },
-  { ...garments.jacket, name: 'Косуха' },
-  { ...garments.heels, name: 'Туфли' },
-];
+const { blazer, jeans, heels, bag } = dayOutfit;
+const outfit = `${blazer.name}, джинсы, чёрные лодочки и чёрная сумка`;
 ---
 
-<section class="section ideas" data-paper="sky" aria-labelledby="ideas-title">
+<section class="section ideas" data-paper="white" aria-labelledby="ideas-title">
   <div class="container grid">
     <div class="copy">
       <h2 id="ideas-title">Что надеть сегодня</h2>
-      <p class="intro">
-        TryLook смотрит прогноз погоды и собирает образ из вещей, которые уже есть в твоём гардеробе. Понравился — примерь его на себе.
-      </p>
-      <p class="note">Погода — только с твоего разрешения: координаты уходят напрямую в сервис прогноза, на наш сервер не попадают.</p>
+      <p class="intro">TryLook смотрит прогноз погоды и&nbsp;собирает образ из&nbsp;вещей, которые уже есть в&nbsp;твоём гардеробе. Понравился&nbsp;— примерь его на&nbsp;себе.</p>
+      <p class="note">Погода&nbsp;— только с&nbsp;твоего разрешения: координаты уходят напрямую в&nbsp;сервис прогноза, на&nbsp;наш сервер не&nbsp;попадают.</p>
     </div>
 
-    <div class="scene">
-      <div class="stage mood">
-        <Picture
-          src={moods.look.src}
-          alt={moods.look.alt}
-          formats={['avif', 'webp']}
-          fallbackFormat="jpg"
-          widths={[400, 700, 1000]}
-          sizes="(min-width: 900px) 460px, 78vw"
-          loading="lazy"
-        />
+    <article class="card paper" data-paper="sky" aria-label="Пример идеи на сегодня">
+      <div class="weather">
+        <p class="day">Сегодня</p>
+        <p class="temp">+12°</p>
+        <p class="sky-line">Облачно, к&nbsp;вечеру +8°</p>
       </div>
-
-      <article class="idea glass" aria-label="Пример карточки «Идея на сегодня»">
-        <header class="idea-head">
-          <p class="idea-title">Идея на сегодня</p>
-          <p class="weather">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 10.5 3.5 3.5 0 0 0 7 17Z" /></svg>
-            +17°, к вечеру +10°
-          </p>
-        </header>
-        <ul class="tiles">
-          {look.map((g) => (
-            <li>
-              <div class="tile">
-                <Picture src={g.src} alt={g.alt} formats={['avif', 'webp']} fallbackFormat="jpg" widths={[160, 320]} sizes="120px" loading="lazy" />
-              </div>
-              <span>{g.name}</span>
-            </li>
-          ))}
-        </ul>
-        <p class="tip">Шёлковое платье и туфли на шпильке, а к вечеру сверху косуха: днём тепло, вечером прохладно.</p>
-        <div class="idea-foot">
-          <span class="fake-btn">Примерить</span>
-          <span class="tag">пример</span>
-        </div>
-      </article>
-    </div>
+      <div class="collage" role="img" aria-label={outfit}>
+        <WardrobeImage class="c-jeans" image={jeans.src} alt="" widths={[160, 240, 360]} sizes="(min-width: 900px) 120px, 26vw" />
+        <WardrobeImage class="c-blazer" image={blazer.src} alt="" widths={[200, 320, 480]} sizes="(min-width: 900px) 180px, 38vw" />
+        <WardrobeImage class="c-bag" image={bag.src} alt="" widths={[160, 240, 360]} sizes="(min-width: 900px) 120px, 26vw" />
+        <WardrobeImage class="c-heels" image={heels.src} alt="" widths={[200, 320, 480]} sizes="(min-width: 900px) 190px, 40vw" />
+      </div>
+      <p class="why">Прохладно, но&nbsp;не&nbsp;холодно: пиджак вместо пальто.</p>
+      <span class="example" aria-hidden="true">пример</span>
+    </article>
   </div>
 </section>
 
 <style>
-  .grid { display: grid; gap: var(--sp-7); }
-  .intro { margin-top: var(--sp-4); max-width: 36ch; font-size: var(--fs-lg); line-height: 1.4; color: var(--muted); }
-  .note { margin-top: var(--sp-5); max-width: 42ch; font-size: var(--fs-sm); color: var(--muted); }
+  .grid { display: grid; gap: var(--sp-6); }
+  .copy h2 { max-width: 9ch; }
+  .intro { margin-top: var(--sp-5); max-width: 34ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--page-soft); }
+  .note { margin-top: var(--sp-5); max-width: 40ch; font-size: var(--fs-sm); line-height: 1.5; color: var(--page-soft); }
 
-  .scene { position: relative; padding-bottom: 180px; }
-  .mood { width: 78%; aspect-ratio: 4 / 5; }
-  .mood :global(picture) { display: contents; }
-  .mood :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
-
-  .idea {
-    position: absolute; right: 0; bottom: 0; width: min(86%, 360px);
-    padding: var(--sp-5); border-radius: var(--r-stage);
-    box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.35);
+  /* The card: one sheet of sky, the weather set like a cover line, the outfit laid on it. */
+  .card {
+    display: grid;
+    grid-template-areas: 'weather' 'collage' 'why';
+    padding: clamp(20px, 5vw, 48px);
+    padding-top: clamp(24px, 6vw, 44px);
+    border-radius: var(--r-paper);
   }
-  .idea-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
-  .idea-title { font-weight: 700; }
-  .weather { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--muted); }
+  /* The temperature is sized from its own column, so «+12°» always fits beside the collage. */
+  .weather { grid-area: weather; container-type: inline-size; }
+  .day { font-size: var(--fs-sm); font-weight: 500; color: var(--soft-paper); }
+  .temp {
+    margin: 0.02em 0 0 -0.06em;
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: clamp(5.5rem, 3.5rem + 12vw, 11rem);
+    font-size: clamp(5.5rem, 52cqw, 11rem);
+    line-height: 0.92;
+    letter-spacing: -0.04em;
+    font-variant-numeric: lining-nums;
+  }
+  .sky-line { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--soft-paper); }
 
-  .tiles { list-style: none; margin: var(--sp-4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
-  .tiles li { display: grid; gap: 6px; font-size: var(--fs-xs); color: var(--muted); }
-  .tile { aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--stage); }
-  .tile :global(picture) { display: contents; }
-  .tile :global(img) { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
+  .collage { grid-area: collage; position: relative; aspect-ratio: 1; margin-top: var(--sp-4); }
+  .collage :global(picture) { display: contents; }
+  .collage :global(img) {
+    position: absolute;
+    filter: drop-shadow(0 12px 12px color-mix(in srgb, var(--shade-paper) 60%, transparent));
+  }
+  .collage :global(img.c-jeans) { left: 30%; top: 30%; height: 66%; width: auto; transform: rotate(-5deg); }
+  .collage :global(img.c-blazer) { left: 3%; top: 2%; height: 58%; width: auto; transform: rotate(-9deg); }
+  .collage :global(img.c-bag) { right: 6%; top: 8%; height: 33%; width: auto; transform: rotate(8deg); }
+  .collage :global(img.c-heels) { right: 1%; bottom: 5%; width: 44%; height: auto; transform: rotate(-4deg); }
 
-  .tip { margin-top: var(--sp-4); font-size: var(--fs-sm); line-height: 1.45; }
-  .idea-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--sp-4); }
-  .fake-btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--sp-5); border-radius: var(--r-pill); background: var(--btn-bg); color: var(--btn-text); font-size: var(--fs-sm); font-weight: 600; }
-  .tag { font-family: var(--font-label); font-size: var(--fs-xs); color: var(--muted); letter-spacing: 0.04em; }
+  .why {
+    grid-area: why;
+    margin-top: var(--sp-5);
+    max-width: 24ch;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 300;
+    font-size: clamp(1.25rem, 1.05rem + 0.7vw, 1.625rem);
+    line-height: 1.15;
+    letter-spacing: -0.005em;
+    text-wrap: balance;
+  }
+  .example {
+    position: absolute;
+    top: clamp(16px, 3vw, 24px);
+    right: clamp(16px, 3vw, 24px);
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 11px;
+    border: 1px solid currentColor;
+    border-radius: var(--r-pill);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    line-height: 1;
+  }
 
+  @media (min-width: 640px) {
+    .card {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      grid-template-areas: 'weather collage' 'why collage';
+      grid-template-rows: auto 1fr;
+      column-gap: var(--sp-5);
+    }
+    .collage { margin: -4% -4% -4% 0; align-self: center; }
+    .why { align-self: end; }
+  }
   @media (min-width: 900px) {
-    .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; column-gap: var(--sp-8); }
-    .copy { order: 2; }
-    .scene { padding-bottom: 64px; }
-    .mood { width: 460px; max-width: 80%; }
+    .grid { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(40px, 6vw, 96px); align-items: center; }
   }
 </style>

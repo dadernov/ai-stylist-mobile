@@ -1,0 +1,76 @@
+---
+/**
+ * Questions and answers: each question in the serif opens its answer in Jost; the plus beside
+ * it turns into a minus. Plain <details>, so it works without scripts and from the keyboard
+ * (Tab to a question, Enter or Space to open it).
+ */
+import type { FaqItem } from '../data/faq';
+
+interface Props {
+  items: FaqItem[];
+}
+
+const { items } = Astro.props;
+---
+
+<div class="faq-list">
+  {items.map((item) => (
+    <details>
+      <summary>
+        <span class="q">{item.q}</span>
+        <span class="pm" aria-hidden="true"><span class="bar"></span><span class="bar bar--v"></span></span>
+      </summary>
+      <div class="a">
+        {item.list && (
+          <ul class="chips" aria-label={item.listLabel}>
+            {item.list.map((x) => <li>{x}</li>)}
+          </ul>
+        )}
+        <p>{item.a}</p>
+        {item.link && <p class="more"><a href={item.link.href}>{item.link.label}</a></p>}
+      </div>
+    </details>
+  ))}
+</div>
+
+<style>
+  .faq-list { border-top: 1px solid var(--hairline); }
+  details { border-bottom: 1px solid var(--hairline); }
+
+  summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-5);
+    padding: 22px 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:focus-visible { outline-offset: 4px; }
+  .q {
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.875rem);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  /* A plus whose upright bar turns down onto the other: a minus. */
+  .pm { position: relative; flex: none; width: 20px; height: 20px; align-self: center; }
+  .bar { position: absolute; left: 0; top: 50%; width: 100%; height: 1.5px; margin-top: -0.75px; background: currentColor; border-radius: 1px; }
+  .bar--v { transform: rotate(90deg); transition: transform 0.35s cubic-bezier(0.65, 0, 0.35, 1); }
+  details[open] .bar--v { transform: rotate(0deg); }
+
+  .a { display: grid; gap: var(--sp-4); max-width: 62ch; padding: 0 44px 26px 0; color: var(--page-soft); }
+  .a p { font-size: var(--fs-base); line-height: 1.55; }
+  .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .chips li { padding: 6px 14px; border: 1px solid var(--hairline); border-radius: var(--r-pill); color: var(--page-ink); font-size: var(--fs-sm); }
+  .more a { color: var(--page-ink); font-weight: 500; }
+
+  @media (max-width: 599px) {
+    .a { padding-right: 0; }
+  }
+</style>
