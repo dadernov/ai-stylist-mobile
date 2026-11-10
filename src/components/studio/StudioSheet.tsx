@@ -60,7 +60,8 @@ export function StudioSheet({ visible, title, subtitle, onClose, children, heigh
           {title ? (
             <View style={styles.header}>
               <View style={styles.heading}>
-                <Text accessibilityRole="header" style={[serif('regular'), styles.title, { color: isDark ? INK_ON_DARK : INK }]} numberOfLines={2}>{title}</Text>
+                {/* Never cut: a long look name wraps, and past three lines' worth it sets smaller. */}
+                <Text accessibilityRole="header" style={[serif('regular'), styles.title, title.length > LONG_TITLE && styles.titleLong, { color: isDark ? INK_ON_DARK : INK }]}>{title}</Text>
                 {subtitle ? <Text style={[font('regular'), styles.subtitle, { color: inkSoft(isDark) }]} numberOfLines={1}>{subtitle}</Text> : null}
               </View>
               <Pill icon={X} size="icon" onPress={onClose} accessibilityLabel={closeLabel || t('Закрыть')} />
@@ -71,11 +72,11 @@ export function StudioSheet({ visible, title, subtitle, onClose, children, heigh
           <GroundProvider paper={null}>
           {scroll ? (
             <FormScrollView automaticallyAdjustKeyboardInsets={Platform.OS === 'ios' && !lift}
-              contentContainerStyle={[styles.body, { paddingTop: title ? 16 : 12, paddingBottom: bottom }]}>
+              contentContainerStyle={[styles.body, { paddingTop: 12, paddingBottom: bottom }]}>
               {children}
             </FormScrollView>
           ) : (
-            <View style={[styles.body, styles.frame, { paddingTop: title ? 16 : 12, paddingBottom: bottom }]}>{children}</View>
+            <View style={[styles.body, styles.frame, { paddingTop: 12, paddingBottom: bottom }]}>{children}</View>
           )}
           </GroundProvider>
           </SheetGestureContext.Provider>
@@ -86,14 +87,19 @@ export function StudioSheet({ visible, title, subtitle, onClose, children, heigh
   );
 }
 
+/** About three lines of the title at 22 pt on the narrowest phone (320 pt, beside ✕); a longer one sets at 18 pt. */
+const LONG_TITLE = 60;
+
 const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
   sheet: { width: '100%', maxWidth: 600, alignSelf: 'center', borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
   fit: { maxHeight: '88%' },
   handle: { marginTop: -8, marginBottom: -21 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, marginTop: 14 },
+  // Its foot keeps the serif's descenders clear of the body scrolling under it (the body's own top padding is less by as much).
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, marginTop: 14, paddingBottom: 4 },
   heading: { flex: 1, gap: 4 },
   title: { fontSize: 22, lineHeight: 26, letterSpacing: -0.2 },
+  titleLong: { fontSize: 18, lineHeight: 22, letterSpacing: -0.1 },
   subtitle: { fontSize: 13, lineHeight: 18 },
   body: { gap: 14, paddingHorizontal: 20 },
   frame: { flexShrink: 1, flexGrow: 1 }

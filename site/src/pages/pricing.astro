@@ -35,7 +35,7 @@ const faq: FaqItem[] = [
 ];
 ---
 
-<Base title="Тарифы — TryLook" description="Тарифы TryLook: бесплатно, «Старт» и «Плюс». Два месяца в подарок при оплате за год.">
+<Base title="Тарифы — TryLook" description={`Тарифы TryLook: бесплатно, «${start.name}» и «${plus.name}». ${yearlyNote}.`}>
   <PageHead label="Тарифы" title="Плати за примерки, а не за гардероб" lead="Начни бесплатно. Подписка — когда примерок захочется больше." />
   <div class="container">
     <p class="soon-note" role="note">Оплата картой и через СБП откроется на сайте совсем скоро. Пока оформить подписку нельзя.</p>

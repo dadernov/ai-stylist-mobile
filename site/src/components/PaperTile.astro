@@ -2,11 +2,11 @@
 /**
  * One garment on its own sheet of studio paper: a flat print (radius 6, the paper's sweep and
  * grain), the piece standing on it with a contact shadow in the paper's own darker colour, the
- * name in the serif and the kind in Jost under it. Hover, keyboard focus or a press lifts the
- * piece 6 px and its shadow spreads; under reduced motion only the shadow answers.
+ * name in the serif and the kind in Jost under it. Hover or a press lifts the piece 6 px and
+ * its shadow spreads; under reduced motion only the shadow answers.
  *
- * The tile is not a link. The parent decides whether it is a tab stop (`tabindex`): the
- * showcase makes the rack one stop and moves between tiles with the arrow keys.
+ * The tile is a picture with a caption, not a control: it does nothing when chosen, so it is
+ * not a tab stop either.
  */
 import type { ImageMetadata } from 'astro';
 import type { PaperName } from '../data/papers';
@@ -21,7 +21,6 @@ interface Props {
   alt?: string;
   /** Rendered width of the tile, for the image's `sizes`. */
   sizes?: string;
-  tabindex?: number;
 }
 
 const {
@@ -31,7 +30,6 @@ const {
   kind,
   alt = '',
   sizes = '(min-width: 1100px) 280px, (min-width: 760px) 31vw, 46vw',
-  tabindex,
 } = Astro.props;
 
 /*
@@ -48,7 +46,7 @@ const drawn = Math.min(boxW, boxH * ratio);
 const style = `--box-w: ${(boxW * 100).toFixed(1)}%; --floor: ${floor * 100}%; --drawn: ${(drawn * 100).toFixed(1)}%`;
 ---
 
-<figure class="tile" data-paper={paper} data-tile tabindex={tabindex}>
+<figure class="tile" data-paper={paper}>
   <div class="sheet paper" style={style}>
     <span class="floor" aria-hidden="true"></span>
     <WardrobeImage class="piece" image={image} alt={alt} widths={[200, 320, 480, 640]} sizes={sizes} />
@@ -60,7 +58,7 @@ const style = `--box-w: ${(boxW * 100).toFixed(1)}%; --floor: ${floor * 100}%; -
 </figure>
 
 <style>
-  .tile { margin: 0; min-width: 0; outline: none; -webkit-tap-highlight-color: transparent; }
+  .tile { margin: 0; min-width: 0; -webkit-tap-highlight-color: transparent; }
 
   .sheet { aspect-ratio: 4 / 5; border-radius: var(--r-paper); }
 
@@ -97,12 +95,8 @@ const style = `--box-w: ${(boxW * 100).toFixed(1)}%; --floor: ${floor * 100}%; -
     .tile:hover :global(img.piece) { transform: translateY(-6px); }
     .tile:hover .floor { transform: translateX(-50%) scale(1.14, 1.35); opacity: 0.42; }
   }
-  .tile:focus-visible :global(img.piece),
   .tile:active :global(img.piece) { transform: translateY(-6px); }
-  .tile:focus-visible .floor,
   .tile:active .floor { transform: translateX(-50%) scale(1.14, 1.35); opacity: 0.42; }
-
-  .tile:focus-visible .sheet { outline: 2px solid var(--focus); outline-offset: 3px; }
 
   /* Reduced motion: the piece stays put; only the shadow answers. */
   @media (prefers-reduced-motion: reduce) {

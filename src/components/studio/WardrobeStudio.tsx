@@ -10,7 +10,7 @@ import { useT } from '../../constants/i18n';
 import { useTheme } from '../../constants/ThemeContext';
 import { selectionHaptic } from '../../services/haptics';
 import { AppPressable } from '../AppPressable';
-import { FloorShadow, FULL_FRAME, GarmentImage, usePieceAspect } from './Garment';
+import { FloorShadow, FULL_FRAME, GarmentImage, SHAPE_WAIT_MS, usePieceAspect } from './Garment';
 import { paperFor } from './paper';
 import { PaperSurface, useGround } from './PaperBackdrop';
 import { centreTick, copyOffset, depthKeyframes, ECHO_DISCARD_MS, echoCounts, fitBox, mod, nearestCopy, nearestPlace, neighbourIndex, offsetToCopy, railBounds, railWindow, recentred, rubberBand, shortestDelta, showcaseGeometry, snapTarget, nextSpinPhase, SpinPhase, stageFollow, stageNameSize, stageSkip, stripLoops, stripMiddle, stripReturn, stripRun, stripShift, stripTick, STRIP_GLIDE_BACK, THUMB_PITCH, WINDOW_RADIUS, wordFitSize } from './railMotion';
@@ -27,8 +27,6 @@ const FLOAT_PX = 4;
 const TICK_GAP_MS = 40;
 /** The contact shadow at its darkest, in the paper's own shade. */
 const SHADOW_OPACITY = 0.46;
-/** A cut-out's shape comes in a moment; one that can't be measured stands in a square box after this long. */
-const SHAPE_WAIT_MS = 800;
 const PIECE_FADE_MS = 140;
 /** A little slower than iOS's own 0.998: a hard flick glides on and comes to rest unhurried. */
 const STRIP_DECELERATION = 0.8;

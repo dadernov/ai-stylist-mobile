@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Platform, TextStyle } from 'react-native';
 import { WardrobeItem } from '../../data/mock';
 import { darkColors, FONTS, PAPERS } from '../../constants/theme';
+import { getActiveLang, Lang } from '../../constants/i18n';
 import { paperFor } from './paper';
 
 /** «Обложка» UI text: Jost at the weights the screens use, by family name (custom fonts ignore fontWeight). Bold is 600. */
@@ -12,8 +13,11 @@ export const font = (weight: 'regular' | 'medium' | 'semibold' | 'bold' = 'regul
 const SERIF_FACES = { light: FONTS.display, lightItalic: FONTS.displayItalic, regular: FONTS.displayRegular, medium: FONTS.displayMedium };
 export const serif = (style: 'light' | 'lightItalic' | 'regular' | 'medium' = 'light'): TextStyle => ({ fontFamily: SERIF_FACES[style] });
 
-/** The stylist's hand (Bad Script): one short remark a screen at most, never on a control. */
-export const hand = (): TextStyle => ({ fontFamily: FONTS.hand });
+/**
+ * The stylist's hand (Bad Script): one short remark a screen at most, never on a control. Bad Script has no Chinese
+ * glyphs, so in Chinese the remark is set in the text face instead of a system fallback mixed into a script.
+ */
+export const hand = (lang: Lang = getActiveLang()): TextStyle => ({ fontFamily: lang === 'zh' ? FONTS.text : FONTS.hand });
 
 /** How long a closing sheet stays on screen: iOS drops a window opened before it has gone. */
 export const SHEET_CLOSE_MS = 450;

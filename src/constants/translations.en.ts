@@ -1067,4 +1067,10 @@ export const en: Record<string, string> = {
   'Открыть примерку': 'Open try-on',
   'Нажми на сердце у образа в «Идеях» или у готовой примерки, и он останется здесь.': 'Tap the heart on a look in Ideas or on a finished try-on to keep it here.',
   'Заполнить вручную': 'Fill in by hand',
+  // «Обложка» (2026-11 redesign): the try-on result is a cover.
+  'Ещё идеи': 'More ideas',
+  'тебе идёт': 'suits you',
+  'Сохранить обложку': 'Save cover',
+  'Собираю обложку…': 'Making the cover…',
+  'Обложка не получилась. Попробуй ещё раз или отправь только фото.': 'The cover didn\'t work out. Try again or send just the photo.',
 };

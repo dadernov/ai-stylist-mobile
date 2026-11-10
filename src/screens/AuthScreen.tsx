@@ -28,6 +28,8 @@ type AuthScreenProps = {
   initialMode?: Mode;
   /** Раньше вход был по телефону; таким людям нужно объяснить, почему их спрашивают снова. */
   returning?: boolean;
+  /** A problem the app met outside the form (a sign-out, the device's data): said on the sheet, where it can be read on any paper. */
+  notice?: string;
 };
 
 /**
@@ -42,7 +44,7 @@ const LOOKS: { id: string; paper: PaperName; source: number }[] = [
 const WORDMARK = { ratio: WORDMARK_RATIO, capTop: WORDMARK_CAP_TOP, baseline: WORDMARK_BASELINE };
 const NATIVE = Platform.OS !== 'web';
 
-export function AuthScreen({ onAuthenticated, initialMode = 'register', returning = false }: AuthScreenProps) {
+export function AuthScreen({ onAuthenticated, initialMode = 'register', returning = false, notice }: AuthScreenProps) {
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const { colors: c, isDark } = useTheme();
@@ -126,7 +128,8 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
                 {...field('password')}
               />
 
-              {error ? <Text accessibilityRole="alert" style={[font('medium'), styles.error, { color: c.danger }]}>{error}</Text> : null}
+              {/* The form's own error first: it is the newer. */}
+              {error || notice ? <Text accessibilityRole="alert" style={[font('medium'), styles.error, { color: c.danger }]}>{error || notice}</Text> : null}
 
               <PillButton label={t(mode === 'register' ? 'Создать аккаунт' : 'Войти')} onPress={submit} busy={busy} style={styles.submit} />
               {mode === 'register' && <AppPressable accessibilityRole="link" onPress={() => { void Linking.openURL(privacyUrl()).catch(() => {}); }}>
@@ -182,6 +185,7 @@ function LineField({ label, hint, focused, ...input }: TextInputProps & { label:
  */
 function Cover({ still, busy }: { still: boolean; busy: boolean }) {
   const t = useT();
+  const { lang } = useLanguage();
   const reduced = useReducedMotion();
   const ground = useGround();
   const window = useWindowDimensions();
@@ -228,8 +232,9 @@ function Cover({ still, busy }: { still: boolean; busy: boolean }) {
   const layer = (index: number) => (index === leaving ? 2 : index === look ? 1 : 0);
 
   const { mast, figure, note } = coverLayout(box.width, WORDMARK);
-  // The remark is written only where the sheet leaves room for it.
-  const noteFits = box.height > note.top + note.height + 12;
+  // The remark is written only where the sheet leaves room for it, and only in a script Bad Script has: set in a plain
+  // face, Chinese would read as a label on the cover rather than a word in the stylist's hand.
+  const noteFits = box.height > note.top + note.height + 12 && lang !== 'zh';
   const statusStyle = ground.paper ? (onPaper(ground.paper).isDark ? 'light' : 'dark') : ground.isDark ? 'light' : 'dark';
 
   return (

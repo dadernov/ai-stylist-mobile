@@ -1,5 +1,5 @@
 import { PersonStanding, Heart, Palette, Pencil, Scissors, Trash2 } from 'lucide-react-native';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SheetStrip } from '../components/ui/FormScrollView';
 import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
@@ -93,6 +93,8 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
   const t = useT();
   const { lang } = useLanguage();
   const reduced = useReducedMotion();
+  // Two pills side by side on the narrowest phones: the words alone, so «Изменить» stands whole beside «Удалить».
+  const pairIcons = useWindowDimensions().width >= 360;
   const dock = useGenerationDock();
   const [part, setPart] = useState<FavoritesPart>(initialPart);
   const [historyFilter, setHistoryFilter] = useState(historyItemId);
@@ -292,8 +294,8 @@ export function FavoritesScreen({ looks, items, modelUri, onRemove, onEdit, onGo
                 <PillButton icon={PersonStanding} label={t('Примерить')} onPress={() => tryOnLook(open)} />
               ) : null}
               <View style={styles.actionPair}>
-                <PillButton variant="secondary" icon={Pencil} label={t('Изменить')} onPress={() => setEditing(true)} style={styles.half} />
-                <PillButton variant="secondary" icon={Trash2} label={t('Удалить')} onPress={() => handleRemove(open.id)} style={styles.half} />
+                <PillButton variant="secondary" icon={pairIcons ? Pencil : undefined} label={t('Изменить')} onPress={() => setEditing(true)} style={styles.half} />
+                <PillButton variant="secondary" icon={pairIcons ? Trash2 : undefined} label={t('Удалить')} onPress={() => handleRemove(open.id)} style={styles.half} />
               </View>
             </View>
           </>

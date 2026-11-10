@@ -73,9 +73,13 @@ export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; wid
   const head = TOP * s + column * WORDMARK_RATIO + ISSUE * s;
   const foot = Math.max(STRIP_MIN * s, words + FOOT_AIR * 2 * s);
   const photo = fitRect(aspect || 3 / 4, column, height - head - foot);
+  // Ready once the cover is laid out as it will be captured: the photo loaded (or waited for long enough), its shape known
+  // (measuring always answers in time) and the foot's words measured, so the print has taken its final size.
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setLoaded(true), LOAD_PATIENCE); return () => clearTimeout(timer); }, []);
+  const laidOut = loaded && words > 0 && aspect !== undefined;
   const told = useRef(false);
-  const ready = () => { if (!told.current) { told.current = true; onReady?.(); } };
-  useEffect(() => { const timer = setTimeout(ready, LOAD_PATIENCE); return () => clearTimeout(timer); }, []);
+  useEffect(() => { if (laidOut && !told.current) { told.current = true; onReady?.(); } }, [laidOut]);
   const small = { fontSize: 10.5 * s, lineHeight: 14 * s, letterSpacing: 0.3 * s };
   return <View ref={ref} collapsable={false} style={{ width, height, overflow: 'hidden' }}>
     <PaperSurface paper={paper} />
@@ -88,7 +92,7 @@ export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; wid
       </View>
     </View>
     <View style={[styles.photo, { width: photo.width, height: photo.height, marginTop: 4 * s, borderRadius: RADII.print * s }]}>
-      <Image source={{ uri: request.uri }} resizeMode={pictureFit(aspect)} onLoadEnd={ready} style={StyleSheet.absoluteFill} />
+      <Image source={{ uri: request.uri }} resizeMode={pictureFit(aspect)} onLoadEnd={() => setLoaded(true)} style={StyleSheet.absoluteFill} />
     </View>
     <View style={[styles.strip, { paddingHorizontal: EDGE * s }]}>
       <View style={{ gap: 6 * s }} onLayout={event => { const next = Math.ceil(event.nativeEvent.layout.height); setWords(value => value === next ? value : next); }}>

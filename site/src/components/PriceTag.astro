@@ -11,7 +11,7 @@
  * turning part and ends exactly there.
  */
 import type { PaperName } from '../data/papers';
-import { formatRub, type Plan } from '../data/pricing';
+import { formatRub, yearlyPer, type Plan } from '../data/pricing';
 
 interface Props {
   plan: Plan;
@@ -35,7 +35,7 @@ const free = plan.monthly === 0;
 const value = free ? 0 : period === 'year' && plan.yearly !== null ? plan.yearly : plan.monthly;
 // «4 490 ₽» → «4 490» in the serif and «₽» in Jost.
 const amount = formatRub(value).replace(/\u00A0₽$/, '');
-const per = free ? 'без подписки' : period === 'year' && plan.yearly !== null ? 'в год, два месяца в подарок' : 'в месяц';
+const per = free ? 'без подписки' : period === 'year' && plan.yearly !== null ? yearlyPer(plan) : 'в месяц';
 ---
 
 <div class:list={['slot', `slot--${size}`]} data-paper={paper} style={`--tilt: ${tilt}deg`}>

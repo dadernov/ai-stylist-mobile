@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Image, ImageStyle, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { Shirt } from 'lucide-react-native';
@@ -15,6 +15,8 @@ import { useImageAspect } from './useImageAspect';
 export const PRINT_RADIUS = RADII.print;
 /** The print fills the whole box it is given: for a box already made to the photo's shape. */
 export const FULL_FRAME = { width: 1, height: 1 };
+/** A piece's shape comes in a moment; one still not known after this long stands as unknown (a 3:4 print, a square box). */
+export const SHAPE_WAIT_MS = 800;
 
 /**
  * The soft contact shadow under a floating piece: an ellipse in the paper's own shade (PAPERS[p].shade, a deeper tone of
@@ -78,7 +80,15 @@ export function GarmentImage({ item, style, blur, print, printRadius = PRINT_RAD
   const uri = item?.imageUri;
   const asPrint = Boolean(print && uri && !isCutout(uri));
   const measured = useImageAspect(asPrint && aspect === undefined ? uri : null);
-  const shape = aspect !== undefined ? aspect : measured;
+  const pending = aspect !== undefined ? aspect : measured;
+  // A shape that does not come in time is taken as unknown (3:4), so the print never waits for ever with no photo in it.
+  const [waited, setWaited] = useState<string | null>(null);
+  useEffect(() => {
+    if (!asPrint || !uri || pending !== undefined) return;
+    const timer = setTimeout(() => setWaited(uri), SHAPE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [asPrint, uri, pending === undefined]);
+  const shape = pending === undefined && waited === uri ? null : pending;
   const flat = (StyleSheet.flatten(style) || {}) as ViewStyle;
   const fixed = typeof flat.width === 'number' && typeof flat.height === 'number' ? { width: flat.width, height: flat.height } : null;
   const [laid, setLaid] = useState<{ width: number; height: number } | null>(null);

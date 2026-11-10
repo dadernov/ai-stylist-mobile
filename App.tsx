@@ -225,8 +225,9 @@ function SessionGate() {
       <PillButton variant="secondary" label={t('Начать без переноса')} onPress={() => {
         void startWithoutLegacy(claim.login).then(() => activate(claim)).catch(() => setError(t('Не удалось сохранить выбор. Попробуй ещё раз.')));
       }} />
-    </View> : <AuthScreen initialMode={authMode} onAuthenticated={next => void activate(next)} />}
-    {error ? <Text accessibilityRole="alert" style={[font('regular'), { padding: 20, fontSize: 15, lineHeight: 22, color: colors.danger }]}>{error}</Text> : null}
+    </View> : <AuthScreen initialMode={authMode} notice={error} onAuthenticated={next => void activate(next)} />}
+    {/* Over the cover's paper red can't be read: the sign-in screen says it on its sheet; here the page is white or black. */}
+    {error && claim ? <Text accessibilityRole="alert" style={[font('regular'), { padding: 20, fontSize: 15, lineHeight: 22, color: colors.danger }]}>{error}</Text> : null}
   </SafeAreaView></StudioBackdrop>;
 }
 

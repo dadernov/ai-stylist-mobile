@@ -2,8 +2,9 @@
 /**
  * «Гардероб как витрина»: the colourful rack. Twelve pieces, each standing on its own paper
  * (feminine pieces first), the name in the serif and the kind in Jost. Two columns on phones,
- * three on tablets, four on wide screens; no horizontal scroll. The rack is one tab stop: the
- * arrow keys (and Home/End) move between the tiles, and the tile in focus lifts its piece.
+ * three on tablets, four on wide screens; no horizontal scroll. The rack is a plain list of
+ * pictures: nothing in it is a control, so the keyboard passes it by and the page scrolls as
+ * usual. A hover or a press lifts a piece.
  */
 import PaperTile from '../PaperTile.astro';
 import { showcase } from '../../assets/images';
@@ -19,9 +20,9 @@ const sizes = '(min-width: 1248px) 282px, (min-width: 1100px) calc((100vw - 64px
     </header>
 
     <ul class="rack" data-rack aria-label="Пример гардероба">
-      {showcase.map((g, i) => (
+      {showcase.map((g) => (
         <li>
-          <PaperTile paper={g.paper} image={g.src} title={g.name} kind={g.kind} alt={g.alt} sizes={sizes} tabindex={i === 0 ? 0 : -1} />
+          <PaperTile paper={g.paper} image={g.src} title={g.name} kind={g.kind} alt={g.alt} sizes={sizes} />
         </li>
       ))}
     </ul>
@@ -55,28 +56,6 @@ const sizes = '(min-width: 1248px) 282px, (min-width: 1100px) calc((100vw - 64px
 </style>
 
 <script>
-  // One tab stop for the rack; arrows move between tiles in reading order and by rows.
-  const rack = document.querySelector<HTMLElement>('[data-rack]');
-  if (rack) {
-    const tiles = Array.from(rack.querySelectorAll<HTMLElement>('[data-tile]'));
-    const columns = () => getComputedStyle(rack).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
-    rack.addEventListener('keydown', (e) => {
-      const at = tiles.indexOf(document.activeElement as HTMLElement);
-      if (at < 0) return;
-      const cols = columns();
-      const moves: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols };
-      let next = -1;
-      if (e.key in moves) next = at + moves[e.key];
-      else if (e.key === 'Home') next = 0;
-      else if (e.key === 'End') next = tiles.length - 1;
-      else return;
-      e.preventDefault();
-      if (next < 0 || next >= tiles.length) return;
-      tiles[at].tabIndex = -1;
-      tiles[next].tabIndex = 0;
-      tiles[next].focus();
-    });
-    // A tap on a tile lifts it while pressed (iOS applies :active only with a touch listener).
-    rack.addEventListener('touchstart', () => {}, { passive: true });
-  }
+  // A tap on a tile lifts it while pressed (iOS applies :active only with a touch listener).
+  document.querySelector<HTMLElement>('[data-rack]')?.addEventListener('touchstart', () => {}, { passive: true });
 </script>

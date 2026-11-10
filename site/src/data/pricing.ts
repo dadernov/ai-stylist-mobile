@@ -41,8 +41,30 @@ export const plans: Plan[] = [
   },
 ];
 
-/** Annual billing: two months free. */
-export const yearlyNote = 'При оплате за год — два месяца в подарок';
+/** Months a year's payment gives free, from the plan's own prices: 4 490 ₽ a year against 449 ₽ a month → 2. */
+export function freeMonths(plan: Plan): number {
+  if (plan.yearly === null || plan.monthly <= 0) return 0;
+  return Math.max(0, Math.round(12 - plan.yearly / plan.monthly));
+}
+
+const MONTHS_IN_WORDS = ['', 'месяц', 'два месяца', 'три месяца', 'четыре месяца'];
+
+/** «два месяца в подарок» for a plan billed yearly; empty when the year saves nothing. */
+export function yearlyGift(plan: Plan): string {
+  const months = freeMonths(plan);
+  if (!months) return '';
+  return `${MONTHS_IN_WORDS[months] ?? `${months} месяцев`} в подарок`;
+}
+
+/** What a yearly price is for, under the figure on a tag: «в год, два месяца в подарок». */
+export function yearlyPer(plan: Plan): string {
+  const gift = yearlyGift(plan);
+  return gift ? `в год, ${gift}` : 'в год';
+}
+
+/** Annual billing, said once for all the paid plans (they share the same gift). */
+const paid = plans.find((plan) => freeMonths(plan) > 0);
+export const yearlyNote = paid ? `При оплате за год — ${yearlyGift(paid)}` : 'Можно оплатить сразу за год';
 
 /** Shown wherever prices are; no App Store figure on purpose. */
 export const appStoreNote = 'В приложении для iPhone подписка дороже на комиссию App Store';
