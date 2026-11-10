@@ -72,6 +72,8 @@ export const COVER_LOOKS: CoverLook[] = all
   .sort((a, b) => rank(a.look.id) - rank(b.look.id) || a.i - b.i)
   .map(({ look }) => look);
 
+if (!COVER_LOOKS.length) throw new Error('[cover] no looks: assets/cover/looks needs manifest.json with its <id>.png files');
+
 /** Responsive widths of the person cut-outs, and their rendered width (in step with Hero.astro). */
 export const PERSON_WIDTHS = [480, 720, 960, 1200];
 export const PERSON_SIZES = '(min-width: 900px) calc(75vh - 82px), (min-width: 600px) 48vh, 104vw';
