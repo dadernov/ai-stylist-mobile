@@ -1,8 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Image, Modal, StyleSheet, Text, View } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { Heart, LucideIcon, Share2, Shirt } from 'lucide-react-native';
-import { lightColors, PAPERS } from '../constants/theme';
 import { useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
 import { WardrobeItem } from '../data/mock';
@@ -12,7 +10,7 @@ import { saveTryOnToGallery } from '../services/tryOnExport';
 import { AppPressable } from './AppPressable';
 import { useFavorites, useSaveLook } from './SaveLook';
 import { createDoubleTap } from './studio/doubleTap';
-import { onPaper, paperFor } from './studio/paper';
+import { stageColors } from './stage/tokens';
 import { ACTION_FONT, ACTION_GAP, ACTION_INSET, ACTIONS_HEIGHT, PIECE_SIZE, RESULT_RADIUS } from './studio/resultLayout';
 import { pictureFit } from './studio/imageFit';
 import { useImageAspect } from './studio/useImageAspect';
@@ -61,7 +59,7 @@ export function coverLines(name: string, pieces: WardrobeItem[], and: string, ga
   return { title: lead.name, rest: pieces.filter(piece => piece !== lead) };
 }
 
-/** One of the three pills under a cover: the words alone, outlined in the page's ink; a saved look's is filled with it. */
+/** One of the three buttons under a result: the words alone, squared, outlined in the page's ink; a saved look's is filled with it. */
 function ActionPill({ label, a11y, onPress, disabled, loading, chosen }: {
   label: string; a11y: string; onPress: () => void; disabled?: boolean; loading?: boolean; chosen?: boolean;
 }) {
@@ -113,10 +111,11 @@ export function ResultActions({ gallery, save, onAgain, againDisabled, onUnsave 
  * needs the garment's colour (`item`); a caller that hands only a name and a picture gets the light stage instead. Its
  * name stands beside it in words, so the picture is not read out again.
  */
-function PieceSwatch({ imageUri, item }: { imageUri?: string; item?: WardrobeItem }) {
-  const paper = item ? paperFor(item) : null;
-  const ground = paper ? PAPERS[paper].hex : lightColors.stage;
-  const quiet = paper ? onPaper(paper).soft : lightColors.muted;
+function PieceSwatch({ imageUri, item: _item }: { imageUri?: string; item?: WardrobeItem }) {
+  // On the stage's raised ground, the same for every piece (the coloured papers of the older designs are gone).
+  const { isDark } = useTheme();
+  const ground = stageColors(isDark).raised;
+  const quiet = stageColors(isDark).soft;
   return (
     <View style={[styles.swatch, { backgroundColor: ground }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {imageUri ? isCutout(imageUri)
@@ -149,7 +148,7 @@ export function ResultPieces({ items, onPress }: { items: { id: string; name: st
   );
 }
 
-/** A control standing on a photo: frosted glass (over photos only), round with an icon or a short pill of words. */
+/** A control standing on a photo: a squared slip of the stage's glass fill (over photos only), an icon or a short word. */
 export function PhotoButton({ icon: Icon, label, a11y, onPress, selected }: { icon?: LucideIcon; label?: string; a11y: string; onPress: () => void; selected?: boolean }) {
   const { isDark } = useTheme();
   const ink = isDark ? INK_ON_DARK : INK;
@@ -157,7 +156,6 @@ export function PhotoButton({ icon: Icon, label, a11y, onPress, selected }: { ic
     <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={selected === undefined ? undefined : { selected }}
       onPress={onPress} style={styles.photoButton}>
       <View style={[styles.photoButtonBody, label ? styles.photoButtonWords : null, { borderColor: glassEdge(isDark) }]}>
-        <BlurView intensity={30} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: glassFill(isDark) }]} />
         {/* In a View: on the web a bare svg would paint under the glass laid out absolutely behind it. */}
         {Icon ? <View><Icon size={17} strokeWidth={1.8} color={ink} /></View> : null}
@@ -205,7 +203,7 @@ export function PhotoViewer({ uri, onClose, inSheet }: { uri: string | null; onC
       <Modal transparent animationType="fade" visible={Boolean(uri)} onRequestClose={onClose}>
         <View style={styles.viewer}>
           {uri ? <ZoomableImage uri={uri} style={styles.viewerImage} /> : null}
-          {/* On black in either theme: a white pill. */}
+          {/* On black in either theme: a squared white button. */}
           <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Закрыть')} onPress={onClose} style={styles.viewerClose}>
             <View style={styles.viewerPill}><Text style={[font('medium'), styles.viewerLabel]}>{t('Закрыть')}</Text></View>
           </AppPressable>
@@ -255,9 +253,9 @@ const styles = StyleSheet.create({
   picture: { flex: 1, minHeight: 150 },
   actions: { gap: 6 },
   row: { flexDirection: 'row', gap: ACTION_GAP },
-  cell: { flex: 1, minWidth: 0, borderRadius: 999 },
+  cell: { flex: 1, minWidth: 0, borderRadius: 2 },
   off: { opacity: 0.4 },
-  pill: { height: ACTIONS_HEIGHT, borderRadius: 999, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: ACTION_INSET },
+  pill: { height: ACTIONS_HEIGHT, borderRadius: 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: ACTION_INSET },
   cellLabel: { fontSize: ACTION_FONT, lineHeight: 17, textAlign: 'center' },
   spinner: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   error: { fontSize: 12, lineHeight: 16 },
@@ -270,16 +268,16 @@ const styles = StyleSheet.create({
   swatchPrint: { width: '74%', height: '80%', padding: 2, backgroundColor: '#FFFFFF', borderRadius: 2 },
   fill: { flex: 1 },
   pieceName: { fontSize: 13, lineHeight: 16, maxWidth: 132 },
-  photoButton: { borderRadius: 999 },
-  photoButtonBody: { minWidth: 38, height: 38, borderRadius: 999, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
+  photoButton: { borderRadius: 2 },
+  photoButtonBody: { minWidth: 38, height: 38, borderRadius: 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
   photoButtonWords: { paddingHorizontal: 14 },
   photoButtonLabel: { fontSize: 14, lineHeight: 18 },
   controls: { position: 'absolute', top: 10, left: 10, right: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', alignItems: 'flex-start' },
   controlsRight: { flexDirection: 'row', gap: 8 },
   viewer: { flex: 1, backgroundColor: VIEWER_BLACK, justifyContent: 'center', padding: 16 },
   viewerImage: { width: '100%', height: '86%', flex: 0 },
-  viewerClose: { alignSelf: 'center', marginTop: 12, borderRadius: 999 },
-  viewerPill: { minHeight: 44, paddingHorizontal: 22, borderRadius: 999, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  viewerClose: { alignSelf: 'center', marginTop: 12, borderRadius: 2 },
+  viewerPill: { minHeight: 44, paddingHorizontal: 22, borderRadius: 2, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   viewerLabel: { color: INK, fontSize: 15, lineHeight: 20 },
   burst: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', opacity: 0 },
 });

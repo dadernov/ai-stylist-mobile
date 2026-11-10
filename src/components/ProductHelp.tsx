@@ -9,17 +9,17 @@ import { TYPE } from '../constants/theme';
 import { useTheme } from '../constants/ThemeContext';
 import { useLanguage, useT } from '../constants/i18n';
 import { AppPressable } from './AppPressable';
-import { Pill } from './studio/Glass';
+import { StageIconButton } from './stage/StageButton';
 import { StudioBackdrop } from './studio/StudioBackdrop';
 import { Wordmark } from './studio/Wordmark';
-import { font, hairline, INK, INK_ON_DARK, inkSoft, serif, useReducedMotion } from './studio/studio';
+import { font, hairline, INK, INK_ON_DARK, inkSoft, mono, useReducedMotion } from './studio/studio';
 
 const icons: Record<string, LucideIcon> = {
   start: BookOpen, shoes: Footprints, person: Camera, garments: Shirt, wardrobe: Images,
   fitting: ScanLine, ideas: Lightbulb, saved: Heart, settings: SlidersHorizontal, problems: Wrench, data: ShieldCheck,
 };
 
-/** The help, set like a magazine's back pages: the masthead, then the topics on hairlines; a topic reads as an article. */
+/** The help: the wordmark, then the topics on hairlines; a topic reads as an article. The toolbar's title is a show note. */
 export function ProductHelp({ onClose }: { onClose: () => void }) {
   const [topic, setTopic] = useState<HelpTopic | null>(null);
   const { isDark } = useTheme();
@@ -38,14 +38,14 @@ export function ProductHelp({ onClose }: { onClose: () => void }) {
       <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.content}>
           <View style={[styles.toolbar, { borderColor: line }]}>
-            {topic ? <Pill icon={ArrowLeft} size="icon" accessibilityLabel={t('К разделам справки')} onPress={() => setTopic(null)} haptics={false} />
+            {topic ? <StageIconButton icon={ArrowLeft} label={t('К разделам справки')} onPress={() => setTopic(null)} />
               : <View style={styles.toolbarSpace} />}
-            <Text accessibilityRole="header" style={[font('medium'), styles.toolbarTitle, { color: ink }]}>{t('Справка')}</Text>
-            <Pill icon={X} size="icon" accessibilityLabel={t('Закрыть справку')} onPress={onClose} haptics={false} />
+            <Text accessibilityRole="header" style={[mono(500), styles.toolbarTitle, { color: ink }]}>{t('Справка')}</Text>
+            <StageIconButton icon={X} label={t('Закрыть справку')} onPress={onClose} />
           </View>
           <ScrollView key={topic?.id || 'contents'} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
             {topic ? <>
-              <Text accessibilityRole="header" style={[serif('light'), styles.title, { color: ink }]}>{t(topic.title)}</Text>
+              <Text accessibilityRole="header" style={[font('semibold'), styles.title, { color: ink }]}>{t(topic.title)}</Text>
               <Text style={[font('regular'), styles.summary, { color: soft }]}>{t(topic.summary)}</Text>
               {topic.sections.map(section => <View key={section.title} style={styles.section}>
                 <Text accessibilityRole="header" style={[TYPE.sectionTitle, { color: ink }]}>{t(section.title)}</Text>
@@ -88,8 +88,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 64, borderBottomWidth: StyleSheet.hairlineWidth },
-  toolbarSpace: { width: 44, height: 44 },
-  toolbarTitle: { flex: 1, minWidth: 0, fontSize: 17, lineHeight: 22, textAlign: 'center' },
+  toolbarSpace: { width: 36, height: 36 },
+  toolbarTitle: { flex: 1, minWidth: 0, fontSize: 11, lineHeight: 15, letterSpacing: 1.5, textTransform: 'uppercase', textAlign: 'center' },
   scroll: { paddingHorizontal: 20, paddingTop: 30, paddingBottom: 40 },
   masthead: { alignSelf: 'flex-start' },
   title: { fontSize: 34, lineHeight: 40, letterSpacing: -0.4 },

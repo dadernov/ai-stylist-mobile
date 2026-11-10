@@ -1,17 +1,14 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { Heart, LucideIcon, X } from 'lucide-react-native';
+import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
+import { Heart, X } from 'lucide-react-native';
 import { useT } from '../constants/i18n';
-import { useTheme } from '../constants/ThemeContext';
-import { PAPERS, PaperName } from '../constants/theme';
 import { WardrobeItem } from '../data/mock';
 import { LookVoteKind } from '../domain/lookTaste';
 import { GeneratedLook } from '../types/looks';
-import { AppPressable } from './AppPressable';
 import { useSaveLook } from './SaveLook';
-import { useGround } from './studio/PaperBackdrop';
+import { SquareButton } from './stage/SquareButton';
+import { useStageColors } from './stage/tokens';
 import { font, useReducedMotion } from './studio/studio';
-import { PILL_EDGE } from './ui/PillButton';
 
 /**
  * A word about a look for the ideas' order. The thumbs are gone: the heart that saves a look says 'like', ✕ puts it aside
@@ -20,42 +17,17 @@ import { PILL_EDGE } from './ui/PillButton';
 export type VoteHandler = (selection: WardrobeItem[], vote: LookVoteKind | null) => void;
 
 const NATIVE = Platform.OS !== 'web';
-/** The row's buttons are as tall as the PillButton beside them. */
-const ROUND = 50;
-
-/**
- * A round outline button in the ink of what it stands on (a paper's own ink over a paper, the theme's on a sheet): ✕,
- * the heart, the weather. With `text` it grows into a pill; `children` stand in for the icon.
- */
-export function RoundButton({ icon: Icon, label, text, onPress, size = ROUND, selected, busy, style, children }: {
-  icon?: LucideIcon; label: string; text?: string; onPress: () => void; size?: number; selected?: boolean; busy?: boolean;
-  style?: StyleProp<ViewStyle>; children?: ReactNode;
-}) {
-  const { ink } = useGround();
-  return (
-    <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={label}
-      accessibilityState={{ selected, busy: Boolean(busy) }} disabled={busy} onPress={onPress}
-      hitSlop={size < 44 ? (44 - size) / 2 : undefined} style={[styles.press, style]}>
-      <View style={[styles.round, { minWidth: size, height: size, borderColor: ink, paddingHorizontal: text ? 14 : 0 }]}>
-        {children ?? (Icon ? <Icon size={size >= ROUND ? 20 : 18} strokeWidth={1.7} color={ink} /> : null)}
-        {text ? <Text style={[font('medium'), styles.roundText, { color: ink }]} numberOfLines={1}>{text}</Text> : null}
-      </View>
-    </AppPressable>
-  );
-}
-
-// The dots that fly from a heart the moment it saves.
-const DOTS = [0, 1, 2, 3, 4, 5].map(n => (n / 6) * Math.PI * 2 - Math.PI / 2);
-const DOT_REACH = 34;
+// The sparks that fly from a heart the moment it saves: light, so the tally's colour.
+const SPARKS = [0, 1, 2, 3, 4, 5].map(n => (n / 6) * Math.PI * 2 - Math.PI / 2);
+const SPARK_REACH = 30;
 
 /**
  * The heart: one tap keeps the look (and counts as a like), the next lets it go. On a save it pops 1 → 1.25 → 1 with a
- * few dots of the look's paper, along with the save's success haptic (never on the web); with reduced motion it only
- * scales. `paper` is the look's own paper.
+ * few sparks of light, along with the save's success haptic; with reduced motion it only scales.
  */
-function LookHeart({ look, paper, onAdded, onFailed }: { look: GeneratedLook; paper?: PaperName | null; onAdded?: () => void; onFailed: (failed: boolean) => void }) {
+function LookHeart({ look, size, onAdded, onFailed }: { look: GeneratedLook; size: number; onAdded?: () => void; onFailed: (failed: boolean) => void }) {
   const t = useT();
-  const ground = useGround();
+  const c = useStageColors();
   const reduced = useReducedMotion();
   const pop = useRef(new Animated.Value(1)).current;
   const burst = useRef(new Animated.Value(0)).current;
@@ -67,65 +39,63 @@ function LookHeart({ look, paper, onAdded, onFailed }: { look: GeneratedLook; pa
       reduced ? Animated.timing(pop, { toValue: 1, duration: 170, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE })
         : Animated.spring(pop, { toValue: 1, damping: 9, stiffness: 240, mass: 0.7, useNativeDriver: NATIVE })
     ]).start();
-    if (!reduced) Animated.timing(burst, { toValue: 1, duration: 560, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+    if (!reduced) Animated.timing(burst, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
   };
   const { saved, busy, failed, toggle } = useSaveLook(look, { onAdded: () => { celebrate(); onAdded?.(); } });
   useEffect(() => { onFailed(failed); }, [failed]);
-  // Over the look's own paper its colour would not show: there the dots take the paper's deeper tone.
-  const dot = paper ? (ground.paper === paper ? PAPERS[paper].shade : PAPERS[paper].hex) : PAPERS.peony.hex;
   return (
-    <RoundButton label={saved ? t('В избранном') : t('Сохранить в избранное')} selected={saved} busy={busy} onPress={() => { void toggle(); }}>
-      {DOTS.map(angle => (
-        <Animated.View key={angle} pointerEvents="none" style={[styles.dot, {
-          backgroundColor: dot,
+    <SquareButton size={size} label={saved ? t('В избранном') : t('Сохранить в избранное')} selected={saved} busy={busy} onPress={() => { void toggle(); }}>
+      {SPARKS.map(angle => (
+        <Animated.View key={angle} pointerEvents="none" style={[styles.spark, {
+          backgroundColor: c.tally,
           opacity: burst.interpolate({ inputRange: [0, 0.12, 0.7, 1], outputRange: [0, 1, 1, 0] }),
           transform: [
-            { translateX: burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(angle) * DOT_REACH] }) },
-            { translateY: burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(angle) * DOT_REACH] }) },
-            { scale: burst.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.4, 1, 0.5] }) }
+            { translateX: burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(angle) * SPARK_REACH] }) },
+            { translateY: burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(angle) * SPARK_REACH] }) },
+            { scale: burst.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.4, 1, 0.4] }) }
           ]
         }]} />
       ))}
-      {/* The heart pops; the circle under the finger stays. */}
       <Animated.View pointerEvents="none" style={{ transform: [{ scale: pop }] }}>
-        <Heart size={20} strokeWidth={1.7} color={ground.ink} fill={saved ? ground.ink : 'none'} />
+        <Heart size={size >= 48 ? 20 : 18} strokeWidth={1.6} color={c.ink} fill={saved ? c.ink : 'none'} />
       </Animated.View>
-    </RoundButton>
+    </SquareButton>
   );
 }
 
 /**
- * The row under a look: its main action (the caller's «Примерить», given as children), the heart and ✕. A save that
- * failed is said under the row: a toast can't show over a sheet on iOS.
+ * The row under a look: its main action (the caller's «Примерить выход 02», given as children), the heart and ✕. A save
+ * that failed is said under the row in words with the tally dot: a toast can't show over a sheet on iOS.
  */
-export function LookActionRow({ look, paper, onAdded, skipLabel, onSkip, children }: {
-  look: GeneratedLook; paper?: PaperName | null; onAdded?: () => void; skipLabel: string; onSkip: () => void; children: ReactNode;
+export function LookActionRow({ look, onAdded, skipLabel, onSkip, children, size = 52 }: {
+  look: GeneratedLook; onAdded?: () => void; skipLabel: string; onSkip: () => void; children: ReactNode; size?: number;
 }) {
   const t = useT();
-  const { colors } = useTheme();
-  const ground = useGround();
+  const c = useStageColors();
   const [failed, setFailed] = useState(false);
   return (
     <View style={styles.rowWrap}>
       <View style={styles.row}>
         <View style={styles.main}>{children}</View>
-        <LookHeart look={look} paper={paper} onAdded={onAdded} onFailed={setFailed} />
-        <RoundButton icon={X} label={skipLabel} onPress={onSkip} />
+        <LookHeart look={look} size={size} onAdded={onAdded} onFailed={setFailed} />
+        <SquareButton icon={X} size={size} label={skipLabel} onPress={onSkip} />
       </View>
-      {/* On a paper the danger red could vanish: the paper's ink says it there. */}
-      {failed ? <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: ground.paper ? ground.ink : colors.danger }]}>
-        {t('Не удалось сохранить образ. Проверь интернет и место на устройстве.')}</Text> : null}
+      {failed ? (
+        <View style={styles.errorRow}>
+          <View style={[styles.dot, { backgroundColor: c.tally }]} />
+          <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: c.ink }]}>{t('Не удалось сохранить образ. Проверь интернет и место на устройстве.')}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  press: { borderRadius: 999 },
-  round: { borderRadius: 999, borderWidth: PILL_EDGE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  roundText: { fontSize: 15, lineHeight: 19 },
-  dot: { position: 'absolute', width: 6, height: 6, borderRadius: 3, left: '50%', top: '50%', marginLeft: -3, marginTop: -3 },
+  spark: { position: 'absolute', width: 4, height: 4, borderRadius: 2, left: '50%', top: '50%', marginLeft: -2, marginTop: -2 },
   rowWrap: { gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   main: { flex: 1, minWidth: 0 },
-  error: { fontSize: 13, lineHeight: 18 }
+  errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  dot: { width: 6, height: 6, borderRadius: 3, marginTop: 6 },
+  error: { flexShrink: 1, fontSize: 13, lineHeight: 18 }
 });

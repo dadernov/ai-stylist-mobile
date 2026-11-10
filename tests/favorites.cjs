@@ -174,12 +174,22 @@ const run = async () => {
 
   // --- the wiring ---------------------------------------------------------
   const read = file => fs.readFileSync(path.join(src, file), 'utf8');
-  for (const file of ['components/GenerationStage.tsx', 'components/GenerationHistory.tsx', 'components/FittingRoom.tsx', 'screens/FavoritesScreen.tsx']) {
+  for (const file of ['components/GenerationStage.tsx']) {
     assert.match(read(file), /<ResultActions/, `${file} has the three buttons`);
   }
+  // «Образы» is a contact sheet: the chosen frame's tools are the same three ways (gallery, keep, once again), squared.
+  assert.match(read('components/GenerationHistory.tsx'), /useGallerySave\(uri\)[\s\S]*useSaveLook\(keepable\)[\s\S]*again\(selected\)/);
+  assert.match(read('screens/FavoritesScreen.tsx'), /useGallerySave\(openTryOn\)[\s\S]*tryOnLook\(current\)/);
+  // The runway's result has the same three, staged its own way: the gallery, the look saved, once again.
+  const runwayRoom = read('components/FittingRoom.tsx');
+  assert.match(runwayRoom, /useGallerySave\(result\?\.imageUri\)[\s\S]*gallery\.save\(\)/, 'the runway downloads to the gallery');
+  assert.match(runwayRoom, /useSaveLook\(result \? lookFromJob\(current\) : null\)[\s\S]*favorite\.toggle\(\)/, 'the runway saves the look');
+  // Once again: a new try-on, so the small icon asks first (stage/ConfirmTryOn) and only its button calls onRedo.
+  assert.match(runwayRoom, /label=\{t\('Примерить снова'\)\}[^>]*onPress=\{redo\}/, 'the runway tries it once again');
+  assert.match(runwayRoom, /confirm\.ask\([^)]*\), \(\) => onRedo\(current\)\)/, 'after asking');
   assert.match(read('components/onboarding/FirstLook.tsx'), /<SaveLookButton/, 'FirstLook has the button');
   // Under a look on a paper the heart is the row's own (Примерить / ♡ / ✕), and it saves through the same one way.
-  for (const file of ['components/DailyLookHero.tsx', 'screens/RecommendationsScreen.tsx']) {
+  for (const file of ['screens/RecommendationsScreen.tsx']) {
     assert.match(read(file), /<LookActionRow/, `${file} has the heart`);
   }
   assert.match(read('components/LookVote.tsx'), /useSaveLook\(look, \{ onAdded/, 'the row\'s heart saves through useSaveLook');
@@ -190,7 +200,7 @@ const run = async () => {
   // The window is drawn by the root outlet, above the provider in the tree: without the hand-over the button would throw.
   assert.match(read('components/GenerationDock.tsx'), /<FavoritesProvider value=\{favorites\}><GenerationStage/);
   // On the favourites screen the heart asks first, and trash and heart agree.
-  assert.match(read('screens/FavoritesScreen.tsx'), /<ResultActions[^>]*onUnsave=\{onRemove\}/);
+  assert.match(read('screens/FavoritesScreen.tsx'), /<SquareButton icon=\{Trash2\}[^>]*onPress=\{\(\) => handleRemove\(current\.id\)\}/, 'a favourite leaves only after asking');
   assert.match(fs.readFileSync(path.join(src, '../App.tsx'), 'utf8'), /removeFavorite\(prev, id\)/);
   // Every way to the journal lands in «Образы» → «Все примерки», filtered by the garment when there is one.
   const appSource = fs.readFileSync(path.join(src, '../App.tsx'), 'utf8');

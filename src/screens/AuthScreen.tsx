@@ -1,23 +1,21 @@
+import type { ScrollViewInstance } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Keyboard, Linking, Platform, StyleSheet, Text, TextInput, TextInputProps, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image, Keyboard, Linking, Platform, StyleSheet, Text, TextInput, TextInputProps, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FormScrollView } from '../components/ui/FormScrollView';
-import { PillButton } from '../components/ui/PillButton';
-import { FadeInView } from '../components/ui/FadeInView';
-import { PaperName, ThemeColors } from '../constants/theme';
-import { useTheme, useThemedStyles } from '../constants/ThemeContext';
 import { LANGUAGES, useLanguage, useT } from '../constants/i18n';
 import { AppPressable } from '../components/AppPressable';
 import { ChoiceSheet } from '../components/SettingsRows';
-import { GroundProvider, PAPER_FADE_MS, useGround } from '../components/studio/PaperBackdrop';
-import { useStudioPaper } from '../components/studio/StudioBackdrop';
-import { Wordmark, WORDMARK_BASELINE, WORDMARK_CAP_TOP, WORDMARK_RATIO } from '../components/studio/Wordmark';
-import { onPaper } from '../components/studio/paper';
-import { font, hand, INK_FAINT, serif, sheetFill, useReducedMotion } from '../components/studio/studio';
+import { STAGE_IMAGES } from '../components/stage/images';
+import { StageButton } from '../components/stage/StageButton';
+import { stageColors } from '../components/stage/tokens';
+import { Wordmark } from '../components/studio/Wordmark';
+import { WORDMARK_METRICS } from '../components/stage/numbers';
+import { font, mono, useReducedMotion } from '../components/studio/studio';
 import { registerAccount, signIn, Session } from '../services/auth';
 import { privacyUrl } from '../constants/ai';
-import { COVER_DWELL_MS, coverCycles, coverLayout, mastheadInk, nextLook } from './authCover';
+import { houseLayout, REFLECTION_BANDS } from './authLights';
 
 type Mode = 'signIn' | 'register';
 type Field = 'login' | 'password';
@@ -28,27 +26,27 @@ type AuthScreenProps = {
   initialMode?: Mode;
   /** Раньше вход был по телефону; таким людям нужно объяснить, почему их спрашивают снова. */
   returning?: boolean;
-  /** A problem the app met outside the form (a sign-out, the device's data): said on the sheet, where it can be read on any paper. */
+  /** A problem the app met outside the form (a sign-out, the device's data): said in the form, with the tally dot. */
   notice?: string;
 };
 
-/**
- * The cover's looks, as on the site: the same AI-generated model in the same pose, re-dressed by the try-on, each on
- * the paper Task 1 chose for it (redesign-assets/looks/manifest.json). Only the outfit changes between them.
- */
-const LOOKS: { id: string; paper: PaperName; source: number }[] = [
-  { id: 'emerald', paper: 'peony', source: require('../../assets/redesign/cover-emerald.png') },
-  { id: 'red', paper: 'sky', source: require('../../assets/redesign/cover-red.png') },
-  { id: 'blazer', paper: 'cobalt', source: require('../../assets/redesign/cover-blazer.png') }
-];
-const WORDMARK = { ratio: WORDMARK_RATIO, capTop: WORDMARK_CAP_TOP, baseline: WORDMARK_BASELINE };
 const NATIVE = Platform.OS !== 'web';
+/** «Вход» is always the show, whatever the theme: the house is dark until the lights come up on signing in. */
+const C = stageColors(true);
+/** How long the light takes to come up over the wordmark when the screen opens. */
+const LIGHT_UP_MS = 1500;
 
+/**
+ * «Вход» = house lights. A black house; as the screen opens the light comes up: a cone onto the floor, a pool on it, the
+ * TryLook wordmark standing in it with its reflection on the floor, the note «● Показ начинается» and one line. Under it
+ * the form: sign-in and registration switch in place (nothing moves), squared fields on hairlines, the one button.
+ * The keyboard pushes the stage away and keeps the field and the button above it.
+ */
 export function AuthScreen({ onAuthenticated, initialMode = 'register', returning = false, notice }: AuthScreenProps) {
-  const styles = useThemedStyles(makeStyles);
   const t = useT();
-  const { colors: c, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const reduced = useReducedMotion();
   const { lang, setLang } = useLanguage();
   const [languageOpen, setLanguageOpen] = useState(false);
   const [mode, setMode] = useState<Mode>(returning ? 'register' : initialMode);
@@ -57,6 +55,9 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState<Field | null>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const typing = useRef(false);
+  typing.current = focused !== null;
 
   const submit = async () => {
     if (busy) return;
@@ -76,222 +77,207 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
     }
   };
 
-  const fill = sheetFill(isDark);
+  // With the keyboard up the stage scrolls away: the form's end (the field, the button) stands right above the keys.
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => {
+      if (typing.current) scroll.current?.scrollToEnd({ animated: !reduced });
+    });
+    return () => shown.remove();
+  }, [reduced]);
+
   const field = (name: Field): Partial<TextInputProps> & { focused: boolean } => ({
     focused: focused === name, onFocus: () => setFocused(name), onBlur: () => setFocused(current => (current === name ? null : current))
   });
+  const register = mode === 'register';
+  const problem = error || notice;
+  const choose = (next: Mode) => { if (next !== mode) { setMode(next); setError(''); } };
 
   return (
-    // App draws the paper (StudioBackdrop) behind the safe area: under the clock it is the cover's own paper.
-    <View style={styles.root}>
-      <FormScrollView contentContainerStyle={styles.scroll}>
-        <Cover still={focused !== null || languageOpen} busy={busy} />
+    // The house runs under the clock and the home indicator: the screen is black edge to edge.
+    <View style={[styles.root, { marginTop: -insets.top, marginBottom: -insets.bottom }]}>
+      <StatusBar style="light" />
+      <FormScrollView ref={scroll} contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 18 }]}>
+        <House top={insets.top} width={width} height={height} reduced={reduced} onLanguage={() => setLanguageOpen(true)} langCode={lang.toUpperCase()} />
+        <View style={styles.spacer} />
 
-        {/* The form on a white sheet (raised black in the dark theme): its text and pills take the page's colours. */}
-        <GroundProvider paper={null}>
-          <View style={[styles.sheet, { backgroundColor: fill }]}>
-            {Platform.OS === 'ios' ? <View pointerEvents="none" style={[styles.overscroll, { backgroundColor: fill }]} /> : null}
-            <View style={styles.titleRow}>
-              {/* One line: on a narrow phone (or with large text) the serif shrinks to fit beside the language pill. */}
-              <Text accessibilityRole="header" style={[serif('light'), styles.title, { color: c.text }]}
-                numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(mode === 'register' ? 'Регистрация' : 'Вход')}</Text>
-              {/* The phone's language is on from the start; the small pill changes it before anything else is asked. */}
-              <PillButton variant="secondary" size="sm" label={lang.toUpperCase()} accessibilityLabel={t('Язык')} onPress={() => setLanguageOpen(true)} />
-            </View>
-            <Text style={[font('regular'), styles.subtitle, { color: c.muted }]}>{t(returning
-              ? 'Вход по SMS больше не используется. Заведи логин и пароль — гардероб и образы останутся на месте.'
-              : 'Логин и пароль, чтобы сохранять гардероб и образы.')}</Text>
-
-            <FadeInView key={mode} style={styles.form}>
-              <LineField
-                label={t('Логин')}
-                placeholder="sasha"
-                value={login}
-                onChangeText={setLogin}
-                autoCapitalize="none"
-                autoCorrect={false}
-                textContentType="username"
-                returnKeyType="done"
-                onSubmitEditing={Keyboard.dismiss}
-                {...field('login')}
-              />
-              <LineField
-                label={t('Пароль')}
-                placeholder="••••••••"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                textContentType={mode === 'register' ? 'newPassword' : 'password'}
-                returnKeyType="done"
-                onSubmitEditing={submit}
-                hint={mode === 'register' ? t('Не короче 8 символов.') : undefined}
-                {...field('password')}
-              />
-
-              {/* The form's own error first: it is the newer. */}
-              {error || notice ? <Text accessibilityRole="alert" style={[font('medium'), styles.error, { color: c.danger }]}>{error || notice}</Text> : null}
-
-              <PillButton label={t(mode === 'register' ? 'Создать аккаунт' : 'Войти')} onPress={submit} busy={busy} style={styles.submit} />
-              {mode === 'register' && <AppPressable accessibilityRole="link" onPress={() => { void Linking.openURL(privacyUrl()).catch(() => {}); }}>
-                <Text style={[font('regular'), styles.legal, { color: c.muted }]}>
-                  {t('Создавая аккаунт, ты принимаешь')} <Text style={[font('medium'), styles.legalLink, { color: c.text }]}>{t('политику конфиденциальности')}</Text>.
-                </Text>
-              </AppPressable>}
-
-              <AppPressable
-                onPress={() => { setMode(mode === 'register' ? 'signIn' : 'register'); setError(''); }}
-                accessibilityRole="button"
-                style={styles.switchPress}
-              >
-                <Text style={[font('medium'), styles.switch, { color: c.text }]}>
-                  {t(mode === 'register' ? 'Уже есть аккаунт — войти' : 'Нет аккаунта — зарегистрироваться')}
-                </Text>
-              </AppPressable>
-            </FadeInView>
+        <View style={[styles.form, { paddingHorizontal: width < 360 ? 18 : 22 }]}>
+          <View accessibilityRole="tablist" style={[styles.tabs, { borderBottomColor: C.line }]}>
+            {(['signIn', 'register'] as const).map(one => {
+              const on = one === mode;
+              return (
+                <AppPressable key={one} haptics="selection" accessibilityRole="tab" accessibilityState={{ selected: on }}
+                  accessibilityLabel={t(one === 'register' ? 'Регистрация' : 'Вход')} onPress={() => choose(one)} style={styles.tab}>
+                  <View style={[styles.tabDot, on ? { backgroundColor: C.tally, shadowColor: C.tally, shadowOpacity: 0.8 } : null]} />
+                  <Text style={[font('semibold'), styles.tabLabel, { color: on ? C.ink : C.faint }]} numberOfLines={1}>{t(one === 'register' ? 'Регистрация' : 'Вход')}</Text>
+                </AppPressable>
+              );
+            })}
           </View>
-        </GroundProvider>
+          <Text style={[font('regular'), styles.subtitle, { color: C.soft }]}>{t(returning
+            ? 'Вход по SMS больше не используется. Заведи логин и пароль — гардероб и образы останутся на месте.'
+            : 'Логин и пароль, чтобы сохранять гардероб и образы.')}</Text>
+
+          <LineField
+            label={t('Логин')}
+            placeholder="sasha"
+            value={login}
+            onChangeText={setLogin}
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType="username"
+            returnKeyType="done"
+            onSubmitEditing={Keyboard.dismiss}
+            {...field('login')}
+          />
+          <LineField
+            label={t('Пароль')}
+            placeholder="••••••••"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType={register ? 'newPassword' : 'password'}
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            {...field('password')}
+          />
+          {/* Registration's rule under the password; at sign-in its place is kept, so switching moves nothing. */}
+          <Text style={[font('regular'), styles.hint, { color: C.soft, opacity: register ? 1 : 0 }]} accessibilityElementsHidden={!register}
+            importantForAccessibility={register ? 'auto' : 'no-hide-descendants'}>{t('Не короче 8 символов.')}</Text>
+
+          {/* The form's own error first: it is the newer. Said in words, with the tally dot. */}
+          {problem ? (
+            <View accessibilityRole="alert" style={styles.error}>
+              <View style={[styles.errorDot, { backgroundColor: C.tally, shadowColor: C.tally }]} />
+              <Text style={[font('medium'), styles.errorText, { color: C.ink }]}>{problem}</Text>
+            </View>
+          ) : null}
+
+          <StageButton light="show" label={t(register ? 'Создать аккаунт' : 'Войти')} onPress={submit} busy={busy} style={styles.submit} />
+          <View pointerEvents={register ? 'auto' : 'none'} style={{ opacity: register ? 1 : 0 }} accessibilityElementsHidden={!register}
+            importantForAccessibility={register ? 'auto' : 'no-hide-descendants'}>
+            <AppPressable accessibilityRole="link" onPress={() => { void Linking.openURL(privacyUrl()).catch(() => {}); }} style={styles.legalPress}>
+              <Text style={[font('regular'), styles.legal, { color: C.soft }]}>
+                {t('Создавая аккаунт, ты принимаешь')} <Text style={[font('medium'), styles.legalLink, { color: C.ink }]}>{t('политику конфиденциальности')}</Text>.
+              </Text>
+            </AppPressable>
+          </View>
+        </View>
       </FormScrollView>
-      {/* The sheet runs on under the home indicator. */}
-      {insets.bottom > 0 ? <View pointerEvents="none" style={[styles.skirt, { height: insets.bottom, bottom: -insets.bottom, backgroundColor: fill }]} /> : null}
       <ChoiceSheet visible={languageOpen} title={t('Язык')} options={LANGUAGES.map(item => ({ value: item.code, label: item.label }))} value={lang}
         onChoose={code => { setLang(code); setLanguageOpen(false); }} onClose={() => setLanguageOpen(false)} />
     </View>
   );
 }
 
-/** A field written on a line, as on a printed form: its name above, the line darkening while it is being filled in. */
-function LineField({ label, hint, focused, ...input }: TextInputProps & { label: string; hint?: string; focused: boolean }) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors: c } = useTheme();
+/** A squared field: its name as a show note above, a hairline box that lights up in the ink while it is being filled in. */
+function LineField({ label, focused, ...input }: TextInputProps & { label: string; focused: boolean }) {
   return (
     <View style={styles.field}>
-      <Text style={[font('medium'), styles.label, { color: focused ? c.text : c.muted }]}>{label}</Text>
+      <Text style={[mono(500), styles.label, { color: focused ? C.ink : C.soft }]}>{label}</Text>
       <TextInput
         {...input}
         accessibilityLabel={label}
-        placeholderTextColor={INK_FAINT}
-        style={[font('regular'), styles.input, { color: c.text, borderBottomColor: focused ? c.text : INK_FAINT }]}
+        placeholderTextColor={C.faint}
+        selectionColor={C.ink}
+        cursorColor={C.ink}
+        keyboardAppearance="dark"
+        style={[font('regular'), styles.input, { color: C.ink, borderColor: focused ? C.ink : C.edge }]}
       />
-      {hint ? <Text style={[font('regular'), styles.hint, { color: c.muted }]}>{hint}</Text> : null}
     </View>
   );
 }
 
 /**
- * The cover: full-bleed paper, the TryLook masthead across the top and the model in front of it, her head over the
- * letters. Every 3.5 s she is re-dressed: the next outfit comes up under the old one as it fades, the masthead takes
- * the new paper's colour and the paper behind cross-fades (App's backdrop). Still under reduced motion, while the
- * person types, and while the form waits for the server.
+ * The stage above the form: black, then the light comes up (the cone, the pool on the floor, the wordmark lit in it, its
+ * reflection), the note and the line. All at once under reduced motion. The language is changed from the corner.
  */
-function Cover({ still, busy }: { still: boolean; busy: boolean }) {
+function House({ top, width, height, reduced, onLanguage, langCode }: { top: number; width: number; height: number; reduced: boolean; onLanguage: () => void; langCode: string }) {
   const t = useT();
-  const { lang } = useLanguage();
-  const reduced = useReducedMotion();
-  const ground = useGround();
-  const window = useWindowDimensions();
-  const [box, setBox] = useState({ width: window.width, height: 0 });
-  const [look, setLook] = useState(0);
-  const [leaving, setLeaving] = useState<number | null>(null);
-  const [tick, setTick] = useState(0);
-  const ready = useRef(LOOKS.map(() => false));
-  const fades = useRef(LOOKS.map((_, index) => new Animated.Value(index === 0 ? 1 : 0))).current;
-  const entrance = useRef(new Animated.Value(0)).current;
-  useStudioPaper(LOOKS[look].paper);
-
-  const cycles = coverCycles({ reduced, looks: LOOKS.length, typing: still, busy });
+  const L = houseLayout(width, top, WORDMARK_METRICS, height);
+  const light = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => {
-    if (!cycles) return;
-    const timer = setTimeout(() => {
-      const next = nextLook(look, ready.current);
-      if (next === look) { setTick(value => value + 1); return; }
-      setLeaving(look);
-      setLook(next);
-    }, COVER_DWELL_MS);
-    return () => clearTimeout(timer);
-  }, [cycles, look, tick]);
-
-  // A dissolve, not a cross-fade: the new outfit rises under the old one, which fades on top. The face is the same in
-  // every look, so it never thins out; only the clothes change. Both run with the paper's fade, on the native side.
-  useEffect(() => {
-    if (leaving === null) return;
-    const incoming = fades[look];
-    const outgoing = fades[leaving];
-    const run = Animated.parallel([
-      Animated.timing(incoming, { toValue: 1, duration: PAPER_FADE_MS, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
-      Animated.timing(outgoing, { toValue: 0, duration: PAPER_FADE_MS, easing: Easing.in(Easing.quad), useNativeDriver: NATIVE })
-    ]);
-    run.start(({ finished }) => { if (finished) setLeaving(null); });
+    if (reduced) { light.setValue(1); return; }
+    const run = Animated.timing(light, { toValue: 1, duration: LIGHT_UP_MS, delay: 250, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE });
+    run.start();
     return () => run.stop();
-  }, [look, leaving]);
-
-  const loaded = (index: number) => {
-    ready.current[index] = true;
-    if (index === 0) Animated.timing(entrance, { toValue: 1, duration: reduced ? 0 : 420, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
-  };
-  // The look going away stays on top while it fades; the one coming in stands right under it.
-  const layer = (index: number) => (index === leaving ? 2 : index === look ? 1 : 0);
-
-  const { mast, figure, note } = coverLayout(box.width, WORDMARK);
-  // The remark is written only where the sheet leaves room for it, and only in a script Bad Script has: set in a plain
-  // face, Chinese would read as a label on the cover rather than a word in the stylist's hand.
-  const noteFits = box.height > note.top + note.height + 12 && lang !== 'zh';
-  const statusStyle = ground.paper ? (onPaper(ground.paper).isDark ? 'light' : 'dark') : ground.isDark ? 'light' : 'dark';
-
+  }, [reduced, light]);
+  const fade = (from: number, to: number, floor = 0) => light.interpolate({ inputRange: [0, from, to, 1], outputRange: [floor, floor, 1, 1] });
+  const { mark, reflection } = L;
+  const baseline = mark.height * WORDMARK_METRICS.baseline;
   return (
-    <View style={[stylesCover.cover, { minHeight: figure.top + figure.height * 0.36 }]}
-      onLayout={event => { const { width, height } = event.nativeEvent.layout; setBox(prev => (prev.width === width && prev.height === height ? prev : { width, height })); }}>
-      <StatusBar style={statusStyle} />
-      <View style={[stylesCover.layer, mast]} accessible accessibilityRole="image" accessibilityLabel="TryLook">
-        {LOOKS.map((item, index) => (
-          <Animated.View key={item.id} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
-            style={[StyleSheet.absoluteFill, { opacity: fades[index], zIndex: layer(index) }]}>
-            <Wordmark width={mast.width} color={mastheadInk(item.paper)} />
-          </Animated.View>
-        ))}
+    <View style={{ height: L.height }}>
+      <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[StyleSheet.absoluteFill, { opacity: fade(0, 0.85) }]}>
+        <Image source={STAGE_IMAGES.spotCone.source} resizeMode="stretch" fadeDuration={0} style={{ position: 'absolute', ...L.cone }} />
+      </Animated.View>
+      <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[StyleSheet.absoluteFill, { opacity: fade(0.3, 1) }]}>
+        <Image source={STAGE_IMAGES.floorPool.source} resizeMode="stretch" fadeDuration={0} style={{ position: 'absolute', ...L.pool }} />
+        <Image source={STAGE_IMAGES.floorPool.source} resizeMode="stretch" fadeDuration={0}
+          style={{ position: 'absolute', left: L.pool.left + L.pool.width * 0.2, top: L.pool.top + L.pool.height * 0.25, width: L.pool.width * 0.6, height: L.pool.height * 0.5, opacity: 0.7 }} />
+      </Animated.View>
+
+      {/* The note: the tally dot is on from the first moment (on air); the words come up with the light. */}
+      <View style={[styles.note, { top: L.noteTop }]} accessible accessibilityLabel={t('Показ начинается')}>
+        <View style={[styles.noteDot, { backgroundColor: C.tally, shadowColor: C.tally }]} />
+        <Animated.Text style={[mono(500), styles.noteText, { color: C.ink, opacity: fade(0.05, 0.45) }]} numberOfLines={1}>{t('Показ начинается')}</Animated.Text>
       </View>
+
+      <Animated.View style={{ position: 'absolute', left: mark.left, top: mark.top, opacity: fade(0.1, 0.75) }}>
+        <Wordmark width={mark.width} color={C.ink} />
+      </Animated.View>
+      {/* The reflection on the glossy floor: the wordmark mirrored about its baseline, in bands that fade away. */}
       <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
-        style={[stylesCover.layer, figure, { opacity: entrance }]}>
-        {LOOKS.map((item, index) => (
-          <Animated.Image key={item.id} source={item.source} resizeMode="contain" fadeDuration={0} onLoad={() => loaded(index)}
-            style={[StyleSheet.absoluteFill, { width: figure.width, height: figure.height, opacity: fades[index], zIndex: layer(index) }]} />
+        style={{ position: 'absolute', left: mark.left, top: reflection.top, width: mark.width, height: reflection.height, opacity: fade(0.3, 1) }}>
+        {Array.from({ length: REFLECTION_BANDS }, (_, i) => (
+          <View key={i} style={{ position: 'absolute', left: 0, top: i * reflection.band, width: mark.width, height: reflection.band, overflow: 'hidden',
+            opacity: 0.22 * Math.pow(1 - (i + 0.5) / REFLECTION_BANDS, 1.4) }}>
+            <View style={{ position: 'absolute', left: 0, top: baseline - mark.height - i * reflection.band, width: mark.width, height: mark.height, transform: [{ scaleY: -1 }] }}>
+              <Wordmark width={mark.width} color={C.ink} />
+            </View>
+          </View>
         ))}
       </Animated.View>
-      {noteFits ? (
-        <Text importantForAccessibility="no" accessibilityElementsHidden numberOfLines={2}
-          style={[hand(), stylesCover.note, { left: note.left, top: note.top, width: note.width, fontSize: note.fontSize, lineHeight: note.fontSize * 1.25, color: ground.ink }]}>
-          {t('тебе идёт')}
-        </Text>
-      ) : null}
+
+      <Animated.Text style={[font('regular'), styles.line, { top: L.lineTop, left: L.gutter, right: L.gutter, color: 'rgba(242,240,235,0.8)', opacity: fade(0.45, 1) }]}>
+        {`${t('Твоя одежда. Твоё фото.')}\n${t('Ты выходишь на подиум.')}`}
+      </Animated.Text>
+
+      <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Язык')} hitSlop={8} onPress={onLanguage}
+        style={[styles.language, { top: top + 8, right: L.gutter, borderColor: C.edge }]}>
+        <Text style={[mono(500), styles.languageText, { color: C.ink }]}>{langCode}</Text>
+      </AppPressable>
     </View>
   );
 }
 
-const stylesCover = StyleSheet.create({
-  cover: { flexGrow: 1, overflow: 'hidden' },
-  layer: { position: 'absolute' },
-  note: { position: 'absolute', transform: [{ rotate: '-7deg' }] }
-});
-
-const makeStyles = (c: ThemeColors) => StyleSheet.create({
-  root: { flex: 1 },
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#08080A' },
   scroll: { flexGrow: 1 },
-  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 22, paddingBottom: 10 },
-  overscroll: { position: 'absolute', left: 0, right: 0, top: '100%', height: 600 },
-  skirt: { position: 'absolute', left: 0, right: 0 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  title: { flexShrink: 1, fontSize: 34, lineHeight: 40, letterSpacing: -0.4 },
-  subtitle: { fontSize: 15, lineHeight: 22, marginTop: 6 },
-  form: { gap: 12, marginTop: 16 },
-  field: { gap: 2 },
-  label: { fontSize: 13, lineHeight: 18 },
-  input: { fontSize: 17, paddingHorizontal: 0, paddingTop: 8, paddingBottom: 9, borderBottomWidth: 1, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as object : {}) },
-  hint: { fontSize: 12, lineHeight: 16, marginTop: 6 },
-  error: { fontSize: 13, lineHeight: 18 },
-  submit: { marginTop: 6 },
+  spacer: { flexGrow: 1, minHeight: 12 },
+  note: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  noteDot: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.9, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
+  noteText: { fontSize: 10, lineHeight: 14, letterSpacing: 1.6, textTransform: 'uppercase' },
+  line: { position: 'absolute', fontSize: 16, lineHeight: 23, textAlign: 'center' },
+  language: { position: 'absolute', minWidth: 40, height: 30, borderWidth: 1, borderRadius: 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  languageText: { fontSize: 11, lineHeight: 14, letterSpacing: 1.4 },
+  form: { width: '100%', maxWidth: 480, alignSelf: 'center' },
+  tabs: { flexDirection: 'row', gap: 26, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 12 },
+  // The current one has the tally dot lit above its word, as in the tab bar; the words stay where they are.
+  tab: { minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 5, flexShrink: 1, paddingBottom: 4 },
+  tabDot: { width: 5, height: 5, borderRadius: 2.5, shadowRadius: 4, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0 },
+  tabLabel: { fontSize: 16, lineHeight: 21, letterSpacing: -0.1, flexShrink: 1 },
+  subtitle: { fontSize: 14, lineHeight: 20, marginBottom: 18 },
+  field: { gap: 7, marginBottom: 12 },
+  label: { fontSize: 10, lineHeight: 14, letterSpacing: 1.4, textTransform: 'uppercase' },
+  input: { height: 52, fontSize: 17, paddingHorizontal: 14, paddingVertical: 0, borderWidth: 1, borderRadius: 2, backgroundColor: 'rgba(242,240,235,0.03)',
+    ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as object : {}) },
+  hint: { fontSize: 12, lineHeight: 16, marginTop: -4 },
+  error: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 12 },
+  errorDot: { width: 6, height: 6, borderRadius: 3, marginTop: 7, shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+  errorText: { flexShrink: 1, fontSize: 14, lineHeight: 20 },
+  submit: { marginTop: 16 },
+  legalPress: { minHeight: 44, justifyContent: 'center' },
   legal: { fontSize: 12, lineHeight: 17 },
-  legalLink: { textDecorationLine: 'underline' },
-  switchPress: { minHeight: 44, justifyContent: 'center' },
-  switch: { fontSize: 15, lineHeight: 20 }
+  legalLink: { textDecorationLine: 'underline' }
 });

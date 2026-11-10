@@ -1,58 +1,70 @@
 import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Platform, TextStyle } from 'react-native';
 import { WardrobeItem } from '../../data/mock';
-import { darkColors, FONTS, PAPERS } from '../../constants/theme';
-import { getActiveLang, Lang } from '../../constants/i18n';
-import { paperFor } from './paper';
+import { darkColors, FONTS, STAGE } from '../../constants/theme';
+import { getActiveLang } from '../../constants/i18n';
 
-/** «Обложка» UI text: Jost at the weights the screens use, by family name (custom fonts ignore fontWeight). Bold is 600. */
-export const JOST = { regular: FONTS.text, medium: FONTS.textMedium, semibold: FONTS.textSemibold, bold: FONTS.textSemibold };
-export const font = (weight: 'regular' | 'medium' | 'semibold' | 'bold' = 'regular'): TextStyle => ({ fontFamily: JOST[weight] });
+/** UI text: Golos Text at the weights the screens use, by family name (custom fonts ignore fontWeight). Bold is 600. */
+export const GOLOS = { regular: FONTS.text, medium: FONTS.textMedium, semibold: FONTS.textSemibold, bold: FONTS.textSemibold };
+/** The old name of the text faces, kept for callers. */
+export const JOST = GOLOS;
+export const font = (weight: 'regular' | 'medium' | 'semibold' | 'bold' = 'regular'): TextStyle => ({ fontFamily: GOLOS[weight] });
 
-/** The display face, Noto Serif Display: titles, garment and look names, big numbers and prices (its figures are lining). */
-const SERIF_FACES = { light: FONTS.display, lightItalic: FONTS.displayItalic, regular: FONTS.displayRegular, medium: FONTS.displayMedium };
-export const serif = (style: 'light' | 'lightItalic' | 'regular' | 'medium' = 'light'): TextStyle => ({ fontFamily: SERIF_FACES[style] });
+/** Chinese, Japanese or Korean characters in a text (Inter Tight has none of them). */
+export const isCJK = (text?: string | null) => Boolean(text && /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(text));
 
 /**
- * The stylist's hand (Bad Script): one short remark a screen at most, never on a control. Bad Script has no Chinese
- * glyphs, so in Chinese the remark is set in the text face instead of a system fallback mixed into a script.
+ * The heavy system face for Chinese display lines: Inter Tight has no CJK glyphs, and a missing glyph falls back to a
+ * thin system face. PingFang SC on iOS (its heaviest cut answers 900), the system sans elsewhere.
  */
-export const hand = (lang: Lang = getActiveLang()): TextStyle => ({ fontFamily: lang === 'zh' ? FONTS.text : FONTS.hand });
+const CJK_DISPLAY: TextStyle = Platform.select<TextStyle>({
+  ios: { fontFamily: 'PingFang SC', fontWeight: '900' },
+  android: { fontFamily: 'sans-serif', fontWeight: '900' },
+  default: { fontFamily: 'system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", sans-serif', fontWeight: '900' }
+});
 
-/** How long a closing sheet stays on screen: iOS drops a window opened before it has gone. */
+/**
+ * The display face, Inter Tight 900 (or 800): exit numbers, the wordmark, the big lines. Set it in capitals with tight
+ * tracking (StageTitle and ExitNumber do); never for a garment's name or body text. Given the `text`, a line with
+ * Chinese characters takes the heavy system face instead (and digits or Latin stay in Inter Tight in any language);
+ * without it, the interface's language decides.
+ */
+export const display = (weight: 900 | 800 = 900, text?: string): TextStyle =>
+  (text !== undefined ? isCJK(text) : getActiveLang() === 'zh') ? CJK_DISPLAY : { fontFamily: weight === 900 ? FONTS.display : FONTS.displayHeavy };
+
+/** Show notes: IBM Plex Mono 500 (or 400), set in capitals with wide tracking by ShowNote / TYPE.note. */
+export const mono = (weight: 500 | 400 = 500): TextStyle => ({ fontFamily: weight === 500 ? FONTS.monoMedium : FONTS.mono });
+
+/** How a closing sheet stays on screen: iOS drops a window opened before it has gone. */
 export const SHEET_CLOSE_MS = 450;
 
-/** True black: ink is never a tinted near-black. */
-export const INK = '#000000';
-/** Secondary text on white. */
-export const INK_SOFT = '#5C5C5C';
-/** Placeholders and quiet icons on white. */
-export const INK_FAINT = '#8C8C8C';
-/** Text on black and on dark sheets. */
-export const INK_ON_DARK = '#FFFFFF';
-/** Secondary text in the theme (on a paper use onPaper(paper).soft instead). */
+/** Ink in the studio. */
+export const INK = STAGE.ink;
+/** Secondary text in the studio. */
+export const INK_SOFT = STAGE.inkSoft;
+/** Placeholders and quiet marks in the studio. */
+export const INK_FAINT = STAGE.inkFaint;
+/** Text in the show. */
+export const INK_ON_DARK = STAGE.text;
+/** Secondary text in the theme. */
 export const inkSoft = (isDark: boolean) => (isDark ? darkColors.muted : INK_SOFT);
-/** Glass without the blur, for surfaces over photos only: a tint and a hairline edge. */
-export const glassFill = (isDark: boolean) => (isDark ? 'rgba(22,22,22,0.62)' : 'rgba(255,255,255,0.62)');
-export const glassEdge = (isDark: boolean) => (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)');
-/** The fill of sheets, dialogs and floating cards that carry text: chrome is white, or raised black. */
-export const sheetFill = (isDark: boolean) => (isDark ? '#161616' : '#FFFFFF');
-/** The dim laid over the screen behind a modal. */
-export const backdropDim = (isDark: boolean) => (isDark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.32)');
+/** A translucent surface over photos only: a tint and a hairline edge. */
+export const glassFill = (isDark: boolean) => (isDark ? 'rgba(20,20,22,0.78)' : 'rgba(255,255,255,0.82)');
+export const glassEdge = (isDark: boolean) => (isDark ? 'rgba(242,240,235,0.16)' : 'rgba(12,12,13,0.12)');
+/** The fill of sheets, dialogs and slips that carry text: graphite in the show, white in the studio. */
+export const sheetFill = (isDark: boolean) => (isDark ? STAGE.graphite : STAGE.white);
+/** The dim laid over the screen behind a modal: the house lights going down. */
+export const backdropDim = (isDark: boolean) => (isDark ? 'rgba(0,0,0,0.66)' : 'rgba(12,12,13,0.42)');
 /** The grab handle of a sheet. */
-export const handleTint = (isDark: boolean) => (isDark ? '#3A3A3A' : '#D6D6D6');
+export const handleTint = (isDark: boolean) => (isDark ? 'rgba(242,240,235,0.28)' : 'rgba(12,12,13,0.22)');
 /** The black behind a picture shown full screen. */
-export const VIEWER_BLACK = 'rgba(0,0,0,0.92)';
-/** The hairline between rows on white or on a sheet. */
-export const hairline = (isDark: boolean) => (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.10)');
+export const VIEWER_BLACK = 'rgba(8,8,10,0.94)';
+/** The hairline between rows. */
+export const hairline = (isDark: boolean) => (isDark ? 'rgba(242,240,235,0.14)' : 'rgba(12,12,13,0.12)');
 
-/**
- * The colour a screen takes from a piece: its paper's hex («Обложка» shows every piece on its own paper). Kept for the
- * callers of the «Студия» tint; StudioBackdrop turns the hex back into that paper. Null for no piece.
- */
-export function studioTint(item?: (Pick<WardrobeItem, 'color' | 'profile'> & { id?: string }) | null) {
-  if (!item) return null;
-  return PAPERS[paperFor({ id: item.id ?? '', color: item.color, profile: item.profile })].hex;
+/** Legacy «Студия»/«Обложка» tint: the stage has no coloured backdrop, so there is none. */
+export function studioTint(_item?: (Pick<WardrobeItem, 'color' | 'profile'> & { id?: string }) | null): string | null {
+  return null;
 }
 
 /** A cut-out garment (PNG with a transparent background) floats on its own; a photo with a ground is shown as a print. */

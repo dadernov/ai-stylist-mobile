@@ -1,13 +1,12 @@
 import { createContext, ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Linking, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { ShieldCheck } from 'lucide-react-native';
 import { SHADOWS } from '../constants/theme';
 import { useTheme } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
 import { privacyUrl } from '../constants/ai';
 import { hasAiConsent, saveAiConsent } from '../services/aiConsent';
-import { Pill } from './studio/Glass';
+import { StageButton } from './stage/StageButton';
 import { backdropDim, font, glassEdge, INK, INK_ON_DARK, inkSoft, sheetFill, useReducedMotion } from './studio/studio';
 import { AppPressable } from './AppPressable';
 import { useOverlay } from './OverlayHost';
@@ -58,7 +57,6 @@ export function AiConsentProvider({ login, children }: { login: string; children
   const prompt = open ? <Modal transparent visible animationType={reduced ? 'none' : 'fade'} onRequestClose={() => void answer(false)}
       onShow={() => { if (shownWatch.current) clearTimeout(shownWatch.current); shownWatch.current = null; }}>
       <View style={styles.backdrop}>
-        <BlurView intensity={30} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: backdropDim(isDark) }]} />
         <View style={[styles.card, SHADOWS.floating, { backgroundColor: sheetFill(isDark), borderWidth: StyleSheet.hairlineWidth * 2, borderColor: glassEdge(isDark) }]} accessibilityViewIsModal>
           <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -70,8 +68,8 @@ export function AiConsentProvider({ login, children }: { login: string; children
             </AppPressable>
           </ScrollView>
           <View style={styles.actions}>
-            <Pill title={t('Даю согласие')} variant="primary" onPress={() => void answer(true)} haptics={false} />
-            <Pill title={t('Не сейчас')} onPress={() => void answer(false)} haptics={false} />
+            <StageButton label={t('Даю согласие')} onPress={() => void answer(true)} />
+            <StageButton variant="secondary" label={t('Не сейчас')} onPress={() => void answer(false)} />
           </View>
         </View>
       </View>
@@ -91,7 +89,7 @@ export function useAiConsent() {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', padding: 16 },
-  card: { width: '100%', maxWidth: 520, alignSelf: 'center', borderRadius: 30, maxHeight: '88%', overflow: 'hidden' },
+  card: { width: '100%', maxWidth: 520, alignSelf: 'center', borderRadius: 2, maxHeight: '88%', overflow: 'hidden' },
   body: { gap: 14, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 8 },
   title: { fontSize: 22, lineHeight: 28, letterSpacing: -0.6 },
   point: { fontSize: 14, lineHeight: 21 },

@@ -1,6 +1,6 @@
 /** The one layout of a finished try-on, a cover: the photo takes what is left above a row of its pieces and the three pills. */
 // A cover's corners are a print's (RADII.print): every finished try-on is a cover.
-export const RESULT_RADIUS = 6;
+export const RESULT_RADIUS = 2;
 // A piece in the row under the cover: its little square, its name beside it.
 export const PIECE_SIZE = 40;
 // The three pills.

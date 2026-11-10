@@ -9,15 +9,13 @@ import {
   Linking,
   Modal,
   Platform,
-  StyleProp,
   StyleSheet,
   Text,
   TextInput,
-  TextStyle,
   View,
   useWindowDimensions
 } from 'react-native';
-import { ReactNode, useCallback, useRef, useState, useEffect } from 'react';
+import { ReactNode, useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { usePhotoPicker } from '../components/usePhotoPicker';
@@ -36,27 +34,27 @@ import { AppPressable } from '../components/AppPressable';
 import { isAutoItemName, suggestItemName } from '../domain/itemName';
 import { useAiConsent } from '../components/AiConsentContext';
 import { OverlayOutlet } from '../components/OverlayHost';
-import { ScreenHeader } from '../components/ui/ScreenHeader';
-import { EmptyState } from '../components/ui/EmptyState';
-import { PillButton } from '../components/ui/PillButton';
-import { PAPERS, PaperName, RADII, ThemeColors } from '../constants/theme';
+import { RADII, ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
 import { WardrobeItem } from '../data/mock';
 import { analyzeImage, AiResult, FlatAnalysis, FlatGarment, flattenGarment, prepareGarmentPhoto, sendCategoryFeedback } from '../services/ai';
 import { categoryFitsSection, mergeFlatReading, readingColourName } from '../domain/flatReading';
 import { GarmentLabel } from '../components/GarmentLabel';
-import { RoundButton, WardrobeStudio } from '../components/studio/WardrobeStudio';
+import { Collection } from '../components/wardrobe/Collection';
+import { COLLECTION_SECTIONS, collectionOrder } from '../components/wardrobe/collection';
 import { ChoicePill, Glass } from '../components/studio/Glass';
-import { FloorShadow, FULL_FRAME, GarmentImage, usePieceAspect } from '../components/studio/Garment';
-import { paperFor } from '../components/studio/paper';
-import { GroundProvider, PaperSurface, useGround } from '../components/studio/PaperBackdrop';
-import { fitBox, printBorder, stageNameSize } from '../components/studio/railMotion';
-import { StudioBackdrop, useStudioPaper } from '../components/studio/StudioBackdrop';
-import { font, hairline, isCutout, serif, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
+import { usePieceAspect } from '../components/studio/Garment';
+import { stageNameSize } from '../components/studio/railMotion';
+import { StudioBackdrop } from '../components/studio/StudioBackdrop';
+import { font, hairline, mono, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
 import { StudioSheet } from '../components/studio/StudioSheet';
+import { ExitNumber, formatExit } from '../components/stage/ExitNumber';
+import { noteJoin, ShowNote } from '../components/stage/ShowNote';
+import { Spot } from '../components/stage/Spot';
+import { StageButton, StageIconButton } from '../components/stage/StageButton';
 import { decodeTraits } from '../domain/garmentTraits';
-import { Check, Shirt, Pencil, X, ScanLine, History, ChevronRight, Layers, PersonStanding, SwitchCamera, Wand2, Undo2 } from 'lucide-react-native';
+import { Check, Pencil, X, ScanLine, History, ChevronRight, SwitchCamera, Wand2, Undo2 } from 'lucide-react-native';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
 import { useGenerationDock } from '../components/GenerationDock';
 import { canTryOn } from '../components/onboarding/firstLookLogic';
@@ -72,7 +70,8 @@ type WardrobeScreenProps = {
   initialDetailId?: string;
 };
 
-const sectionOptions = ['Верх', 'Низ', 'Обувь', 'Сумки', 'Аксессуары', 'Верхняя одежда'];
+// The collection's own sections, in its show order (one list for the whole app).
+const sectionOptions = COLLECTION_SECTIONS;
 
 const categoryOptions = [
   'Футболка',
@@ -284,7 +283,6 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   // On sheets and cards (white, raised black at night): the theme's text. Text on a paper takes the paper's ink instead.
   const ink = colors.text;
   const soft = colors.muted;
-  const danger = colors.danger;
   const [detailId, setDetailId] = useState<string | null>(initialDetailId || null);
   // «Примерить» opens the try-on window over this screen; the person stays in the wardrobe.
   const dock = useGenerationDock();
@@ -400,8 +398,10 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
     const timer = setTimeout(() => draftScroll.current?.scrollTo({ y: Math.max(0, draftCardY.current - 12), animated: !reduced }), 120);
     return () => clearTimeout(timer);
   }, [draftDetailsOpen]);
-  const draftFloat = useFloat(reduced, isModalVisible);
-  const detailFloat = useFloat(reduced, Boolean(detail));
+  const draftLight = useLightUp(reduced, isModalVisible);
+  const detailLight = useLightUp(reduced, Boolean(detail));
+  // Each garment's place in the collection (as the stage numbers it): «Вещь 07», not a try-on's exit.
+  const pieceNumbers = useMemo(() => new Map(collectionOrder(items, sectionOptions).map((item, at) => [item.id, at + 1])), [items]);
   const draftStageHeight = Math.round(Math.min(460, Math.max(300, height * 0.5)));
 
   const { pickPhoto: requestPhoto, cropModal, isPicking } = usePhotoPicker();
@@ -814,10 +814,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   // The card's facts under the name, side by side: what it is (and of what), and when it is worn.
   const detailFacts = detail ? [detail.category && detail.category !== 'Не определено' ? t(detail.category) : '', detail.profile?.material || detail.material,
     detail.season && detail.season !== 'Не определено' ? t(detail.season) : ''].filter(Boolean) as string[] : [];
-  // The draft's own paper: the colour read from the photo picks it, as it does for a piece in the wardrobe.
-  const draftPaper = paperFor({ id: draftExistingId || 'draft', color: draftColorHex || draftColor });
   // The card's name as the stage's: the sheet is at most 600 wide, its content inset by 20 a side.
-  const detailNameSize = stageNameSize(detail?.name ?? '', Math.min(width, 600) - 40);
+  const detailNameSize = Math.min(26, stageNameSize(detail?.name ?? '', Math.min(width, 600) - 40) - 4);
   const closeDetail = () => { setDetailId(null); };
   // From the card: the window opens once the card has slid away (iOS drops a window opened meanwhile).
   const fromCard = (action: () => void) => { closeDetail(); setTimeout(action, SHEET_CLOSE_MS); };
@@ -836,45 +834,32 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
       {!isModalVisible && photoSources}
       <AddQueueStrip queue={addQueue.queue} onCancel={addQueue.cancel} onRetry={addQueue.retry} onClose={addQueue.close} onConsent={() => void retryConsent()}
         onOpen={id => { if (items.some(item => item.id === id)) setDetailId(id); }} />
-      {items.length ? (
-        // The wardrobe as a studio: one piece at a time in the key light (components/studio/WardrobeStudio).
-        <WardrobeStudio items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
-          addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId} />
-      ) : (
-        // Nothing yet: the title, a small cover with the way to the first piece (its one button), and the queue above while it runs.
-        <View style={{ flex: 1 }}>
-          <ScreenHeader title={t('Гардероб')} />
-          <EmptyState icon={Shirt} paper={EMPTY_PAPER} title={t('Гардероб ждёт первую вещь')} hint={t('Сфотографируй любимую вещь, а категорию, цвет и сезон мы определим сами.')}
-            actionLabel={t('Добавить вещь')} onAction={() => openPhotoSources()} />
-        </View>
-      )}
+      {/* The wardrobe as the collection on the stage; empty, an empty spot of light and the way to the first piece. */}
+      <Collection items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
+        addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId} />
 
-      {/* The item's card: the piece on its own paper, its name, what can be done with it, its label. */}
+      {/* The item's card, a stage sheet: the piece in the light with its exit number, its name, what can be done with it, its label. */}
       <StudioSheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
         {detail ? <>
-          <DetailCover item={detail} float={detailFloat} closeLabel={t('Закрыть')} onClose={closeDetail} />
+          <StageCover item={detail} number={formatExit(pieceNumbers.get(detail.id) ?? 0, items.length + 1)} light={detailLight} closeLabel={t('Закрыть')} onClose={closeDetail} />
           <View style={styles.detailHead}>
-            <Text style={[serif('light'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 4, color: ink }]}>{detail.name}</Text>
-            {detailFacts.length ? (
-              <View style={styles.detailFacts}>
-                {detailFacts.map((fact, n) => <Text key={n} style={[font('regular'), styles.detailFact]} numberOfLines={1}>{fact}</Text>)}
-              </View>
-            ) : null}
+            <Text style={[font('semibold'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 5, color: ink }]}>{detail.name}</Text>
+            <ShowNote numberOfLines={2}>{noteJoin(t('Вещь {n}', { n: formatExit(pieceNumbers.get(detail.id) ?? 0, items.length + 1) }), ...detailFacts)}</ShowNote>
           </View>
           {detail.needsReview ? (
             <View style={styles.review}>
               <Text style={[font('regular'), styles.note]}>{t('Мы не уверены, что распознали вещь верно. Проверь категорию ниже.')}</Text>
               <View style={styles.pillRow}>
-                <PillButton size="sm" variant="secondary" icon={Check} label={t('Всё верно')} onPress={() => onItemsChange(latest => latest.map(item => item.id === detail.id ? { ...item, needsReview: undefined } : item))} />
-                <PillButton size="sm" variant="secondary" icon={Pencil} label={t('Изменить')} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
+                <StageButton size="sm" variant="secondary" icon={Check} label={t('Всё верно')} onPress={() => onItemsChange(latest => latest.map(item => item.id === detail.id ? { ...item, needsReview: undefined } : item))} />
+                <StageButton size="sm" variant="secondary" icon={Pencil} label={t('Изменить')} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
               </View>
             </View>
           ) : null}
           {/* The try-on window opens over the wardrobe; only for what the try-on can dress. */}
           {canTryOn(detail) || onStyleWith ? (
             <View style={styles.detailMain}>
-              {canTryOn(detail) ? <PillButton label={t('Примерить')} icon={PersonStanding} onPress={() => fromCard(() => dock.prepare([detail]))} /> : null}
-              {onStyleWith ? <PillButton variant="secondary" label={t('С чем носить')} icon={Layers} onPress={() => { setDetailId(null); onStyleWith(detail); }} /> : null}
+              {canTryOn(detail) ? <StageButton label={t('Примерить')} onPress={() => fromCard(() => dock.prepare([detail]))} compact={width < 360} style={width < 360 ? styles.detailEven : styles.detailPrimary} /> : null}
+              {onStyleWith ? <StageButton variant="secondary" label={t('С чем носить')} onPress={() => { setDetailId(null); onStyleWith(detail); }} compact={width < 360} style={width < 360 ? styles.detailEven : styles.detailSecondary} /> : null}
             </View>
           ) : null}
           {/* The facts as on the label sewn into the garment; unknown ones are left out. */}
@@ -882,52 +867,47 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
             .map(([name, value]): [string, string] => [t(name), value && value !== 'Не определено' && !value.startsWith('#') ? t(value) : ''])
             .concat([[t('Размер'), detail.size || ''], [t('Материал'), detail.material || ''], [t('Магазин'), detail.store || '']])} />
           {detail.cutoutUri ? (
-            <PillButton variant="secondary" label={t('Вернуть прежнее фото')} icon={Undo2} onPress={() => restoreCutout(detail.id)} />
+            <StageButton variant="secondary" label={t('Вернуть прежнее фото')} icon={Undo2} onPress={() => restoreCutout(detail.id)} />
           ) : (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? (
-            <PillButton variant="secondary" label={t(flatBusyId === detail.id || flatRunningFor(addQueue.queue, detail.id) ? 'Выравниваем фото…' : 'Выровнять фото')} icon={Wand2}
+            <StageButton variant="secondary" label={t(flatBusyId === detail.id || flatRunningFor(addQueue.queue, detail.id) ? 'Выравниваем фото…' : 'Выровнять фото')} icon={Wand2}
               disabled={Boolean(flatBusyId) || flatRunningFor(addQueue.queue, detail.id)} onPress={() => { void flattenExisting(detail); }} />
           ) : null}
           {!detail.cutoutUri && flatBusyId !== detail.id && (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text> : null}
           {flatBusyId === detail.id ? <Text style={[font('regular'), styles.note]}>{t('Около 15 секунд. Для примерки останется исходное фото.')}</Text> : null}
-          {/* Looking after the piece: three quiet pills sharing a row (two and one on a narrow phone), deleting in the danger colour. */}
+          {/* Looking after the piece: three quiet squared buttons sharing a row (two and one on a narrow phone), deleting in the danger colour. */}
           <View style={styles.pillRow}>
-            <PillButton size="sm" variant="secondary" label={t('Изменить')} style={styles.carePill} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
-            <PillButton size="sm" variant="secondary" label={t('Новое фото')} accessibilityLabel={t('Заменить фото')} style={styles.carePill}
+            <StageButton size="sm" variant="secondary" label={t('Изменить')} style={styles.carePill} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
+            <StageButton size="sm" variant="secondary" label={t('Новое фото')} accessibilityLabel={t('Заменить фото')} style={styles.carePill}
               onPress={() => fromCard(() => openPhotoSources({ kind: 'existing', id: detail.id }))} />
-            <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Удалить')} onPress={() => handleDeleteItem(detail.id)} style={[styles.deletePress, styles.carePill]}>
-              <View style={[styles.deletePill, { borderColor: danger }]}>
-                <Text style={[font('medium'), styles.deleteText, { color: danger }]} numberOfLines={1}>{t('Удалить')}</Text>
-              </View>
-            </AppPressable>
+            <StageButton size="sm" variant="secondary" danger label={t('Удалить')} style={styles.carePill} onPress={() => handleDeleteItem(detail.id)} />
           </View>
           <AppPressable accessibilityRole="button" accessibilityLabel={t('История вещи: {count}', { count: historyCount })}
             onPress={() => { setDetailId(null); onOpenHistory(detail); }} style={[styles.historyRow, { borderColor: hairline(isDark) }]}>
             <History size={19} strokeWidth={1.7} color={ink} />
             <Text style={[font('medium'), styles.historyText, { color: ink }]}>{t('История примерок')}</Text>
-            <Text style={[serif('regular'), styles.historyCount]}>{historyCount}</Text>
+            <Text style={[mono(500), styles.historyCount]}>{String(historyCount).padStart(2, '0')}</Text>
             <ChevronRight size={18} color={soft} />
           </AppPressable>
         </> : null}
       </StudioSheet>
 
-      {/* Adding a piece (or reading it again): the photo on its own paper, a beam passing over it while it is read, what
-          was found set around it, and below a white card to name it and put it in the wardrobe. The paper takes the colour
-          read from the photo, as a piece in the wardrobe does. */}
+      {/* Adding a piece (or reading it again): the photo hanging on a hanger in the room (a print clipped on until it is cut
+          out), a beam passing over it while it is read, what was found set around it, and below an ivory slip to name it and
+          put it in the wardrobe. */}
       <Modal transparent animationType="slide" visible={isModalVisible} onRequestClose={closeDraft}>
         <SafeAreaProvider>
         <StudioBackdrop>
-          <DraftPaper paper={draftPaper} />
           <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
           <FormScrollView ref={draftScroll} contentContainerStyle={styles.draftContent}>
             <View style={styles.draftHeader}>
-              <RoundButton icon={X} label={t('Закрыть')} onPress={closeDraft} />
-              <GroundText style={[serif('regular'), styles.draftTitle]}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</GroundText>
-              <RoundButton icon={SwitchCamera} label={t('Заменить фото')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} />
+              <StageIconButton icon={X} label={t('Закрыть')} onPress={closeDraft} size={40} />
+              <Text style={[mono(500), styles.draftTitle, { color: ink }]} numberOfLines={1}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</Text>
+              <StageIconButton icon={SwitchCamera} label={t('Заменить фото')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} size={40} />
             </View>
 
             <View style={[styles.draftStage, { height: draftStageHeight }]}>
               {draftPhoto ? (
-                <DraftPhoto uri={draftPhoto} float={draftFloat} shade={PAPERS[draftPaper].shade} maxWidth={Math.min(width * 0.7, 320)} maxHeight={draftStageHeight - 70} />
+                <DraftSpot uri={draftPhoto} light={draftLight} width={Math.min(width, 600)} height={draftStageHeight - 10} />
               ) : null}
               {isAnalyzing ? <ScanBeam height={draftStageHeight} reduced={reduced} /> : null}
               {!isAnalyzing ? draftTags.filter(tag => tag.label).map(({ key, label, swatch, at }, slot) => (
@@ -951,7 +931,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
                   <View style={styles.nameRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={[font('regular'), styles.nameLabel]}>{t('Название')}</Text>
-                      <TextInput style={[serif('light'), styles.nameInput, { color: ink }]} value={draftName}
+                      <TextInput style={[font('semibold'), styles.nameInput, { color: ink }]} value={draftName}
                         placeholder={t('Например, Белая футболка')} placeholderTextColor={soft} accessibilityLabel={t('Название вещи')}
                         // A textarea on the web is two rows high unless told otherwise; native grows with the text.
                         multiline numberOfLines={Platform.OS === 'web' ? 1 : undefined} scrollEnabled={false} maxLength={240} returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss}
@@ -967,7 +947,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
                   {!isAnalyzing && analysisError ? (
                     <View style={styles.cardBlock}>
                       <Text style={[font('regular'), styles.note]}>{analysisError}</Text>
-                      {sourcePhoto ? <PillButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} style={{ alignSelf: 'flex-start' }} /> : null}
+                      {sourcePhoto ? <StageButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} style={{ alignSelf: 'flex-start' }} /> : null}
                     </View>
                   ) : null}
                   {!isAnalyzing && analysis && !categoryConfirmed ? (
@@ -1000,20 +980,20 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
                   ) : !isAnalyzing && (sourcePhoto || draftPhoto) && FLAT_SECTIONS.includes(draftSection) ? (
                     // A new item's flat starts by itself; this is for when it failed, or for an item being re-read.
                     <View style={styles.flatOffer}>
-                      <PillButton size="sm" variant="secondary" icon={Wand2} label={t('Выровнять фото')} onPress={() => { void flattenDraft(); }} style={{ alignSelf: 'flex-start' }} />
+                      <StageButton size="sm" variant="secondary" icon={Wand2} label={t('Выровнять фото')} onPress={() => { void flattenDraft(); }} style={{ alignSelf: 'flex-start' }} />
                       <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text>
                     </View>
                   ) : null}
 
                   <View style={styles.draftActions}>
-                    <PillButton label={t(draftExistingId ? 'Сохранить' : 'В гардероб')} style={{ flex: 1 }}
+                    <StageButton label={t(draftExistingId ? 'Сохранить' : 'В гардероб')} style={{ flex: 1 }}
                       onPress={() => handleSaveItem()} disabled={saveDisabled} />
-                    <PillButton variant="secondary" label={t(draftDetailsOpen ? 'Свернуть' : 'Подробнее')} onPress={() => { Keyboard.dismiss(); setDraftDetailsOpen(open => !open); }} />
+                    <StageButton variant="secondary" label={t(draftDetailsOpen ? 'Свернуть' : 'Подробнее')} onPress={() => { Keyboard.dismiss(); setDraftDetailsOpen(open => !open); }} />
                   </View>
 
                   {draftDetailsOpen ? (
                     <View style={styles.details}>
-                      <PillButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} disabled={isAnalyzing || !sourcePhoto} style={{ alignSelf: 'flex-start' }} />
+                      <StageButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} disabled={isAnalyzing || !sourcePhoto} style={{ alignSelf: 'flex-start' }} />
                       {renderField(t('Категория'), renderChips(categoryOptions, draftCategory, handleDraftCategoryChange))}
                       {renderField(t('Цвет'), renderChips(colorOptions, draftColor, handleDraftColorChange))}
                       {renderField(t('Сезон'), renderChips(seasonOptions, draftSeason, manual('season', setDraftSeason)))}
@@ -1048,75 +1028,63 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
         {renderField(t('Бренд / магазин'), <AtelierInput placeholder={t('Например, Zara')} value={editStore} onChangeText={setEditStore} />)}
         {renderField(t('Материал'), <AtelierInput placeholder={t('Например, хлопок')} value={editMaterial} onChangeText={setEditMaterial} />)}
         <View style={[styles.draftActions, { marginTop: 12 }]}>
-          <PillButton label={t('Сохранить')} style={{ flex: 1 }} onPress={handleSaveEdit} />
-          <PillButton variant="secondary" label={t('Отмена')} onPress={closeEditor} />
+          <StageButton label={t('Сохранить')} style={{ flex: 1 }} onPress={handleSaveEdit} />
+          <StageButton variant="secondary" label={t('Отмена')} onPress={closeEditor} />
         </View>
       </StudioSheet>
     </View>
   );
 }
 
-/** The paper of an empty wardrobe's little cover. */
-const EMPTY_PAPER: PaperName = 'butter';
-/** How far a piece on a card drifts up off its paper at rest. */
-const FLOAT_PX = 5;
-
-/** The piece floats a little over its paper while shown; still when motion is reduced. */
-function useFloat(reduced: boolean, active: boolean) {
-  const float = useRef(new Animated.Value(0)).current;
+/** The light comes up on a piece as it is shown (an opacity, on the native driver; whole at once with reduced motion). */
+function useLightUp(reduced: boolean, active: boolean) {
+  const level = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    float.setValue(0);
-    if (reduced || !active) return;
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(float, { toValue: 1, duration: 3000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      Animated.timing(float, { toValue: 0, duration: 3000, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [reduced, active, float]);
-  return float.interpolate({ inputRange: [0, 1], outputRange: [0, -FLOAT_PX] });
-}
-
-/** Puts the draft's own studio on its paper. */
-function DraftPaper({ paper }: { paper: PaperName }) {
-  useStudioPaper(paper);
-  return null;
-}
-
-/** Text in the ink of the paper it stands on: it changes halfway through the paper's fade, with the paper. */
-function GroundText({ style, children }: { style: StyleProp<TextStyle>; children: ReactNode }) {
-  const { ink } = useGround();
-  return <Text style={[style, { color: ink }]} numberOfLines={1}>{children}</Text>;
+    if (reduced || !active) { level.setValue(1); return; }
+    level.setValue(0.25);
+    const run = Animated.timing(level, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: true });
+    run.start();
+    return () => run.stop();
+  }, [reduced, active, level]);
+  return level;
 }
 
 /**
- * The card's cover: the piece on its own paper (flat colour, sweep, grain), standing over its shadow in the paper's shade
- * and drifting a little; ✕ in the paper's ink. A photo with its ground is a print there, as on the stage.
+ * The card's cover: the piece in the light on the sheet (a photograph as a framed print), its exit number huge behind
+ * it and cropped by the edge, the light coming up as the card opens.
  */
-function DetailCover({ item, float, closeLabel, onClose }: { item: WardrobeItem; float: Animated.AnimatedInterpolation<number>; closeLabel: string; onClose: () => void }) {
-  const { width } = useWindowDimensions();
-  const paper = paperFor(item);
+function StageCover({ item, number, light, closeLabel, onClose }: { item: WardrobeItem; number: string; light: Animated.Value; closeLabel: string; onClose: () => void }) {
+  const { width, height } = useWindowDimensions();
   const aspect = usePieceAspect(item);
   // The sheet is at most 600 wide, its content inset by 20 a side.
   const coverWidth = Math.min(width, 600) - 40;
-  const coverHeight = Math.round(Math.max(300, Math.min(400, coverWidth * 1.05)));
-  const floorY = Math.round(coverHeight * 0.87);
-  const box = fitBox(aspect, coverWidth * 0.68, coverHeight * 0.74);
-  const shadowWidth = Math.round(Math.max(box.width * 0.86, coverWidth * 0.32));
+  const coverHeight = Math.round(Math.max(300, Math.min(440, height * 0.5)));
+  const spotHeight = coverHeight - 56;
   return (
-    <View style={[stageStyles.cover, { height: coverHeight }]}>
-      <PaperSurface paper={paper} />
-      <GroundProvider paper={paper}>
-        <View pointerEvents="none" style={{ position: 'absolute', top: floorY - 9, left: (coverWidth - shadowWidth) / 2 }}>
-          <FloorShadow width={shadowWidth} height={24} color={PAPERS[paper].shade} opacity={0.36} />
-        </View>
-        {/* Until its shape is known (or if it never can be) the piece stands in a square box: never an empty paper. */}
-        <Animated.View style={{ position: 'absolute', top: floorY - box.height, left: (coverWidth - box.width) / 2, transform: [{ translateY: float }] }}>
-          <GarmentImage item={item} print aspect={aspect} frame={FULL_FRAME} style={{ width: box.width, height: box.height }} />
-        </Animated.View>
-        <RoundButton icon={X} label={closeLabel} onPress={onClose} style={stageStyles.coverClose} />
-      </GroundProvider>
+    <View style={{ height: coverHeight }}>
+      <ExitNumber value={number} height={coverHeight * 0.42} maxWidth={coverWidth * 0.9} roll={false} style={{ position: 'absolute', left: -6, top: 18 }} />
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: coverWidth * 0.17, top: 30, opacity: light }}>
+        <Spot uri={item.imageUri} aspect={aspect ?? null} width={coverWidth * 0.66} height={spotHeight} />
+      </Animated.View>
+      <StageIconButton icon={X} label={closeLabel} onPress={onClose} style={stageStyles.coverClose} />
     </View>
+  );
+}
+
+/** The draft's photo standing in the light: a framed print until it is cut out, then the garment itself. */
+function DraftSpot({ uri, light, width, height }: { uri: string; light: Animated.Value; width: number; height: number }) {
+  const [ratio, setRatio] = useState<number | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setRatio(null);
+    Image.getSize(uri, (w, h) => { if (alive && w > 0 && h > 0) setRatio(w / h); }, () => {});
+    return () => { alive = false; };
+  }, [uri]);
+  const spotWidth = Math.round(Math.min(width * 0.62, 280));
+  return (
+    <Animated.View pointerEvents="none" style={{ width, height, alignItems: 'center', opacity: light }}>
+      <Spot uri={uri} aspect={ratio} width={spotWidth} height={height - 34} style={{ marginTop: 6 }} />
+    </Animated.View>
   );
 }
 
@@ -1164,27 +1132,6 @@ function RevealTag({ label, swatch, delay, reduced, ink, style }: { label: strin
   );
 }
 
-/** The draft photo at its own proportions: a cut-out floats bare, a photo with its ground is a print in a white border. */
-function DraftPhoto({ uri, maxWidth, maxHeight, float, shade }: { uri: string; maxWidth: number; maxHeight: number; float: Animated.AnimatedInterpolation<number>; shade: string }) {
-  const [ratio, setRatio] = useState(0.8);
-  useEffect(() => {
-    let alive = true;
-    Image.getSize(uri, (w, h) => { if (alive && w > 0 && h > 0) setRatio(w / h); }, () => {});
-    return () => { alive = false; };
-  }, [uri]);
-  const width = Math.min(maxWidth, maxHeight * ratio);
-  const print = !isCutout(uri);
-  const border = print ? printBorder(Math.min(width, width / ratio)) : 0;
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <Animated.View style={[{ width, height: width / ratio, transform: [{ translateY: float }] }, print && [stageStyles.print, { padding: border }]]}>
-        <Image source={{ uri }} resizeMode="contain" style={{ flex: 1, width: '100%', borderRadius: print ? Math.max(0, RADII.print - border) : 0 }} />
-      </Animated.View>
-      <View style={{ marginTop: -8 }}><FloorShadow width={width * 0.8} height={26} color={shade} opacity={0.34} /></View>
-    </View>
-  );
-}
-
 const stageStyles = StyleSheet.create({
   beam: { position: 'absolute', left: 0, right: 0, top: 0, height: 70 },
   beamBand: { position: 'absolute', left: 30, right: 30, top: 0, height: 70 },
@@ -1194,10 +1141,7 @@ const stageStyles = StyleSheet.create({
   tagInner: { height: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   tagSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.2)' },
   tagText: { fontSize: 13, flexShrink: 1 },
-  print: { backgroundColor: '#FFFFFF', borderRadius: RADII.print, overflow: 'hidden' },
-  // The card's paper cover: a print's corners.
-  cover: { borderRadius: RADII.print, overflow: 'hidden' },
-  coverClose: { position: 'absolute', top: 12, right: 12 }
+  coverClose: { position: 'absolute', top: 10, right: 0 }
 });
 
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
@@ -1210,40 +1154,38 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
 
   // The item's card
   detailHead: { gap: 6, marginTop: 2 },
-  detailTitle: { fontSize: 32, lineHeight: 36, letterSpacing: -0.6 },
-  detailFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 2 },
-  detailFact: { fontSize: 14, lineHeight: 18, color: c.muted },
-  detailMain: { gap: 10 },
+  detailTitle: { fontSize: 26, lineHeight: 31, letterSpacing: -0.5 },
+  detailMain: { flexDirection: 'row', gap: 10 },
+  detailPrimary: { flex: 1.25 },
+  detailSecondary: { flex: 1 },
+  detailEven: { flex: 1 },
   review: { gap: 10, paddingVertical: 4 },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   carePill: { flexGrow: 1 },
-  deletePress: { borderRadius: 999 },
-  deletePill: { flexGrow: 1, minHeight: 40, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  deleteText: { fontSize: 14, lineHeight: 18 },
   // A plain row between hairlines on the sheet: no card on a card.
   historyRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   historyText: { flex: 1, fontSize: 15, lineHeight: 20 },
-  historyCount: { fontSize: 17, lineHeight: 20, color: c.muted },
+  historyCount: { fontSize: 12, lineHeight: 16, letterSpacing: 1.2, color: c.muted },
   note: { fontSize: 13, lineHeight: 18, color: c.muted },
 
   // Adding a piece
   draftContent: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, width: '100%', maxWidth: 600, alignSelf: 'center' },
   draftHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4 },
-  draftTitle: { flex: 1, textAlign: 'center', fontSize: 22, lineHeight: 26, letterSpacing: -0.2 },
-  draftStage: { marginTop: 12, marginHorizontal: -16, paddingTop: 30, alignItems: 'center', overflow: 'hidden' },
+  draftTitle: { flex: 1, textAlign: 'center', fontSize: 11, lineHeight: 15, letterSpacing: 1.5, textTransform: 'uppercase' },
+  draftStage: { marginTop: 12, marginHorizontal: -16, alignItems: 'center', overflow: 'hidden' },
   draftStatus: { position: 'absolute', bottom: 6, alignSelf: 'center' },
   draftStatusInner: { height: 38, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
   draftCard: { padding: 16, gap: 12 },
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   nameLabel: { fontSize: 12, color: c.muted },
-  nameInput: { fontSize: 26, lineHeight: 30, letterSpacing: -0.4, marginTop: 2, padding: 0, minHeight: 32, textAlignVertical: 'top' },
-  sectionBadge: { marginTop: 4, height: 30, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', maxWidth: 140 },
+  nameInput: { fontSize: 23, lineHeight: 28, letterSpacing: -0.35, marginTop: 2, padding: 0, minHeight: 30, textAlignVertical: 'top' },
+  sectionBadge: { marginTop: 4, height: 30, paddingHorizontal: 12, borderRadius: RADII.sm, justifyContent: 'center', maxWidth: 140 },
   cardBlock: { gap: 10 },
   flatOffer: { gap: 6 },
-  flatTrack: { flexDirection: 'row', borderRadius: 999, padding: 3 },
+  flatTrack: { flexDirection: 'row', borderRadius: RADII.sm, padding: 3 },
   flatBusy: { height: 40, alignItems: 'center', justifyContent: 'center', gap: 8 },
   flatBusyText: { fontSize: 13, color: c.muted },
-  flatTab: { flex: 1, height: 34, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  flatTab: { flex: 1, height: 34, borderRadius: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   draftActions: { flexDirection: 'row', gap: 8 },
   details: { gap: 4, paddingTop: 6 },
 
@@ -1254,9 +1196,9 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   modalInput: {
     ...font('regular'),
     backgroundColor: c.surface,
-    borderRadius: 12,
+    borderRadius: RADII.sm,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: c.border,
     paddingHorizontal: 16,
     paddingVertical: 12,
     minHeight: 48,
@@ -1264,6 +1206,6 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
     color: c.text
   },
   modalInputFocused: {
-    borderColor: c.muted
+    borderColor: c.text
   }
 });

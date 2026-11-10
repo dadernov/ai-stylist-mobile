@@ -1,17 +1,6 @@
-import type { ScrollViewInstance } from 'react-native';
 import { StyleSheet, View } from 'react-native';
-import { useRef, useState } from 'react';
 import { FittingRoom } from '../components/FittingRoom';
-import { FormScrollView } from '../components/ui/FormScrollView';
-import { PillButton } from '../components/ui/PillButton';
-import { ScreenHeader } from '../components/ui/ScreenHeader';
-import { SPACING } from '../constants/theme';
-import { useT } from '../constants/i18n';
 import { WardrobeItem } from '../data/mock';
-import { PersonStanding } from 'lucide-react-native';
-
-// The floating «Примерить» and the air around it.
-const FLOATING_CTA_ROOM = 50 + 12 + 8;
 
 type Props = {
   items: WardrobeItem[];
@@ -21,46 +10,25 @@ type Props = {
   onWardrobe: () => void;
   initialItemId?: string;
   initialItemIds?: string[];
-  /** «Все» beside «Недавние примерки»: every try-on, in «Образы», filtered by a garment when one is given. */
+  /** «Все примерки» in «Недавние примерки»: every try-on, in «Образы», filtered by a garment when one is given. */
   onOpenHistory?: (itemId?: string) => void;
 };
 
-/** The «Примерка» tab: the photo, picking garments for it, and the last try-ons. Every try-on is kept in «Образы». */
+/**
+ * The «Примерка» tab: the runway. One screen, no scroll: the photo on the stage, the chosen garments down its edge, the bar
+ * that sends them out as the next exit; a try-on takes the stage while it runs and when it lands. Every try-on is kept in
+ * «Образы».
+ */
 export function FittingScreen({ items, modelUri, onProfile, onModelChange, onWardrobe, initialItemId, initialItemIds, onOpenHistory }: Props) {
-  const t = useT();
-  const scroll = useRef<ScrollViewInstance>(null);
-  // "Try on" for the garments picked in the fitting room, pinned above the tab bar.
-  const [fittingCta, setFittingCta] = useState<{ count: number; open: () => void } | null>(null);
-  // The list's own height, measured: a result, its thumbnails and its buttons fit it whole.
-  const [viewport, setViewport] = useState(0);
-
   return (
     <View style={styles.container}>
-      <View style={styles.pageHeader}>
-        <ScreenHeader title={t('Примерка')} />
-      </View>
-      <FormScrollView ref={scroll} onLayout={event => setViewport(event.nativeEvent.layout.height)}
-        contentContainerStyle={[styles.pageContent, fittingCta ? { paddingBottom: 96 } : null]}>
-        <FittingRoom viewport={viewport ? viewport - (fittingCta ? FLOATING_CTA_ROOM : 0) : undefined} items={items} modelUri={modelUri}
-          initialItemId={initialItemId} initialItemIds={initialItemIds} onProfile={onProfile} onModelChange={onModelChange} onWardrobe={onWardrobe}
-          onOpenHistory={onOpenHistory ? () => onOpenHistory() : undefined}
-          onShowStage={() => scroll.current?.scrollTo({ y: 0, animated: true })}
-          onSelectionCta={setFittingCta} />
-      </FormScrollView>
-      {fittingCta ? (
-        <View style={styles.floatingCta} pointerEvents="box-none">
-          {/* The one main action of the screen: the ink pill. */}
-          <PillButton label={t('Примерить ({count})', { count: fittingCta.count })} icon={PersonStanding} onPress={fittingCta.open} />
-        </View>
-      ) : null}
+      <FittingRoom items={items} modelUri={modelUri} initialItemId={initialItemId} initialItemIds={initialItemIds} onProfile={onProfile}
+        onModelChange={onModelChange} onWardrobe={onWardrobe} onOpenHistory={onOpenHistory ? () => onOpenHistory() : undefined} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Transparent: the studio backdrop shows through.
-  container: { flex: 1 },
-  floatingCta: { position: 'absolute', left: SPACING.lg, right: SPACING.lg, bottom: SPACING.md },
-  pageContent: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingBottom: SPACING.xl },
-  pageHeader: { width: '100%', maxWidth: 760, alignSelf: 'center' },
+  // Transparent: the stage's backdrop shows through.
+  container: { flex: 1, paddingBottom: 6 }
 });

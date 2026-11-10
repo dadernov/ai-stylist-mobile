@@ -150,11 +150,15 @@ const dress = item('dress', 'Платье', 'Верх');
   assert.ok(evening.find(p => p.id === 'heels').x > evening.find(p => p.id === 'frock').x, 'shoes at the foot of the dress');
   console.log('PASS: the collage — the lead largest, shoes and bag smaller, lower and in front, a little overlap, inside and centred');
 
-  // Every look on a cover is drawn by the collage, with no picture-dependent layout and no tilt.
-  for (const file of ['components/DailyLookHero.tsx', 'screens/RecommendationsScreen.tsx', 'screens/FavoritesScreen.tsx', 'components/GenerationHistory.tsx', 'components/LookCollage.tsx']) {
+  // «Подиум»: the ideas' line-up and «Образы» draw a look as the standing figure (tests/lineup-figure.cjs), never a grid or
+  // a tilted collage; the figure waits for its pictures' shapes (a moment) instead of moving when they come.
+  for (const file of ['screens/RecommendationsScreen.tsx', 'components/lineup/LineUp.tsx', 'components/contact/FrameStage.tsx', 'components/contact/FilmRoll.tsx']) {
     const source = fs.readFileSync(`${__dirname}/../src/${file}`, 'utf8');
-    assert.match(source, file === 'components/LookCollage.tsx' ? /collageLook\(items, width, height/ : /<Look(Collage|Cover)\b/, file);
-    assert.ok(!/layoutLook|gridLook|piece\.rotate|useAspects/.test(source), `${file} has no grid, no tilt and no picture-dependent layout`);
+    assert.match(source, /<Figure\b/, file);
+    assert.ok(!/layoutLook|gridLook|piece\.rotate|<Look(Collage|Cover)\b/.test(source), `${file} has no grid, no tilt and no old cover`);
   }
-  console.log('PASS: the cover, the ideas and «Образы» lay looks out as collages');
+  const figure = fs.readFileSync(`${__dirname}/../src/components/lineup/Figure.tsx`, 'utf8');
+  assert.match(figure, /figureLayout\(pieces, width, height\)/);
+  assert.match(figure, /opacity: hidden \? 0 : 1/, 'unseen until the shapes are known: nothing jumps');
+  console.log('PASS: the line-up and «Образы» stand looks up as figures');
 }

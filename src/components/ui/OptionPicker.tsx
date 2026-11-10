@@ -7,12 +7,14 @@ import { useTheme } from '../../constants/ThemeContext';
 import { useT } from '../../constants/i18n';
 import { StudioSheet } from '../studio/StudioSheet';
 import { font, hairline } from '../studio/studio';
+import { useStageColors } from '../stage/tokens';
 
 /** A choice among many: a field like the form's inputs that opens the options in a studio sheet, with search for long lists. */
 export function OptionPicker({ options, value, onChange, label = 'Выбрать', swatches, labels = {} }: {
   options: string[]; value: string; onChange: (value: string) => void; label?: string; swatches?: Record<string, string>; labels?: Record<string, string>;
 }) {
   const { colors: c, isDark } = useTheme();
+  const s = useStageColors();
   const t = useT();
   const display = (value: string) => labels[value] || t(value);
   const [open, setOpen] = useState(false);
@@ -20,13 +22,13 @@ export function OptionPicker({ options, value, onChange, label = 'Выбрать
   const swatchEdge = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.14)';
   return <>
     <AppPressable accessibilityRole="button" accessibilityLabel={`${t(label)}: ${display(value) || t('Не выбрано')}`} onPress={() => { Keyboard.dismiss(); setSearch(''); setOpen(true); }}
-      style={[styles.trigger, { backgroundColor: c.surface }]}>
+      style={[styles.trigger, { backgroundColor: s.surface, borderColor: s.line }]}>
       {swatches?.[value] && <View style={[styles.swatch, { backgroundColor: swatches[value], borderColor: swatchEdge }]} />}
       <Text style={[font('regular'), styles.value, { color: value ? c.text : c.muted }]} numberOfLines={1}>{display(value) || t(label)}</Text>
       <ChevronDown size={18} strokeWidth={1.8} color={c.muted} />
     </AppPressable>
     <StudioSheet visible={open} title={t(label)} onClose={() => setOpen(false)} closeLabel={t('Закрыть выбор')} scroll={false}>
-      {options.length > 8 && <View style={[styles.search, { backgroundColor: c.surface }]}>
+      {options.length > 8 && <View style={[styles.search, { borderColor: s.edge }]}>
         <Search size={16} strokeWidth={1.8} color={c.muted} />
         <TextInput accessibilityLabel={t('Поиск вариантов')} placeholder={t('Поиск')} placeholderTextColor={c.muted} value={search} onChangeText={setSearch}
           returnKeyType="done" onSubmitEditing={Keyboard.dismiss} style={[font('regular'), styles.searchInput, { color: c.text }]} />
@@ -50,12 +52,13 @@ export function OptionPicker({ options, value, onChange, label = 'Выбрать
 }
 
 const styles = StyleSheet.create({
-  trigger: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderRadius: 18 },
+  trigger: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderRadius: 2, borderWidth: StyleSheet.hairlineWidth * 2 },
   value: { flex: 1, fontSize: 15, lineHeight: 20 },
-  search: { height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
+  // A line to write on, as in the line-up's search.
+  search: { height: 44, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   searchInput: { flex: 1, minWidth: 0, fontSize: 15, height: '100%' },
   list: { flexGrow: 0, flexShrink: 1, marginHorizontal: -4 },
   empty: { fontSize: 14, paddingVertical: 16, paddingHorizontal: 4 },
   option: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 4 },
-  swatch: { width: 22, height: 22, borderRadius: 11, borderWidth: 1 }
+  swatch: { width: 20, height: 20, borderRadius: 2, borderWidth: 1 }
 });

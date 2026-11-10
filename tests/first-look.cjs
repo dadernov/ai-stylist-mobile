@@ -101,50 +101,62 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
 }
 
 {
-  // The sign-up cover: the TryLook masthead behind the model's head, the model re-dressing on her own paper.
-  const { coverLayout, coverCycles, nextLook, mastheadInk, COVER_FIGURE } = require('../src/screens/authCover.ts');
-  const { PAPERS } = require('../src/constants/theme.ts');
-  const mark = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/redesign/wordmark.json'), 'utf8'));
-  const [, , viewWidth, viewHeight] = mark.viewBox.split(' ').map(Number);
-  const wordmark = { ratio: viewHeight / viewWidth, capTop: mark.capHeight / viewHeight, baseline: mark.baseline / viewHeight };
-  for (const width of [320, 360, 375, 390, 430]) {
-    const { mast, figure, note } = coverLayout(width, wordmark);
-    assert.ok(mast.left >= 12 && mast.left + mast.width <= width - 12, `${width}: the masthead fits with a gutter`);
-    assert.ok(Math.abs(mast.height - mast.width * wordmark.ratio) < 0.01, `${width}: the masthead keeps its proportions`);
-    assert.ok(figure.left >= 0 && figure.left + figure.width <= width, `${width}: the figure stays on screen`);
-    assert.ok(Math.abs(figure.width / figure.height - COVER_FIGURE.width / COVER_FIGURE.height) < 0.001, `${width}: the figure keeps its proportions`);
-    // The head stands in front of the lower letters: their tops still show above it, the head is not below the word.
-    const capLine = mast.top + mast.height * wordmark.capTop, baseline = mast.top + mast.height * wordmark.baseline;
-    assert.ok(figure.top > capLine + (baseline - capLine) * 0.3 && figure.top < baseline - (baseline - capLine) * 0.3, `${width}: the head overlaps the letters`);
-    const head = figure.left + figure.width * COVER_FIGURE.headCentre;
-    assert.ok(head > mast.left + mast.width * 0.4 && head < mast.left + mast.width * 0.6, `${width}: the head covers the middle of the word`);
-    // A 700 px cut-out is not stretched past 1.25 source pixels a point.
-    assert.ok(COVER_FIGURE.height / figure.height >= 1.25, `${width}: the figure keeps its sharpness`);
-    // The handwritten remark stands beside her arm (the cut-outs reach 0.92 of their width there) and on screen.
-    assert.ok(note.left >= figure.left + figure.width * 0.92, `${width}: the remark clears the figure`);
-    assert.ok(note.left + note.width <= width - 8 && note.width >= 70, `${width}: the remark fits on screen`);
+  // «Вход» = house lights: the wordmark on the floor line in the cone, its reflection under it, the line, all on screen.
+  const { houseLayout, REFLECTION_BANDS } = require('../src/screens/authLights.ts');
+  const { WORDMARK_METRICS: wordmark } = require('../src/components/stage/numbers.ts');
+  for (const [width, height, top] of [[320, 568, 20], [375, 667, 20], [390, 844, 59], [430, 932, 59]]) {
+    const L = houseLayout(width, top, wordmark, height);
+    assert.ok(L.mark.left >= 16 && L.mark.left + L.mark.width <= width - 16, `${width}: the wordmark fits with a gutter`);
+    assert.ok(Math.abs(L.mark.height - L.mark.width * wordmark.ratio) < 0.01, `${width}: the wordmark keeps its proportions`);
+    assert.ok(L.noteTop >= top + 44, `${width}: the note clears the clock and the language button`);
+    assert.ok(Math.abs(L.floor - (L.mark.top + L.mark.height * wordmark.baseline)) <= 1.5, `${width}: the wordmark stands on the floor line`);
+    assert.ok(Math.abs(L.cone.height * 0.8 - L.floor) < 0.5, `${width}: the cone comes down onto the floor line`);
+    assert.ok(L.pool.top < L.floor && L.pool.top + L.pool.height > L.floor, `${width}: the pool lies on the floor line`);
+    assert.equal(L.reflection.top, L.floor, `${width}: the reflection starts at the floor`);
+    assert.ok(L.reflection.band * REFLECTION_BANDS >= L.reflection.height - REFLECTION_BANDS, `${width}: the bands cover the reflection`);
+    assert.ok(L.lineTop >= L.reflection.top + L.reflection.height, `${width}: the line is under the reflection`);
+    // The form (about 410 pt) and its button fit under the stage on a phone of normal height.
+    if (height >= 667) assert.ok(L.height + 410 <= height + 8, `${width}×${height}: the stage leaves room for the form`);
   }
-  assert.ok(coverLayout(430, wordmark).figure.height > coverLayout(320, wordmark).figure.height, 'a wider phone gets a bigger figure');
+  const auth = fs.readFileSync(path.join(__dirname, '../src/screens/AuthScreen.tsx'), 'utf8');
+  assert.ok(!/Apple|sendCode|verifyCode/.test(auth), 'only the sign-in methods the app has: login and password')
+  assert.match(auth, /registerAccount\(login\.trim\(\), password, ''\)/, 'registration as before');
+  assert.match(auth, /signIn\(login\.trim\(\), password\)/, 'sign-in as before');
+  assert.match(auth, /keyboardDidShow/, 'the form scrolls above the keyboard');
+  console.log('PASS: house lights at 320–430 pt: wordmark on the floor, cone, pool, reflection, room for the form');
+}
 
-  // Re-dressing goes round the looks in order and never to a picture that has not loaded.
-  assert.equal(nextLook(0, [true, true, true]), 1);
-  assert.equal(nextLook(2, [true, true, true]), 0);
-  assert.equal(nextLook(0, [true, false, true]), 2);
-  assert.equal(nextLook(1, [false, true, false]), 1);
-  // It never runs by itself under reduced motion, nor while the person types or waits for the server.
-  const calm = { reduced: false, looks: 3, typing: false, busy: false };
-  assert.equal(coverCycles(calm), true);
-  assert.equal(coverCycles({ ...calm, reduced: true }), false);
-  assert.equal(coverCycles({ ...calm, typing: true }), false);
-  assert.equal(coverCycles({ ...calm, busy: true }), false);
-  assert.equal(coverCycles({ ...calm, looks: 1 }), false);
-
-  // The masthead reads on every cover paper; peony takes the spec's deep rose.
-  const channel = v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-  const luminance = hex => { const n = parseInt(hex.slice(1), 16); return 0.2126 * channel(n >> 16 & 255) + 0.7152 * channel(n >> 8 & 255) + 0.0722 * channel(n & 255); };
-  const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  for (const paper of ['peony', 'sky', 'cobalt']) assert.ok(contrast(mastheadInk(paper), PAPERS[paper].hex) >= 4.5, `${paper}: masthead contrast`);
-  assert.equal(mastheadInk('peony'), '#7A0F2B');
-  assert.equal(mastheadInk('cobalt'), '#FFFFFF');
-  console.log('PASS: sign-up cover layout at 320–430 pt, re-dressing order and pauses, masthead contrast');
+{
+  // «Профиль» = the backstage pass: the name never breaks a word, the barcode is the login's, the season, the portrait.
+  const pass = require('../src/components/profile/pass.ts');
+  for (const width of [228, 260, 294, 304]) {
+    for (const name of ['Аня', 'qalook', 'Александра Константинопольская', 'Анна-Мария Ивановна Шереметьева', 'aleksandra.konstantinopolskaya', '王小明']) {
+      const { fontSize, lines } = pass.nameFit(name, width, 42);
+      const words = name.trim().split(/\s+/);
+      assert.ok(fontSize <= 42 && fontSize >= 16, `${name} @${width}: ${fontSize}`);
+      if (fontSize > 16) for (const word of words) assert.ok(pass.displayEm(word) * fontSize <= width, `${name} @${width}: «${word}» fits its line`);
+      assert.ok(lines === 1 || lines === 2, `${name}: one or two lines`);
+    }
+  }
+  assert.equal(pass.nameFit('Аня', 294, 42).fontSize, 42, 'a short name is set at full size');
+  assert.equal(pass.nameFit('Аня', 294, 42).lines, 1);
+  const bars = pass.barcodeBars('qalook', 294);
+  assert.deepEqual(bars, pass.barcodeBars('qalook', 294), 'the same login, the same barcode');
+  assert.notDeepEqual(bars, pass.barcodeBars('sasha', 294), 'another login, another barcode');
+  assert.ok(bars.every(bar => bar.x >= 0 && bar.x + bar.w <= 294 && bar.w >= 1 && bar.w <= 3), 'bars inside the strip');
+  assert.ok(bars.length > 40, 'a full strip');
+  assert.equal(pass.seasonCode(new Date(2026, 10, 10)), 'FW26');
+  assert.equal(pass.seasonCode(new Date(2027, 0, 15)), 'FW26', 'January still belongs to the last autumn–winter');
+  assert.equal(pass.seasonCode(new Date(2027, 2, 1)), 'SS27');
+  for (const aspect of [0.5625, 0.75, 1, 1.5, null]) {
+    const crop = pass.portraitCrop(aspect, 112, 140);
+    assert.ok(crop.width >= 112 - 0.01 && crop.height >= 140 - 0.01, `${aspect}: the portrait fills its frame`);
+    assert.ok(crop.left <= 0.01 && crop.left + crop.width >= 112 - 0.01 && crop.top <= 0.01 && crop.top + crop.height >= 140 - 0.01, `${aspect}: no gap at an edge`);
+    if (aspect) assert.ok(Math.abs(crop.width / crop.height - aspect) < 0.001, `${aspect}: never stretched`);
+  }
+  for (const width of [320, 375, 390, 430]) {
+    const g = pass.passGeometry(width);
+    assert.ok(g.width <= width - 40 && g.inner === g.width - g.pad * 2 && g.columnWidth >= 100, `${width}: the pass fits with its column`);
+  }
+  console.log('PASS: backstage pass — name sizes at 228–304 pt, barcode from the login, season, portrait crop, geometry');
 }

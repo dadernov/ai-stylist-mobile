@@ -1,13 +1,13 @@
 import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 import { Alert as NativeAlert, AlertButton, Modal, Platform, StyleSheet, Text, View } from 'react-native';
-import { Trash2, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { SHADOWS } from '../constants/theme';
 import { useTheme } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
 import { FormScrollView } from './ui/FormScrollView';
-import { Pill } from './studio/Glass';
+import { StageButton, StageIconButton } from './stage/StageButton';
 import { GroundProvider } from './studio/PaperBackdrop';
-import { backdropDim, font, hairline, INK, INK_ON_DARK, inkSoft, serif, sheetFill, useReducedMotion } from './studio/studio';
+import { backdropDim, font, hairline, INK, INK_ON_DARK, inkSoft, sheetFill, useReducedMotion } from './studio/studio';
 
 type Dialog = { title: string; message?: string; buttons: AlertButton[] };
 type DialogApi = { alert: (title: string, message?: string, buttons?: AlertButton[]) => void; visible: boolean };
@@ -16,7 +16,7 @@ const Context = createContext<DialogApi | null>(null);
 export function AppDialogProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<Dialog[]>([]);
   const [nativeVisible, setNativeVisible] = useState(false);
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const reduced = useReducedMotion();
   const t = useT();
   const alert = useCallback((title: string, message?: string, buttons?: AlertButton[]) => {
@@ -41,15 +41,14 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
         <View style={[styles.dialog, SHADOWS.floating, { backgroundColor: sheetFill(isDark), borderWidth: StyleSheet.hairlineWidth * 2, borderColor: hairline(isDark) }]} accessibilityViewIsModal>
           <GroundProvider paper={null}>
           <View style={styles.heading}>
-            <Text accessibilityRole="header" style={[serif('regular'), styles.title, { color: isDark ? INK_ON_DARK : INK }]}>{current.title}</Text>
-            <Pill icon={X} size="icon" accessibilityLabel={t('Закрыть подтверждение')} onPress={cancel} haptics={false} />
+            <Text accessibilityRole="header" style={[font('semibold'), styles.title, { color: isDark ? INK_ON_DARK : INK }]}>{current.title}</Text>
+            <StageIconButton icon={X} label={t('Закрыть подтверждение')} onPress={cancel} />
           </View>
           <FormScrollView contentContainerStyle={{ gap: 10 }}>
             {current.message ? <Text style={[font('regular'), styles.message, { color: inkSoft(isDark) }]}>{current.message}</Text> : null}
-            {current.buttons.map((button, index) => <Pill key={index} title={button.text || t('Понятно')}
-              variant={button.style === 'cancel' ? 'glass' : 'primary'} icon={button.style === 'destructive' ? Trash2 : undefined}
-              iconColor={button.style === 'destructive' ? colors.danger : undefined}
-              onPress={() => close(button)} haptics={false} />)}
+            {current.buttons.map((button, index) => <StageButton key={index} label={button.text || t('Понятно')}
+              variant={button.style === 'cancel' ? 'secondary' : 'primary'} danger={button.style === 'destructive'}
+              onPress={() => close(button)} />)}
           </FormScrollView>
           </GroundProvider>
         </View>
@@ -66,8 +65,8 @@ export function useAppDialog() {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  dialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 24, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
+  dialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 2, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { flex: 1, fontSize: 22, lineHeight: 26, letterSpacing: -0.2 },
+  title: { flex: 1, fontSize: 19, lineHeight: 24, letterSpacing: -0.2 },
   message: { fontSize: 15, lineHeight: 22, marginBottom: 8 },
 });

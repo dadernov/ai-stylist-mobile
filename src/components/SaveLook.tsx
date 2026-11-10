@@ -125,11 +125,11 @@ export function SaveLookButton({ look, variant = 'glass', compact, iconOnly, sty
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
-  press: { borderRadius: 999 },
-  pill: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 999, overflow: 'hidden' },
+  press: { borderRadius: 2 },
+  pill: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 2, overflow: 'hidden' },
   md: { minHeight: 50, paddingHorizontal: 20, paddingVertical: 12 },
   sm: { minHeight: 38, paddingHorizontal: 14, paddingVertical: 8 },
-  // Only the heart: a circle the height of the pill beside it.
+  // Only the heart: a square the height of the button beside it.
   roundMd: { flexGrow: 0, width: 50, height: 50, paddingHorizontal: 0, paddingVertical: 0 },
   roundSm: { flexGrow: 0, width: 38, height: 38, paddingHorizontal: 0, paddingVertical: 0 },
   labelMd: { fontSize: 16, lineHeight: 20, textAlign: 'center', flexShrink: 1 },

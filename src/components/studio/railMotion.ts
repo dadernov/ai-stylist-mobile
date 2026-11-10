@@ -6,7 +6,6 @@ export const FLICK_VELOCITY = 0.25;
 export const MAX_FLICK_STEPS = 3;
 /** Pieces mounted on either side of the centre: they are decoded before they slide in. */
 export const WINDOW_RADIUS = 3;
-export const THUMB_PITCH = 70;
 
 export const mod = (value: number, count: number) => count > 0 ? ((value % count) + count) % count : 0;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -63,85 +62,6 @@ export function centreTick(position: number, last: number, radius = 0.3) {
   return near !== last && Math.abs(position - near) <= radius ? near : null;
 }
 
-/** The shorter way along the rail from one index to another; straight when the rail has ends. */
-export function shortestDelta(from: number, to: number, count: number) {
-  const direct = to - from;
-  if (!railLoops(count)) return direct;
-  const forward = mod(direct, count);
-  return forward > count / 2 ? forward - count : forward;
-}
-
-/**
- * The looping strip. Its list is one long run of copies of the section, so a flick never meets an end; only the mounted
- * cells cost anything. A "copy" is a place on that run, and it shows the piece `mod(copy, count)`.
- * The run is long enough that no flick reaches an end: the offset is put back to the middle only at rest.
- */
-const STRIP_RUN = 20000;
-const STRIP_PADDING = 16;
-/** A strip that fits on the screen stands still: nothing to go round. */
-export const stripLoops = (count: number, viewWidth: number, pitch = THUMB_PITCH) => count > 0 && count * pitch + STRIP_PADDING * 2 > viewWidth;
-export const stripRun = (count: number) => count > 0 ? Math.floor(STRIP_RUN / count) * count : 0;
-export const stripMiddle = (index: number, count: number) => Math.floor(stripRun(count) / 2 / Math.max(1, count)) * count + index;
-/** The copy of a piece closest to where the strip is. */
-export function nearestCopy(from: number, index: number, count: number) {
-  const forward = mod(index - from, count);
-  return from + (forward > count / 2 ? forward - count : forward);
-}
-/** The scroll offset that centres a copy, and back: cells are `pitch` wide with the thumbnail in their middle. */
-export const copyOffset = (copy: number, viewWidth: number, pitch = THUMB_PITCH) => copy * pitch + pitch / 2 - viewWidth / 2;
-export const offsetToCopy = (offset: number, viewWidth: number, pitch = THUMB_PITCH) => (offset + viewWidth / 2 - pitch / 2) / pitch;
-/** Further than this many pieces a strip going back to the stage jumps there: a long run of the row back would only look like a mistake. */
-export const STRIP_GLIDE_BACK = 4;
-/** Where a strip left off its piece goes: the nearest copy of it; `aligned` if it is there already (under a pixel). */
-export function stripReturn(place: number, index: number, count: number) {
-  const copy = nearestCopy(Math.round(place), index, count);
-  const away = Math.abs(copy - place);
-  return { copy, animated: away <= STRIP_GLIDE_BACK, aligned: away * THUMB_PITCH < 1 };
-}
-/** Where a strip at rest should be: the same piece near the middle if it has wandered far; otherwise where it is. */
-export function recentred(copy: number, count: number) {
-  const middle = stripMiddle(mod(copy, count), count);
-  return Math.abs(copy - middle) > stripRun(count) / 4 ? middle : copy;
-}
-
-/** Faster than this (pieces a second) the strip is spinning, and the stage drops whatever costs image work. */
-export const SPIN_SPEED = 10;
-/** Slower than this a spin's tail has the stage's neighbours back, well before it ends; the gap keeps a speed around one line from flickering. */
-export const SPIN_CALM_SPEED = 4.5;
-export type SpinPhase = 'calm' | 'fast' | 'tail';
-/** A spin's phase, from none to fast to its tail; it goes back to calm only by ending, not here. */
-export function nextSpinPhase(phase: SpinPhase, speed: number): SpinPhase {
-  if (speed > SPIN_SPEED) return 'fast';
-  return phase === 'fast' && speed < SPIN_CALM_SPEED ? 'tail' : phase;
-}
-/** The fastest the stage slides; a strip going faster has the stage skip pieces instead of decoding each. */
-export const STAGE_MAX_SPEED = 9;
-export const STAGE_SKIP_GAP_MS = 120;
-const STAGE_SKIP_AT = 1.5;
-export const STRIP_TICK_GAP_MS = 70;
-
-/** The whole number of places between the rail and the strip such that each shows the same piece, as close as can be to where the rail is. */
-export function stripShift(stripPlace: number, railNow: number, center: number, index: number, count: number) {
-  const base = center - index;
-  return base + count * Math.round((railNow - stripPlace - base) / count);
-}
-/** One step of the stage after the strip: on the strip itself up to its top speed, behind it above that. */
-export function stageFollow(shown: number, target: number, dtMs: number, maxSpeed = STAGE_MAX_SPEED) {
-  const reach = maxSpeed * Math.min(dtMs, 50) / 1000;
-  const gap = target - shown;
-  return Math.abs(gap) <= reach ? target : shown + Math.sign(gap) * reach;
-}
-/** Pieces the stage jumps over now, not often: its place stays, what stands there moves on to what the strip shows. */
-export function stageSkip(shown: number, target: number, sinceLastMs: number) {
-  const gap = target - shown;
-  return Math.abs(gap) < STAGE_SKIP_AT || sinceLastMs < STAGE_SKIP_GAP_MS ? 0 : Math.trunc(gap);
-}
-/** A tick for a new piece at the middle of the strip: at most one per gap, the ones in between are simply not played. */
-export function stripTick(place: number, lastPlace: number, now: number, lastAt: number, gapMs = STRIP_TICK_GAP_MS) {
-  const near = Math.round(place);
-  return near !== lastPlace && now - lastAt >= gapMs ? near : null;
-}
-
 /**
  * The largest box of this width ÷ height within `side` × `height` (a square unless a height is given), so a piece stands
  * on the floor at its full size. An unmeasured picture is a square.
@@ -188,50 +108,4 @@ const LONG_NAME = 22;
 export function stageNameSize(name: string, width: number) {
   const base = width < 328 ? 30 : 32;
   return wordFitSize(name, width, name.length > LONG_NAME ? base - 4 : base);
-}
-
-/** A piece is never taller than this many times the widest it may be: a long dress still has paper around it. */
-const TALLEST = 1.25;
-/**
- * The stage's layout. The pieces stand on one floor line, kept at a fixed height above the stage's foot (a name on two
- * lines makes the stage shorter from the top and never moves the feet); under it lies the contact shadow's room. A piece
- * may be as wide as leaves its neighbours room to peek in, and as tall as the stage allows above the floor, up to TALLEST.
- */
-export function showcaseGeometry(stageHeight: number, stageWidth: number, reduced = false) {
-  const width = Math.max(140, stageWidth - 90);
-  const floor = Math.round(Math.min(36, Math.max(18, width * 0.1)));
-  const floorY = Math.max(0, stageHeight - floor);
-  // A little paper above the tallest piece, so it never touches the name.
-  const air = Math.max(8, Math.round(stageHeight * 0.04));
-  const height = Math.max(0, Math.min(floorY - air, width * TALLEST));
-  // Flat neighbours need the room that turning and shrinking gives the others.
-  return { width, height, floor, top: floorY - height, floorY, stageWidth, pitch: stageWidth * (reduced ? 0.75 : 0.5) };
-}
-
-const SIDE_ANGLE = 40;
-const SIDE_SCALE = 0.72;
-const SIDE_RISE = 10;
-/** The neighbours peek in quieter than the piece in focus: the paper shows through them. */
-const SIDE_OPACITY = 0.5;
-/** A piece holds its true colour around the centre: nearly whole until it is well on its way out. */
-const NEAR_CENTRE = 0.4;
-const NEAR_OPACITY = 0.95;
-
-/**
- * How one place moves with the position: each is an interpolation's ranges, so all of it runs on the native side.
- * To the right of the centre a piece turns its inner edge away, to the left the same mirrored; farther off it is gone.
- * With reduced motion it only slides and fades.
- */
-export function depthKeyframes(at: number, pitch: number, reduced: boolean) {
-  const near = [at - 1, at, at + 1];
-  const translateX = { inputRange: [at - 1, at + 1], outputRange: [pitch, -pitch] };
-  const focus = { inputRange: near, outputRange: [0, 1, 0] };
-  if (reduced) return { translateX, focus, opacity: { inputRange: near, outputRange: [0.3, 1, 0.3] } };
-  return {
-    translateX, focus,
-    opacity: { inputRange: [at - 2, at - 1, at - NEAR_CENTRE, at, at + NEAR_CENTRE, at + 1, at + 2], outputRange: [0, SIDE_OPACITY, NEAR_OPACITY, 1, NEAR_OPACITY, SIDE_OPACITY, 0] },
-    scale: { inputRange: near, outputRange: [SIDE_SCALE, 1, SIDE_SCALE] },
-    rise: { inputRange: near, outputRange: [-SIDE_RISE, 0, -SIDE_RISE] },
-    rotateY: { inputRange: near, outputRange: [`${-SIDE_ANGLE}deg`, '0deg', `${SIDE_ANGLE}deg`] }
-  };
 }

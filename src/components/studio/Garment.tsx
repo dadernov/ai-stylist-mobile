@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { Image, ImageStyle, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { Shirt } from 'lucide-react-native';
-import { RADII } from '../../constants/theme';
+import { RADII, STAGE } from '../../constants/theme';
 import { WardrobeItem } from '../../data/mock';
 import { fitRect } from './imageFit';
 import { useGround } from './PaperBackdrop';
@@ -117,6 +117,6 @@ export function GarmentImage({ item, style, blur, print, printRadius = PRINT_RAD
 
 const styles = StyleSheet.create({
   centre: { alignItems: 'center', justifyContent: 'center' },
-  print: { backgroundColor: '#FFFFFF', overflow: 'hidden' },
+  print: { backgroundColor: STAGE.text, overflow: 'hidden' },
   photo: { flex: 1, width: '100%' }
 });

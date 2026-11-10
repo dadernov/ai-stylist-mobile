@@ -7,10 +7,10 @@ import { useTheme } from '../../constants/ThemeContext';
 import { AppPressable } from '../AppPressable';
 import { OverlayOutlet } from '../OverlayHost';
 import { FormScrollView } from '../ui/FormScrollView';
-import { Pill } from './Glass';
+import { StageIconButton } from '../stage/StageButton';
 import { GroundProvider } from './PaperBackdrop';
 import { SheetGestureContext, SheetHandle, useSheetDrag, useSheetGestureBlock } from './SheetHandle';
-import { backdropDim, font, INK, INK_ON_DARK, inkSoft, serif, sheetFill, handleTint } from './studio';
+import { backdropDim, font, handleTint, INK, INK_ON_DARK, inkSoft, mono, sheetFill } from './studio';
 
 type StudioSheetProps = {
   visible: boolean;
@@ -30,8 +30,9 @@ type StudioSheetProps = {
 };
 
 /**
- * The one bottom sheet of the app: white chrome (raised black in the dark theme) that slides up over the screen, which
- * stays visible, dimmed, above it; tapping there closes it. It holds an OverlayOutlet, so the AI consent, the generation window and any window opened from
+ * The one bottom sheet of the app (StageSheet): graphite in the show, white in the studio, sliding up over the screen,
+ * which stays visible, dimmed, above it; tapping there closes it. A hairline along its top, the title a show note in
+ * mono capitals, a round ✕. It holds an OverlayOutlet, so the AI consent, the generation window and any window opened from
  * inside it appear over it (iOS shows a modal only from the screen on top).
  */
 export function StudioSheet({ visible, title, subtitle, onClose, children, height, scroll = true, dismissOnBackdrop = true, closeLabel }: StudioSheetProps) {
@@ -55,16 +56,17 @@ export function StudioSheet({ visible, title, subtitle, onClose, children, heigh
         </AppPressable>
         <Animated.View onLayout={drag.onLayout} {...drag.panHandlers}
           style={[styles.sheet, height ? { height } : styles.fit, { backgroundColor: sheetFill(isDark), transform: [{ translateY: drag.translateY }] }]}>
+          <View pointerEvents="none" style={[styles.topEdge, { backgroundColor: isDark ? 'rgba(242,240,235,0.14)' : 'rgba(12,12,13,0.10)' }]} />
           <View {...drag.grabHandlers}>
           <SheetHandle onClose={onClose} canDismiss={dismissOnBackdrop} color={handleTint(isDark)} style={styles.handle} />
           {title ? (
             <View style={styles.header}>
               <View style={styles.heading}>
                 {/* Never cut: a long look name wraps, and past three lines' worth it sets smaller. */}
-                <Text accessibilityRole="header" style={[serif('regular'), styles.title, title.length > LONG_TITLE && styles.titleLong, { color: isDark ? INK_ON_DARK : INK }]}>{title}</Text>
+                <Text accessibilityRole="header" style={[mono(500), styles.title, { color: isDark ? INK_ON_DARK : INK }]}>{title}</Text>
                 {subtitle ? <Text style={[font('regular'), styles.subtitle, { color: inkSoft(isDark) }]} numberOfLines={1}>{subtitle}</Text> : null}
               </View>
-              <Pill icon={X} size="icon" onPress={onClose} accessibilityLabel={closeLabel || t('Закрыть')} />
+              <StageIconButton icon={X} onPress={onClose} label={closeLabel || t('Закрыть')} />
             </View>
           ) : null}
           </View>
@@ -87,19 +89,17 @@ export function StudioSheet({ visible, title, subtitle, onClose, children, heigh
   );
 }
 
-/** About three lines of the title at 22 pt on the narrowest phone (320 pt, beside ✕); a longer one sets at 18 pt. */
-const LONG_TITLE = 60;
 
 const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { width: '100%', maxWidth: 600, alignSelf: 'center', borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
+  sheet: { width: '100%', maxWidth: 600, alignSelf: 'center', borderTopLeftRadius: 10, borderTopRightRadius: 10, overflow: 'hidden' },
+  topEdge: { position: 'absolute', left: 0, right: 0, top: 0, height: StyleSheet.hairlineWidth },
   fit: { maxHeight: '88%' },
   handle: { marginTop: -8, marginBottom: -21 },
   // Its foot keeps the serif's descenders clear of the body scrolling under it (the body's own top padding is less by as much).
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, marginTop: 14, paddingBottom: 4 },
   heading: { flex: 1, gap: 4 },
-  title: { fontSize: 22, lineHeight: 26, letterSpacing: -0.2 },
-  titleLong: { fontSize: 18, lineHeight: 22, letterSpacing: -0.1 },
+  title: { fontSize: 11, lineHeight: 15, letterSpacing: 1.5, textTransform: 'uppercase' },
   subtitle: { fontSize: 13, lineHeight: 18 },
   body: { gap: 14, paddingHorizontal: 20 },
   frame: { flexShrink: 1, flexGrow: 1 }
