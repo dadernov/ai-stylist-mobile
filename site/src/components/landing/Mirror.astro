@@ -136,6 +136,7 @@ const edge = await getImage({ src: velvet, width: 480, format: 'webp', quality: 
     background: radial-gradient(circle, transparent 48%, #5a4122 50%, #f0d9a4 56%, #b08a4f 66%, #6b4c26 74%, transparent 76%);
     filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
   }
+  .ba.is-focus .ring,
   .ba:has(.range:focus-visible) .ring { outline: 2px solid var(--focus); outline-offset: 4px; }
 
   .tag {
@@ -190,12 +191,16 @@ const edge = await getImage({ src: velvet, width: 480, format: 'webp', quality: 
     };
     set(50);
     range.addEventListener('input', () => set(Number(range.value)));
+    // The ring shows keyboard focus (a class, so it does not depend on :has()).
+    range.addEventListener('focus', () => fig.classList.toggle('is-focus', range.matches(':focus-visible')));
+    range.addEventListener('blur', () => fig.classList.remove('is-focus'));
 
     let id: number | null = null;
     let dragging = false;
     let sx = 0;
     let sy = 0;
     glass.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       id = e.pointerId;
       sx = e.clientX;
       sy = e.clientY;
@@ -222,17 +227,19 @@ const edge = await getImage({ src: velvet, width: 480, format: 'webp', quality: 
     glass.addEventListener('pointercancel', end);
     glass.addEventListener('click', () => range.focus({ preventScroll: true }));
 
-    // Once, when the mirror comes into view, the curtain's edge moves a little to show it can.
+    // Once, when the mirror comes into view, the curtain's edge moves a little toward «до» (more of
+    // «после» shows) and settles back in the middle; never while someone holds it or has it focused.
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (!reduce.matches && 'IntersectionObserver' in window) {
       const io = new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting) return;
         io.disconnect();
-        const t0 = performance.now();
+        let t0 = 0;
         const step = (now: number) => {
-          if (id !== null) return;
+          if (!t0) t0 = now;
+          if (id !== null || document.activeElement === range) return;
           const t = Math.min(1, (now - t0) / 1600);
-          set(50 + Math.sin(t * Math.PI) * 16 * (1 - t * 0.3));
+          set(50 - Math.sin(t * Math.PI) * 12);
           if (t < 1) requestAnimationFrame(step); else set(50);
         };
         window.setTimeout(() => requestAnimationFrame(step), 500);

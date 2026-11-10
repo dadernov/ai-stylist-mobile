@@ -49,15 +49,16 @@ const [avif, webp] = await Promise.all([
     background: var(--plaster);
     overflow: hidden;
   }
-  .photo { position: relative; height: clamp(380px, 118vw, 600px); }
+  /* phones: tall enough for the whole key, hook to bit, above the fade into the wall */
+  .photo { position: relative; height: clamp(420px, 138vw, 660px); }
   .photo picture { height: 100%; }
-  .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 48%; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
   /* the photo's own plaster runs into the wall */
   .photo::after {
     content: '';
     position: absolute;
     inset: auto 0 0;
-    height: 16%;
+    height: 9%;
     background: linear-gradient(0deg, var(--plaster), rgba(239, 233, 223, 0));
   }
 

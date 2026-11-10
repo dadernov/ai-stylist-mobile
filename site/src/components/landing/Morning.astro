@@ -2,7 +2,7 @@
 /**
  * 4. Morning («Что надеть сегодня»). The page has become day: today's outfit laid flat on linen in
  * window light, the stylist's card lying beside it. Where the browser can tie an animation to
- * scrolling, the room is still dark as the section comes up and the light comes on as you reach it.
+ * scrolling, the linen is still dim as the section comes up and the light comes on as you reach it.
  */
 import { getImage } from 'astro:assets';
 import flatlay from '../../assets/room/morning/flatlay.png';
@@ -117,24 +117,19 @@ const bgPAvif = await getImage({ src: linenP, widths: [640, 1152], format: 'avif
     .permit { align-self: end; }
   }
 
+  /*
+   * Dawn: where the browser ties animation to scrolling, the linen photo starts dim over a dusky
+   * base and reaches full light by the time a third of the section is in view. Only the photo
+   * layer's opacity moves (composited); the words never lose contrast (at the dimmest the lead is
+   * still about 5:1).
+   */
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
-      .morning { view-timeline: --dawn block; }
-      .morning::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        z-index: 5;
-        pointer-events: none;
-        background: var(--velvet-fold);
-        animation: dawn auto linear both;
-        animation-timeline: --dawn;
-        animation-range: entry 0% entry 85%;
-      }
+      .morning { view-timeline: --dawn block; background: #8a7a66; }
+      .linen { animation: dawn auto linear both; animation-timeline: --dawn; animation-range: entry 0% entry 40%; }
       @keyframes dawn {
-        from { opacity: 0.94; background: #1a0c0e; }
-        55% { opacity: 0.35; background: #4a3020; }
-        to { opacity: 0; background: #e9d6b0; }
+        from { opacity: 0.45; }
+        to { opacity: 1; }
       }
     }
   }

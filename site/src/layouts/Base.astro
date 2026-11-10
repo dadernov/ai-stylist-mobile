@@ -69,7 +69,16 @@ const fonts = [
     <link rel="preload" href={sansCyr} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={sansLat} as="font" type="font/woff2" crossorigin />
     <style is:inline set:html={fonts} />
-    <script is:inline>document.documentElement.classList.add('js');</script>
+    {/*
+      Scripts on: the page can enhance. Motion allowed too: the rail on the landing is pinned from the
+      first paint (its height is reserved before any layout, so /#how lands where it should).
+    */}
+    <script is:inline>
+      (function (d) {
+        d.classList.add('js');
+        if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('rail-live');
+      })(document.documentElement);
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TryLook" />
     <meta property="og:locale" content="ru_RU" />

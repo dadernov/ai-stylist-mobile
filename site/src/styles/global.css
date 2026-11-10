@@ -33,12 +33,14 @@
   --ease: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  color-scheme: light dark;
+  /* The pages are light; evening surfaces say so themselves (below), so native controls and scrollbars match. */
+  color-scheme: light;
 }
 
 /* Each surface sets its own light: text, soft text, focus ring and button colours follow. */
 .eve,
 [data-light='eve'] {
+  color-scheme: dark;
   --fg: var(--ivory);
   --fg-soft: var(--ivory-soft);
   --rule: rgba(243, 236, 224, 0.2);
@@ -49,6 +51,7 @@
 }
 .day,
 [data-light='day'] {
+  color-scheme: light;
   --fg: var(--ink);
   --fg-soft: var(--ink-soft);
   --rule: rgba(30, 25, 21, 0.16);

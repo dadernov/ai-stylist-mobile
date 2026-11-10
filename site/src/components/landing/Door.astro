@@ -10,7 +10,8 @@ import room from '../../assets/room/door/day-p.jpg';
 import curtain from '../../assets/room/door/curtain.png';
 import wall from '../../assets/room/scenes/plaster-day-light.jpg';
 
-const SIZES = '(min-width: 900px) min(48vh, 510px), min(calc(100vw - 32px), 440px)';
+// phones zoom into the mirror (×1.6, see .room below), so the photo is drawn wider than the doorway
+const SIZES = '(min-width: 900px) min(48vh, 510px), min(calc((100vw - 32px) * 1.6), 704px)';
 const [avif, webp, cur, wallImg, wallAvif] = await Promise.all([
   getImage({ src: room, widths: [480, 760, 1080, 1350], format: 'avif', quality: 58 }),
   getImage({ src: room, widths: [480, 760, 1080, 1350], format: 'webp', quality: 78 }),
@@ -20,7 +21,7 @@ const [avif, webp, cur, wallImg, wallAvif] = await Promise.all([
 ]);
 ---
 
-<section id="download" class="door" data-light="day" aria-labelledby="download-title">
+<section id="download" class="door" data-light="day" aria-labelledby="download-title" data-door>
   <picture class="wall" aria-hidden="true">
     <source type="image/avif" srcset={wallAvif.srcSet.attribute} sizes="100vw" />
     <img src={wallImg.src} srcset={wallImg.srcSet.attribute} sizes="100vw" alt="" width="1152" height="2048" loading="lazy" decoding="async" />
@@ -58,7 +59,8 @@ const [avif, webp, cur, wallImg, wallAvif] = await Promise.all([
   .wall img { object-fit: cover; object-position: 30% 50%; transform: scale(1.06); }
   /* the window light drifts very slowly across the wall (still under reduced motion) */
   @media (prefers-reduced-motion: no-preference) {
-    .wall img { animation: drift 48s ease-in-out infinite alternate; will-change: transform; }
+    .wall img { animation: drift 48s ease-in-out infinite alternate; }
+    .door.is-away .wall img { animation-play-state: paused; }
     @keyframes drift {
       from { transform: scale(1.06) translate3d(-1.6%, 0.6%, 0); }
       to { transform: scale(1.06) translate3d(1.6%, -0.6%, 0); }
@@ -114,6 +116,11 @@ const [avif, webp, cur, wallImg, wallAvif] = await Promise.all([
     box-shadow: inset 18px 0 22px -12px rgba(60, 40, 25, 0.45), inset 0 22px 26px -14px rgba(60, 40, 25, 0.5), inset -6px 0 10px -6px rgba(255, 250, 240, 0.4);
   }
   .room { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 58%; }
+  /* phones: closer, so the mirror with the model fills the doorway between the curtains */
+  @media (max-width: 899px) {
+    .room { transform: scale(1.6); transform-origin: 50% 56%; }
+    .curtain { width: 20%; left: -2%; }
+  }
   /* the curtain, pulled aside and gathered against the jamb */
   .curtain {
     position: absolute;
@@ -139,3 +146,11 @@ const [avif, webp, cur, wallImg, wallAvif] = await Promise.all([
     .doorway .note-ai { position: absolute; z-index: 3; right: 12px; bottom: 22px; margin: 0; padding: 5px 10px; border-radius: 2px; background: rgba(30, 25, 21, 0.62); color: var(--ivory); }
   }
 </style>
+
+<script>
+  // The window light only drifts while the wall is on screen.
+  const door = document.querySelector<HTMLElement>('[data-door]');
+  if (door && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => door.classList.toggle('is-away', !entry.isIntersecting)).observe(door);
+  }
+</script>

@@ -17,17 +17,28 @@ const Title = level === 2 ? 'h2' : 'h3';
 
 const yearly = period === 'year' && plan.yearly !== null;
 const figure = yearly ? (plan.yearly as number) : plan.monthly;
-// «4 490 ₽» → «4», «490»: Playfair has no narrow no-break space, so the gap between thousands is set in Golos.
-const groups = formatRub(figure).replace(/\s?₽$/, '').split(/\s/);
+/**
+ * «4 490 ₽» → [«4», «490»]: the digit groups of a price (formatted once, in pricing.ts). The gap
+ * between them is an empty fixed-width span, so it never depends on a font having a narrow space.
+ */
+const groupsOf = (value: number) => formatRub(value).replace(/\s*₽$/, '').split(/\s+/);
+const groups = groupsOf(figure);
 const per = plan.monthly === 0 ? 'навсегда' : yearly ? 'в год' : 'в месяц';
-const under = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в год, /, '') : `${formatRub(plan.yearly)} ${yearlyPer(plan)}`;
+// Under the figure: by the month, the year's price; by the year, the gift.
+const underGroups = plan.yearly !== null && !yearly ? groupsOf(plan.yearly) : null;
+const underText = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в год, /, '') : yearlyPer(plan);
 ---
 
 <article class:list={['plan', { velvet }]} data-light={velvet ? 'eve' : 'day'}>
   <Title class="name">{plan.name}</Title>
   <p class="tagline">{plan.tagline}</p>
-  <p class="price"><span class="figure">{groups.map((g, i) => (i ? <><span class="thin">{'\u202F'}</span>{g}</> : g))}</span><span class="rub">₽</span> <span class="per">{per}</span></p>
-  <p class="under">{under}</p>
+  <p class="price"><span class="figure">{groups.map((g, i) => (i ? <><span class="gap" aria-hidden="true"></span>{g}</> : g))}</span><span class="rub">₽</span> <span class="per">{per}</span></p>
+  <p class="under">
+    {underGroups && (
+      <span class="sum">{underGroups.map((g, i) => (i ? <><span class="gap" aria-hidden="true"></span>{g}</> : g))}{'\u00A0'}₽</span>
+    )}
+    {underGroups ? ` ${underText}` : underText}
+  </p>
   <ul class="features">
     {plan.features.map((f) => <li>{f}</li>)}
   </ul>
@@ -68,7 +79,8 @@ const under = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в 
     white-space: nowrap;
     text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
   }
-  .thin { display: inline-block; width: 0.17em; overflow: hidden; vertical-align: top; }
+  .gap { display: inline-block; width: 0.2em; }
+  .sum { white-space: nowrap; }
   .price .rub { font-size: 0.5em; vertical-align: 0.06em; text-shadow: none; }
   .per { font: 400 1rem var(--sans); letter-spacing: 0; color: var(--ink-soft); text-shadow: none; }
   .under { margin-top: 8px; min-height: 1.4em; font-size: 0.875rem; color: var(--ink-soft); }

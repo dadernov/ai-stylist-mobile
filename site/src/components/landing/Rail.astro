@@ -80,7 +80,7 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
           <div
             class:list={['item', { 'is-stop': it.stop !== undefined }]}
             data-slot={it.slot}
-            style={`--w:${it.w};--h:${it.h}${it.stop !== undefined ? `;--n:${it.stop + 1}` : ''}`}
+            style={`--w:${it.w};--h:${it.h};--slot:${it.slot}${it.stop !== undefined ? `;--n:${it.stop + 1}` : ''}`}
             aria-hidden={it.stop === undefined ? 'true' : undefined}
           >
             <div class="sway"><div class="turn">
@@ -95,7 +95,7 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
       <div class="dim" aria-hidden="true"></div>
       <ol class="steps">
         {STEPS.map((s, i) => (
-          <li class="step" data-slot={[0, 4, 8][i]} style={`--n:${i + 1}`}>
+          <li class="step" data-slot={[0, 4, 8][i]} style={`--n:${i + 1};--slot:${[0, 4, 8][i]}`}>
             <span class="num" aria-hidden="true">{i + 1}</span>
             <h3>{s.title}</h3>
             <p>{s.text}</p>
@@ -104,6 +104,7 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
       </ol>
     </div>
 
+    <p class="note-ai rail-note">Пример: девушка и&nbsp;одежда созданы ИИ</p>
     <div class="progress" aria-hidden="true"><span data-progress></span></div>
   </div>
 </section>
@@ -128,6 +129,13 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
       linear-gradient(180deg, rgba(21, 17, 15, 0.2) 0, rgba(21, 17, 15, 0) 30%, rgba(21, 17, 15, 0) 52%, rgba(21, 17, 15, 0.8) 84%),
       linear-gradient(90deg, rgba(21, 17, 15, 0) 55%, rgba(21, 17, 15, 0.35));
   }
+  @media (max-width: 759px) {
+    .pin::before {
+      background:
+        linear-gradient(180deg, rgba(21, 17, 15, 0.78) 0, rgba(21, 17, 15, 0.62) 16%, rgba(21, 17, 15, 0) 32%),
+        linear-gradient(180deg, rgba(21, 17, 15, 0) 52%, rgba(21, 17, 15, 0.8) 84%);
+    }
+  }
 
   .head {
     position: relative;
@@ -147,6 +155,7 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
   .rod { display: none; }
   .dim { display: none; }
   .progress { display: none; }
+  .rail-note { position: relative; z-index: 3; padding: 20px var(--gutter) 0; color: #c9bbaa; }
 
   /* ---------------------------------------------- still: a stack (phones) or a row (wide screens) */
   .stage {
@@ -206,8 +215,8 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
   }
 
   /* ---------------------------------------------- live: pinned, the hangers travel along the rod */
-  .rail.is-live { height: 330vh; height: 330svh; }
-  .is-live .pin {
+  :global(html.rail-live) .rail { height: 330vh; height: 330svh; }
+  :global(html.rail-live) .pin {
     position: sticky;
     top: 0;
     height: 100vh;
@@ -215,19 +224,19 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
     min-height: 560px;
     padding: 0;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
   }
-  .is-live .head { padding-top: clamp(44px, 7svh, 72px); }
-  .is-live .head .display { font-size: clamp(2.25rem, 1.5rem + 2.4vw, 3.75rem); }
-  .is-live .sub-live { display: block; }
-  .is-live .sub-still { display: none; }
-  .is-live .stage {
+  :global(html.rail-live) .head { padding-top: clamp(44px, 7svh, 72px); }
+  :global(html.rail-live) .head .display { font-size: clamp(2.25rem, 1.5rem + 2.4vw, 3.75rem); }
+  :global(html.rail-live) .sub-live { display: block; }
+  :global(html.rail-live) .sub-still { display: none; }
+  :global(html.rail-live) .stage {
     display: block;
     padding: 0;
     margin-top: clamp(20px, 3svh, 36px);
     --hw: min(52vw, 24svh, 220px);
   }
-  .is-live .rod {
+  :global(html.rail-live) .rod {
     display: block;
     position: absolute;
     left: -2%;
@@ -237,15 +246,15 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
     object-fit: fill;
     filter: drop-shadow(0 14px 10px rgba(0, 0, 0, 0.55));
   }
-  .is-live .track {
+  :global(html.rail-live) .track {
     display: block;
     position: absolute;
     inset: 0;
     perspective: 1300px;
     perspective-origin: 50% 0;
   }
-  .is-live .item,
-  .is-live .item.is-stop {
+  :global(html.rail-live) .item,
+  :global(html.rail-live) .item.is-stop {
     display: block;
     position: absolute;
     left: 0;
@@ -256,31 +265,38 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
     transform-style: preserve-3d;
     will-change: transform;
   }
-  .is-live .item.is-stop::before { display: none; }
-  .is-live .sway,
-  .is-live .turn { transform-origin: 50% 0; transform-style: preserve-3d; }
+  :global(html.rail-live) .item.is-stop::before { display: none; }
+  :global(html.rail-live) .rail { --gap: 25vw; }
+  :global(html.rail-live) .item { transform: translate3d(calc(50vw + var(--slot) * var(--gap)), 0, 0); }
+  :global(html.rail-live) .sway,
+  :global(html.rail-live) .turn { transform-origin: 50% 0; transform-style: preserve-3d; }
   /* the lamp's pool: whatever hangs away from the middle falls into shadow */
-  .is-live .dim {
+  :global(html.rail-live) .dim {
     display: block;
     position: absolute;
     z-index: 1;
-    left: 0;
-    right: 0;
-    top: -100vh;
-    bottom: -100vh;
+    inset: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse max(150px, min(40vw, 560px)) 58vh at 50% calc(100vh + 24vh), rgba(14, 10, 8, 0) 34%, rgba(14, 10, 8, 0.42) 70%, rgba(14, 10, 8, 0.6) 100%);
+    background: radial-gradient(ellipse 42% 72% at 50% 30%, rgba(14, 10, 8, 0) 34%, rgba(14, 10, 8, 0.42) 70%, rgba(14, 10, 8, 0.6) 100%);
+    /* no edge at the rod or at the foot of the stage: the shadow fades in and out */
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 74%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 74%, transparent 100%);
   }
-  .is-live .steps { display: block; position: absolute; z-index: 2; left: 0; right: 0; top: calc(var(--k) * 840); margin: 0; padding: 0; }
-  .is-live .step {
+  :global(html.rail-live) .steps { display: block; position: absolute; z-index: 2; left: 0; right: 0; top: calc(var(--k) * 840); margin: 0; padding: 0; }
+  :global(html.rail-live) .step {
     position: absolute;
     left: 0;
     top: 0;
     width: min(25em, 84vw);
     margin: 0 0 0 calc(min(25em, 84vw) / -2);
+    transform: translate3d(calc(50vw + var(--slot) * var(--gap)), 0, 0);
+    opacity: 0;
+    pointer-events: none;
     will-change: transform, opacity;
   }
-  .is-live .progress {
+  :global(html.rail-live) .step:first-child { opacity: 1; pointer-events: auto; }
+  :global(html.rail-live) .rail-note { padding: 0 var(--gutter) 10px; text-align: right; }
+  :global(html.rail-live) .progress {
     display: block;
     position: relative;
     z-index: 3;
@@ -291,8 +307,10 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
   .progress span { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--brass); transform-origin: 0 50%; transform: scaleX(0); }
 
   @media (min-width: 760px) {
-    .is-live .stage { --hw: min(16.4vw, 25svh, 240px); }
-    .is-live .step { width: 22em; margin-left: -11em; }
+    :global(html.rail-live) .rail { --gap: clamp(110px, 10.5vw, 200px); }
+    :global(html.rail-live) .stage { --hw: min(16.4vw, 24svh, 240px); }
+    :global(html.rail-live) .step { width: 22em; margin-left: -11em; }
+    :global(html.rail-live) .steps { top: calc(var(--k) * 800); }
   }
 </style>
 
@@ -337,7 +355,8 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
       W = pin.clientWidth;
       gap = W < 760 ? W * 0.25 : clamp(W * 0.105, 110, 200);
       top = root.getBoundingClientRect().top + window.scrollY;
-      span = Math.max(1, root.offsetHeight - window.innerHeight);
+      // the pin is 100svh but never under 560 px: the travel is the section minus the pin itself
+      span = Math.max(1, root.offsetHeight - pin.offsetHeight);
     };
 
     const layout = () => {
@@ -358,7 +377,8 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
         const x = half + d * gap;
         st.el.style.transform = `translate3d(${x.toFixed(1)}px,${(Math.abs(d) * 10).toFixed(1)}px,0)`;
         st.el.style.opacity = String(clamp(1 - Math.abs(d) / 1.1, 0, 1).toFixed(3));
-        st.el.style.visibility = Math.abs(d) > 1.1 ? 'hidden' : 'visible';
+        // faded steps stay in the accessibility tree; only the pointer ignores them
+        st.el.style.pointerEvents = Math.abs(d) > 0.5 ? 'none' : 'auto';
       }
     };
 
@@ -380,12 +400,12 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
 
     const clear = () => {
       for (const it of items) { it.el.style.transform = ''; it.el.style.zIndex = ''; it.turn.style.transform = ''; it.sway.style.transform = ''; }
-      for (const st of steps) { st.el.style.transform = ''; st.el.style.opacity = ''; st.el.style.visibility = ''; }
+      for (const st of steps) { st.el.style.transform = ''; st.el.style.opacity = ''; st.el.style.pointerEvents = ''; }
     };
 
     const setLive = (on: boolean) => {
       live = on;
-      root.classList.toggle('is-live', on);
+      document.documentElement.classList.toggle('rail-live', on);
       if (on) {
         measure();
         f = focusAt(clamp((window.scrollY - top) / span, 0, 1));
@@ -401,8 +421,14 @@ const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
     setLive(!reduce.matches);
     reduce.addEventListener('change', () => setLive(!reduce.matches));
     window.addEventListener('scroll', request, { passive: true });
-    window.addEventListener('resize', () => { if (live) { measure(); layout(); request(); } });
     window.addEventListener('load', () => { if (live) { measure(); request(); } });
-    if ('ResizeObserver' in window) new ResizeObserver(() => { if (live) { measure(); request(); } }).observe(document.body);
+    // One observer for every size change (window, fonts, opened answers below), at most once a frame.
+    let pending = 0;
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => {
+        if (!live || pending) return;
+        pending = requestAnimationFrame(() => { pending = 0; measure(); layout(); request(); });
+      }).observe(document.body);
+    }
   }
 </script>

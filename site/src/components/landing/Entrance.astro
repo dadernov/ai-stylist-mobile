@@ -3,9 +3,10 @@
  * 1. The entrance. The evening fitting room fills the screen; velvet curtains in the foreground
  * part on load (CSS only). In the arched mirror the model re-dresses through five looks every
  * 3.5 s with a light sweep across the glass. One look is visible at a time: each change waits for
- * the previous one to settle. It pauses while the tab is hidden or the room is out of view, on
- * hover over the mirror or the swatches, with focus on a swatch, and does not run at all under
- * reduced motion; choosing a swatch stops it for good. Without scripts the first look stays.
+ * the previous one to settle. It goes round the five looks once and stops on the first; it pauses
+ * while the tab is hidden or the room is out of view, on hover over the mirror or the swatches, with
+ * focus on a swatch, and does not run at all under reduced motion; a tap or click on a swatch stops
+ * it for good. Without scripts the first look stays (it is part of the room photo).
  *
  * Wide screens split the headline around the mirror; phones put it under the mirror.
  */
@@ -18,13 +19,13 @@ const L = HERO_GEO.l;
 const P = HERO_GEO.p;
 const { lAvif: sceneLAvif, lWebp: sceneLWebp, pAvif: scenePAvif, pWebp: scenePWebp, fallback: sceneFallback } = await heroScenes();
 
+// The glass layers are set by the script for the screen's orientation (WebP, a few dozen KB each), so
+// a rotation can decode the new crop before it is shown instead of flashing an empty glass.
 const layers = await Promise.all(
   HERO_LOOKS.map(async (look) => ({
     look,
-    lAvif: await getImage({ src: look.glassL, format: 'avif', quality: 66 }),
-    lWebp: await getImage({ src: look.glassL, format: 'webp', quality: 82 }),
-    pAvif: await getImage({ src: look.glassP, format: 'avif', quality: 66 }),
-    pWebp: await getImage({ src: look.glassP, format: 'webp', quality: 82 }),
+    l: await getImage({ src: look.glassL, format: 'webp', quality: 82 }),
+    p: await getImage({ src: look.glassP, format: 'webp', quality: 82 }),
     swatch: await getImage({ src: look.swatch, width: 96, format: 'webp', quality: 80 }),
   })),
 );
@@ -50,14 +51,9 @@ const geoStyle = [
       <img src={sceneFallback.src} alt={first.alt} width="1350" height="2400" fetchpriority="high" decoding="async" data-scene />
     </picture>
 
-    <div class="glass" data-glass>
-      {layers.map(({ look, lAvif, lWebp, pAvif, pWebp }, i) => (
-        <picture class:list={['look', { 'is-on': i === 0 }]} data-look={look.id}>
-          <source media={LANDSCAPE} type="image/avif" srcset={lAvif.src} />
-          <source media={LANDSCAPE} type="image/webp" srcset={lWebp.src} />
-          <source type="image/avif" srcset={pAvif.src} />
-          <img src={pWebp.src} alt="" width="396" height="962" loading="lazy" decoding="async" fetchpriority="low" />
-        </picture>
+    <div class="glass" data-glass data-landscape={LANDSCAPE}>
+      {layers.map(({ look, l, p }, i) => (
+        <img class:list={['look', { 'is-on': i === 0 }]} data-look={look.id} data-src-l={l.src} data-src-p={p.src} alt="" width="396" height="962" decoding="async" />
       ))}
       <span class="sweep" aria-hidden="true"></span>
     </div>
@@ -139,8 +135,7 @@ const geoStyle = [
     overflow: hidden;
     border-radius: 50% 50% 0 0 / var(--g-arch) var(--g-arch) 0 0;
   }
-  .look { position: absolute; inset: 0; display: none; opacity: 0; }
-  .look img { width: 100%; height: 100%; object-fit: fill; }
+  .look { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: none; opacity: 0; }
   .is-armed .look { display: block; }
   .look.is-on { opacity: 1; z-index: 1; }
   /* A dissolve, not a cross-fade: the new look stands at full strength under the old one. */
@@ -187,7 +182,6 @@ const geoStyle = [
     width: calc(50% + 16px);
     pointer-events: none;
     animation: part 2s var(--ease) 0.25s both;
-    will-change: transform;
   }
   .curtain img { width: 100%; height: 100%; object-fit: fill; }
   .curtain-l { left: 0; transform-origin: 0 50%; }
@@ -271,10 +265,12 @@ const geoStyle = [
   .swatch[aria-pressed='true']::after { opacity: 1; transform: none; }
   .swatch:hover img { transform: scale(1.08); }
   .swatch:focus-visible { outline-offset: 1px; border-radius: 50%; }
+  /* short phones: the same 44 px targets, smaller swatches, two columns so the stack stays short */
   @media (max-height: 720px) and (max-aspect-ratio: 1/1), (max-height: 720px) and (max-width: 759px) {
-    .swatch { width: 32px; height: 32px; padding: 3px; }
+    .swatches { display: grid; grid-template-columns: repeat(2, 44px); gap: 0; }
+    .swatch { padding: 9px; }
     .swatch img { width: 26px; height: 26px; }
-    .swatch::after { inset: 0; }
+    .swatch::after { inset: 6px; }
   }
 
   /* ------------------------------------------------ wide screens: the landscape room */
@@ -392,10 +388,15 @@ const geoStyle = [
   if (root && glass && scene && group && buttons.length > 1) {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     const order = buttons.map((b) => b.dataset.look as string);
-    const layer = (id: string) => glass.querySelector<HTMLElement>(`.look[data-look="${id}"]`)!;
+    const layer = (id: string) => glass.querySelector<HTMLImageElement>(`img.look[data-look="${id}"]`)!;
     const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
+    const wide = window.matchMedia(glass.dataset.landscape || '(min-aspect-ratio: 1/1) and (min-width: 760px)');
+    const looks = Array.from(glass.querySelectorAll<HTMLImageElement>('img.look'));
+    const srcFor = (img: HTMLImageElement) => (wide.matches ? img.dataset.srcL : img.dataset.srcP) || '';
+
     let current = order[0];
+    let shown = 0;
     let busy = false;
     let pending: string | null = null;
     let timer = 0;
@@ -429,10 +430,11 @@ const geoStyle = [
       }
     };
 
+    // Once round the looks and back to the first, then it rests (a touch screen has no hover to pause it).
     const schedule = () => {
       window.clearTimeout(timer);
-      if (!armed || chosen || reduce.matches || holds.size) return;
-      timer = window.setTimeout(() => show(order[(order.indexOf(current) + 1) % order.length]), 3500);
+      if (!armed || chosen || reduce.matches || holds.size || shown >= order.length) return;
+      timer = window.setTimeout(() => { shown += 1; show(order[(order.indexOf(current) + 1) % order.length]); }, 3500);
     };
 
     const show = async (id: string): Promise<void> => {
@@ -442,8 +444,8 @@ const geoStyle = [
       window.clearTimeout(timer);
       const from = layer(current);
       const to = layer(id);
-      const img = to.querySelector('img');
-      if (img) await ready(img);
+      if (!to.getAttribute('src')) to.src = srcFor(to);
+      await ready(to);
       const still = reduce.matches;
       if (!still) {
         glass.classList.remove('is-sweeping');
@@ -473,10 +475,10 @@ const geoStyle = [
     };
 
     for (const b of buttons) {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         chosen = true;
         window.clearTimeout(timer);
-        if (!armed) arm();
+        if (!armed) await arm();
         show(b.dataset.look as string);
       });
     }
@@ -493,12 +495,31 @@ const geoStyle = [
     reduce.addEventListener('change', () => schedule());
 
     // The look layers wait until the room has loaded: they never compete with the first paint.
-    function arm() {
+    async function arm() {
       if (armed) return;
       armed = true;
+      const first = layer(current);
+      first.src = srcFor(first);
+      await ready(first);
       root!.classList.add('is-armed');
+      for (const img of looks) if (!img.getAttribute('src')) img.src = srcFor(img);
       schedule();
     }
+
+    // A rotation swaps the crop: decode the new one first, then show it (the current look first).
+    wide.addEventListener('change', async () => {
+      if (!armed) return;
+      hold('swap', true);
+      const list = [layer(current), ...looks.filter((img) => img !== layer(current))];
+      for (const img of list) {
+        const url = srcFor(img);
+        const next = new Image();
+        next.src = url;
+        try { await next.decode(); } catch { /* shown anyway */ }
+        img.src = url;
+      }
+      hold('swap', false);
+    });
     if (document.readyState === 'complete') window.setTimeout(arm, 600);
     else window.addEventListener('load', () => window.setTimeout(arm, 600), { once: true });
   }
