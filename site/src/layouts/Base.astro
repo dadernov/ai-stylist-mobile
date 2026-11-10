@@ -38,8 +38,11 @@ const ogUrl = new URL(ogImage, Astro.site);
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {hideFromSearch && <meta name="robots" content="noindex" />}
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    {/* The browser bar takes the page's colour; a page that opens on a paper passes its own. */}
+    <slot name="theme-color">
+      <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+      <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    </slot>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href={jostCyrillic} as="font" type="font/woff2" crossorigin />

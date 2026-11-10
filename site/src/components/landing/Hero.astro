@@ -9,7 +9,7 @@
  */
 import { Picture } from 'astro:assets';
 import Wordmark from '../Wordmark.astro';
-import { COVER_LOOKS, PERSON_WIDTHS, PERSON_SIZES } from '../../data/looks';
+import { COVER_LOOKS, PERSON_WIDTHS, PERSON_SIZES, PERSON_FALLBACK_WIDTH } from '../../data/looks';
 
 const [first] = COVER_LOOKS;
 ---
@@ -30,9 +30,10 @@ const [first] = COVER_LOOKS;
           src={look.person}
           alt={i === 0 ? look.alt : ''}
           widths={PERSON_WIDTHS}
+          width={PERSON_FALLBACK_WIDTH}
           sizes={PERSON_SIZES}
-          formats={['avif', 'webp']}
-          fallbackFormat="png"
+          formats={['avif']}
+          fallbackFormat="webp"
           loading={i === 0 ? 'eager' : 'lazy'}
           fetchpriority={i === 0 ? 'high' : 'low'}
           decoding="async"
@@ -55,9 +56,10 @@ const [first] = COVER_LOOKS;
           src={look.chip}
           alt=""
           widths={[64, 128]}
+          width={128}
           sizes="48px"
-          formats={['avif', 'webp']}
-          fallbackFormat="png"
+          formats={['avif']}
+          fallbackFormat="webp"
           loading="eager"
           fetchpriority="low"
           decoding="async"

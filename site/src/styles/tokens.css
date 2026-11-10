@@ -81,7 +81,6 @@
   --ink: #000000;
   --white: #ffffff;
   --stage: #f2f2f2;
-  --danger: #c62828;
 
   /* Theme: light */
   --bg: #ffffff;
@@ -90,8 +89,6 @@
   --raised: #ffffff;
   --rule: rgba(0, 0, 0, 0.1); /* hairline on chrome (header, menu) */
   --hairline: rgba(0, 0, 0, 0.1); /* hairline in content: follows the page paper */
-  --glass-fill: rgba(255, 255, 255, 0.62);
-  --glass-edge: rgba(0, 0, 0, 0.12);
 
   /* The page: white by default, the active section's paper on the landing. */
   --page-paper: var(--bg);
@@ -110,7 +107,6 @@
   --fs-xl: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
   --fs-h1: clamp(2.75rem, 7vw, 6.5rem);
   --fs-h2: clamp(2.25rem, 5vw, 4.5rem);
-  --measure: 70ch;
 
   /* Spacing */
   --gutter: 16px;
@@ -127,9 +123,8 @@
   --maxw: 1200px;
   --header-h: 64px;
 
-  /* Shapes: a paper tile or cover is a print (6), a sheet has a 28 top radius, controls are pills. */
+  /* Shapes: a paper tile or cover is a print (6), controls are pills. */
   --r-paper: 6px;
-  --r-sheet: 28px;
   --r-pill: 999px;
 
   /* Motion */
@@ -148,7 +143,6 @@
   --fs-hero: var(--fs-h1);
   --r-stage: var(--r-paper);
   --r-card: var(--r-paper);
-  --glass-blur: blur(18px) saturate(1.4);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -159,8 +153,6 @@
     --raised: #161616;
     --rule: rgba(255, 255, 255, 0.12);
     --hairline: rgba(255, 255, 255, 0.12);
-    --glass-fill: rgba(22, 22, 22, 0.62);
-    --glass-edge: rgba(255, 255, 255, 0.14);
   }
 }
 
@@ -196,12 +188,8 @@ html[data-page='chocolate'] { --page-paper: var(--paper-chocolate); --page-ink: 
 html[data-page]:not([data-page='cobalt'], [data-page='cherry'], [data-page='chocolate']) {
   --page-inv: var(--white);
   --hairline: rgba(0, 0, 0, 0.14);
-  --glass-fill: rgba(255, 255, 255, 0.62);
-  --glass-edge: rgba(0, 0, 0, 0.12);
 }
 html[data-page='cobalt'], html[data-page='cherry'], html[data-page='chocolate'] {
   --page-inv: var(--ink);
   --hairline: rgba(255, 255, 255, 0.24);
-  --glass-fill: rgba(0, 0, 0, 0.3);
-  --glass-edge: rgba(255, 255, 255, 0.2);
 }

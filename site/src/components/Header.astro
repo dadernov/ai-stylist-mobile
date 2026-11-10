@@ -96,9 +96,13 @@ const nav = [
   @media (max-width: 359px) {
     .site-header:is(:not(.over-cover), .is-scrolled) .pay { display: none; }
   }
-  /* Wide screens: the cover shows both buttons in its first screen, so over it the bar keeps to the links. */
+  /*
+   * Wide screens: «Оплатить подписку» stays in the bar over the cover too, in the cover paper's
+   * ink (an ink pill, a white one on cobalt, cherry and chocolate), as on phones. «Скачать» is
+   * already in the cover's first screen, so over it the bar leaves that one out.
+   */
   @media (min-width: 900px) {
-    .over-cover:not(.is-scrolled):not(.is-open) .bar .btn { opacity: 0; visibility: hidden; }
+    .over-cover:not(.is-scrolled):not(.is-open) .bar .download { opacity: 0; visibility: hidden; }
   }
 
   .menu-btn {
@@ -127,7 +131,8 @@ const nav = [
     font-family: var(--font-display); font-weight: 300; font-size: clamp(2.5rem, 11vw, 3.5rem); line-height: 1.05; letter-spacing: -0.02em;
     text-decoration: none;
   }
-  .sheet-links a:hover { font-style: italic; }
+  /* An underline, not italics: the line keeps its width, so nothing shifts under the pointer. */
+  .sheet-links a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.12em; }
   .sheet-ctas { margin-top: auto; padding-top: var(--sp-7); display: grid; gap: var(--sp-3); }
   .sheet-ctas .btn { min-height: 56px; font-size: 1.0625rem; }
 

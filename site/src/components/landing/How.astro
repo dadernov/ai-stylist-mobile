@@ -8,7 +8,7 @@
 import { Picture } from 'astro:assets';
 import WardrobeImage from '../WardrobeImage.astro';
 import { portraits, lookPieces } from '../../assets/images';
-import { COVER_LOOKS, PERSON_WIDTHS } from '../../data/looks';
+import { COVER_LOOKS, PERSON_WIDTHS, PERSON_FALLBACK_WIDTH } from '../../data/looks';
 
 const result = COVER_LOOKS.find((look) => look.id === 'emerald') ?? COVER_LOOKS[0];
 ---
@@ -67,9 +67,10 @@ const result = COVER_LOOKS.find((look) => look.id === 'emerald') ?? COVER_LOOKS[
               src={result.person}
               alt="Пример готовой примерки: девушка в изумрудном шёлковом платье, с чёрной сумкой и в туфлях на шпильке"
               widths={PERSON_WIDTHS}
+              width={PERSON_FALLBACK_WIDTH}
               sizes="(min-width: 1440px) 390px, (min-width: 900px) 27vw, 72vw"
-              formats={['avif', 'webp']}
-              fallbackFormat="png"
+              formats={['avif']}
+              fallbackFormat="webp"
               loading="lazy"
               decoding="async"
             />

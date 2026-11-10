@@ -11,7 +11,9 @@ import PricingPreview from '../components/landing/PricingPreview.astro';
 import Faq from '../components/landing/Faq.astro';
 import Download from '../components/landing/Download.astro';
 import { COVER_LOOKS, PERSON_WIDTHS, PERSON_SIZES } from '../data/looks';
+import { PAPERS } from '../data/papers';
 import coverLineFont from '@fontsource-variable/noto-serif-display/files/noto-serif-display-cyrillic-wght-italic.woff2?url';
+import coverLinePunct from '@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-wght-italic.woff2?url';
 
 // The cover's first look is the largest paint: preload it (AVIF, the same files <Picture> lists).
 const [first] = COVER_LOOKS;
@@ -25,8 +27,15 @@ const lcp = await getImage({ src: first.person, widths: PERSON_WIDTHS, format: '
     document.documentElement.classList.add('js');
     if (!location.hash) document.documentElement.dataset.page = paper;
   </script>
+  {/* The landing opens on the cover's paper in both themes: the browser bar starts on it too. */}
+  <meta slot="theme-color" name="theme-color" content={PAPERS[first.paper].hex} />
   <link slot="head" rel="preload" as="image" type="image/avif" imagesrcset={lcp.srcSet.attribute} imagesizes={PERSON_SIZES} fetchpriority="high" />
+  {/*
+    The cover lines are italic serif: Cyrillic letters from one file, spaces and punctuation from
+    the Latin one. Both are preloaded, so the title lands in one swap, its comma included.
+  */}
   <link slot="head" rel="preload" href={coverLineFont} as="font" type="font/woff2" crossorigin />
+  <link slot="head" rel="preload" href={coverLinePunct} as="font" type="font/woff2" crossorigin />
   <Hero />
   <How />
   <BeforeAfter />

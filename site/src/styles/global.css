@@ -62,21 +62,18 @@
   src: url('@fontsource-variable/jost/files/jost-latin-ext-wght-normal.woff2') format('woff2-variations');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
+/*
+ * Bad Script writes one short Russian remark, so only its Cyrillic file is declared (no Latin
+ * file, 35 KB, for the spaces). That file carries the space and the no-break space, so they are
+ * in its range too and the remark never waits on another font.
+ */
 @font-face {
   font-family: 'Bad Script';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
   src: url('@fontsource/bad-script/files/bad-script-cyrillic-400-normal.woff2') format('woff2');
-  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-@font-face {
-  font-family: 'Bad Script';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src: url('@fontsource/bad-script/files/bad-script-latin-400-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range: U+0020, U+00A0, U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -151,21 +148,10 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; 
 /* A small sentence-case note in the text face (no capitals, no tracking). */
 .label { font-family: var(--font-text); font-size: var(--fs-sm); font-weight: 500; letter-spacing: 0; color: var(--muted); }
 
-/* A display line: serif, light, lining figures (prices and big numbers too). */
-.display { font-family: var(--font-display); font-weight: 300; font-variant-numeric: lining-nums; letter-spacing: -0.015em; }
-
 /* The stylist's hand: at most one short remark per screen, never on a control. */
 .hand { font-family: var(--font-hand); font-weight: 400; letter-spacing: 0; }
 
 .stage { background: var(--stage); border-radius: var(--r-paper); overflow: hidden; }
-
-/* Glass is only for pills that sit over photos. */
-.glass {
-  background: var(--glass-fill);
-  border: 1px solid var(--glass-edge);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-}
 
 /*
  * A sheet of studio paper: the colour from [data-paper], the roll's sweep and the grain.
@@ -211,8 +197,14 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; 
 .legal-doc { padding-block: clamp(40px, 8vw, 104px); }
 .legal-doc > :is(p, ul, ol, h2, h3, .meta, .draft) { max-width: 70ch; }
 .legal-doc > table { max-width: 64rem; }
-.legal-doc h1 { font-size: clamp(2.5rem, 1.4rem + 4.6vw, 5.5rem); max-width: 20ch; margin-bottom: var(--sp-5); }
-.legal-doc h2 { font-size: clamp(1.625rem, 1.25rem + 1.3vw, 2.375rem); font-weight: 300; line-height: 1.1; margin: clamp(40px, 6vw, 64px) 0 var(--sp-4); }
+/*
+ * The longest title word, «конфиденциальности», is 10.6–11 em wide in this face (glyph advances
+ * round differently at each size): the title scales with the column, and its measure is in em,
+ * so that word always stays on one line, with about 5 % to spare.
+ */
+.legal-doc h1 { font-size: clamp(1.25rem, (100vw - 2 * var(--gutter)) / 11.6, 5.5rem); max-width: 12em; margin-bottom: var(--sp-5); }
+/* Section titles stay below the title even on the narrowest phones (at most ~0.85 of it). */
+.legal-doc h2 { font-size: min(clamp(1.625rem, 1.25rem + 1.3vw, 2.375rem), (100vw - 2 * var(--gutter)) / 13.5); font-weight: 300; line-height: 1.1; margin: clamp(40px, 6vw, 64px) 0 var(--sp-4); }
 .legal-doc :is(p, li, td) { font-size: var(--fs-base); line-height: 1.62; }
 .legal-doc p + p, .legal-doc ul, .legal-doc table { margin-top: var(--sp-4); }
 .legal-doc .meta { font-size: var(--fs-sm); color: var(--page-soft); }

@@ -77,3 +77,8 @@ if (!COVER_LOOKS.length) throw new Error('[cover] no looks: assets/cover/looks n
 /** Responsive widths of the person cut-outs, and their rendered width (in step with Hero.astro). */
 export const PERSON_WIDTHS = [480, 720, 960, 1200];
 export const PERSON_SIZES = '(min-width: 900px) calc(75vh - 82px), (min-width: 600px) 48vh, 104vw';
+/**
+ * The cut-outs ship as AVIF with a WebP <img> (never the 1.5–1.8 MB PNG originals). Browsers pick
+ * from the srcset; the plain `src` is for one that cannot, so it is a mid-size WebP.
+ */
+export const PERSON_FALLBACK_WIDTH = 960;
