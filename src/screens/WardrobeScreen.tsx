@@ -859,8 +859,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
           {/* The try-on window opens over the wardrobe; only for what the try-on can dress. */}
           {canTryOn(detail) || onStyleWith ? (
             <View style={styles.detailMain}>
-              {canTryOn(detail) ? <RoomButton label={t('Примерить')} onPress={() => fromCard(() => dock.prepare([detail]))} style={width < 360 ? styles.detailEven : styles.detailPrimary} /> : null}
-              {onStyleWith ? <RoomButton variant="secondary" label={t('С чем носить')} onPress={() => { setDetailId(null); onStyleWith(detail); }} style={width < 360 ? styles.detailEven : styles.detailSecondary} /> : null}
+              {canTryOn(detail) ? <RoomButton label={t('Примерить')} onPress={() => fromCard(() => dock.prepare([detail]))} compact={width < 360} style={width < 360 ? styles.detailEven : styles.detailPrimary} /> : null}
+              {onStyleWith ? <RoomButton variant="secondary" label={t('С чем носить')} onPress={() => { setDetailId(null); onStyleWith(detail); }} compact={width < 360} style={width < 360 ? styles.detailEven : styles.detailSecondary} /> : null}
             </View>
           ) : null}
           {/* The facts as on the label sewn into the garment; unknown ones are left out. */}

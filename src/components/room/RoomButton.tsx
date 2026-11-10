@@ -25,6 +25,8 @@ export type RoomButtonProps = {
   light?: 'day' | 'evening';
   /** The danger colour for the label and outline (a secondary «Удалить»). */
   danger?: boolean;
+  /** Tighter padding and a 15 pt label: two buttons sharing a row on a narrow phone keep their labels on one line. */
+  compact?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -34,7 +36,7 @@ export type RoomButtonProps = {
  * The room's buttons: squared (radius 3), Golos 500, the label says what happens. A long label wraps at a space or a
  * single word shrinks to its line (fitLines); it is never cut. One primary a screen.
  */
-export function RoomButton({ label, onPress, variant = 'primary', icon: Icon, size = 'md', busy, disabled, light, danger, style, accessibilityLabel, accessibilityHint }: RoomButtonProps) {
+export function RoomButton({ label, onPress, variant = 'primary', icon: Icon, size = 'md', busy, disabled, light, danger, compact, style, accessibilityLabel, accessibilityHint }: RoomButtonProps) {
   const theme = useRoomColors();
   const c = light ? roomColors(light === 'evening') : theme;
   const md = size === 'md';
@@ -53,12 +55,12 @@ export function RoomButton({ label, onPress, variant = 'primary', icon: Icon, si
     <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={accessibilityLabel || label} accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: Boolean(disabled || busy), busy: Boolean(busy) }} disabled={disabled || busy} onPress={onPress}
       style={[styles.press, primary ? [c.evening ? styles.ivoryShadow : styles.velvetShadow, { backgroundColor: c.primaryFill }] : null, { opacity: disabled ? 0.4 : 1 }, style]}>
-      <View style={[styles.face, md ? styles.md : styles.sm,
+      <View style={[styles.face, md ? styles.md : styles.sm, compact ? styles.compact : null,
         primary ? { backgroundColor: c.primaryFill } : { borderWidth: 1, borderColor: danger ? dangerInk : c.edge }]}>
         {primary && !c.evening ? <View pointerEvents="none" style={styles.sheen} /> : null}
         {busy ? <ActivityIndicator size="small" color={ink} style={{ transform: [{ scale: 0.8 }] }} />
           : Icon ? <Icon size={md ? 18 : 16} strokeWidth={1.6} color={ink} /> : null}
-        <Text style={[font('medium'), md ? styles.labelMd : styles.labelSm, { color: ink }]} {...fitLines(label, 2)}>{label}</Text>
+        <Text style={[font('medium'), md ? styles.labelMd : styles.labelSm, compact && md ? styles.labelCompact : null, { color: ink }]} {...fitLines(label, 2)}>{label}</Text>
       </View>
     </AppPressable>
   );
@@ -87,11 +89,13 @@ const styles = StyleSheet.create({
   face: { flexGrow: 1, borderRadius: 3, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   md: { minHeight: 50, paddingHorizontal: 14, paddingVertical: 12 },
   sm: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 8 },
+  compact: { paddingHorizontal: 8 },
   // Velvet catches the light along its top edge.
   sheen: { position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.14)' },
   velvetShadow: { shadowColor: ROOM.velvetFold, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
   ivoryShadow: { shadowColor: '#000000', shadowOpacity: 0.5, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
   labelMd: { fontSize: 16, lineHeight: 20, textAlign: 'center', flexShrink: 1, letterSpacing: 0.1 },
   labelSm: { fontSize: 14, lineHeight: 18, textAlign: 'center', flexShrink: 1 },
+  labelCompact: { fontSize: 15, lineHeight: 19, letterSpacing: 0 },
   link: { fontSize: 14, lineHeight: 19, borderBottomWidth: 1, paddingBottom: 1 }
 });

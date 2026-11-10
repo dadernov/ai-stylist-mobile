@@ -284,8 +284,9 @@ export function WardrobeRail({ items, sections, onOpen, onAdd, onTryOn, onStyleW
     const { min, max } = bounds();
     const target = snapTarget({ position: Math.min(max, Math.max(min, live.now)), velocityX, anchor: live.target, origin: drag.origin, min, max });
     runTo(target, Math.max(-14, Math.min(14, -velocityX * 1000 / live.pitch)));
-    // The hooks stop with the rail; the garments swing on a little and come to rest.
-    settleSway(live.lean, velocityX * 2.4);
+    // The hooks slow down with the rail; the garments, lagging behind until now, swing on the way it went and come to rest
+    // (moving left they leaned back to the right, negative; they now swing toward positive, and the other way round).
+    settleSway(live.lean, -velocityX * 2.4);
     live.lean = 0;
   };
   const pan = useRef(PanResponder.create({
@@ -453,8 +454,8 @@ export function WardrobeRail({ items, sections, onOpen, onAdd, onTryOn, onStyleW
       <View style={styles.actions}>
         {item ? <>
           {/* On a narrow phone the two share the row equally, so «С чем носить» keeps to one line. */}
-          {tryable ? <RoomButton label={t('Примерить')} onPress={() => onTryOn(item)} style={narrow ? styles.even : styles.primary} /> : null}
-          {onStyleWith ? <RoomButton variant="secondary" label={t('С чем носить')} onPress={() => onStyleWith(item)} style={narrow ? styles.even : styles.secondary} /> : null}
+          {tryable ? <RoomButton label={t('Примерить')} onPress={() => onTryOn(item)} compact={narrow} style={narrow ? styles.even : styles.primary} /> : null}
+          {onStyleWith ? <RoomButton variant="secondary" label={t('С чем носить')} onPress={() => onStyleWith(item)} compact={narrow} style={narrow ? styles.even : styles.secondary} /> : null}
         </> : (
           <RoomButton label={addLabel} onPress={onAdd} disabled={addDisabled} style={styles.primary} />
         )}

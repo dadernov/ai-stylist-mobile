@@ -29,7 +29,7 @@ prints taped to the wall · Профиль = the woven label in a collar, a quie
 - `RoomBackdrop { children, material?: 'plaster'|'linen', floor?: number|null, still? }` — the wall in the current light,
   day window light drifting, evening lamp + vignette, 700 ms cross-fade on theme switch, still under reduced motion. The App
   draws one behind every screen; a screen asks it with `useRoomScene({ material, floor })`.
-- `RoomButton { label, onPress, variant: 'primary'|'secondary'|'link', icon?, size: 'md'|'sm', busy?, disabled?, light?, danger? }`
+- `RoomButton { label, onPress, variant: 'primary'|'secondary'|'link', icon?, size: 'md'|'sm', busy?, disabled?, light?, danger?, compact? }`
   primary = velvet/ivory text by day, ivory/espresso by evening. `RoomIconButton { icon, label, onPress, primary?, size? }`.
 - `RoomTitle { title, right?, subtitle?, color? }`; `RoomEmpty { title, hint?, actionLabel?, onAction?, object: 'hanger'|'icon'|'none', icon? }`;
   `RoomToast { message, tone, progress }`; `RoomSheet` (= StudioSheet: plaster panel, brass handle, Playfair title; props
