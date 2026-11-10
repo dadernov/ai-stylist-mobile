@@ -3,14 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import { useRef, useState } from 'react';
 import { FittingRoom } from '../components/FittingRoom';
 import { FormScrollView } from '../components/ui/FormScrollView';
+import { PillButton } from '../components/ui/PillButton';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { SPACING } from '../constants/theme';
-import { Pill } from '../components/studio/Glass';
 import { useT } from '../constants/i18n';
 import { WardrobeItem } from '../data/mock';
 import { PersonStanding } from 'lucide-react-native';
 
-// The floating «К примерке» and the air around it.
+// The floating «Примерить» and the air around it.
 const FLOATING_CTA_ROOM = 50 + 12 + 8;
 
 type Props = {
@@ -49,7 +49,8 @@ export function FittingScreen({ items, modelUri, onProfile, onModelChange, onWar
       </FormScrollView>
       {fittingCta ? (
         <View style={styles.floatingCta} pointerEvents="box-none">
-          <Pill variant="primary" title={t('Примерить ({count})', { count: fittingCta.count })} icon={PersonStanding} onPress={fittingCta.open} />
+          {/* The one main action of the screen: the ink pill. */}
+          <PillButton label={t('Примерить ({count})', { count: fittingCta.count })} icon={PersonStanding} onPress={fittingCta.open} />
         </View>
       ) : null}
     </View>

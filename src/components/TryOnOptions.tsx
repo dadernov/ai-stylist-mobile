@@ -1,13 +1,15 @@
 import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
-import { Check, Plus } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
-import { ThemeColors } from '../constants/theme';
+import { PAPERS, RADII, ThemeColors } from '../constants/theme';
 import { useThemedStyles, useTheme } from '../constants/ThemeContext';
-import { font } from './studio/studio';
+import { paperFor } from './studio/paper';
+import { font, isCutout } from './studio/studio';
 import { useT } from '../constants/i18n';
 import { FastenChoice, GarmentOption, GarmentOptions, TuckChoice, wearChoices } from '../domain/garmentOptions';
 import { AppPressable } from './AppPressable';
+import { FittedImage } from './ui/FittedFrame';
 
 type Art = 'auto-fasten' | 'closed' | 'open' | 'auto-tuck' | 'tucked' | 'untucked';
 
@@ -29,16 +31,15 @@ export function setupSizes(windowHeight: number, groups: number) {
 }
 
 /**
- * The step before a try-on: the photo and the garments on top, then a visual
- * choice for what can be chosen about them. What is offered comes from each
- * garment's own data (wearChoices), never from the item at hand.
+ * The step before a try-on: the photo and the garments on top (the photo a small print, each garment on its own paper),
+ * then a visual choice for what can be chosen about them. What is offered comes from each garment's own data
+ * (wearChoices), never from the item at hand.
  */
 export function TryOnOptions({ photoUri, items, options, onChange, disabled }: {
   photoUri?: string | null; items: WardrobeItem[]; options: GarmentOptions; onChange: (options: GarmentOptions) => void; disabled?: boolean;
 }) {
   const t = useT();
   const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
   const { height } = useWindowDimensions();
   const groups = wearChoices(items);
   const sizes = setupSizes(height, groups.length);
@@ -47,20 +48,23 @@ export function TryOnOptions({ photoUri, items, options, onChange, disabled }: {
   return (
     <View style={styles.list}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-        {photoUri ? <>
-          <Image source={{ uri: photoUri }} style={[styles.thumb, styles.photo, thumb]} resizeMode="contain" accessibilityLabel={t('Твоё фото')} />
-          <Plus size={14} strokeWidth={2} color={colors.muted} />
-        </> : null}
-        {items.map(item => item.imageUri
-          ? <Image key={item.id} source={{ uri: item.imageUri }} style={[styles.thumb, thumb]} resizeMode="contain" accessibilityLabel={item.name} />
-          : <View key={item.id} style={[styles.thumb, thumb]} />)}
+        {photoUri ? <FittedImage uri={photoUri} radius={RADII.print} style={[styles.photo, thumb]} accessibilityLabel={t('Твоё фото')} /> : null}
+        {items.map(item => (
+          <View key={item.id} style={[styles.thumb, thumb, { backgroundColor: PAPERS[paperFor(item)].hex }]}>
+            {item.imageUri ? isCutout(item.imageUri)
+              ? <Image source={{ uri: item.imageUri }} style={styles.cutout} resizeMode="contain" accessibilityLabel={item.name} />
+              : <View style={styles.printed}><Image source={{ uri: item.imageUri }} style={styles.fill} resizeMode="contain" accessibilityLabel={item.name} /></View> : null}
+          </View>
+        ))}
       </ScrollView>
       {!groups.length ? <Text style={styles.muted}>{t('Эти вещи надеваются как есть: заправлять и застёгивать здесь нечего.')}</Text> : null}
       {groups.map(({ item, kind }) => (
         <View key={`${item.id}-${kind}`} style={styles.group}>
-          <Text style={styles.groupLabel} numberOfLines={1}>
-            <Text style={styles.groupKind}>{t(kind === 'fasten' ? 'Застёжка' : 'Заправка')}</Text>{` · ${t(item.category)}`}
-          </Text>
+          {/* What is chosen and on which garment: two facts side by side. */}
+          <View style={styles.groupLabel}>
+            <Text style={styles.groupKind} numberOfLines={1}>{t(kind === 'fasten' ? 'Застёжка' : 'Заправка')}</Text>
+            <Text style={styles.groupItem} numberOfLines={1}>{t(item.category)}</Text>
+          </View>
           {kind === 'fasten'
             ? <Cards label={`${t('Застёжка')}, ${item.name}`} choices={FASTEN} value={options[item.id]?.fasten || 'auto'} disabled={disabled} sizes={sizes}
               onChange={fasten => set(item, { fasten })} />
@@ -136,20 +140,26 @@ function WearArt({ art, size, ink }: { art: Art; size: number; ink: string }) {
 }
 
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
-  list: { gap: 10 },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  thumb: { borderRadius: 14, backgroundColor: c.stage },
-  photo: { borderRadius: 16 },
-  group: { gap: 5 },
-  groupLabel: { ...font('regular'), color: c.muted, fontSize: 12, lineHeight: 16 },
-  groupKind: { ...font('semibold'), color: c.text },
+  list: { gap: 12 },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // The photo a print, the garments each on its own paper: one size, the corners of a print.
+  photo: { marginRight: 6 },
+  thumb: { borderRadius: RADII.print, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  cutout: { width: '86%', height: '86%' },
+  // A photo with its own ground: a print, whole, on a white border.
+  printed: { width: '74%', height: '80%', padding: 2, backgroundColor: '#FFFFFF', borderRadius: 2 },
+  fill: { flex: 1 },
+  group: { gap: 6 },
+  groupLabel: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  groupKind: { ...font('medium'), color: c.text, fontSize: 13, lineHeight: 18, flexShrink: 0 },
+  groupItem: { ...font('regular'), color: c.muted, fontSize: 13, lineHeight: 18, flexShrink: 1 },
   muted: { ...font('regular'), color: c.muted, fontSize: 13, lineHeight: 18 },
   cards: { flexDirection: 'row', gap: 8 },
-  card: { flex: 1, borderRadius: 16, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 4 },
-  // The chosen card is the one solid thing in its row.
-  cardActive: { backgroundColor: c.text },
-  cardText: { ...font('semibold'), color: c.text, fontSize: 12.5, lineHeight: 16, opacity: 0.82 },
+  card: { flex: 1, borderRadius: RADII.print, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 4 },
+  // The chosen one is the one solid thing in its row: the ink.
+  cardActive: { backgroundColor: c.text, borderColor: c.text },
+  cardText: { ...font('medium'), color: c.text, fontSize: 12.5, lineHeight: 16 },
   cardTextTight: { fontSize: 11, lineHeight: 14 },
-  cardTextActive: { color: c.background, opacity: 1 },
+  cardTextActive: { color: c.background },
   badge: { position: 'absolute', top: 6, right: 6, width: 16, height: 16, borderRadius: 8, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' },
 });

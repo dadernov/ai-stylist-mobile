@@ -2,17 +2,20 @@ import { usePhotoPicker } from './usePhotoPicker';
 import { memo, useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, Keyboard, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SheetStrip } from './ui/FormScrollView';
-import { Check, ImageOff, Pencil, Plus, RefreshCw, Search, Shirt, UserRound, X } from 'lucide-react-native';
+import { Check, ImageOff, Pencil, RefreshCw, Search, Shirt, UserRound, X } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
 import { useTheme, useThemedStyles } from '../constants/ThemeContext';
-import { ThemeColors } from '../constants/theme';
+import { PAPERS, ThemeColors, TYPE } from '../constants/theme';
 import { localeFor, useT, useLanguage } from '../constants/i18n';
 import { AppPressable } from './AppPressable';
 import { EmptyState } from './ui/EmptyState';
+import { PillButton } from './ui/PillButton';
 import { Chip } from './Chip';
 import { PhotoAdvice } from './PhotoAdvice';
 import { Glass, Pill } from './studio/Glass';
-import { font, glassEdge, glassFill, INK, isCutout, useReducedMotion, SHEET_CLOSE_MS } from './studio/studio';
+import { PaperBackdrop } from './studio/PaperBackdrop';
+import { onPaper, paperFor, paperForLook } from './studio/paper';
+import { font, isCutout, serif, useReducedMotion, SHEET_CLOSE_MS } from './studio/studio';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTryOnJobs } from './TryOnJobsContext';
 import { useGenerationDock } from './GenerationDock';
@@ -20,13 +23,13 @@ import { formatLookDate } from '../domain/lookDate';
 import { tryOnStatusLabel } from './tryOnStatus';
 import { DevelopingImage } from './studio/DevelopingImage';
 import { GenerationStatus } from './studio/GenerationView';
-import { useFrameAspect } from './studio/useImageAspect';
+import { useFrameAspect, useImageAspect } from './studio/useImageAspect';
 import { FittedFrame } from './ui/FittedFrame';
 import { revealLedger } from './studio/generationReveal';
 import { successHaptic } from '../services/haptics';
 import { useShareChoice } from './SharePoster';
 import { PhotoSource, PhotoSourcePicker } from './PhotoSourcePicker';
-import { PhotoViewer, ResultActions, ResultPhotoControls, ResultPieces, useGallerySave } from './ResultKit';
+import { coverLines, PhotoButton, PhotoViewer, ResultActions, ResultPhotoControls, ResultPieces, useGallerySave } from './ResultKit';
 import { estimatedViewport, RESULT_GAP, RESULT_RADIUS, resultPhotoHeight } from './studio/resultLayout';
 import { TryOnJob } from '../services/tryOnJobs';
 import { lookFromJob } from '../domain/favorites';
@@ -58,6 +61,12 @@ type Props = {
 const supportedSections = TRYON_SECTIONS;
 // Before a result the photo takes about this much of the screen, so the garments to pick show under it.
 const STAGE_SHARE = 0.55;
+// The passe-partout: the paper left around the person's photo, at its sides.
+const MAT = 12;
+// A cover's headline under it: one line of the serif and the air after it.
+const TITLE_ROOM = 28 + RESULT_GAP;
+// The air between the paper tiles of the picker.
+const GRID_GAP = 12;
 const onePiece = new Set(['Платье', 'Сарафан', 'Комбинезон']);
 
 // How many garments of a section one look can layer, and how many the upper
@@ -77,9 +86,13 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
   };
   const styles = useThemedStyles(makeStyles);
   const t = useT();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const [selectedIds, setSelectedIds] = useState<string[]>(initialItemIds || (initialItemId ? [initialItemId] : []));
+  // Two tiles a row on a phone, three on a wide screen: sized from the grid's own width, so the gaps always fit.
+  const [gridWidth, setGridWidth] = useState(0);
+  const columns = width >= 720 ? 3 : 2;
+  const tileWidth = gridWidth ? Math.floor((gridWidth - GRID_GAP * (columns - 1)) / columns) : columns === 3 ? '31%' as const : '47%' as const;
   const [section, setSection] = useState('Все');
   const [search, setSearch] = useState('');
   const selection = useMemo(() => selectedIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[], [items, selectedIds]);
@@ -137,7 +150,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
 
   return (
     <View style={styles.content}>
-      <FittingStage viewport={viewport} visible={visible} items={items} modelUri={modelUri} current={current} onShow={show}
+      <FittingStage viewport={viewport} visible={visible} items={items} selection={selection} modelUri={modelUri} current={current} onShow={show}
         onPickModel={askModel}
         // «Ещё раз»: the look's pieces go back into the picker and go to the dock with the choices it had: its setup step, or the try-on itself when there is nothing to choose.
         onRedo={job => {
@@ -148,8 +161,8 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
           setTimeout(() => dock.prepare(present, { options: job.options, name, itemIds: job.itemIds }), SHEET_CLOSE_MS);
         }} />
       <PhotoAdvice uri={modelUri} />
-      <View style={styles.row}>
-        <Text style={styles.heading}>{t('Вещи для примерки')}</Text>
+      <View style={styles.pickerHead}>
+        <Text accessibilityRole="header" style={[TYPE.sectionTitle, styles.sectionTitle]}>{t('Вещи для примерки')}</Text>
         <Text style={styles.muted}>{t('Выбрано: {count}', { count: selection.length })}</Text>
       </View>
       <Glass style={styles.searchBar}>
@@ -167,29 +180,28 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
       {selection.length > 0 && (
         <View style={styles.selected}>
           {selection.map(item => (
-            <AppPressable key={item.id} onPress={() => toggle(item)} accessibilityRole="button" accessibilityLabel={t('Убрать {name}', { name: item.name })} style={{ borderRadius: 999, maxWidth: '100%' }}>
-              <Glass>
-                <View style={styles.selectedItem}>
-                  {item.imageUri && <Image source={{ uri: item.imageUri }} style={styles.selectedPhoto} resizeMode="contain" />}
-                  <Text style={styles.selectedName} numberOfLines={1}>{item.name}</Text>
-                  <X size={14} color={colors.muted} />
-                </View>
-              </Glass>
+            <AppPressable key={item.id} haptics="selection" onPress={() => toggle(item)} accessibilityRole="button" accessibilityLabel={t('Убрать {name}', { name: item.name })}
+              style={[styles.chosen, { borderColor: isDark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.22)' }]}>
+              <View style={[styles.chosenSwatch, { backgroundColor: PAPERS[paperFor(item)].hex }]}>
+                {item.imageUri ? <Image source={{ uri: item.imageUri }} resizeMode="contain" style={styles.chosenCutout} /> : null}
+              </View>
+              <Text style={styles.chosenName} numberOfLines={2}>{item.name}</Text>
+              <X size={14} strokeWidth={1.8} color={colors.muted} />
             </AppPressable>
           ))}
-          <AppPressable onPress={() => setSelectedIds([])}><Text style={styles.link}>{t('Очистить')}</Text></AppPressable>
+          <AppPressable accessibilityRole="button" onPress={() => setSelectedIds([])} hitSlop={6}><Text style={styles.link}>{t('Очистить')}</Text></AppPressable>
         </View>
       )}
       {selection.filter(item => UPPER.includes(item.section)).length > 1 && (
         <Text style={styles.layerHint}>{t('До четырёх слоёв верха: они надеваются в естественном порядке. Например, футболка окажется под лонгсливом, а куртка — поверх всего.')}</Text>
       )}
-      <View style={styles.grid}>
+      <View style={styles.grid} onLayout={event => { const next = Math.floor(event.nativeEvent.layout.width); setGridWidth(value => value === next ? value : next); }}>
         {visibleItems.map(item => {
           const supported = supportedSections.includes(item.section);
           const available = supported && Boolean(item.imageUri);
           const selected = selection.some(candidate => candidate.id === item.id);
           return (
-            <View key={item.id} style={[styles.item, width >= 720 && { width: '31.5%' }]}>
+            <View key={item.id} style={{ width: tileWidth }}>
               <PickTile item={item} selected={selected} disabled={!available} onToggle={toggle}
                 status={!supported ? t('Примерка недоступна') : !item.imageUri ? t('Нет фото') : undefined} />
             </View>
@@ -199,7 +211,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
       {!visibleItems.length ? <EmptyState icon={Shirt} title={t(items.length ? 'Ничего не найдено' : 'Гардероб пока пуст')}
         actionLabel={items.length ? undefined : t('Добавить вещи')} onAction={items.length ? undefined : onWardrobe} /> : null}
       {/* After the picker, so «Вещи для примерки» stands right under the stage. */}
-      <RecentTryOns recent={recent} currentId={current?.id} onOpenHistory={onOpenHistory}
+      <RecentTryOns recent={recent} items={items} currentId={current?.id} onOpenHistory={onOpenHistory}
         onShow={job => { show(job); onShowStage?.(); }} />
       <PhotoSourcePicker visible={sourceOpen} onClose={() => setSourceOpen(false)} onSelect={source => { void pickModel(source); }} />
       {cropModal}
@@ -209,12 +221,14 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
 
 
 /**
- * The fitting room's picture: the person's own photo, or the try-on chosen in «Недавние примерки»
- * (the durable try-on journal), with a glass switch that fades between the two.
+ * The fitting room's picture. The person's own photo waits for clothes printed on a paper mat (a passe-partout) in the
+ * paper of the look being picked, lilac before anything is. A try-on, running or finished, takes the whole frame: a
+ * finished one is a cover, its headline, pieces and pills under it, with a glass switch that fades to the photo it was
+ * made from. The one chosen in «Недавние примерки» (the durable try-on journal) takes the stage the same way.
  */
-function FittingStage({ viewport, visible, items, modelUri, current, onShow, onPickModel, onRedo }: {
+function FittingStage({ viewport, visible, items, selection, modelUri, current, onShow, onPickModel, onRedo }: {
   viewport?: number; visible: boolean;
-  items: WardrobeItem[]; modelUri?: string;
+  items: WardrobeItem[]; selection: WardrobeItem[]; modelUri?: string;
   /** The try-on in the frame, if any; `onShow` marks one looked at. */
   current?: TryOnJob; onShow: (job: TryOnJob) => void;
   onPickModel: () => void; onRedo: (job: TryOnJob) => void;
@@ -240,6 +254,17 @@ function FittingStage({ viewport, visible, items, modelUri, current, onShow, onP
   useEffect(() => {
     Animated.timing(fade, { toValue: showResult ? 1 : 0, duration: reduced ? 0 : 700, easing: Easing.bezier(0.2, 0.7, 0.2, 1), useNativeDriver: true }).start();
   }, [showResult, reduced, fade]);
+  // The photo on its mat: only while it waits for clothes. A try-on (running or done) prints edge to edge.
+  const matted = Boolean(modelUri) && !result && !busy;
+  const matPaper = paperForLook(selection);
+  const mat = useRef(new Animated.Value(matted ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(mat, { toValue: matted ? 1 : 0, duration: reduced ? 0 : 420, easing: Easing.bezier(0.2, 0.7, 0.2, 1), useNativeDriver: true }).start();
+  }, [matted, reduced, mat]);
+  // The frame as drawn: the mat's margin is a share of it, the photo scaled down whole (never cropped) to leave it.
+  const [print, setPrint] = useState({ width: 0, height: 0 });
+  const share = print.width > MAT * 4 ? (print.width - MAT * 2) / print.width : 1;
+  const inset = matted ? { x: MAT, y: Math.round(print.height * (1 - share) / 2) } : { x: 0, y: 0 };
   const [viewer, setViewer] = useState(false);
   // The picture itself only zooms: its actions stand right under it.
   const zoom = (job: TryOnJob) => { onShow(job); if (job.result) setViewer(true); };
@@ -258,179 +283,227 @@ function FittingStage({ viewport, visible, items, modelUri, current, onShow, onP
   const frame = useFrameAspect(modelUri, result?.imageUri, busy);
   const inlineId = visible && current ? current.id : null;
   useEffect(() => { dock.showingInline(inlineId); return () => dock.showingInline(null); }, [inlineId, dock.showingInline]);
-  const fullHeight = resultPhotoHeight({ available: (viewport || estimatedViewport(windowHeight, insets.top)) - (result ? 26 : 0), pieces: pieces.length > 0 });
+  const fullHeight = resultPhotoHeight({ available: (viewport || estimatedViewport(windowHeight, insets.top)) - (result ? TITLE_ROOM : 0), pieces: pieces.length > 0 });
   // A result takes the whole room with its buttons; before one, the photo leaves «Вещи для примерки» peeking above the fold.
-  const photoHeight = result ? fullHeight : Math.min(fullHeight, Math.round(windowHeight * STAGE_SHARE));
+  const room = result ? fullHeight : Math.min(fullHeight, Math.round(windowHeight * STAGE_SHARE));
+  // No taller than the picture at the frame's full width, so a cover's headline stands right under it.
+  const [frameWidth, setFrameWidth] = useState(0);
+  const photoHeight = frameWidth && frame.aspect ? Math.min(room, Math.ceil(frameWidth / frame.aspect)) : room;
+  const title = current ? coverLines(current.name, pieces, t('и'), current.garments).title : '';
+
+  // No photo to dress yet, and nothing tried on: a small cover asks for one.
+  if (!modelUri && !current) {
+    return <View style={{ gap: RESULT_GAP }}>
+      <EmptyState icon={UserRound} title={t('Начнём с твоего фото')} hint={t('Нужно фото в полный рост')} actionLabel={t('Добавить фото')} onAction={onPickModel} />
+      {error ? <Text style={styles.error}>{t(error)}</Text> : null}
+    </View>;
+  }
 
   return <View style={{ gap: RESULT_GAP }}>
     {busy && current ? <GenerationStatus label={tryOnStatusLabel(current.progress, t)} stage={current.progress?.stage} startedAt={current.createdAt} active={visible && !dock.windowUp} /> : null}
-    <View style={[styles.frameShadow, { height: photoHeight }]}>
+    <View style={[styles.frameBox, { height: photoHeight }]} onLayout={event => { const next = Math.round(event.nativeEvent.layout.width); setFrameWidth(value => value === next ? value : next); }}>
       <FittedFrame aspect={frame.aspect} radius={RESULT_RADIUS} holdHeight={busy || frame.settling} style={styles.frame}>
-        {modelUri ? <Animated.Image source={{ uri: beforeUri || modelUri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')}
-          style={[StyleSheet.absoluteFill, { opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-            transform: [{ scale: reduced ? 1 : fade.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }) }] }]} />
-          : <EmptyState icon={UserRound} title={t('Начнём с твоего фото')} hint={t('Нужно фото в полный рост')} actionLabel={t('Добавить фото')} onAction={onPickModel} />}
-        {result ? <Animated.View pointerEvents={showResult ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: fade,
-          transform: [{ scale: reduced ? 1 : fade.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1] }) }] }]}>
-          <AppPressable feedback={false} accessibilityRole="imagebutton" accessibilityLabel={t('Открыть во весь экран')}
-            onPress={() => zoom(current!)} style={StyleSheet.absoluteFill}>
-            <Image source={{ uri: result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} />
-          </AppPressable>
-        </Animated.View> : null}
-        {/* The one generation picture, while it runs and until its reveal has played; then the frame's own layers, identical under it. */}
-        {current && (busy || fieldOwed) ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <DevelopingImage key={current.id} revealKey={current.id} photoUri={current.progress?.previewUrl || modelUri || null} resultUri={result?.imageUri || null} developing={busy} isDark={isDark} startedAt={current.createdAt} stage={current.progress?.stage}
-            active={visible && !dock.windowUp} onRevealStart={() => { setRevealingId(current.id); successHaptic(); }} onRevealEnd={() => { setRevealPlayed(current.id); setRevealingId(undefined); }}>
-            {result ? <Image source={{ uri: result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} /> : null}
-          </DevelopingImage>
-        </View> : null}
-        <ResultPhotoControls onShare={result && current ? () => sharing.offer({ uri: result.imageUri, items: pieces, title: current.name }) : undefined}
-          compare={result && beforeUri && !fieldOwed ? { before: !after, onToggle: () => setAfter(value => !value) } : undefined}>
-          {modelUri && !busy ? <Pill size="sm" icon={Pencil} accessibilityLabel={t('Заменить фото')} onPress={onPickModel} /> : null}
-        </ResultPhotoControls>
-        {current && !result && !busy ? <Glass radius={24} style={styles.caption}>
-          <View style={styles.captionInner}>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text style={styles.captionTitle} numberOfLines={1}>{current.name}</Text>
-              {current.error ? <Text style={styles.captionError} numberOfLines={3}>{t(current.error)}</Text>
-                : <Text style={styles.captionMeta}>{t('Примерка не завершена')}</Text>}
-            </View>
-            {!result && current.status === 'retry' ? <Pill size="icon" icon={RefreshCw} loading={checkingId === current.id} haptics={false}
-              accessibilityLabel={t('Проверить результат')}
-              onPress={() => { const id = current.id; setCheckingId(id); void store.poll(current).finally(() => setCheckingId(value => value === id ? null : value)); }} /> : null}
+        <View style={StyleSheet.absoluteFill} onLayout={event => {
+          const { width, height } = event.nativeEvent.layout;
+          setPrint(value => value.width === width && value.height === height ? value : { width, height });
+        }}>
+          {/* The mat: the paper of the look being picked, crossing to the next as garments are chosen. */}
+          {modelUri ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: mat }]}><PaperBackdrop paper={matPaper} /></Animated.View> : null}
+          <Animated.View style={[StyleSheet.absoluteFill, styles.photoLayer, { transform: [{ scale: mat.interpolate({ inputRange: [0, 1], outputRange: [1, share] }) }] }]}>
+            {modelUri ? <Animated.Image source={{ uri: beforeUri || modelUri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')}
+              style={[StyleSheet.absoluteFill, { opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+                transform: [{ scale: reduced ? 1 : fade.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }) }] }]} />
+              : <EmptyState icon={UserRound} title={t('Начнём с твоего фото')} hint={t('Нужно фото в полный рост')} actionLabel={t('Добавить фото')} onAction={onPickModel} />}
+            {result ? <Animated.View pointerEvents={showResult ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: fade,
+              transform: [{ scale: reduced ? 1 : fade.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1] }) }] }]}>
+              <AppPressable feedback={false} accessibilityRole="imagebutton" accessibilityLabel={t('Открыть во весь экран')}
+                onPress={() => zoom(current!)} style={StyleSheet.absoluteFill}>
+                <Image source={{ uri: result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} />
+              </AppPressable>
+            </Animated.View> : null}
+            {/* The one generation picture, while it runs and until its reveal has played; then the frame's own layers, identical under it. */}
+            {current && (busy || fieldOwed) ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <DevelopingImage key={current.id} revealKey={current.id} photoUri={current.progress?.previewUrl || modelUri || null} resultUri={result?.imageUri || null} developing={busy} isDark={isDark} startedAt={current.createdAt} stage={current.progress?.stage}
+                active={visible && !dock.windowUp} onRevealStart={() => { setRevealingId(current.id); successHaptic(); }} onRevealEnd={() => { setRevealPlayed(current.id); setRevealingId(undefined); }}>
+                {result ? <Image source={{ uri: result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} /> : null}
+              </DevelopingImage>
+            </View> : null}
+          </Animated.View>
+          {/* The controls stand on the photo itself, inside the mat. */}
+          <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { top: inset.y, bottom: inset.y, left: inset.x, right: inset.x }]}>
+            <ResultPhotoControls onShare={result && current ? () => sharing.offer({ uri: result.imageUri, items: pieces, title: current.name }) : undefined}
+              compare={result && beforeUri && !fieldOwed ? { before: !after, onToggle: () => setAfter(value => !value) } : undefined}>
+              {modelUri && !busy ? <PhotoButton icon={Pencil} a11y={t('Заменить фото')} onPress={onPickModel} /> : null}
+            </ResultPhotoControls>
+            {current && !result && !busy ? <Glass blur radius={14} style={styles.caption}>
+              <View style={styles.captionInner}>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text style={styles.captionTitle} numberOfLines={2}>{title}</Text>
+                  {current.error ? <Text style={styles.captionError} numberOfLines={3}>{t(current.error)}</Text>
+                    : <Text style={styles.captionMeta}>{t('Примерка не завершена')}</Text>}
+                </View>
+                {!result && current.status === 'retry' ? <Pill size="icon" icon={RefreshCw} loading={checkingId === current.id} haptics={false}
+                  accessibilityLabel={t('Проверить результат')}
+                  onPress={() => { const id = current.id; setCheckingId(id); void store.poll(current).finally(() => setCheckingId(value => value === id ? null : value)); }} /> : null}
+              </View>
+            </Glass> : null}
           </View>
-        </Glass> : null}
+        </View>
       </FittedFrame>
     </View>
     {current && result ? <View style={styles.under}>
-      <Text style={[styles.captionTitle, { flexShrink: 1 }]} numberOfLines={1}>{current.name}</Text>
-      <Text style={styles.captionMeta}>{formatLookDate(result.updatedAt, localeFor(lang))}</Text>
+      <Text accessibilityRole="header" style={styles.coverTitle} numberOfLines={2}>{title}</Text>
+      <Text style={styles.coverDate}>{formatLookDate(result.updatedAt, localeFor(lang))}</Text>
     </View> : null}
-    {busy && current ? <Pill title={t('Открыть примерку')} onPress={() => dock.open(current.id)} />
+    {busy && current ? <PillButton variant="secondary" label={t('Открыть примерку')} onPress={() => dock.open(current.id)} />
       : current && result ? <>
-        <ResultPieces items={pieces.map(item => ({ id: item.id, name: item.name, imageUri: item.imageUri }))} />
+        <ResultPieces items={pieces.map(item => ({ id: item.id, name: item.name, imageUri: item.imageUri, item }))} />
         <ResultActions gallery={gallery} save={favorite} againDisabled={!pieces.length} onAgain={() => onRedo(current)} />
-      </> : current && !result ? <Pill icon={RefreshCw} title={t('Попробовать снова')} disabled={!pieces.length} onPress={() => onRedo(current)} /> : null}
+      </> : current && !result ? <PillButton variant="secondary" icon={RefreshCw} label={t('Попробовать снова')} disabled={!pieces.length} onPress={() => onRedo(current)} /> : null}
     {error ? <Text style={styles.error}>{t(error)}</Text> : null}
     <PhotoViewer uri={viewer && result ? result.imageUri : null} onClose={() => setViewer(false)} />
     {sharing.sheet}
   </View>;
 }
 
-/** The last try-ons of the durable journal as thumbnails: one tap brings a look into the stage; «Все» opens every try-on. */
-function RecentTryOns({ recent, currentId, onShow, onOpenHistory }: {
-  recent: TryOnJob[]; currentId?: string; onShow: (job: TryOnJob) => void; onOpenHistory?: () => void;
+/** The last try-ons of the durable journal as small covers, each in a thin frame of its look's paper: one tap brings it into the stage. */
+function RecentTryOns({ recent, items, currentId, onShow, onOpenHistory }: {
+  recent: TryOnJob[]; items: WardrobeItem[]; currentId?: string; onShow: (job: TryOnJob) => void; onOpenHistory?: () => void;
 }) {
   const styles = useThemedStyles(makeStyles);
   const t = useT();
-  const { colors: c, isDark } = useTheme();
-  const ink = isDark ? '#FFFFFF' : INK;
+  const { colors: c } = useTheme();
   if (!recent.length) return null;
-  return <View style={{ gap: RESULT_GAP }}>
-    <View style={styles.recentHead}>
-      <Text style={styles.recentTitle}>{t('Недавние примерки')}</Text>
+  return <View style={styles.recent}>
+    <View style={styles.sectionHead}>
+      <Text accessibilityRole="header" style={[TYPE.sectionTitle, styles.sectionTitle]}>{t('Недавние примерки')}</Text>
       {onOpenHistory ? <AppPressable accessibilityRole="button" accessibilityLabel={t('Вся история')} onPress={onOpenHistory} hitSlop={8}>
-        <Text style={styles.recentAll}>{t('Все')}</Text>
+        <Text style={styles.sectionLink}>{t('Все')}</Text>
       </AppPressable> : null}
     </View>
-    <SheetStrip showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+    <SheetStrip showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentRow}>
       {recent.map(job => {
         const on = job.id === currentId;
-        return <AppPressable key={job.id} accessibilityRole="button" accessibilityLabel={t('Открыть примерку: {name}', { name: job.name })}
+        const present = job.itemIds.flatMap(id => items.filter(item => item.id === id));
+        // A look whose pieces have all left the wardrobe still gets a paper: by its own id.
+        const paper = present.length ? paperForLook(present) : paperFor({ id: job.id });
+        const { ink } = onPaper(paper);
+        return <AppPressable key={job.id} haptics="selection" accessibilityRole="button" accessibilityLabel={t('Открыть примерку: {name}', { name: job.name })}
           accessibilityState={{ selected: on }} onPress={() => onShow(job)}
-          style={[styles.thumb, { borderColor: on ? ink : 'transparent' }]}>
-          {job.result ? <Image source={{ uri: job.result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} />
-            : <Glass radius={14} style={[StyleSheet.absoluteFill, styles.thumbState]}>
-              <View style={styles.thumbCenter}>
-                {job.status === 'pending' ? <ActivityIndicator color={ink} /> : <RefreshCw color={job.error ? c.danger : c.muted} size={20} />}
-              </View>
-            </Glass>}
+          style={[styles.coverRing, { borderColor: on ? c.text : 'transparent' }]}>
+          <View style={[styles.cover, { backgroundColor: PAPERS[paper].hex }]}>
+            {job.result ? <Image source={{ uri: job.result.imageUri }} resizeMode="contain" style={styles.coverPhoto} />
+              : <View style={styles.coverState}>
+                {job.status === 'pending' ? <ActivityIndicator color={ink} /> : <RefreshCw color={ink} size={20} strokeWidth={1.6} />}
+              </View>}
+          </View>
         </AppPressable>;
       })}
     </SheetStrip>
   </View>;
 }
 
+/** A photo with its own ground, on its paper: a print in a thin white border, in the photo's own shape. */
+function PrintOnPaper({ uri, onError }: { uri: string; onError: () => void }) {
+  const aspect = useImageAspect(uri) || 3 / 4;
+  // The room on the tile is 78 % × 80 % of a 4:5 tile: a photo taller than that fills its height, a wider one its width.
+  const tall = aspect <= 0.78;
+  return (
+    <View style={[printStyles.frame, tall ? { height: '80%' } : { width: '78%' }, { aspectRatio: aspect }]}>
+      <Image source={{ uri }} resizeMode="contain" onError={onError} style={printStyles.photo} />
+    </View>
+  );
+}
+
 /**
- * A garment to pick: a cut-out stands bare on glass, a photo with its own ground as a rounded print. A wardrobe
- * can hold hundreds, so the tile is memoised and drawn with glass's tint alone, without a blur of its own.
+ * A garment to pick: on its own sheet of paper, flat, a cut-out standing bare on it and a photo with a ground as a print.
+ * Chosen, an ink check sits in its corner. A wardrobe can hold hundreds, so the tile is memoised and drawn flat: no
+ * sweep, grain or blur of its own.
  */
 const PickTile = memo(function PickTile({ item, selected, disabled, status, onToggle }: {
   item: WardrobeItem; selected: boolean; disabled: boolean; status?: string; onToggle: (item: WardrobeItem) => void;
 }) {
   const styles = useThemedStyles(makeStyles);
-  const { colors: c, isDark } = useTheme();
   const t = useT();
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [item.imageUri]);
-  const cutout = isCutout(item.imageUri);
-  const ink = isDark ? '#FFFFFF' : INK;
-  const fill = { backgroundColor: glassFill(isDark), borderColor: glassEdge(isDark) };
+  const paper = paperFor(item);
+  const { ink, soft } = onPaper(paper);
+  const hex = PAPERS[paper].hex;
+  const missing = t(failed ? 'Фото недоступно' : 'Нет фото');
+  const shown = Boolean(item.imageUri && !failed);
   return (
-    <AppPressable haptics onPress={() => onToggle(item)} disabled={disabled} accessibilityRole="checkbox"
-      accessibilityLabel={item.name} accessibilityState={{ checked: selected, disabled }} style={{ gap: 8 }}>
-      <View style={[styles.tile, { backgroundColor: fill.backgroundColor, borderColor: selected ? ink : fill.borderColor }, disabled && { opacity: 0.6 }]}>
-        {item.imageUri && !failed ? <Image source={{ uri: item.imageUri }} resizeMode="contain" onError={() => setFailed(true)}
-          style={cutout ? styles.tileCutout : styles.tilePrint} />
+    <AppPressable haptics="selection" onPress={() => onToggle(item)} disabled={disabled} accessibilityRole="checkbox"
+      accessibilityLabel={item.name} accessibilityState={{ checked: selected, disabled }} style={styles.pick}>
+      {/* The paper keeps its colour in either theme; a piece that can't be tried on is faded on it, and says why. */}
+      <View style={[styles.tile, { backgroundColor: hex }]}>
+        {shown && item.imageUri ? <View style={[styles.tilePiece, disabled && styles.tileOff]}>{isCutout(item.imageUri)
+          ? <Image source={{ uri: item.imageUri }} resizeMode="contain" onError={() => setFailed(true)} style={styles.tileCutout} />
+          : <PrintOnPaper uri={item.imageUri} onError={() => setFailed(true)} />}</View>
           : <View style={styles.tileMissing}>
-            {failed ? <ImageOff size={30} strokeWidth={1} color={c.muted} /> : <Shirt size={36} strokeWidth={1} color={c.muted} />}
-            <Text style={styles.tileMissingText}>{t(failed ? 'Фото недоступно' : 'Нет фото')}</Text>
+            {failed ? <ImageOff size={28} strokeWidth={1.2} color={soft} /> : <Shirt size={32} strokeWidth={1.2} color={soft} />}
+            <Text style={[styles.tileMissingText, { color: soft }]}>{missing}</Text>
           </View>}
-        {!disabled ? <View style={styles.tileBadge}>
-          {selected ? <View style={[styles.badgeFill, { backgroundColor: ink }]}><Check size={15} strokeWidth={2} color={isDark ? INK : '#FFFFFF'} /></View>
-            : <View style={[styles.badgeFill, styles.badgeGlass, fill]}><Plus size={15} strokeWidth={2} color={ink} /></View>}
-        </View> : null}
-        {status ? <View style={[styles.tileStatus, styles.badgeGlass, fill]}><Text style={styles.tileStatusText}>{status}</Text></View> : null}
+        {selected ? <View style={[styles.check, { backgroundColor: ink }]}><Check size={15} strokeWidth={2.4} color={hex} /></View> : null}
+        {status && (shown || status !== missing) ? <Text style={[styles.tileStatus, { color: ink }]} numberOfLines={2}>{status}</Text> : null}
       </View>
-      <Text style={styles.tileName} numberOfLines={1}>{item.name}</Text>
+      <Text style={styles.tileName} numberOfLines={2}>{item.name}</Text>
     </AppPressable>
   );
 });
 
+const printStyles = StyleSheet.create({
+  frame: { backgroundColor: '#FFFFFF', padding: 4, borderRadius: 2 },
+  photo: { flex: 1 }
+});
+
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
   content: { gap: 16, paddingBottom: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
-  heading: { ...font('semibold'), color: c.text, fontSize: 15, lineHeight: 20 },
+  pickerHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, rowGap: 2, flexWrap: 'wrap', marginTop: 8 },
+  sectionTitle: { color: c.text, flexShrink: 1 },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  sectionLink: { ...font('medium'), color: c.text, fontSize: 14, lineHeight: 18, textDecorationLine: 'underline' },
   muted: { ...font('regular'), color: c.muted, fontSize: 13, lineHeight: 18 },
   error: { ...font('regular'), color: c.danger, fontSize: 13, lineHeight: 18 },
-  link: { ...font('semibold'), color: c.text, fontSize: 13, paddingVertical: 8 },
-  // The picture: a 34-radius frame on a soft shadow, as in the mock-up.
-  frameShadow: { width: '100%', maxWidth: 480, alignSelf: 'center', },
+  link: { ...font('medium'), color: c.text, fontSize: 13, lineHeight: 18, paddingVertical: 8, textDecorationLine: 'underline' },
+  frameBox: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   frame: { flex: 1 },
-  noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 },
-  noPhotoText: { ...font('medium'), color: c.muted, fontSize: 14, textAlign: 'center' },
-  under: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  photoLayer: { borderRadius: RESULT_RADIUS, overflow: 'hidden' },
+  // The headline and its date side by side; a long pair puts the date under the headline rather than past the edge.
+  under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, rowGap: 2 },
+  coverTitle: { ...serif('light'), color: c.text, fontSize: 24, lineHeight: 28, letterSpacing: -0.2, flexShrink: 1 },
+  coverDate: { ...font('regular'), color: c.muted, fontSize: 12, lineHeight: 16, flexShrink: 0 },
   caption: { position: 'absolute', left: 10, right: 10, bottom: 10 },
-  captionInner: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8 },
-  captionTitle: { ...font('semibold'), color: c.text, fontSize: 14, lineHeight: 18 },
+  captionInner: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  captionTitle: { ...serif('regular'), color: c.text, fontSize: 16, lineHeight: 20 },
   captionMeta: { ...font('regular'), color: c.muted, fontSize: 12, lineHeight: 16 },
   captionError: { ...font('regular'), color: c.danger, fontSize: 12, lineHeight: 16 },
-  recentHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 8 },
-  recentTitle: { ...font('semibold'), color: c.text, fontSize: 15 },
-  recentAll: { ...font('regular'), color: c.muted, fontSize: 13 },
-  thumb: { width: 62, height: 84, borderRadius: 16, overflow: 'hidden', borderWidth: 2, backgroundColor: c.surface },
-  thumbState: { borderRadius: 14 },
-  thumbCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  recent: { gap: 12, marginTop: 8 },
+  recentRow: { gap: 8, paddingVertical: 2 },
+  coverRing: { borderRadius: RESULT_RADIUS + 3, borderWidth: 1.5, padding: 2 },
+  cover: { width: 64, height: 86, borderRadius: RESULT_RADIUS, padding: 3, overflow: 'hidden' },
+  coverPhoto: { flex: 1 },
+  coverState: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   searchBar: { height: 44 },
   searchInner: { flex: 1, flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 16 },
-  searchInput: { ...font('regular'), flex: 1, minWidth: 0, color: c.text, fontSize: 14, height: '100%' },
+  searchInput: { ...font('regular'), flex: 1, minWidth: 0, color: c.text, fontSize: 15, height: '100%' },
   filters: { gap: 0 },
   layerHint: { ...font('regular'), color: c.muted, fontSize: 13, lineHeight: 18 },
   selected: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  selectedItem: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 6, paddingRight: 12 },
-  selectedPhoto: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFFFF' },
-  selectedName: { ...font('medium'), color: c.text, fontSize: 13, flexShrink: 1 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  item: { width: '48%' },
-  tile: { width: '100%', aspectRatio: 0.8, borderRadius: 24, borderWidth: 1.5, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingVertical: 3, paddingLeft: 4, paddingRight: 12, maxWidth: '100%', borderRadius: 999, borderWidth: 1, backgroundColor: c.background },
+  chosenSwatch: { width: 32, height: 32, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  // Inside the circle, whole: a photo with corners never meets the rim.
+  chosenCutout: { width: '70%', height: '70%' },
+  chosenName: { ...font('medium'), color: c.text, fontSize: 13, lineHeight: 17, flexShrink: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GRID_GAP, rowGap: 18 },
+  pick: { gap: 8 },
+  tile: { width: '100%', aspectRatio: 0.8, borderRadius: RESULT_RADIUS, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  tilePiece: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  tileOff: { opacity: 0.4 },
   tileCutout: { width: '80%', height: '80%' },
-  tilePrint: { width: '82%', height: '86%', borderRadius: 18 },
-  tileMissing: { alignItems: 'center', justifyContent: 'center', gap: 8 },
-  tileMissingText: { ...font('regular'), fontSize: 12, color: c.muted },
-  tileBadge: { position: 'absolute', right: 10, top: 10 },
-  badgeFill: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  badgeGlass: { borderWidth: StyleSheet.hairlineWidth * 2 },
-  tileStatus: { position: 'absolute', left: 8, right: 8, bottom: 8, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 14 },
-  tileStatusText: { ...font('medium'), color: c.text, fontSize: 12, textAlign: 'center' },
-  tileName: { ...font('medium'), color: c.text, fontSize: 13, lineHeight: 18, paddingHorizontal: 4 }
+  tileMissing: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
+  tileMissingText: { ...font('regular'), fontSize: 12, lineHeight: 16, textAlign: 'center' },
+  check: { position: 'absolute', right: 8, top: 8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  tileStatus: { ...font('medium'), position: 'absolute', left: 10, right: 10, bottom: 8, fontSize: 12, lineHeight: 16 },
+  tileName: { ...serif('light'), color: c.text, fontSize: 16, lineHeight: 20, paddingHorizontal: 2 }
 });

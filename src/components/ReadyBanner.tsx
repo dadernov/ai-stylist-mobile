@@ -1,20 +1,18 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check } from 'lucide-react-native';
 import { useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
-import { SHADOWS } from '../constants/theme';
 import { AppPressable } from './AppPressable';
 import { FittedImage } from './ui/FittedFrame';
-import { font, glassEdge, INK, INK_ON_DARK, inkSoft, sheetFill, useReducedMotion } from './studio/studio';
+import { font, INK, serif, useReducedMotion } from './studio/studio';
 
 const SHOWN_MS = 3500;
 
 /**
- * "The look is ready": a green banner that slides down for a few seconds the
- * moment a try-on's picture is in, so a second look running in the background
- * is not forgotten. Tapping it opens that look.
+ * "The look is ready": an ink capsule (white in the dark theme, like the toasts and the tab bar) that slides down for a
+ * few seconds the moment a try-on's picture is in, so a second look running in the background is not forgotten. The new
+ * cover rides in it, small. Tapping it opens that look.
  */
 export function ReadyBanner({ title, imageUri, onPress, onHide }: {
   title: string; imageUri?: string | null; onPress: () => void; onHide: () => void;
@@ -39,21 +37,20 @@ export function ReadyBanner({ title, imageUri, onPress, onHide }: {
     const timer = setTimeout(hide, SHOWN_MS);
     return () => clearTimeout(timer);
   }, []);
+  const capsule = isDark ? '#FFFFFF' : INK;
+  const words = isDark ? INK : '#FFFFFF';
   return (
     <View pointerEvents="box-none" style={[styles.place, { top: insets.top + 8 }]}>
-      <Animated.View accessibilityLiveRegion="polite" style={[SHADOWS.floating, styles.shadow, {
+      <Animated.View accessibilityLiveRegion="polite" style={[styles.shadow, {
         opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-90, 0] }) },
           { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}>
-        <AppPressable haptics accessibilityRole="button" accessibilityLabel={t('Образ готов: {name}', { name: title })}
+        <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Образ готов: {name}', { name: title })}
           onPress={() => { onPress(); hide(); }}>
-          <View style={[styles.card, { backgroundColor: sheetFill(isDark), borderColor: glassEdge(isDark) }]}>
-            <View style={styles.banner}>
-              {imageUri ? <FittedImage uri={imageUri} radius={10} style={styles.thumb} /> : null}
-              <View style={styles.texts}>
-                <Text style={[styles.title, { color: isDark ? INK_ON_DARK : INK }]} numberOfLines={1}>{t('Образ готов')}</Text>
-                <Text style={[styles.subtitle, { color: inkSoft(isDark) }]} numberOfLines={1}>{title}</Text>
-              </View>
-              <View style={styles.badge}><Check size={16} strokeWidth={2.4} color="#FFFFFF" /></View>
+          <View style={[styles.capsule, { backgroundColor: capsule }]}>
+            {imageUri ? <FittedImage uri={imageUri} radius={4} style={styles.thumb} /> : null}
+            <View style={styles.texts}>
+              <Text style={[serif('regular'), styles.title, { color: words }]} numberOfLines={1}>{t('Образ готов')}</Text>
+              <Text style={[font('regular'), styles.subtitle, { color: words }]} numberOfLines={1}>{title}</Text>
             </View>
           </View>
         </AppPressable>
@@ -64,14 +61,11 @@ export function ReadyBanner({ title, imageUri, onPress, onHide }: {
 
 const styles = StyleSheet.create({
   place: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
-  shadow: { width: '100%', maxWidth: 480, borderRadius: 24 },
-  // Near-opaque, not glass: the text must read over whatever light content scrolls beneath.
-  card: { borderRadius: 24, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2 },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 10, paddingRight: 14 },
-  thumb: { width: 38, height: 50 },
-  texts: { flex: 1, minWidth: 0, gap: 2 },
-  title: { ...font('semibold'), fontSize: 15, lineHeight: 20 },
-  subtitle: { ...font('regular'), fontSize: 13, lineHeight: 18 },
-  // The one green of the banner: the look is ready.
-  badge: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#2F8F5B', alignItems: 'center', justifyContent: 'center' },
+  // It floats over everything, as the tab bar does: the one shadow it is allowed.
+  shadow: { width: '100%', maxWidth: 480, borderRadius: 24, shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  capsule: { borderRadius: 24, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingLeft: 8, paddingRight: 18, minHeight: 62 },
+  thumb: { width: 34, height: 46 },
+  texts: { flex: 1, minWidth: 0, gap: 1 },
+  title: { fontSize: 17, lineHeight: 21, letterSpacing: -0.1 },
+  subtitle: { fontSize: 13, lineHeight: 17, opacity: 0.72 }
 });
