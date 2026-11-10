@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Lightbulb } from 'lucide-react-native';
-import { ThemeColors } from '../constants/theme';
-import { useTheme, useThemedStyles } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
-import { Glass } from './studio/Glass';
+import { useGround } from './studio/PaperBackdrop';
 import { font } from './studio/studio';
 import { checkTryOnPhoto, PhotoIssue } from '../services/ai';
 import { onAiConsentChange } from '../services/aiConsent';
@@ -40,11 +38,13 @@ export function usePhotoCheck(uri?: string | null) {
   return issues;
 }
 
-/** Advice on the try-on photo, before a paid try-on shows what went wrong. */
+/**
+ * Advice on the try-on photo, before a paid try-on shows what went wrong. A note, not a card: it stands on whatever is
+ * under it (the page, a paper, a sheet) in that ground's ink.
+ */
 export function PhotoAdvice({ uri }: { uri?: string | null }) {
   const t = useT();
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+  const { ink, soft } = useGround();
   const issues = usePhotoCheck(uri);
   const advice: Record<PhotoIssue, string> = {
     person: t('На фото не нашлось человека. Выбери фото, где ты в полный рост.'),
@@ -60,21 +60,20 @@ export function PhotoAdvice({ uri }: { uri?: string | null }) {
   const known = issues.filter(issue => issue in advice);
   if (!known.length) return null;
   return (
-    <Glass radius={24}>
-      <View style={styles.box} accessibilityRole="summary">
-        <Lightbulb size={18} strokeWidth={1.8} color={colors.muted} />
-        <View style={styles.texts}>
-          <Text style={styles.title}>{t('Фото можно улучшить')}</Text>
-          {known.map(issue => <Text key={issue} style={styles.text}>{advice[issue]}</Text>)}
-        </View>
+    <View style={styles.box} accessibilityRole="summary">
+      <View style={styles.icon}><Lightbulb size={18} strokeWidth={1.6} color={ink} /></View>
+      <View style={styles.texts}>
+        <Text style={[font('medium'), styles.title, { color: ink }]}>{t('Фото можно улучшить')}</Text>
+        {known.map(issue => <Text key={issue} style={[font('regular'), styles.text, { color: soft }]}>{advice[issue]}</Text>)}
       </View>
-    </Glass>
+    </View>
   );
 }
 
-const makeStyles = (c: ThemeColors) => StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16 },
+const styles = StyleSheet.create({
+  box: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 4 },
+  icon: { paddingTop: 1 },
   texts: { flex: 1, gap: 4 },
-  title: { ...font('semibold'), color: c.text, fontSize: 14, lineHeight: 19 },
-  text: { ...font('regular'), color: c.muted, fontSize: 13, lineHeight: 18 },
+  title: { fontSize: 15, lineHeight: 20 },
+  text: { fontSize: 13, lineHeight: 18 },
 });

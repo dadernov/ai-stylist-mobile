@@ -99,3 +99,52 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
   assert.match(picker, /\{ crop = true \}: \{ crop\?: boolean \} = \{\}/, 'the cropper stays on by default');
   console.log('PASS: first run is three steps after sign-up; consent before the picker; no garment cropper');
 }
+
+{
+  // The sign-up cover: the TryLook masthead behind the model's head, the model re-dressing on her own paper.
+  const { coverLayout, coverCycles, nextLook, mastheadInk, COVER_FIGURE } = require('../src/screens/authCover.ts');
+  const { PAPERS } = require('../src/constants/theme.ts');
+  const mark = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/redesign/wordmark.json'), 'utf8'));
+  const [, , viewWidth, viewHeight] = mark.viewBox.split(' ').map(Number);
+  const wordmark = { ratio: viewHeight / viewWidth, capTop: mark.capHeight / viewHeight, baseline: mark.baseline / viewHeight };
+  for (const width of [320, 360, 375, 390, 430]) {
+    const { mast, figure, note } = coverLayout(width, wordmark);
+    assert.ok(mast.left >= 12 && mast.left + mast.width <= width - 12, `${width}: the masthead fits with a gutter`);
+    assert.ok(Math.abs(mast.height - mast.width * wordmark.ratio) < 0.01, `${width}: the masthead keeps its proportions`);
+    assert.ok(figure.left >= 0 && figure.left + figure.width <= width, `${width}: the figure stays on screen`);
+    assert.ok(Math.abs(figure.width / figure.height - COVER_FIGURE.width / COVER_FIGURE.height) < 0.001, `${width}: the figure keeps its proportions`);
+    // The head stands in front of the lower letters: their tops still show above it, the head is not below the word.
+    const capLine = mast.top + mast.height * wordmark.capTop, baseline = mast.top + mast.height * wordmark.baseline;
+    assert.ok(figure.top > capLine + (baseline - capLine) * 0.3 && figure.top < baseline - (baseline - capLine) * 0.3, `${width}: the head overlaps the letters`);
+    const head = figure.left + figure.width * COVER_FIGURE.headCentre;
+    assert.ok(head > mast.left + mast.width * 0.4 && head < mast.left + mast.width * 0.6, `${width}: the head covers the middle of the word`);
+    // A 700 px cut-out is not stretched past 1.25 source pixels a point.
+    assert.ok(COVER_FIGURE.height / figure.height >= 1.25, `${width}: the figure keeps its sharpness`);
+    // The handwritten remark stands beside her arm (the cut-outs reach 0.92 of their width there) and on screen.
+    assert.ok(note.left >= figure.left + figure.width * 0.92, `${width}: the remark clears the figure`);
+    assert.ok(note.left + note.width <= width - 8 && note.width >= 70, `${width}: the remark fits on screen`);
+  }
+  assert.ok(coverLayout(430, wordmark).figure.height > coverLayout(320, wordmark).figure.height, 'a wider phone gets a bigger figure');
+
+  // Re-dressing goes round the looks in order and never to a picture that has not loaded.
+  assert.equal(nextLook(0, [true, true, true]), 1);
+  assert.equal(nextLook(2, [true, true, true]), 0);
+  assert.equal(nextLook(0, [true, false, true]), 2);
+  assert.equal(nextLook(1, [false, true, false]), 1);
+  // It never runs by itself under reduced motion, nor while the person types or waits for the server.
+  const calm = { reduced: false, looks: 3, typing: false, busy: false };
+  assert.equal(coverCycles(calm), true);
+  assert.equal(coverCycles({ ...calm, reduced: true }), false);
+  assert.equal(coverCycles({ ...calm, typing: true }), false);
+  assert.equal(coverCycles({ ...calm, busy: true }), false);
+  assert.equal(coverCycles({ ...calm, looks: 1 }), false);
+
+  // The masthead reads on every cover paper; peony takes the spec's deep rose.
+  const channel = v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const luminance = hex => { const n = parseInt(hex.slice(1), 16); return 0.2126 * channel(n >> 16 & 255) + 0.7152 * channel(n >> 8 & 255) + 0.0722 * channel(n & 255); };
+  const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const paper of ['peony', 'sky', 'cobalt']) assert.ok(contrast(mastheadInk(paper), PAPERS[paper].hex) >= 4.5, `${paper}: masthead contrast`);
+  assert.equal(mastheadInk('peony'), '#7A0F2B');
+  assert.equal(mastheadInk('cobalt'), '#FFFFFF');
+  console.log('PASS: sign-up cover layout at 320–430 pt, re-dressing order and pauses, masthead contrast');
+}
