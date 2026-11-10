@@ -9,11 +9,15 @@ import { onAiConsentChange } from '../services/aiConsent';
 import { useAiConsent } from './AiConsentContext';
 
 // One check per photo and session: the answer does not change, and a failed
-// check is simply retried next time instead of showing anything.
-const checked = new Map<string, Promise<PhotoIssue[]>>();
+// check is simply retried next time instead of showing anything (null: it failed).
+const checked = new Map<string, Promise<PhotoIssue[] | null>>();
 
-export function usePhotoCheck(uri?: string | null) {
-  const [issues, setIssues] = useState<PhotoIssue[]>([]);
+/**
+ * The photo check and whether it really ran: `checked` only once the server has answered for this very photo (with the
+ * consent given), so a screen may say «проверено» honestly; `issues` is empty until then.
+ */
+export function usePhotoCheckState(uri?: string | null) {
+  const [answer, setAnswer] = useState<{ uri: string; issues: PhotoIssue[] } | null>(null);
   const { allowed } = useAiConsent();
   // The photo goes to the server for this check: only with the consent, and it stops when the consent is withdrawn.
   const [granted, setGranted] = useState(false);
@@ -24,28 +28,29 @@ export function usePhotoCheck(uri?: string | null) {
     return () => { alive = false; off(); };
   }, [allowed]);
   useEffect(() => {
-    setIssues([]);
+    setAnswer(null);
     if (!uri || !granted) return;
     let alive = true;
     let pending = checked.get(uri);
     if (!pending) {
-      pending = checkTryOnPhoto(uri).catch(() => { checked.delete(uri); return []; });
+      pending = checkTryOnPhoto(uri).catch(() => { checked.delete(uri); return null; });
       checked.set(uri, pending);
     }
-    pending.then(found => { if (alive) setIssues(found); });
+    pending.then(found => { if (alive && found) setAnswer({ uri, issues: found }); });
     return () => { alive = false; };
   }, [uri, granted]);
-  return issues;
+  const mine = answer && uri && answer.uri === uri && granted ? answer : null;
+  return { checked: Boolean(mine), issues: mine ? mine.issues : [] as PhotoIssue[] };
 }
 
-/**
- * Advice on the try-on photo, before a paid try-on shows what went wrong. A note, not a card: it stands on whatever is
- * under it (the page, a paper, a sheet) in that ground's ink.
- */
-export function PhotoAdvice({ uri }: { uri?: string | null }) {
+export function usePhotoCheck(uri?: string | null) {
+  return usePhotoCheckState(uri).issues;
+}
+
+/** The advice on the try-on photo as sentences, one per issue the check found that has advice. */
+export function usePhotoAdvice(uri?: string | null) {
   const t = useT();
-  const { ink, soft } = useGround();
-  const issues = usePhotoCheck(uri);
+  const { checked, issues } = usePhotoCheckState(uri);
   const advice: Record<PhotoIssue, string> = {
     person: t('На фото не нашлось человека. Выбери фото, где ты в полный рост.'),
     people: t('В кадре несколько человек. Оставь на фото только себя.'),
@@ -57,14 +62,24 @@ export function PhotoAdvice({ uri }: { uri?: string | null }) {
     coat: t('На тебе длинная или объёмная верхняя одежда: под ней не видно фигуру, и на примерке ты выйдешь шире, чем есть. Лучше фото в облегающей одежде.'),
     small: t('Ты далеко от камеры. Подойди ближе, чтобы фигура занимала почти весь кадр.'),
   };
-  const known = issues.filter(issue => issue in advice);
-  if (!known.length) return null;
+  return { checked, advice: issues.filter(issue => issue in advice).map(issue => advice[issue]) };
+}
+
+/**
+ * Advice on the try-on photo, before a paid try-on shows what went wrong. A note, not a card: it stands on whatever is
+ * under it (the page, a paper, a sheet) in that ground's ink.
+ */
+export function PhotoAdvice({ uri }: { uri?: string | null }) {
+  const t = useT();
+  const { ink, soft } = useGround();
+  const { advice } = usePhotoAdvice(uri);
+  if (!advice.length) return null;
   return (
     <View style={styles.box} accessibilityRole="summary">
       <View style={styles.icon}><Lightbulb size={18} strokeWidth={1.6} color={ink} /></View>
       <View style={styles.texts}>
         <Text style={[font('medium'), styles.title, { color: ink }]}>{t('Фото можно улучшить')}</Text>
-        {known.map(issue => <Text key={issue} style={[font('regular'), styles.text, { color: soft }]}>{advice[issue]}</Text>)}
+        {advice.map(line => <Text key={line} style={[font('regular'), styles.text, { color: soft }]}>{line}</Text>)}
       </View>
     </View>
   );

@@ -1,7 +1,10 @@
 // English dictionary: key is the Russian source string used in the code.
 // Generated from the Chinese dictionary's key set; keep both in sync (see scripts in tests/i18n-coverage.cjs).
 
+import { runwayEn } from './translations.runway';
+
 export const en: Record<string, string> = {
+  ...runwayEn,
   // «Подиум»: the backstage pass, house lights, the rehearsal.
   'За кулисы': 'Backstage',
   'первый выход впереди': 'first exit ahead',

@@ -3,8 +3,10 @@
 // Подстановки переменных оформляются как {name} и заполняются в t(..., { name }).
 
 import { auditZh } from './translations.audit';
+import { runwayZh } from './translations.runway';
 
 export const zh: Record<string, string> = {
+  ...runwayZh,
   // «Подиум»: the backstage pass, house lights, the rehearsal.
   'За кулисы': '后台',
   'первый выход впереди': '首次出场在前方',

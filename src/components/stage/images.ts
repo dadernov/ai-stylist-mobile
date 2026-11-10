@@ -17,7 +17,12 @@ export const STAGE_IMAGES = {
   /** A soft contact shadow on the studio floor (black with alpha). */
   contactShadow: image(require('../../../assets/stage/contact-shadow.png'), 400, 64),
   /** Flash-grey: the backdrop a flash leaves behind a try-on result. */
-  flashGrey: image(require('../../../assets/stage/flash-grey.jpg'), 390, 844)
+  flashGrey: image(require('../../../assets/stage/flash-grey.jpg'), 390, 844),
+  /** The shade an exit number stands on over a photograph's lower-left corner (black with alpha, densest at the corner). */
+  cornerShade: image(require('../../../assets/stage/runway-corner-shade.png'), 320, 240),
+  /** A photograph's light falling off into the show (black with alpha): clear over the middle third where a full-length
+   *  figure stands, the ground's own black at the sides and corners. Stretch it over the photo. */
+  falloffShow: image(require('../../../assets/stage/runway-falloff-show.png'), 200, 300)
 } as const;
 
 /** Where the floor line is in the cone picture, and the horizon in the studio picture, as shares of their height. */

@@ -174,12 +174,17 @@ const run = async () => {
 
   // --- the wiring ---------------------------------------------------------
   const read = file => fs.readFileSync(path.join(src, file), 'utf8');
-  for (const file of ['components/GenerationStage.tsx', 'components/FittingRoom.tsx']) {
+  for (const file of ['components/GenerationStage.tsx']) {
     assert.match(read(file), /<ResultActions/, `${file} has the three buttons`);
   }
   // «Образы» is a contact sheet: the chosen frame's tools are the same three ways (gallery, keep, once again), squared.
   assert.match(read('components/GenerationHistory.tsx'), /useGallerySave\(uri\)[\s\S]*useSaveLook\(keepable\)[\s\S]*again\(selected\)/);
   assert.match(read('screens/FavoritesScreen.tsx'), /useGallerySave\(openTryOn\)[\s\S]*tryOnLook\(current\)/);
+  // The runway's result has the same three, staged its own way: the gallery, the look saved, once again.
+  const runwayRoom = read('components/FittingRoom.tsx');
+  assert.match(runwayRoom, /useGallerySave\(result\?\.imageUri\)[\s\S]*gallery\.save\(\)/, 'the runway downloads to the gallery');
+  assert.match(runwayRoom, /useSaveLook\(result \? lookFromJob\(current\) : null\)[\s\S]*favorite\.toggle\(\)/, 'the runway saves the look');
+  assert.match(runwayRoom, /label=\{t\('Примерить снова'\)\}[^>]*onPress=\{\(\) => onRedo\(current\)\}/, 'the runway tries it once again');
   assert.match(read('components/onboarding/FirstLook.tsx'), /<SaveLookButton/, 'FirstLook has the button');
   // Under a look on a paper the heart is the row's own (Примерить / ♡ / ✕), and it saves through the same one way.
   for (const file of ['screens/RecommendationsScreen.tsx']) {

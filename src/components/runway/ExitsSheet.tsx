@@ -1,0 +1,83 @@
+import { memo } from 'react';
+import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { RefreshCw } from 'lucide-react-native';
+import { useT } from '../../constants/i18n';
+import { AppPressable } from '../AppPressable';
+import { fitBox } from '../studio/railMotion';
+import { font, mono } from '../studio/studio';
+import { useImageAspect } from '../studio/useImageAspect';
+import { SheetFlatList } from '../ui/FormScrollView';
+import { ShowNote } from '../stage/ShowNote';
+import { StageButton } from '../stage/StageButton';
+import { StageSheet } from '../stage/StageSheet';
+import { useStageColors } from '../stage/tokens';
+
+const THUMB = { width: 52, height: 64 };
+
+export type ExitRow = {
+  id: string;
+  /** «07» */
+  number: string;
+  title: string;
+  /** The show note under it: its state and date. */
+  note: string;
+  state: 'running' | 'done' | 'failed';
+  pictureUri?: string;
+  /** In the stage now. */
+  current: boolean;
+};
+
+/** One try-on of the journal: its exit number, its picture as a small print (or what it is doing), its name and note. */
+const ExitRowView = memo(function ExitRowView({ row, onPick }: { row: ExitRow; onPick: (id: string) => void }) {
+  const t = useT();
+  const c = useStageColors();
+  const aspect = useImageAspect(row.pictureUri);
+  const box = fitBox(aspect || 3 / 4, THUMB.width - 10, THUMB.height - 10);
+  return (
+    <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Открыть примерку: {name}', { name: row.title })}
+      accessibilityState={{ selected: row.current }} onPress={() => onPick(row.id)} style={[styles.row, { borderBottomColor: c.line }]}>
+      <Text style={[mono(500), styles.number, { color: row.current ? c.ink : c.soft }]}>{row.number}</Text>
+      <View style={[styles.thumb, { backgroundColor: c.show ? '#0B0B0C' : '#E8E7E3' }]}>
+        {row.pictureUri ? (
+          <View style={[styles.print, { width: box.width + 4, height: box.height + 4 }]}>
+            <Image source={{ uri: row.pictureUri }} resizeMode="contain" fadeDuration={0} style={{ width: box.width, height: box.height }} />
+          </View>
+        ) : row.state === 'running' ? <ActivityIndicator size="small" color={c.soft} />
+          : <RefreshCw size={18} strokeWidth={1.5} color={c.soft} />}
+        {row.current ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.frame, { borderColor: c.tally }]} /> : null}
+      </View>
+      <View style={styles.text}>
+        <Text style={[font('medium'), styles.name, { color: c.ink }]} numberOfLines={2}>{row.title}</Text>
+        <ShowNote tone="faint" size={9} tally={row.state === 'running' || row.state === 'failed'} numberOfLines={2}>{row.note}</ShowNote>
+      </View>
+    </AppPressable>
+  );
+});
+
+/**
+ * «Недавние примерки»: the last exits, newest first, each a numbered row like the line-up's; a tap brings one onto the
+ * runway. «Все примерки» goes to the whole journal in «Образы».
+ */
+export function ExitsSheet({ visible, title, rows, onPick, onClose, onAll }: {
+  visible: boolean; title: string; rows: ExitRow[]; onPick: (id: string) => void; onClose: () => void; onAll?: () => void;
+}) {
+  const t = useT();
+  return (
+    <StageSheet visible={visible} title={title} onClose={onClose} height="80%" scroll={false}>
+      <SheetFlatList data={rows} keyExtractor={row => row.id} showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}
+        renderItem={({ item }) => <ExitRowView row={item} onPick={onPick} />} />
+      {onAll ? <StageButton variant="secondary" label={t('Все примерки')} accessibilityLabel={t('Вся история')} onPress={onAll} /> : null}
+    </StageSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { paddingBottom: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
+  number: { width: 30, fontSize: 13, lineHeight: 18, letterSpacing: 1 },
+  thumb: { width: THUMB.width, height: THUMB.height, borderRadius: 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  print: { backgroundColor: '#F2F0EB', padding: 2, borderRadius: 1 },
+  frame: { borderWidth: 1, borderRadius: 2 },
+  text: { flex: 1, minWidth: 0, gap: 4 },
+  name: { fontSize: 15, lineHeight: 20, flexShrink: 1 }
+});
