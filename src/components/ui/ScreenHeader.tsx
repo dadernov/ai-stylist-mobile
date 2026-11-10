@@ -3,6 +3,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { TYPE } from '../../constants/theme';
 import { useGround } from '../studio/PaperBackdrop';
 import { font } from '../studio/studio';
+import { fitLines } from '../studio/studio';
 
 type ScreenHeaderProps = {
   title: string;
@@ -21,7 +22,7 @@ export function ScreenHeader({ title, subtitle, right }: ScreenHeaderProps) {
     <View style={styles.wrap}>
       <View style={styles.row}>
         <Text accessibilityRole="header" style={[TYPE.screenTitle, narrow && styles.narrow, styles.title, { color: ink }]}
-          numberOfLines={title.includes(' ') ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</Text>
+          {...fitLines(title, 2, 0.7)}>{title}</Text>
         {right ? <View style={styles.right}>{right}</View> : null}
       </View>
       {subtitle ? <Text style={[font('regular'), styles.subtitle, { color: soft }]}>{subtitle}</Text> : null}

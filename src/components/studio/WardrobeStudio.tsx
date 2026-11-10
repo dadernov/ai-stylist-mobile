@@ -763,7 +763,7 @@ export function WardrobeStudio({ items, sections, onOpen, onAdd, onTryOn, onStyl
       {/* The piece in focus: its name in the serif, then what it is and when it is worn */}
       <Animated.View style={[styles.caption, { opacity: textFade }]}>
         <Text style={[serif('light'), { fontSize: nameSize, lineHeight: nameSize + 4, letterSpacing: -Math.round(nameSize * 0.18) / 10, color: ground.ink }]}
-          numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.8}>{item?.name}</Text>
+          numberOfLines={3}>{item?.name}</Text>
         {facts.length ? (
           <View style={styles.facts}>
             {facts.map((fact, n) => <Text key={n} style={[font('regular'), styles.fact, { color: ground.soft }]} numberOfLines={1}>{fact}</Text>)}

@@ -7,6 +7,7 @@ import { AppPressable } from '../AppPressable';
 import { PILL_EDGE, pillColors } from '../ui/PillButton';
 import { GroundProvider } from './PaperBackdrop';
 import { font, glassEdge, glassFill, hairline, INK, useReducedMotion } from './studio';
+import { fitLines } from './studio';
 
 /**
  * A surface that carries content: white with a hairline (raised black in the dark theme), the chrome of «Обложка».
@@ -70,7 +71,7 @@ export function Pill({ title, icon: Icon, onPress, disabled, style, variant = 'g
         </View> : Icon ? <Animated.View style={{ transform: [{ scale: pop }] }}><Icon size={iconSize} strokeWidth={1.8} color={iconColor || ink} fill={iconFill ? iconColor || ink : 'none'} /></Animated.View> : null}
         {/* Never cut: a label of several words wraps at a space, a single word shrinks to fit (on the phone). */}
         {title ? <Text style={[font('medium'), { color: ink, fontSize: size === 'sm' ? 14 : 16, lineHeight: size === 'sm' ? 18 : 20, flexShrink: 1, textAlign: 'center' }]}
-          numberOfLines={title.includes(' ') ? 3 : 1} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Text> : null}
+          {...fitLines(title, 3)}>{title}</Text> : null}
       </View>
     </AppPressable>
   );

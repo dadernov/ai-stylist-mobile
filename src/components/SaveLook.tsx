@@ -11,6 +11,7 @@ import { AppPressable } from './AppPressable';
 import { PILL_EDGE, pillColors } from './ui/PillButton';
 import { useGround } from './studio/PaperBackdrop';
 import { font, useReducedMotion } from './studio/studio';
+import { fitLines } from './studio/studio';
 
 type FavoritesApi = {
   favorites: GeneratedLook[];
@@ -114,7 +115,7 @@ export function SaveLookButton({ look, variant = 'glass', compact, iconOnly, sty
             : <Animated.View style={{ transform: [{ scale: pop }] }}><Heart size={iconSize} strokeWidth={1.8} color={pill.ink} fill={saved ? pill.ink : 'none'} /></Animated.View>}
           {/* Never cut: a label of several words wraps at a space, a single word shrinks to fit (on the phone). */}
           {label ? <Text style={[font('medium'), compact ? styles.labelSm : styles.labelMd, { color: pill.ink }]}
-            numberOfLines={label.includes(' ') ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text> : null}
+            {...fitLines(label, 2)}>{label}</Text> : null}
         </View>
       </AppPressable>
       {failed ? <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: colors.danger }]}>{t('Не удалось сохранить образ. Проверь интернет и место на устройстве.')}</Text> : null}

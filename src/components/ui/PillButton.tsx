@@ -7,6 +7,7 @@ import { AppPressable } from '../AppPressable';
 import { onPaper } from '../studio/paper';
 import { useGround } from '../studio/PaperBackdrop';
 import { font, glassEdge, glassFill } from '../studio/studio';
+import { fitLines } from '../studio/studio';
 
 export type PillVariant = 'primary' | 'secondary' | 'glass';
 
@@ -62,7 +63,7 @@ export function PillButton({ label, icon: Icon, variant = 'primary', paper, onPr
         {busy ? <ActivityIndicator size="small" color={colors.ink} style={{ width: iconSize, height: iconSize, transform: [{ scale: 0.85 }] }} />
           : Icon ? <Icon size={iconSize} strokeWidth={1.8} color={colors.ink} /> : null}
         {/* Never cut: a label of several words wraps at a space, a single word shrinks to fit (on the phone). */}
-        <Text style={[font('medium'), md ? styles.labelMd : styles.labelSm, { color: colors.ink }]} numberOfLines={label.includes(' ') ? 3 : 1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
+        <Text style={[font('medium'), md ? styles.labelMd : styles.labelSm, { color: colors.ink }]} {...fitLines(label, 3)}>{label}</Text>
       </View>
     </AppPressable>
   );

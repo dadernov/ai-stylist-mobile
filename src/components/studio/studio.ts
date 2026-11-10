@@ -107,3 +107,12 @@ const getScreenReader = () => screenReaderOn;
 export function useScreenReader() {
   return useSyncExternalStore(subscribeScreenReader, getScreenReader, getScreenReader);
 }
+
+/**
+ * How a label fits its line: a single word may shrink to fit one line; several words wrap (up to `lines`) at the full size.
+ * iOS mis-measures `adjustsFontSizeToFit` with more than one line (the text box takes all the height it is offered, which
+ * inside a ScrollView stretches a pill over the whole screen), so the shrink is only ever used on one line.
+ */
+export function fitLines(text: string | undefined | null, lines: number, minimumFontScale = 0.8) {
+  return text && /\s/.test(text.trim()) ? { numberOfLines: lines } : { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale };
+}
