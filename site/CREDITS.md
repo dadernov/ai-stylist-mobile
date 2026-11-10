@@ -24,8 +24,8 @@ Files in `src/assets/cover/` come from the redesign assets (`/root/ai-stylist-ke
 
 | File | How it was made |
 |---|---|
-| looks/base.png, looks/emerald.png | Cut-outs of `look-before.jpg` and of `look-after.jpg` (TryLook's own try-on of it) |
-| looks/red.png, looks/blazer.png, looks/cobalt.png | Seedream 5.0 Lite edit (`fal-ai/bytedance/seedream/v5/lite/edit`) of `look-before.jpg` with new garment shots and the production pose-keeping try-on prompt, aligned to the same 1536x2048 canvas, the face restored from the base photo the way TryLook does for a user's photo, then cut out |
+| looks/base.png | Cut-out of `look-before.jpg` |
+| looks/emerald.png, looks/red.png, looks/blazer.png, looks/cobalt.png | Seedream 5.0 Lite edit (`fal-ai/bytedance/seedream/v5/lite/edit`) of `look-before.jpg` with the garment shots (emerald: the dress, bag and heels above, made again on 2026-11-10 so it matches the others' scale; the rest: new shots) and the production pose-keeping try-on prompt, aligned to the same 1536x2048 canvas, the face restored from the base photo the way TryLook does for a user's photo, then cut out |
 | looks/manifest.json | The looks, their paper and pieces (one entry per look; the cover is built from it) |
 | garments/*.png | Each look's first piece, downscaled to 400 px for the round chips. dress-emerald and jeans-blue are the shots above; dress-red, blazer-butter and blouse-cobalt are new ghost-mannequin shots (Seedream 5.0 Flash text-to-image) |
 | ../wordmark.json | «TryLook» outlined from Playfair (SIL Open Font License 1.1), opsz 1200, wdth 87.5, wght 500; paths only, no font file |
