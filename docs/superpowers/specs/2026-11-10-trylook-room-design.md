@@ -115,3 +115,19 @@ iPhone first: verify layout assumptions against iOS behaviour (never `adjustsFon
 
 Recolouring the current screens. Cut-outs on flat colour. Kitsch skeuomorphism (cartoon wood, fake stitches everywhere):
 materials are photographic and few. Text over busy photo areas without a shade. Anything that slows scrolling on an iPhone.
+
+## Decisions after the spike (2026-11-10)
+
+The spike (`/root/ai-stylist-keep/room-assets/spike/`: `mock/*.html`, `shots/*.png`, `contact-sheet.jpg`, `REPORT.md`) is the
+visual target for the build. Assets: `/root/ai-stylist-keep/room-assets/` (`scenes/`, `cut/`, `raw/`, `tools/geo.json`).
+
+- Примерка uses the photographed room (mockup `04b-tryon-room`): the real mirror in the day/evening scene with the photo
+  composited into its arch, chosen garments on a tray under it. The CSS-arch variant (`04`) is dropped.
+- Профиль: the woven label is sewn into the collar of a photographed garment at the top; below it a quiet plain list (no
+  care-label pictograms).
+- Гардероб section filters are a text line above the rail.
+- Buttons are squared (radius 2–3), not pills: primary oxblood with ivory text by day, ivory with espresso text by evening.
+- Day and evening scenes differ slightly in mirror geometry (`geo.json` has both); a theme switch cross-fades the scenes.
+- Prices use Golos for the ₽ sign (Playfair has no glyph). No sparkle icon anywhere (the tab strip uses a neutral one).
+- Users' own photos are not studio cut-outs: in the mirror they show as they are inside the arch (cover fit); garments that
+  are not cut-outs hang as a printed card clipped to a hanger.
