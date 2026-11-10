@@ -1,27 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Keyboard, Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ArrowRightLeft, ChevronDown, ChevronUp, CloudRain, CloudSnow, CloudSun, Lightbulb, MapPin, PersonStanding, RefreshCw, Thermometer, X } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, Linking, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ArrowRightLeft, ChevronDown, ChevronUp, MapPin, RefreshCw, SlidersHorizontal, X } from 'lucide-react-native';
 import { useFavorites } from '../components/SaveLook';
-import { ScreenHeader } from '../components/ui/ScreenHeader';
-import { EmptyState } from '../components/ui/EmptyState';
-import { FormScrollView, SheetStrip } from '../components/ui/FormScrollView';
-import { PillButton, pillColors, PILL_EDGE } from '../components/ui/PillButton';
-import { SectionLabel } from '../components/ui/SectionLabel';
+import { SheetStrip } from '../components/ui/FormScrollView';
 import { useFavoriteColors } from '../components/useFavoriteColors';
 import { OptionPicker } from '../components/ui/OptionPicker';
 import { AppPressable } from '../components/AppPressable';
-import { ChoicePill } from '../components/studio/Glass';
 import { GarmentImage } from '../components/studio/Garment';
 import { StudioSheet } from '../components/studio/StudioSheet';
-import { useStudioPaper } from '../components/studio/StudioBackdrop';
-import { PaperSurface, useGround } from '../components/studio/PaperBackdrop';
-import { DEFAULT_PAPER, paperFor, paperForLook } from '../components/studio/paper';
-import { font, hairline, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
-import { coverArtHeight, LookCollage, LookCover } from '../components/LookCollage';
-import { LookActionRow, RoundButton, VoteHandler } from '../components/LookVote';
-import { PaperName, RADII, ThemeColors, TYPE } from '../constants/theme';
-import { useTheme, useThemedStyles } from '../constants/ThemeContext';
-import { useLanguage, useT } from '../constants/i18n';
+import { display, fitLines, font, mono, SHEET_CLOSE_MS } from '../components/studio/studio';
+import { LookActionRow, VoteHandler } from '../components/LookVote';
+import { ShowNote, noteJoin, StageButton, StageEmpty, titleBox, useStageColors, useStageScene } from '../components/stage';
+import { formatExit } from '../components/stage/ExitNumber';
+import { Figure } from '../components/lineup/Figure';
+import { LineUp, LineupExit } from '../components/lineup/LineUp';
+import { SquareButton } from '../components/lineup/SquareButton';
+import { exitsKey, figureRole } from '../components/lineup/figure';
+import { useLanguage, useT, localeFor } from '../constants/i18n';
 import { GeneratedLook } from '../types/looks';
 import { WardrobeItem } from '../data/mock';
 import { Gender } from '../types/profile';
@@ -32,7 +27,7 @@ import { describeWeatherCode } from '../services/weather';
 import { useStylistLooks } from '../services/stylistLooks';
 import { LookAction, sendLookFeedback } from '../services/ai';
 import { hasAiConsent } from '../services/aiConsent';
-import { DailyLookHero } from '../components/DailyLookHero';
+import { useDailyLook } from '../components/DailyLookHero';
 import { formatDegrees } from '../components/studio/coverFacts';
 import { lookName } from '../domain/lookName';
 import { buildTaste, LookVote, lookExact, stylistAvoid } from '../domain/lookTaste';
@@ -59,9 +54,12 @@ type PrecipitationChoice = 'auto' | 'none' | 'rain' | 'snow';
 type T = ReturnType<typeof useT>;
 
 const onePiece = (item: WardrobeItem) => ['Платье', 'Сарафан', 'Комбинезон'].includes(item.category);
-const GRID_GAP = 12;
+/** The key of the look of the day among the exits (an idea's key is its own id). */
+const DAILY = 'daily';
+const SEARCH = 'search';
+const END = 'end';
 
-/** The pieces of a look as it stands now (after any swap), and its name: cheap enough for every cover. */
+/** The pieces of a look as it stands now (after any swap), and its name: cheap enough for every exit. */
 function lookOf(look: GeneratedLook, ids: string[], index: number, items: WardrobeItem[], t: T) {
   const selection = ids.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
   // The stylist's own words hold while the look is as it put it together; after a swap the rules explain it.
@@ -83,18 +81,17 @@ function describeLook(look: GeneratedLook, ids: string[], index: number, items: 
   const tips = asComposed ? [...(look.why ? [look.why] : []), ...(look.stylingTips || [])] : advice.tips;
   return { selection, advice, match, swaps, savedId, palette, tips, title };
 }
+type About = ReturnType<typeof describeLook>;
 
-/** An occasion: an outline pill in the ink of the paper it stands on, filled with that ink when chosen. */
-function OccasionChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  const { isDark } = useTheme();
-  const { paper } = useGround();
-  const colors = pillColors(active ? 'primary' : 'secondary', isDark, paper);
-  return <AppPressable haptics="selection" accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={chip.press}>
-    <View style={[chip.pill, { backgroundColor: colors.fill, borderColor: colors.edge || colors.fill }]}>
-      <Text style={[font('medium'), chip.label, { color: colors.ink }]} numberOfLines={1}>{label}</Text>
-    </View>
-  </AppPressable>;
+/** The word under an exit's number: the look of the day, else the category of the piece that leads the look. */
+function leadLabel(selection: WardrobeItem[], t: T) {
+  const rank = (item: WardrobeItem) => { const role = figureRole(item); return role === 'dress' || role === 'jumpsuit' ? 0 : role === 'top' ? 1 : role === 'outer' ? 2 : role === 'long' || role === 'short' ? 3 : 4; };
+  const lead = [...selection].sort((a, b) => rank(a) - rank(b))[0];
+  return lead?.category && lead.category !== 'Не определено' ? t(lead.category) : '';
 }
+
+/** One line in Golos: the look's name, then why it works. */
+const stylistLine = (title: string, why: string) => `${title}${/[.!?…]$/.test(title) ? '' : '.'}${why ? ` ${why}` : ''}`;
 
 export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe, anchorRequest, dismissed, onDismiss, login, initialStyle, initialEvent, displayName, onContext, votes = [], onVote }: Props) {
   const t = useT();
@@ -102,19 +99,22 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const dock = useGenerationDock();
   const tryOn = (pieces: WardrobeItem[]) => { if (pieces.length) dock.prepare(pieces); };
   const { lang } = useLanguage();
-  const styles = useThemedStyles(makeStyles);
-  const { colors: c, isDark } = useTheme();
-  const reduced = useReducedMotion();
+  const c = useStageColors();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const narrow = windowWidth < 360;
+  const short = windowHeight < 720;
   const [event, setEvent] = useState(initialEvent && EVENTS.includes(initialEvent) ? initialEvent : 'Прогулка');
   const [style, setStyle] = useState(initialStyle && STYLES.includes(initialStyle) ? initialStyle : 'Кэжуал');
   const [anchorId, setAnchorId] = useState(anchorRequest?.id || 'any');
-  // The idea open in its sheet; pieces swapped in a look are kept while the screen is open.
+  // The exit whose card is open ('daily' or an idea's id); pieces swapped in a look are kept while the screen is open.
   const [openId, setOpenId] = useState<string | null>(null);
+  // The exit in the light.
+  const [focusKey, setFocusKey] = useState<string | null>(null);
   useEffect(() => { if (anchorRequest) { setAnchorId(anchorRequest.id); setOpenId(null); } }, [anchorRequest?.at]);
   useEffect(() => { onContext?.({ style, event }); }, [style, event]);
   const [weather, setWeather] = useState('');
   const [precipitationChoice, setPrecipitationChoice] = useState<PrecipitationChoice>('auto');
-  // Погода подставляется сама, поэтому уточнения (и стиль) живут в листе под кнопкой погоды в заголовке: образ виден сразу.
+  // The weather comes by itself: the refinements (and the style, and the piece to build around) live in a sheet.
   const [tuning, setTuning] = useState(false);
   const { weather: live, error: weatherError, loading: weatherLoading, reload } = useWeather();
   const [hidden, setHidden] = useState<string[]>([]);
@@ -167,35 +167,96 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const piecesOf = (other: GeneratedLook) => (swapped[other.id] || other.itemIds).map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
   const exactOf = (other: GeneratedLook) => lookExact(piecesOf(other));
 
-  // The look of the day: the screen is its paper, and the ideas below leave it out (it is already on the cover).
-  const [heroLook, setHeroLook] = useState<WardrobeItem[] | null>(null);
-  const screenPaper: PaperName | null = heroLook ? paperForLook(heroLook) : null;
-  useStudioPaper(screenPaper);
-  const heroExact = heroLook ? lookExact(heroLook) : '';
-  const visible = thinking ? [] : looks.filter(look => !hidden.includes(look.id) && !dislikedNow.has(exactOf(look)));
-  const ideas = visible.filter(look => !heroExact || exactOf(look) !== heroExact);
+  // The look of the day is exit 01: its own look, with the same saved form and the same teaching as the ideas; only the
+  // live weather decides it.
+  const heroPrecipitation: Precipitation = live?.precipitation ?? null;
+  const dailyAbout = useCallback((daily: GeneratedLook) => {
+    const { selection, advice, savedId, tips, title } = describeLook(daily, daily.itemIds, 0, items, undefined, heroPrecipitation, t);
+    const tell = (action: LookAction) => { if (login) void hasAiConsent(login).then(ok => { if (ok) sendLookFeedback(action, daily, selection, 0, heroPrecipitation); }); };
+    return { selection, title, told: tell, look: { ...daily, title, id: savedId, fitReasons: advice.reasons, stylingTips: tips, warnings: advice.warnings, tuckMode: advice.tuckMode } };
+  }, [items, heroPrecipitation, t, login]);
+  // Put aside as the look of the day: it leaves the ideas at once too, and sinks from the next visit.
+  const skipDaily = (core: string) => {
+    const known = new Map(items.map(item => [item.id, item]));
+    const same = looks.filter(other => lookCore(other.itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[]) === core).map(other => other.id);
+    setHidden(previous => [...previous, ...same]);
+    onDismiss?.(core);
+  };
+  const daily = useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dismissed: dismissedAtStart, login,
+    weather: live, weatherSettled: Boolean((live && !weatherLoading) || weatherError), precipitation: heroPrecipitation, about: dailyAbout,
+    onTryOn: heroIds => tryOn(heroIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[]), taste, votes, onVote: onVote || (() => {}), onSkip: skipDaily });
+  const heroExact = daily.selection ? lookExact(daily.selection) : '';
+  // Kept stable between renders: the line-up redraws its exits only when they change.
+  const ideas = useMemo(() => thinking ? [] : looks.filter(look => !hidden.includes(look.id) && !dislikedNow.has(exactOf(look)))
+    .filter(look => !heroExact || exactOf(look) !== heroExact), [thinking, looks, hidden, dislikedNow, heroExact, swapped, items]);
 
-  // The idea open in the sheet; the sheet keeps the last one while it slides away.
+  // --- Today's line-up: the look of the day, the ideas for the occasion, the light still searching, the place after. ---
+  const dailyReady = daily.state === 'ready' && daily.selection && daily.info;
+  const lookCount = (dailyReady ? 1 : 0) + ideas.length;
+  const searching = daily.state === 'waiting' || thinking;
+  const endKind: 'gaps' | 'hidden' | null = !items.length ? null : gaps.length ? 'gaps' : hidden.length ? 'hidden' : null;
+  const exits: LineupExit[] = useMemo(() => {
+    const out: LineupExit[] = [];
+    let n = 0;
+    if (dailyReady) out.push({ key: DAILY, kind: 'look', number: ++n, label: t('Сегодня'), items: daily.selection!, name: daily.info!.title });
+    else if (daily.state === 'waiting') out.push({ key: SEARCH, kind: 'search', number: n + 1, label: t('Сегодня'), note: t('Смотрим, что у тебя есть…') });
+    if (thinking) {
+      if (daily.state !== 'waiting') out.push({ key: SEARCH, kind: 'search', number: n + 1, label: t(event), note: t('Стилист подбирает образы…') });
+    } else {
+      ideas.forEach((idea, at) => {
+        const { selection, title } = lookOf(idea, swapped[idea.id] || idea.itemIds, at, items, t);
+        out.push({ key: idea.id, kind: 'look', number: ++n, label: leadLabel(selection, t) || t(event), items: selection, name: title });
+      });
+    }
+    if (endKind && !searching && n > 0) out.push({ key: END, kind: 'end', number: n + 1, label: t(endKind === 'gaps' ? 'Не хватает' : 'Отложенные') });
+    return out;
+  }, [dailyReady, daily.selection, daily.info?.title, daily.state, thinking, ideas, swapped, items, t, event, endKind, searching]);
+  const total = exits.length;
+  // The exit in the light gone (put aside, the ideas arrived): the one now in its place steps into the light.
+  const lastFocus = useRef(0);
+  const found = exits.findIndex(exit => exit.key === focusKey);
+  const focusIndex = found >= 0 ? found : Math.max(0, Math.min(exits.length - 1, focusKey ? lastFocus.current : 0));
+  lastFocus.current = focusIndex;
+  const focused = exits[focusIndex];
+  const focusedIdea = focused && focused.key !== DAILY ? ideas.find(idea => idea.id === focused.key) : undefined;
+  const focusedIdeaIndex = focusedIdea ? ideas.indexOf(focusedIdea) : -1;
+  // What is said and done about the exit in the light.
+  const focusedAbout: About | null = useMemo(() => {
+    if (focused?.key === DAILY && daily.look) return describeLook(daily.look, daily.look.itemIds, 0, items, undefined, heroPrecipitation, t);
+    if (focusedIdea) return describeLook(focusedIdea, swapped[focusedIdea.id] || focusedIdea.itemIds, focusedIdeaIndex, items, anchor?.id, precipitation, t);
+    return null;
+  }, [focused?.key, daily.look, focusedIdea, focusedIdeaIndex, swapped, items, anchor?.id, precipitation, heroPrecipitation, t]);
+
+  // --- The card of an exit (its sheet): the look of the day, or an idea with its pieces to swap. ---
   const openIndex = ideas.findIndex(look => look.id === openId);
-  const current = openIndex >= 0 ? ideas[openIndex] : undefined;
-  const lastOpen = useRef<{ look: GeneratedLook; index: number } | null>(null);
-  if (current) lastOpen.current = { look: current, index: openIndex };
-  const look = current || lastOpen.current?.look;
-  const index = current ? openIndex : lastOpen.current?.index ?? 0;
-  const ids = look ? swapped[look.id] || look.itemIds : [];
-  const about = look ? describeLook(look, ids, index, items, anchor?.id, precipitation, t) : null;
-  const lookPaper = about ? paperForLook(about.selection) : DEFAULT_PAPER;
+  const currentIdea = openIndex >= 0 ? ideas[openIndex] : undefined;
+  const dailyOpen = openId === DAILY && Boolean(dailyReady && daily.look);
+  const lastOpen = useRef<{ look: GeneratedLook; index: number; daily: boolean } | null>(null);
+  if (currentIdea) lastOpen.current = { look: currentIdea, index: openIndex, daily: false };
+  else if (dailyOpen && daily.look) lastOpen.current = { look: daily.look, index: 0, daily: true };
+  const cardOpen = Boolean(currentIdea || dailyOpen);
+  const look = cardOpen ? (currentIdea || daily.look!) : lastOpen.current?.look;
+  const cardDaily = cardOpen ? dailyOpen : lastOpen.current?.daily ?? false;
+  const index = currentIdea ? openIndex : lastOpen.current?.index ?? 0;
+  const ids = look ? (cardDaily ? look.itemIds : swapped[look.id] || look.itemIds) : [];
+  const about = look ? describeLook(look, ids, index, items, cardDaily ? undefined : anchor?.id, cardDaily ? heroPrecipitation : precipitation, t) : null;
+  const cardNumber = cardDaily ? 1 : (exits.find(exit => exit.key === look?.id)?.number ?? index + 1);
 
   // A new occasion, style, weather or anchor starts again from the first look.
-  const fresh = () => { Keyboard.dismiss(); setHidden([]); setOpenId(null); };
-  // What is done with the idea teaches the ideas' order; only with the AI consent given.
-  const told = (action: LookAction) => {
-    if (login && look && about) { const { selection } = about; const shownAt = index; void hasAiConsent(login).then(ok => { if (ok) sendLookFeedback(action, look, selection, shownAt, precipitation); }); }
+  const fresh = () => { Keyboard.dismiss(); setHidden([]); setOpenId(null); setFocusKey(null); };
+  // What is done with an idea teaches the ideas' order; only with the AI consent given.
+  const tell = (action: LookAction, idea: GeneratedLook, selection: WardrobeItem[], shownAt: number) => {
+    if (login) void hasAiConsent(login).then(ok => { if (ok) sendLookFeedback(action, idea, selection, shownAt, precipitation); });
   };
-  const replace = (from: string, to: string) => { if (look) setSwapped(previous => ({ ...previous, [look.id]: ids.map(id => id === from ? to : id) })); setReplaceId(null); };
+  const told = (action: LookAction) => {
+    if (cardDaily) { daily.info?.told(action); return; }
+    if (look && about) tell(action, look, about.selection, index);
+  };
+  const replace = (from: string, to: string) => { if (look && !cardDaily) setSwapped(previous => ({ ...previous, [look.id]: ids.map(id => id === from ? to : id) })); setReplaceId(null); };
   const close = () => { setOpenId(null); setReplaceId(null); setExpanded(false); };
   const hide = () => {
     if (!look || !about) return;
+    if (cardDaily) { close(); daily.skip(); return; }
     told('dismiss');
     close();
     setHidden(previous => [...previous, look.id]);
@@ -204,252 +265,360 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   // From the sheet: it slides away first, as iOS drops a window opened meanwhile.
   const tryOnIdea = () => {
     if (!about) return;
+    if (cardDaily) { close(); setTimeout(() => daily.tryOn(), SHEET_CLOSE_MS); return; }
     told('tryon');
     const pieces = about.selection;
     close();
     setTimeout(() => tryOn(pieces), SHEET_CLOSE_MS);
   };
-  const toSave: GeneratedLook | null = look && about ? { ...look, title: about.title, id: about.savedId, itemIds: ids, fitReasons: about.advice.reasons, stylingTips: about.tips, warnings: about.advice.warnings, tuckMode: about.advice.tuckMode } : null;
-
-  // The hero's own look, with the same saved form and the same teaching as the ideas; only the live weather decides it.
-  const heroPrecipitation: Precipitation = live?.precipitation ?? null;
-  const dailyAbout = (daily: GeneratedLook) => {
-    const { selection, advice, savedId, tips, title } = describeLook(daily, daily.itemIds, 0, items, undefined, heroPrecipitation, t);
-    const tell = (action: LookAction) => { if (login) void hasAiConsent(login).then(ok => { if (ok) sendLookFeedback(action, daily, selection, 0, heroPrecipitation); }); };
-    return { selection, title, told: tell, look: { ...daily, title, id: savedId, fitReasons: advice.reasons, stylingTips: tips, warnings: advice.warnings, tuckMode: advice.tuckMode } };
-  };
-  // Put aside in the hero: it leaves the ideas below at once too, and sinks from the next visit.
-  const skipDaily = (core: string) => {
-    const known = new Map(items.map(item => [item.id, item]));
-    const same = looks.filter(other => lookCore(other.itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[]) === core).map(other => other.id);
-    setHidden(previous => [...previous, ...same]);
-    onDismiss?.(core);
-  };
-
+  const toSave: GeneratedLook | null = cardDaily ? daily.info?.look ?? null
+    : look && about ? { ...look, title: about.title, id: about.savedId, itemIds: ids, fitReasons: about.advice.reasons, stylingTips: about.tips, warnings: about.advice.warnings, tuckMode: about.advice.tuckMode } : null;
   // The heart keeps the look and counts as a like.
-  const saved = () => { told('favorite'); if (about) onVote?.(about.selection, 'like'); };
+  const saved = () => { if (cardDaily) { daily.saved(); return; } told('favorite'); if (about) onVote?.(about.selection, 'like'); };
 
-  // While the stylist thinks, the places of its covers breathe; still when motion is reduced.
-  const breath = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (reduced || !thinking) return;
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(breath, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      Animated.timing(breath, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [reduced, thinking]);
+  // The same three choices for the exit in the light, from the stage itself.
+  const focusedSave: GeneratedLook | null = focused?.key === DAILY ? daily.info?.look ?? null
+    : focusedIdea && focusedAbout ? { ...focusedIdea, title: focusedAbout.title, id: focusedAbout.savedId, itemIds: swapped[focusedIdea.id] || focusedIdea.itemIds,
+      fitReasons: focusedAbout.advice.reasons, stylingTips: focusedAbout.tips, warnings: focusedAbout.advice.warnings, tuckMode: focusedAbout.advice.tuckMode } : null;
+  const tryFocused = () => {
+    if (focused?.key === DAILY) { daily.tryOn(); return; }
+    if (!focusedIdea || !focusedAbout) return;
+    tell('tryon', focusedIdea, focusedAbout.selection, focusedIdeaIndex);
+    tryOn(focusedAbout.selection);
+  };
+  const saveFocused = () => {
+    if (focused?.key === DAILY) { daily.saved(); return; }
+    if (!focusedIdea || !focusedAbout) return;
+    tell('favorite', focusedIdea, focusedAbout.selection, focusedIdeaIndex);
+    onVote?.(focusedAbout.selection, 'like');
+  };
+  const skipFocused = () => {
+    if (focused?.key === DAILY) { daily.skip(); return; }
+    if (!focusedIdea || !focusedAbout) return;
+    tell('dismiss', focusedIdea, focusedAbout.selection, focusedIdeaIndex);
+    setHidden(previous => [...previous, focusedIdea.id]);
+    onDismiss?.(lookCore(focusedAbout.selection));
+  };
+  const openExit = (key: string, item?: WardrobeItem) => {
+    if (key === SEARCH || key === END) return;
+    setExpanded(false);
+    // A piece tapped in the figure: the card opens on it, ready to be swapped (the look of the day keeps its pieces).
+    setReplaceId(item && key !== DAILY && item.id !== anchor?.id ? item.id : null);
+    setOpenId(key);
+  };
 
-  const ground = useGround();
-  const [gridWidth, setGridWidth] = useState(0);
-  const coverWidth = gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP) / 2) : 0;
-  const [sheetWidth, setSheetWidth] = useState(0);
   const why = about ? (look?.source === 'stylist' && look.why ? look.why : about.tips[0]) || '' : '';
   const otherTips = about ? about.tips.filter(tip => tip !== why) : [];
-  const WeatherIcon = precipitation === 'rain' ? CloudRain : precipitation === 'snow' ? CloudSnow : CloudSun;
-  const degrees = temperature === null ? '' : formatDegrees(temperature);
-  const selectedForSwap = about?.selection.find(item => item.id === replaceId);
+  const selectedForSwap = !cardDaily ? about?.selection.find(item => item.id === replaceId) : undefined;
   const alternatives = selectedForSwap ? items.filter(item => item.section === selectedForSwap.section && !ids.includes(item.id) && onePiece(item) === onePiece(selectedForSwap)) : [];
-  // A cover lying on a paper of its own colour would vanish: the empty cover takes another.
-  const emptyPaper: PaperName = screenPaper === DEFAULT_PAPER ? 'butter' : DEFAULT_PAPER;
 
-  return <FormScrollView contentContainerStyle={styles.content}>
-    {/* The weather the ideas are chosen for opens the weather, the style and the piece to build around. The cover
-        already says the temperature: the button says it only when a temperature of one's own replaces it. */}
-    <ScreenHeader title={t('Идеи')} right={<RoundButton icon={WeatherIcon} size={44} text={manualTemperature !== null ? degrees : undefined}
-      label={degrees ? `${t('Погода и основа образа')}: ${degrees}` : t('Погода и основа образа')} onPress={() => { Keyboard.dismiss(); setTuning(true); }} />} />
+  // --- What the screen says. ---
+  const locale = localeFor(lang);
+  const [now] = useState(() => new Date());
+  const date = (daily.now || now).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'long' });
+  const degrees = temperature === null ? '' : formatDegrees(temperature);
+  const sky = precipitationChoice === 'rain' ? t('Дождь') : precipitationChoice === 'snow' ? t('Снег') : precipitationChoice === 'none' ? t('Без осадков')
+    : manualTemperature === null && live ? t(describeWeatherCode(live.code)) : '';
+  const weatherNote = degrees ? noteJoin(degrees, sky) : weatherLoading ? t('Определяем погоду…')
+    : weatherError === 'permission' ? t('Разрешить геолокацию') : weatherError ? t('Погода недоступна') : '';
+  const pressWeather = () => {
+    if (!degrees && weatherError === 'permission') { void Linking.openSettings().catch(() => {}); return; }
+    if (!degrees && weatherError) { void reload(); return; }
+    Keyboard.dismiss(); setTuning(true);
+  };
+  const headlineSize = narrow ? (short ? 30 : 34) : short ? 36 : 44;
+  // The count once it is known; while the stylist still picks, the exits without a number. The number stands a little
+  // apart from its word (the display face's tight space would glue them).
+  const headline = (searching ? [t('Выходы'), t('на сегодня')] : [t(exitsKey(lookCount), { count: lookCount }), t('на сегодня')])
+    .map(line => line.replace(/^(\d+) /, '$1\u2004'));
+  const focusedLine = !focused ? ''
+    : focused.kind === 'search' ? focused.note
+    : focused.kind === 'end' ? (endKind === 'gaps' ? t('Для точного подбора под «{event}» не хватает: {items}.', { event: t(event).toLocaleLowerCase(), items: gaps.slice(0, 4).join(', ') })
+      : t('Верни отложенные варианты или выбери другой повод.'))
+    : focused.key === DAILY && daily.info ? stylistLine(daily.info.title, !live && daily.settled ? t('Погоду пока не вижу, так что образ на любой день') : focusedAbout?.tips[0] || '')
+    : focusedAbout ? stylistLine(focusedAbout.title, (focusedIdea?.source === 'stylist' && focusedIdea.why ? focusedIdea.why : focusedAbout.tips[0]) || '') : '';
+  const lineTitle = focused?.kind === 'look' ? focused.name : '';
+  const exitNumber = focused ? formatExit(focused.number, total) : '';
+  const emptyWardrobe = !items.length;
+  const nothing = !emptyWardrobe && !lookCount && !searching;
 
-    <DailyLookHero items={items} gender={gender} beautyAdvice={beautyAdvice} favoriteItemIds={favoriteItemIds} dismissed={dismissedAtStart} login={login} displayName={displayName}
-      weather={live} weatherSettled={Boolean((live && !weatherLoading) || weatherError)} precipitation={heroPrecipitation} about={dailyAbout}
-      onTryOn={heroIds => tryOn(heroIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[])} taste={taste} votes={votes} onVote={onVote || (() => {})} onSkip={skipDaily}
-      onLook={setHeroLook} />
+  return <View style={styles.screen}>
+    {/* The show note: the day, and the weather the exits are chosen for (or the way to let the app see it). */}
+    <View style={styles.noteRow}>
+      <ShowNote tone="ink" style={styles.noteLeft}>{date}</ShowNote>
+      {weatherNote ? <AppPressable haptics="selection" accessibilityRole="button" hitSlop={12} onPress={pressWeather} style={styles.noteRight}
+        accessibilityLabel={degrees ? `${t('Погода и основа образа')}: ${degrees}` : weatherNote}>
+        <ShowNote tally={Boolean(!degrees && weatherError && weatherError !== 'permission')} tone={degrees ? 'soft' : 'ink'}>{weatherNote}</ShowNote>
+      </AppPressable> : null}
+    </View>
 
-    {/* More ideas, for the occasion chosen here: each a small cover on its own paper. */}
-    {heroLook ? <Text accessibilityRole="header" style={[TYPE.sectionTitle, styles.sectionTitle, { color: ground.ink }]}>{t('Ещё идеи')}</Text> : null}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chipRow} keyboardShouldPersistTaps="handled">
-      {EVENTS.map(value => <OccasionChip key={value} label={t(value)} active={event === value} onPress={() => { setEvent(value); fresh(); }} />)}
-    </ScrollView>
-    {anchor ? <View style={styles.anchor}>
-      <Text style={[font('regular'), styles.anchorText, { color: ground.ink }]}>{t('Образы вокруг «{name}»', { name: anchor.name })}</Text>
-      <RoundButton icon={X} size={36} label={t('Без привязки к вещи')} onPress={() => { setAnchorId('any'); fresh(); }} />
-    </View> : null}
-
-    {thinking ? <View accessibilityLiveRegion="polite">
-      <Text style={[font('regular'), styles.note, { color: ground.soft }]}>{t('Стилист подбирает образы…')}</Text>
-      <View style={styles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
-        {[0, 1].map(n => <Animated.View key={n} style={[styles.placeholder, { width: coverWidth || '48%', height: coverWidth ? coverArtHeight(coverWidth) + 64 : 260, backgroundColor: ground.ink,
-          opacity: reduced ? 0.07 : breath.interpolate({ inputRange: [0, 1], outputRange: [0.04, 0.1] }) }]} />)}
+    {emptyWardrobe ? (
+      <View style={styles.emptyWrap}>
+        <EmptyLight />
+        <StageEmpty number="01" title={t('Начнём с гардероба')} hint={t('Добавь вещи в гардероб, чтобы подобрать сочетания.')} actionLabel={t('К гардеробу')} onAction={onWardrobe} />
       </View>
-    </View> : null}
-
-    {!ideas.length && !thinking ? <EmptyState paper={emptyPaper} title={t(!items.length ? 'Начнём с гардероба' : hidden.length ? 'Все варианты просмотрены' : 'Пока нет подходящих вещей')}
-      hint={t(!items.length ? 'Добавь вещи в гардероб, чтобы подобрать сочетания.' : hidden.length ? 'Верни отложенные варианты или выбери другой повод.' : 'Добавь вещи или выбери другой повод и стиль.')}
-      actionLabel={t(hidden.length ? 'Вернуть варианты' : 'К гардеробу')} onAction={hidden.length ? () => { setHidden([]); setOpenId(null); } : onWardrobe} /> : null}
-
-    {ideas.length ? <View style={styles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
-      {coverWidth ? ideas.map((idea, n) => {
-        const { selection, title } = lookOf(idea, swapped[idea.id] || idea.itemIds, n, items, t);
-        return <LookCover key={idea.id} items={selection} paper={paperForLook(selection)} width={coverWidth} title={title}
-          onPress={() => { setReplaceId(null); setExpanded(false); setOpenId(idea.id); }} />;
-      }) : null}
-    </View> : null}
-
-    {gaps.length && items.length ? <View style={styles.gaps}>
-      <Lightbulb size={18} strokeWidth={1.6} color={ground.ink} style={{ marginTop: 2 }} />
-      <View style={styles.gapsText}>
-        <Text style={[font('regular'), styles.body, { color: ground.ink }]}>{t('Для точного подбора под «{event}» не хватает: {items}.', { event: t(event).toLocaleLowerCase(), items: gaps.slice(0, 4).join(', ') })}</Text>
-        <PillButton variant="secondary" size="sm" label={t('Добавить вещи')} onPress={onWardrobe} style={styles.gapsAction} />
+    ) : <>
+      {/* «4 выхода на сегодня»: two display lines, each fitted to its line; the weather and the base of the look at the right. */}
+      <View style={styles.headRow}>
+        <View style={styles.headText} accessible accessibilityRole="header" accessibilityLabel={headline.join(' ')}>
+          {headline.map((line, n) => (
+            <Text key={n} allowFontScaling={false} style={[display(900), styles.headline, titleBox(headlineSize), { color: c.ink }, n > 0 && { marginTop: -Math.round(headlineSize * 0.2) }]}
+              numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{line}</Text>
+          ))}
+        </View>
+        <SquareButton icon={SlidersHorizontal} size={40} label={t('Погода и основа образа')} onPress={() => { Keyboard.dismiss(); setTuning(true); }} style={styles.tune} />
       </View>
-    </View> : null}
 
-    {/* Weather, precipitation, the style and the piece to build around, from the button in the header */}
+      {/* The occasions: a quiet line of words, the chosen one with the red dot; the piece the looks are built around first. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.occasions} contentContainerStyle={styles.occasionRow} keyboardShouldPersistTaps="handled">
+        {anchor ? <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={`${t('Образы вокруг «{name}»', { name: anchor.name })}. ${t('Без привязки к вещи')}`}
+          hitSlop={10} onPress={() => { setAnchorId('any'); fresh(); }} style={[styles.anchor, { borderColor: c.edge }]}>
+          <Text style={[mono(500), styles.word, { color: c.ink }]} numberOfLines={1}>{t('Вокруг: {name}', { name: anchor.name })}</Text>
+          <X size={12} strokeWidth={1.8} color={c.ink} />
+        </AppPressable> : null}
+        {EVENTS.map(value => {
+          const on = event === value;
+          return <AppPressable key={value} haptics="selection" accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t(value)} hitSlop={10}
+            onPress={() => { setEvent(value); fresh(); }} style={styles.wordPress}>
+            {on ? <View style={[styles.wordDot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
+            <Text style={[mono(500), styles.word, { color: on ? c.ink : c.soft }]}>{t(value)}</Text>
+          </AppPressable>;
+        })}
+      </ScrollView>
+
+      {nothing ? (
+        <View style={styles.emptyWrap}>
+          <EmptyLight />
+          <StageEmpty number={formatExit(1)} title={t(hidden.length ? 'Все варианты просмотрены' : 'Пока нет подходящих вещей')}
+            hint={[t(hidden.length ? 'Верни отложенные варианты или выбери другой повод.' : 'Добавь вещи или выбери другой повод и стиль.'),
+              gaps.length ? t('Для точного подбора под «{event}» не хватает: {items}.', { event: t(event).toLocaleLowerCase(), items: gaps.slice(0, 4).join(', ') }) : ''].filter(Boolean).join(' ')}
+            actionLabel={t(hidden.length ? 'Вернуть варианты' : 'К гардеробу')} onAction={hidden.length ? () => { setHidden([]); setOpenId(null); } : onWardrobe} />
+        </View>
+      ) : <>
+        <LineUp exits={exits} index={focusIndex} total={total} paused={tuning || cardOpen}
+          onFocus={key => setFocusKey(key)} onOpen={openExit} />
+
+        {/* One stylist line: the name of the exit, why it works. Tapping it opens the exit's card. */}
+        <AppPressable accessibilityRole={focused?.kind === 'look' ? 'button' : 'text'} disabled={focused?.kind !== 'look'} feedback={false}
+          accessibilityHint={focused?.kind === 'look' ? t('Почему сочетается') : undefined} onPress={() => focused && openExit(focused.key)}
+          style={[styles.line, { height: (short ? 2 : 3) * 21 + 6 }]}>
+          <Text style={[font('regular'), styles.lineText, { color: c.soft }]} numberOfLines={short ? 2 : 3}>
+            {lineTitle && focusedLine.startsWith(lineTitle) ? <><Text style={[font('semibold'), { color: c.ink }]}>{focusedLine.slice(0, lineTitle.length + 1)}</Text>{focusedLine.slice(lineTitle.length + 1)}</> : focusedLine}
+          </Text>
+        </AppPressable>
+
+        {/* What to do with it: try this exit on, keep it, put it aside; at the end, what the wardrobe needs. */}
+        <View style={styles.actions}>
+          {focused?.kind === 'look' && focusedSave ? (
+            <LookActionRow look={focusedSave} onAdded={saveFocused} skipLabel={t(focused.key === DAILY ? 'Не сегодня' : 'Не сейчас')} onSkip={skipFocused}>
+              <StageButton label={t('Примерить выход {n}', { n: exitNumber })} onPress={tryFocused} compact={narrow} />
+            </LookActionRow>
+          ) : focused?.kind === 'end' ? (
+            <View style={styles.endActions}>
+              {endKind === 'gaps' ? <StageButton label={t('Добавить вещи')} onPress={onWardrobe} style={styles.grow} compact={narrow} /> : null}
+              {hidden.length ? <StageButton variant={endKind === 'gaps' ? 'secondary' : 'primary'} label={t('Вернуть варианты')} compact={narrow}
+                onPress={() => { setHidden([]); setOpenId(null); setFocusKey(null); }} style={styles.grow} /> : null}
+            </View>
+          ) : <View style={styles.actionsPlaceholder} />}
+        </View>
+      </>}
+    </>}
+
+    {/* Weather, precipitation, the style and the piece to build around, from the button by the headline. */}
     <StudioSheet visible={tuning} title={t('Погода и основа образа')} onClose={() => { Keyboard.dismiss(); setTuning(false); }}>
-      <View>
-        <SectionLabel>{t('Погода рядом с тобой')}</SectionLabel>
+      <View style={styles.group}>
+        <ShowNote>{t('Погода рядом с тобой')}</ShowNote>
         <View style={styles.liveRow}>
-          <MapPin size={16} strokeWidth={1.7} color={c.muted} style={{ marginTop: 3 }} />
-          <Text style={[font('regular'), styles.body, { flex: 1 }]}>{liveText}</Text>
-          {weatherError === 'permission' ? <PillButton variant="secondary" size="sm" label={t('Открыть настройки')} onPress={() => { void Linking.openSettings().catch(() => {}); }} />
-            : !weatherLoading ? <RoundButton icon={RefreshCw} size={36} label={t('Обновить погоду')} onPress={() => { void reload(); }} /> : null}
+          <MapPin size={16} strokeWidth={1.6} color={c.soft} style={{ marginTop: 3 }} />
+          <Text style={[font('regular'), styles.body, { color: c.ink, flex: 1 }]}>{liveText}</Text>
+          {weatherError === 'permission' ? <StageButton variant="secondary" size="sm" label={t('Открыть настройки')} onPress={() => { void Linking.openSettings().catch(() => {}); }} />
+            : !weatherLoading ? <SquareButton icon={RefreshCw} size={40} label={t('Обновить погоду')} onPress={() => { void reload(); }} /> : null}
         </View>
       </View>
-      <View style={styles.rule} />
-      <View>
-        <SectionLabel>{t('Температура')}</SectionLabel>
+      <View style={[styles.rule, { backgroundColor: c.line }]} />
+      <View style={styles.group}>
+        <ShowNote>{t('Температура')}</ShowNote>
         <View style={styles.controlRow}>
-          <View style={[styles.field, { borderColor: hairline(isDark) }]}>
-            <Thermometer size={17} strokeWidth={1.7} color={c.muted} />
+          <View style={[styles.field, { borderColor: c.edge }]}>
             <TextInput value={weather} onChangeText={value => { setWeather(value); setHidden([]); setOpenId(null); }}
-              accessibilityLabel={t('Температура')} placeholder={live ? String(Math.round(live.temperature)) : '—'} placeholderTextColor={c.muted} keyboardType="numbers-and-punctuation" returnKeyType="done" onSubmitEditing={Keyboard.dismiss} maxLength={5}
-              style={[font('semibold'), styles.fieldInput]} />
-            <Text style={[font('regular'), styles.muted]}>°C</Text>
+              accessibilityLabel={t('Температура')} placeholder={live ? String(Math.round(live.temperature)) : '—'} placeholderTextColor={c.faint} keyboardType="numbers-and-punctuation" returnKeyType="done" onSubmitEditing={Keyboard.dismiss} maxLength={5}
+              style={[font('semibold'), styles.fieldInput, { color: c.ink }]} />
+            <Text style={[mono(500), styles.unit, { color: c.soft }]}>°C</Text>
           </View>
-          <Text style={[font('regular'), styles.muted, { flex: 1, alignSelf: 'center' }]}>{t(weather.trim() ? 'Своя температура вместо текущей' : 'Температура подставлена автоматически; можно ввести свою')}</Text>
+          <Text style={[font('regular'), styles.muted, { color: c.soft, flex: 1, alignSelf: 'center' }]}>{t(weather.trim() ? 'Своя температура вместо текущей' : 'Температура подставлена автоматически; можно ввести свою')}</Text>
         </View>
-        {weather.trim() && temperature === null ? <Text style={[font('regular'), styles.error]}>{t('Температура от −60 до +60 °C')}</Text> : null}
+        {weather.trim() && temperature === null ? <View style={styles.errorRow}><View style={[styles.errorDot, { backgroundColor: c.tally }]} />
+          <Text style={[font('regular'), styles.muted, { color: c.ink }]}>{t('Температура от −60 до +60 °C')}</Text></View> : null}
       </View>
-      <View>
-        <SectionLabel>{t('Осадки')}</SectionLabel>
-        <View style={styles.wrap}>{([['auto', live ? t('По погоде: {value}', { value: t(live.precipitation === 'rain' ? 'дождь' : live.precipitation === 'snow' ? 'снег' : 'без осадков') }) : t('По погоде')],
-          ['none', t('Без осадков')], ['rain', t('Дождь')], ['snow', t('Снег')]] as [PrecipitationChoice, string][]).map(([value, label]) =>
-          <ChoicePill key={value} label={label} active={precipitationChoice === value} onPress={() => { setPrecipitationChoice(value); fresh(); }} />)}</View>
+      <View style={styles.group}>
+        <ShowNote>{t('Осадки')}</ShowNote>
+        <Words value={precipitationChoice} onChange={value => { setPrecipitationChoice(value as PrecipitationChoice); fresh(); }}
+          options={[['auto', live ? t('По погоде: {value}', { value: t(live.precipitation === 'rain' ? 'дождь' : live.precipitation === 'snow' ? 'снег' : 'без осадков') }) : t('По погоде')],
+            ['none', t('Без осадков')], ['rain', t('Дождь')], ['snow', t('Снег')]]} />
       </View>
-      <View>
-        <SectionLabel>{t('Стиль')}</SectionLabel>
-        <View style={styles.wrap}>{STYLES.map(value =>
-          <ChoicePill key={value} label={t(value)} active={style === value} onPress={() => { setStyle(value); fresh(); }} />)}</View>
+      <View style={styles.group}>
+        <ShowNote>{t('Стиль')}</ShowNote>
+        <Words value={style} onChange={value => { setStyle(value); fresh(); }} options={STYLES.map(value => [value, t(value)])} />
       </View>
-      <View>
-        <SectionLabel>{t('Вокруг какой вещи')}</SectionLabel>
+      <View style={styles.group}>
+        <ShowNote>{t('Вокруг какой вещи')}</ShowNote>
         <OptionPicker options={['any', ...items.map(item => item.id)]} value={anchor?.id || 'any'} labels={Object.fromEntries([['any', t('Без привязки к вещи')], ...items.map(item => [item.id, item.name])])}
           onChange={value => { setAnchorId(value); fresh(); }} label={t('Основа образа')} />
       </View>
     </StudioSheet>
 
-    {/* An idea opened from its cover: the cover large, the row Примерить / ♡ / ✕, then its pieces (each can be swapped),
-        how well it fits and the advice. */}
-    <StudioSheet visible={Boolean(current)} title={about?.title} onClose={close}>
+    {/* The card of an exit, opened from the stage: the figure, the row Примерить / ♡ / ✕, why it works, its pieces (each
+        can be swapped), how well it fits and the advice. */}
+    <StudioSheet visible={cardOpen} title={about ? noteJoin(t('Выход {n}', { n: formatExit(cardNumber, total) }), about.title) : ''} onClose={close}>
       {look && about && toSave ? <>
-        <View style={styles.sheetCover} onLayout={event => setSheetWidth(event.nativeEvent.layout.width)}>
-          <PaperSurface paper={lookPaper} />
-          <LookCollage items={about.selection} paper={lookPaper} width={sheetWidth} height={SHEET_COVER} pad={16} shadows />
-        </View>
-        <LookActionRow look={toSave} paper={lookPaper} onAdded={saved} skipLabel={t('Не сейчас')} onSkip={hide}>
-          <PillButton label={t('Примерить')} icon={PersonStanding} onPress={tryOnIdea} />
+        <CardFigure items={about.selection} />
+        <LookActionRow look={toSave} onAdded={saved} skipLabel={t(cardDaily ? 'Не сегодня' : 'Не сейчас')} onSkip={hide}>
+          <StageButton label={t('Примерить')} onPress={tryOnIdea} />
         </LookActionRow>
-        {why ? <Text style={[font('regular'), styles.body]}>{why}</Text> : null}
-        {/* The pieces, each on its paper; tapping one offers what could replace it (the anchor piece stays) */}
+        {why ? <Text style={[font('regular'), styles.body, { color: c.ink }]}>{why}</Text> : null}
+        {/* The pieces; tapping one offers what could replace it (the anchor piece, and the look of the day, stay as they are). */}
         <SheetStrip showsHorizontalScrollIndicator={false} style={styles.stripBleed} contentContainerStyle={styles.pieces}>
           {about.selection.map(item => {
-            const swappable = item.id !== anchor?.id;
+            const swappable = !cardDaily && item.id !== anchor?.id;
             const on = replaceId === item.id;
-            const piecePaper = paperFor(item);
             return <AppPressable key={item.id} haptics="selection" disabled={!swappable} accessibilityRole="button" accessibilityLabel={swappable ? t('Заменить {name}', { name: item.name }) : item.name}
               accessibilityState={{ selected: on }} onPress={() => setReplaceId(on ? null : item.id)} style={styles.piece}>
-              <View style={[styles.pieceTile, on && { borderColor: c.text }]}>
-                <PaperSurface paper={piecePaper} style={styles.pieceTileInner} />
-                <GarmentImage item={item} print printRadius={3} style={styles.pieceImage} />
-                {swappable ? <View style={[styles.swapBadge, { backgroundColor: on ? c.text : c.card }]}><ArrowRightLeft size={12} strokeWidth={2} color={on ? c.card : c.text} /></View> : null}
-              </View>
-              <Text style={[font('regular'), styles.pieceName]} numberOfLines={2}>{item.name}</Text>
+              <Tile item={item} selected={on} badge={swappable} />
+              <Text style={[font('regular'), styles.pieceName, { color: on ? c.ink : c.soft }]} numberOfLines={2}>{item.name}</Text>
             </AppPressable>;
           })}
         </SheetStrip>
-        {selectedForSwap ? <View style={styles.swapPick}>
-          <SectionLabel>{t('Вместо «{name}»', { name: selectedForSwap.name })}</SectionLabel>
-          {alternatives.length ? <OptionPicker options={alternatives.map(item => item.id)} labels={Object.fromEntries(alternatives.map(item => [item.id, item.name]))} value="" label={t('Выбрать замену')} onChange={id => replace(selectedForSwap.id, id)} />
-            : <Text style={[font('regular'), styles.muted]}>{t('Других вещей в этой категории нет.')}</Text>}
+        {selectedForSwap ? <View style={styles.group}>
+          <ShowNote tally>{t('Вместо «{name}»', { name: selectedForSwap.name })}</ShowNote>
+          {alternatives.length ? <SheetStrip showsHorizontalScrollIndicator={false} style={styles.stripBleed} contentContainerStyle={styles.pieces}>
+            {alternatives.map(item => <AppPressable key={item.id} haptics="selection" accessibilityRole="button" accessibilityLabel={t('Выбрать замену') + `: ${item.name}`}
+              onPress={() => replace(selectedForSwap.id, item.id)} style={styles.piece}>
+              <Tile item={item} />
+              <Text style={[font('regular'), styles.pieceName, { color: c.soft }]} numberOfLines={2}>{item.name}</Text>
+            </AppPressable>)}
+          </SheetStrip> : <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{t('Других вещей в этой категории нет.')}</Text>}
         </View> : null}
         <MatchSummary percent={about.match.percent} criteria={about.match.criteria} detailed={expanded} />
-        {about.palette.length ? <Text style={[font('regular'), styles.muted]}>{about.palette.map(color => t(color)).join(', ')}</Text> : null}
-        {about.advice.warnings.slice(0, expanded ? undefined : 1).map(warning => <View key={warning} style={styles.warning}><Text style={[font('regular'), styles.body]}>{warning}</Text></View>)}
-        {about.swaps.length ? <View>{about.swaps.map((swap, n) => <AppPressable key={swap.from.id} accessibilityRole="button" onPress={() => replace(swap.from.id, swap.to.id)}
-          style={[styles.swap, n > 0 && styles.hairline]}>
-          <ArrowRightLeft size={18} strokeWidth={1.6} color={c.text} />
+        {about.palette.length ? <ShowNote>{about.palette.map(color => t(color)).join(' · ')}</ShowNote> : null}
+        {about.advice.warnings.slice(0, expanded ? undefined : 1).map(warning => <View key={warning} style={styles.warning}>
+          <View style={[styles.errorDot, { backgroundColor: c.tally }]} />
+          <Text style={[font('regular'), styles.body, { color: c.ink }]}>{warning}</Text>
+        </View>)}
+        {!cardDaily && about.swaps.length ? <View>{about.swaps.map((swap, n) => <AppPressable key={swap.from.id} accessibilityRole="button" onPress={() => replace(swap.from.id, swap.to.id)}
+          style={[styles.swap, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+          <ArrowRightLeft size={18} strokeWidth={1.6} color={c.ink} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[font('semibold'), styles.swapName]}>{swap.to.name}</Text>
-            <Text style={[font('regular'), styles.muted]}>{swap.reason}</Text>
-            <Text style={[font('regular'), styles.muted]}>{t('Вместо «{name}»', { name: swap.from.name })}</Text>
+            <Text style={[font('semibold'), styles.swapName, { color: c.ink }]}>{swap.to.name}</Text>
+            <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{swap.reason}</Text>
+            <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{t('Вместо «{name}»', { name: swap.from.name })}</Text>
           </View>
         </AppPressable>)}</View> : null}
-        {expanded ? <View style={{ gap: 10 }}>{otherTips.map(text => <Text key={text} style={[font('regular'), styles.body]}>{text}</Text>)}
-          {beautyAdvice ? <Text style={[font('regular'), styles.body]}>{[look.makeup, look.hair].filter(Boolean).map(text => t(text)).join('\n')}</Text> : null}
+        {expanded ? <View style={{ gap: 10 }}>{otherTips.map(text => <Text key={text} style={[font('regular'), styles.body, { color: c.ink }]}>{text}</Text>)}
+          {beautyAdvice ? <Text style={[font('regular'), styles.body, { color: c.ink }]}>{[look.makeup, look.hair].filter(Boolean).map(text => t(text)).join('\n')}</Text> : null}
         </View> : null}
         <AppPressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.details}>
-          <Text style={[font('medium'), styles.link]}>{t(expanded ? 'Свернуть' : 'Почему сочетается')}</Text>
-          {expanded ? <ChevronUp size={16} color={c.text} /> : <ChevronDown size={16} color={c.text} />}
+          <Text style={[font('medium'), styles.link, { color: c.ink }]}>{t(expanded ? 'Свернуть' : 'Почему сочетается')}</Text>
+          {expanded ? <ChevronUp size={16} color={c.ink} /> : <ChevronDown size={16} color={c.ink} />}
         </AppPressable>
       </> : null}
     </StudioSheet>
-  </FormScrollView>;
+  </View>;
 }
 
-// The idea's cover at the top of its sheet.
-const SHEET_COVER = 260;
+/** An empty stage: no cone onto a floor line, only the empty spot's own pool. */
+function EmptyLight() {
+  useStageScene({ light: 'none' });
+  return null;
+}
 
-const chip = StyleSheet.create({
-  press: { borderRadius: 999 },
-  pill: { height: 38, paddingHorizontal: 16, borderRadius: 999, borderWidth: PILL_EDGE, justifyContent: 'center' },
-  label: { fontSize: 15, lineHeight: 19 }
-});
+/** The figure at the top of an exit's card, standing on the sheet's floor. */
+function CardFigure({ items }: { items: WardrobeItem[] }) {
+  const [width, setWidth] = useState(0);
+  return (
+    <View style={styles.cardStage} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+      {width ? <Figure items={items} width={Math.min(width, 300)} height={CARD_FIGURE} lit /> : null}
+    </View>
+  );
+}
 
-const makeStyles = (c: ThemeColors) => StyleSheet.create({
-  content: { paddingBottom: 28, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  sectionTitle: { marginBottom: 12 },
-  bleed: { marginHorizontal: -16, flexGrow: 0 },
-  chipRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
-  anchor: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  anchorText: { flex: 1, fontSize: 14, lineHeight: 20 },
-  note: { fontSize: 14, lineHeight: 20, marginTop: 14 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, marginTop: 16 },
-  placeholder: { borderRadius: RADII.print },
-  gaps: { flexDirection: 'row', gap: 12, marginTop: 28 },
-  gapsText: { flex: 1, gap: 12 },
-  gapsAction: { alignSelf: 'flex-start' },
-  link: { color: c.text, fontSize: 14, lineHeight: 20 },
-  muted: { color: c.muted, fontSize: 13, lineHeight: 18 },
-  body: { color: c.text, fontSize: 15, lineHeight: 22, flexShrink: 1 },
-  error: { color: c.danger, fontSize: 13, lineHeight: 18, marginTop: 8 },
-  liveRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: c.border },
+/** A piece's tile in the card: the garment on a raised square (a photograph as a print), its frame red when chosen. */
+function Tile({ item, selected, badge }: { item: WardrobeItem; selected?: boolean; badge?: boolean }) {
+  const c = useStageColors();
+  return (
+    <View style={[styles.tile, { backgroundColor: c.raised, borderColor: selected ? c.tally : 'transparent' }]}>
+      <GarmentImage item={item} print printRadius={1} style={styles.tileImage} />
+      {badge ? <View style={[styles.swapBadge, { backgroundColor: c.surface, borderColor: c.edge }]}><ArrowRightLeft size={11} strokeWidth={1.8} color={c.ink} /></View> : null}
+    </View>
+  );
+}
+
+/** A choice among a few: a quiet line of mono words, the chosen one with the red dot (no chips). */
+function Words({ value, options, onChange }: { value: string; options: string[][]; onChange: (value: string) => void }) {
+  const c = useStageColors();
+  return (
+    <View style={styles.words}>
+      {options.map(([key, label]) => {
+        const on = key === value;
+        return <AppPressable key={key} haptics="selection" accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label}
+          onPress={() => onChange(key)} style={styles.wordChoice}>
+          {on ? <View style={[styles.wordDot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
+          <Text style={[mono(500), styles.word, { color: on ? c.ink : c.soft }]} {...fitLines(label, 2)}>{label}</Text>
+        </AppPressable>;
+      })}
+    </View>
+  );
+}
+
+// The figure at the top of an exit's card.
+const CARD_FIGURE = 230;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  noteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 22 },
+  noteLeft: { flexShrink: 0 },
+  noteRight: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end' },
+  headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 4 },
+  headText: { flex: 1, minWidth: 0 },
+  headline: { textTransform: 'uppercase' },
+  tune: { marginTop: 8 },
+  occasions: { flexGrow: 0, marginHorizontal: -16, marginTop: 2 },
+  occasionRow: { gap: 18, paddingHorizontal: 16, alignItems: 'center', minHeight: 32 },
+  anchor: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 2, paddingHorizontal: 8, height: 26, maxWidth: 220 },
+  wordPress: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
+  wordDot: { width: 5, height: 5, borderRadius: 2.5, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+  word: { flexShrink: 1, fontSize: 10, lineHeight: 14, letterSpacing: 1.3, textTransform: 'uppercase' },
+  // A fixed height: the stage above never moves when the next exit's line is shorter.
+  line: { justifyContent: 'center', marginTop: 2 },
+  lineText: { fontSize: 15, lineHeight: 21 },
+  actions: { marginTop: 8, marginBottom: 6 },
+  actionsPlaceholder: { height: 52 },
+  endActions: { flexDirection: 'row', gap: 8 },
+  grow: { flex: 1 },
+  emptyWrap: { flex: 1, justifyContent: 'center' },
+  group: { gap: 10 },
+  body: { fontSize: 15, lineHeight: 22, flexShrink: 1 },
+  muted: { fontSize: 13, lineHeight: 18 },
+  link: { fontSize: 14, lineHeight: 20 },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rule: { height: StyleSheet.hairlineWidth },
   controlRow: { flexDirection: 'row', gap: 12 },
-  field: { width: 118, height: 50, borderRadius: 999, borderWidth: PILL_EDGE, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16 },
-  fieldInput: { flex: 1, minWidth: 0, color: c.text, fontSize: 20, fontVariant: ['lining-nums'] },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  warning: { paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: c.danger },
+  field: { width: 112, height: 48, borderRadius: 2, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 },
+  fieldInput: { flex: 1, minWidth: 0, fontSize: 20, fontVariant: ['lining-nums'] },
+  unit: { fontSize: 11, letterSpacing: 1.2 },
+  errorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  errorDot: { width: 6, height: 6, borderRadius: 3, marginTop: 1 },
+  words: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 4 },
+  wordChoice: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, maxWidth: '100%' },
+  warning: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   swap: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
-  swapName: { color: c.text, fontSize: 17, lineHeight: 22 },
-  swapPick: { gap: 2 },
-  hairline: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+  swapName: { fontSize: 17, lineHeight: 22 },
   details: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  sheetCover: { height: SHEET_COVER, borderRadius: RADII.print, overflow: 'hidden' },
+  cardStage: { height: CARD_FIGURE + 26, alignItems: 'center', justifyContent: 'flex-start', overflow: 'hidden' },
   stripBleed: { marginHorizontal: -20, flexGrow: 0 },
   pieces: { gap: 10, paddingHorizontal: 20 },
-  piece: { width: 88, gap: 6 },
-  pieceTile: { width: 88, height: 104, borderRadius: RADII.print + 2, borderWidth: 1.5, borderColor: 'transparent', padding: 2 },
-  pieceTileInner: { margin: 2, borderRadius: RADII.print, overflow: 'hidden' },
-  pieceImage: { position: 'absolute', left: 10, top: 10, width: 64, height: 80 },
-  pieceName: { color: c.muted, fontSize: 12, lineHeight: 16 },
-  swapBadge: { position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }
+  piece: { width: 84, gap: 6 },
+  tile: { width: 84, height: 100, borderRadius: 2, borderWidth: 1, overflow: 'hidden' },
+  tileImage: { position: 'absolute', left: 9, top: 9, width: 64, height: 80 },
+  pieceName: { fontSize: 12, lineHeight: 16 },
+  swapBadge: { position: 'absolute', top: 5, right: 5, width: 22, height: 22, borderRadius: 2, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' }
 });

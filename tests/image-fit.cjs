@@ -140,5 +140,7 @@ const developing = read('studio/DevelopingImage.tsx');
 assert.match(developing, /beforeUri \}\} resizeMode="contain"/, 'the photo before is shown whole in the shared rect');
 assert.ok(!/resizeMode="cover"/.test(developing), 'nothing in the view is cropped');
 assert.ok(!/resizeMode="contain"/.test(read('onboarding/FirstLook.tsx').split('<GenerationView')[1].split('/>\n    </View>')[0]));
-for (const file of ['GenerationHistory.tsx']) assert.match(read(file), /FittedImage|FittedFrame/, file);
+// «Образы»: the chosen try-on is shown whole in its own rect, and every frame of the film fits its photo whole.
+assert.match(read('contact/FrameStage.tsx'), /<Image source=\{\{ uri: picture\.uri \}\} resizeMode="contain"/);
+assert.match(read('stage/FilmFrame.tsx'), /resizeMode="contain"/);
 console.log('PASS: image fit — the picture\'s own rect for every aspect, one frame for before and after');

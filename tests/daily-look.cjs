@@ -71,7 +71,8 @@ for (const bad of [null, 3, {}, { day, lookId: 1, itemIds: [], skipped: [] }, { 
 const hero = fs.readFileSync(path.join(__dirname, '../src/components/DailyLookHero.tsx'), 'utf8');
 assert.ok(!/useTryOnJobs|useGenerationDock|store\.start|tryOnJobs/.test(hero), 'the hero must not touch the try-on machinery');
 assert.equal([...hero.matchAll(/\bonTryOn\(/g)].length, 1, 'one call of onTryOn');
-assert.match(hero, /onPress=\{tryOn\}/);
+assert.match(hero, /return \{ state, now, settled, look, info, selection: shown, tryOn, saved, skip \}/, 'the hook hands its one way to the try-on to the screen');
+assert.match(fs.readFileSync(path.join(__dirname, '../src/screens/RecommendationsScreen.tsx'), 'utf8'), /daily\.tryOn\(\)/, 'and the screen\'s «Примерить выход 01» uses it');
 console.log('daily-look ok');
 
 // «Обложка»: the look of the day is the cover of the Ideas screen.
@@ -92,16 +93,14 @@ console.log('daily-look ok');
   assert.ok(factSize(288, ['10 ноября']) <= 38, 'never larger than about the title on a narrow phone');
   assert.ok(factSize(358, ['10 ноября']) >= factSize(358, ['10 ноября', '+12°']), 'the date alone is no smaller');
 
-  // The screen takes the look's paper in both themes (no legacy tint); the outfit is the collage on it with its
-  // shadows; the heart and ✕ are the row's; without the weather the cover says so plainly.
-  assert.match(hero, /paperForLook\(shown\)/);
-  assert.match(hero, /<LookCollage items=\{shown\} paper=\{paper\}[^>]*shadows/);
-  assert.match(hero, /<LookActionRow /);
-  assert.match(hero, /Погоду пока не вижу, так что образ на любой день/);
+  // «Подиум»: the look of the day is exit 01 of today's line-up, a figure in the light (no paper, no tint); the heart and ✕
+  // are the row's; without the weather its stylist line says so plainly.
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/RecommendationsScreen.tsx'), 'utf8');
-  assert.match(screen, /useStudioPaper\(screenPaper\)/);
-  assert.ok(!/useStudioTint|studioTint/.test(screen), 'Ideas no longer uses the legacy tint');
-  console.log('PASS: the cover — facts on one line in every language, the look\'s paper, the collage, the row');
+  assert.match(screen, /key: DAILY, kind: 'look', number: \+\+n, label: t\('Сегодня'\)/);
+  assert.match(screen, /<LookActionRow /);
+  assert.match(screen, /Погоду пока не вижу, так что образ на любой день/);
+  assert.ok(!/useStudioPaper|useStudioTint|studioTint|paperForLook/.test(screen + hero), 'no papers or tints left');
+  console.log('PASS: the look of the day — facts on one line in every language, exit 01 of the line-up, the row');
 }
 
 {
