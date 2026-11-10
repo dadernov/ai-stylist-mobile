@@ -1,6 +1,12 @@
 ---
+/**
+ * Поддержка. Its scene: a brass hook on the sunlit wall with a paper tag on a thread, the address
+ * written on it. Below, the usual questions as a quiet list.
+ */
+import { getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import PageHead from '../components/PageHead.astro';
+import wall from '../assets/room/scenes/plaster-day-light.jpg';
+import hook from '../assets/room/scenes/hook.png';
 
 const items = [
   { q: 'Как удалить аккаунт?', a: 'В приложении: Профиль → «Удалить аккаунт». Сразу удаляются учётная запись, гардероб с фото и результаты примерок на сервере, а также данные приложения на устройстве.', link: { href: '/privacy', label: 'Что мы храним и как долго' } },
@@ -9,13 +15,39 @@ const items = [
   { q: 'Есть ли приложение для Android?', a: 'Пока только для iPhone. Приложение скоро появится в App Store.', link: { href: '/#download', label: 'Скачать' } },
   { q: 'Остальные вопросы', a: 'Про примерки, вещи и фото — в разделе вопросов на главной.', link: { href: '/#faq', label: 'Частые вопросы' } },
 ];
+
+const [wallImg, wallAvif, hookImg] = await Promise.all([
+  getImage({ src: wall, widths: [640, 1152], format: 'webp', quality: 70 }),
+  getImage({ src: wall, widths: [640, 1152], format: 'avif', quality: 54 }),
+  getImage({ src: hook, widths: [160, 323], format: 'webp', quality: 80 }),
+]);
 ---
 
 <Base title="Поддержка — TryLook" description="Напиши нам: support@trylook.ru. Ответы на частые вопросы и как удалить аккаунт.">
-  <PageHead label="Поддержка" title="Мы на связи" lead="Напиши на почту — ответим в течение 1–2 рабочих дней." />
-  <div class="container wrap">
-    <a class="btn mail" href="mailto:support@trylook.ru">support@trylook.ru</a>
-    <ul class="list">
+  <section class="scene day" aria-labelledby="support-title">
+    <picture class="wall" aria-hidden="true">
+      <source type="image/avif" srcset={wallAvif.srcSet.attribute} sizes="100vw" />
+      <img src={wallImg.src} srcset={wallImg.srcSet.attribute} sizes="100vw" alt="" width="1152" height="2048" fetchpriority="high" decoding="async" />
+    </picture>
+    <div class="wrap grid">
+      <div class="words">
+        <h1 id="support-title" class="display">Мы на&nbsp;связи</h1>
+        <p class="lead">Напиши на&nbsp;почту&nbsp;— ответим в&nbsp;течение 1–2 рабочих дней.</p>
+      </div>
+      <div class="hanging">
+        <img class="hook" src={hookImg.src} srcset={hookImg.srcSet.attribute} sizes="120px" alt="" width="323" height="420" decoding="async" aria-hidden="true" />
+        <span class="thread" aria-hidden="true"></span>
+        <a class="tag" href="mailto:support@trylook.ru">
+          <span class="tag-hole" aria-hidden="true"></span>
+          <span class="tag-small">Почта поддержки</span>
+          <span class="tag-mail">support@trylook.ru</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq day" aria-label="Частые вопросы">
+    <ul class="wrap list">
       {items.map((i) => (
         <li>
           <h2>{i.q}</h2>
@@ -24,15 +56,65 @@ const items = [
         </li>
       ))}
     </ul>
-  </div>
+  </section>
 </Base>
 
 <style>
-  .wrap { display: grid; gap: clamp(40px, 6vw, 64px); justify-items: start; padding-bottom: clamp(56px, 9vw, 112px); }
-  .mail { min-height: 52px; padding-inline: 26px; }
-  .list { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 70ch; border-top: 1px solid var(--hairline); }
-  li { padding: var(--sp-5) 0 var(--sp-6); border-bottom: 1px solid var(--hairline); display: grid; gap: var(--sp-3); }
-  h2 { font-size: clamp(1.5rem, 1.25rem + 0.9vw, 2rem); font-weight: 300; line-height: 1.12; }
-  p { max-width: 62ch; line-height: 1.6; }
-  .more a { font-weight: 500; }
+  .scene { position: relative; isolation: isolate; overflow: hidden; padding: clamp(120px, 14vw, 176px) 0 clamp(56px, 7vw, 96px); background: var(--plaster); }
+  .wall,
+  .wall img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  .wall img { object-fit: cover; object-position: 60% 40%; }
+  .scene::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(239, 233, 223, 0.86) 0%, rgba(239, 233, 223, 0.55) 50%, rgba(239, 233, 223, 0.1) 100%); }
+  .grid { display: grid; gap: 28px; align-items: start; }
+  .words { display: grid; gap: 18px; }
+  .lead { color: #3d352e; max-width: 26em; }
+
+  .hanging { position: relative; justify-self: center; width: 260px; height: 330px; }
+  .hook { position: absolute; left: 50%; top: 0; width: 96px; margin-left: -48px; filter: drop-shadow(10px 14px 10px rgba(70, 50, 30, 0.35)); }
+  .thread {
+    position: absolute;
+    left: 50%;
+    top: 92px;
+    width: 1.5px;
+    height: 68px;
+    margin-left: -1px;
+    background: #6b4c26;
+    box-shadow: 8px 10px 6px rgba(70, 50, 30, 0.2);
+    transform: rotate(-3deg);
+    transform-origin: 50% 0;
+  }
+  .tag {
+    position: absolute;
+    left: 50%;
+    top: 154px;
+    display: grid;
+    gap: 4px;
+    width: 244px;
+    margin-left: -126px;
+    padding: 30px 20px 22px;
+    background: #faf6ee;
+    color: var(--ink);
+    text-decoration: none;
+    transform: rotate(-3deg);
+    transform-origin: 50% 0;
+    box-shadow: 1px 2px 2px rgba(70, 50, 30, 0.22), 16px 24px 30px -8px rgba(70, 50, 30, 0.35);
+    transition: transform 0.4s var(--ease-out);
+  }
+  .tag:hover { transform: rotate(-1deg); }
+  .tag-hole { position: absolute; left: 50%; top: 10px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: var(--plaster); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px #c9a465; }
+  .tag-small { font-size: 0.8125rem; color: var(--ink-soft); }
+  .tag-mail { font: 400 1.4375rem/1.15 var(--serif); text-decoration: underline; text-decoration-color: var(--brass); text-decoration-thickness: 1px; text-underline-offset: 0.18em; overflow-wrap: anywhere; }
+
+  .faq { background: var(--plaster); padding-block: clamp(40px, 6vw, 72px) clamp(64px, 9vw, 120px); }
+  .list { list-style: none; max-width: calc(820px + 2 * var(--gutter)); display: grid; }
+  .list li { display: grid; gap: 10px; padding: 24px 0 28px; border-top: 1px solid var(--rule); }
+  .list li:last-child { border-bottom: 1px solid var(--rule); }
+  .list h2 { font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.875rem); line-height: 1.15; }
+  .list p { max-width: 40em; font-size: 1.0625rem; line-height: 1.6; color: var(--ink-soft); }
+  .more a { color: var(--ink); font-weight: 500; text-decoration-color: var(--brass); }
+
+  @media (min-width: 800px) {
+    .grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; }
+    .hanging { justify-self: start; }
+  }
 </style>

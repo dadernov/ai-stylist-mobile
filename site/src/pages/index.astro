@@ -1,83 +1,33 @@
 ---
-import { getImage } from 'astro:assets';
+/**
+ * The landing: a walk through the fitting room, from the evening to the morning. Every section is
+ * one object of the room with its own layout: the entrance (the mirror), the rail, the mirror up
+ * close, the morning flat-lay, the key, the membership cards, the questions and the door.
+ */
 import Base from '../layouts/Base.astro';
-import Hero from '../components/landing/Hero.astro';
-import How from '../components/landing/How.astro';
-import BeforeAfter from '../components/landing/BeforeAfter.astro';
-import Showcase from '../components/landing/Showcase.astro';
-import Ideas from '../components/landing/Ideas.astro';
-import Privacy from '../components/landing/Privacy.astro';
-import PricingPreview from '../components/landing/PricingPreview.astro';
-import Faq from '../components/landing/Faq.astro';
-import Download from '../components/landing/Download.astro';
-import { COVER_LOOKS, PERSON_WIDTHS, PERSON_SIZES } from '../data/looks';
-import { PAPERS } from '../data/papers';
-import coverLineFont from '@fontsource-variable/noto-serif-display/files/noto-serif-display-cyrillic-wght-italic.woff2?url';
-import coverLinePunct from '@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-wght-italic.woff2?url';
+import Entrance from '../components/landing/Entrance.astro';
+import Rail from '../components/landing/Rail.astro';
+import Mirror from '../components/landing/Mirror.astro';
+import Morning from '../components/landing/Morning.astro';
+import Key from '../components/landing/Key.astro';
+import Membership from '../components/landing/Membership.astro';
+import Questions from '../components/landing/Questions.astro';
+import Door from '../components/landing/Door.astro';
+import { heroScenes, LANDSCAPE, SIZES_L, SIZES_P } from '../data/room';
 
-// The cover's first look is the largest paint: preload it (AVIF, the same files <Picture> lists).
-const [first] = COVER_LOOKS;
-const lcp = await getImage({ src: first.person, widths: PERSON_WIDTHS, format: 'avif' });
+// The largest paint is the room photo: preload the AVIF the screen will use.
+const scenes = await heroScenes();
 ---
 
-<Base cover footerMark={false}>
-  <script is:inline slot="head" define:vars={{ paper: first.paper }}>
-    // Scripts on: the cover's chips work; the page starts on the cover's paper (unless it
-    // opens further down, at an anchor).
-    document.documentElement.classList.add('js');
-    if (!location.hash) document.documentElement.dataset.page = paper;
-  </script>
-  {/* The landing opens on the cover's paper in both themes: the browser bar starts on it too. */}
-  <meta slot="theme-color" name="theme-color" content={PAPERS[first.paper].hex} />
-  <link slot="head" rel="preload" as="image" type="image/avif" imagesrcset={lcp.srcSet.attribute} imagesizes={PERSON_SIZES} fetchpriority="high" />
-  {/*
-    The cover lines are italic serif: Cyrillic letters from one file, spaces and punctuation from
-    the Latin one. Both are preloaded, so the title lands in one swap, its comma included.
-  */}
-  <link slot="head" rel="preload" href={coverLineFont} as="font" type="font/woff2" crossorigin />
-  <link slot="head" rel="preload" href={coverLinePunct} as="font" type="font/woff2" crossorigin />
-  <Hero />
-  <How />
-  <BeforeAfter />
-  <Showcase />
-  <Ideas />
-  <Privacy />
-  <PricingPreview />
-  <Faq />
-  <Download />
+<Base light="eve">
+  <link slot="head" rel="preload" as="image" type="image/avif" media={LANDSCAPE} imagesrcset={scenes.lAvif.srcSet.attribute} imagesizes={SIZES_L} fetchpriority="high" />
+  <link slot="head" rel="preload" as="image" type="image/avif" media={`not all and ${LANDSCAPE}`} imagesrcset={scenes.pAvif.srcSet.attribute} imagesizes={SIZES_P} fetchpriority="high" />
+  <Entrance />
+  <Rail />
+  <Mirror />
+  <Morning />
+  <Key />
+  <Membership />
+  <Questions />
+  <Door />
 </Base>
-
-<script>
-  /*
-   * The page follows the paper. Every landing section declares `data-paper`; while a section
-   * crosses the middle of the viewport, the page background (and the ink of everything on it)
-   * turns to its paper over 600 ms. "white", or no section in the middle, is the plain page.
-   * The cover changes its own data-paper as it re-dresses, and the page follows that too.
-   */
-  const root = document.documentElement;
-  const main = document.querySelector('main');
-  const sections = Array.from(document.querySelectorAll<HTMLElement>('main section[data-paper]'));
-  const middle = new Set<Element>();
-
-  const apply = () => {
-    let current: HTMLElement | undefined;
-    for (const section of sections) if (middle.has(section)) current = section;
-    const paper = current?.dataset.paper;
-    if (paper && paper !== 'white') root.dataset.page = paper;
-    else delete root.dataset.page;
-  };
-
-  if (main && sections.length && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) middle.add(entry.target);
-        else middle.delete(entry.target);
-      }
-      apply();
-    }, { rootMargin: '-45% 0px -45% 0px' });
-    sections.forEach((section) => io.observe(section));
-    new MutationObserver(apply).observe(main, { subtree: true, attributeFilter: ['data-paper'] });
-  } else {
-    delete root.dataset.page;
-  }
-</script>

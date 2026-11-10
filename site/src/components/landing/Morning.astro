@@ -1,0 +1,140 @@
+---
+/**
+ * 4. Morning («Что надеть сегодня»). The page has become day: today's outfit laid flat on linen in
+ * window light, the stylist's card lying beside it. Where the browser can tie an animation to
+ * scrolling, the room is still dark as the section comes up and the light comes on as you reach it.
+ */
+import { getImage } from 'astro:assets';
+import flatlay from '../../assets/room/morning/flatlay.png';
+import linenL from '../../assets/room/morning/linen-l.jpg';
+import linenP from '../../assets/room/morning/linen-p.jpg';
+
+const SIZES = '(min-width: 900px) min(54vw, 760px), 100vw';
+const lay = await Promise.all([
+  getImage({ src: flatlay, widths: [520, 860, 1296], format: 'avif', quality: 58 }),
+  getImage({ src: flatlay, widths: [520, 860, 1296], format: 'webp', quality: 80 }),
+]);
+const bgL = await getImage({ src: linenL, widths: [1280, 2048], format: 'webp', quality: 70 });
+const bgLAvif = await getImage({ src: linenL, widths: [1280, 2048], format: 'avif', quality: 52 });
+const bgP = await getImage({ src: linenP, widths: [640, 1152], format: 'webp', quality: 70 });
+const bgPAvif = await getImage({ src: linenP, widths: [640, 1152], format: 'avif', quality: 52 });
+---
+
+<section class="morning" data-light="day" aria-labelledby="morning-title">
+  <picture class="linen" aria-hidden="true">
+    <source media="(min-aspect-ratio: 1/1)" type="image/avif" srcset={bgLAvif.srcSet.attribute} sizes="100vw" />
+    <source media="(min-aspect-ratio: 1/1)" type="image/webp" srcset={bgL.srcSet.attribute} sizes="100vw" />
+    <source type="image/avif" srcset={bgPAvif.srcSet.attribute} sizes="100vw" />
+    <img src={bgP.src} srcset={bgP.srcSet.attribute} sizes="100vw" alt="" width="1152" height="2048" loading="lazy" decoding="async" />
+  </picture>
+
+  <div class="wrap grid">
+    <div class="copy">
+      <h2 id="morning-title" class="display">Что надеть сегодня</h2>
+      <p class="lead">TryLook смотрит прогноз погоды и&nbsp;собирает образ из&nbsp;вещей, которые уже есть в&nbsp;твоём гардеробе. Понравился&nbsp;— примерь его на&nbsp;себе.</p>
+    </div>
+
+    <figure class="lay">
+      <picture>
+        <source type="image/avif" srcset={lay[0].srcSet.attribute} sizes={SIZES} />
+        <img src={lay[1].src} srcset={lay[1].srcSet.attribute} sizes={SIZES} alt="Образ на сегодня, разложенный на льняной ткани: жёлтый пиджак, синие джинсы, чёрная сумка и чёрные лодочки" width="1296" height="1447" loading="lazy" decoding="async" />
+      </picture>
+    </figure>
+
+    <article class="card" aria-label="Пример идеи на сегодня">
+      <p class="when">Сегодня</p>
+      <p class="temp">+12<span class="deg">°</span></p>
+      <p class="sky">Облачно, к&nbsp;вечеру +8°</p>
+      <p class="why">Прохладно, но&nbsp;не&nbsp;холодно: пиджак вместо пальто.</p>
+      <p class="tag">пример</p>
+    </article>
+
+    <p class="permit">Погода&nbsp;— только с&nbsp;твоего разрешения: координаты уходят напрямую в&nbsp;сервис прогноза, на&nbsp;наш сервер не&nbsp;попадают.</p>
+  </div>
+</section>
+
+<style>
+  .morning {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding-block: clamp(72px, 10vw, 128px) clamp(64px, 9vw, 112px);
+    background: var(--linen);
+  }
+  .linen,
+  .linen img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+  .linen img { object-fit: cover; }
+  .morning::before {
+    /* a little more light at the top-left, where the words sit */
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(70% 50% at 18% 18%, rgba(239, 233, 223, 0.7), rgba(239, 233, 223, 0) 70%);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'copy' 'lay' 'card' 'permit';
+  }
+  .copy { grid-area: copy; display: grid; gap: 18px; max-width: 30em; }
+  .copy .lead { color: #3d352e; }
+  .lay { grid-area: lay; margin: clamp(20px, 4vw, 32px) calc(var(--gutter) * -0.4) 0; }
+  .lay img { width: 100%; }
+
+  .card {
+    grid-area: card;
+    justify-self: end;
+    position: relative;
+    width: min(250px, 72%);
+    margin-top: -64px;
+    padding: 18px 20px 20px;
+    background: #faf6ee;
+    transform: rotate(2.4deg);
+    box-shadow: 1px 2px 2px rgba(70, 50, 30, 0.22), 14px 22px 28px -8px rgba(70, 50, 30, 0.34);
+  }
+  .when { font-size: 0.875rem; font-weight: 500; }
+  .temp { margin: 2px 0 0 -0.04em; font: 400 4.25rem/1 var(--serif); letter-spacing: -0.02em; }
+  .temp .deg { font-family: var(--sans); font-size: 0.55em; vertical-align: 0.62em; margin-left: 0.04em; }
+  .sky { font-size: 0.875rem; color: var(--ink-soft); }
+  .why { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); font: italic 400 1.1875rem/1.25 var(--serif); }
+  .tag { position: absolute; top: 16px; right: 16px; font-size: 0.75rem; color: var(--ink-soft); border: 1px solid var(--rule); padding: 2px 8px; border-radius: 2px; }
+
+  .permit { grid-area: permit; margin-top: 28px; max-width: 34em; font-size: 0.875rem; line-height: 1.5; color: #4d443b; }
+
+  @media (min-width: 900px) {
+    .morning { padding-block: clamp(88px, 9vw, 140px); }
+    .grid {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      grid-template-rows: auto auto 1fr;
+      grid-template-areas: 'copy lay' 'card lay' 'permit lay';
+      column-gap: clamp(24px, 4vw, 64px);
+      align-items: start;
+    }
+    .lay { margin: 0 calc(var(--gutter) * -0.5) 0 0; }
+    .card { justify-self: start; width: 268px; margin: clamp(36px, 5vw, 64px) 0 0 clamp(0px, 4vw, 64px); }
+    .permit { align-self: end; }
+  }
+
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .morning::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        pointer-events: none;
+        background: var(--velvet-fold);
+        animation: dawn linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 85%;
+      }
+      @keyframes dawn {
+        from { opacity: 0.94; background: #1a0c0e; }
+        55% { opacity: 0.35; background: #4a3020; }
+        to { opacity: 0; background: #e9d6b0; }
+      }
+    }
+  }
+</style>

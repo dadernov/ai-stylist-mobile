@@ -1,0 +1,82 @@
+---
+/**
+ * 5. The key («Твой гардероб — только твой»). A brass key on its velvet ribbon hangs on a hook in
+ * the sun; beside it, three short promises, each true to the privacy policy (consent before a
+ * photo leaves, encrypted storage with no ads or trackers, instant deletion). Details on /privacy.
+ */
+import { getImage } from 'astro:assets';
+import key from '../../assets/room/key/key.jpg';
+
+const promises = [
+  { title: 'Ничего без твоего согласия', text: 'Фото уходят на примерку, только когда ты разрешишь.' },
+  { title: 'Видишь только ты', text: 'Гардероб хранится зашифрованным. Никакой рекламы и трекеров.' },
+  { title: 'Удаляется сразу', text: 'Удаляешь аккаунт — и фото, вещи, примерки стираются в ту же секунду.' },
+];
+
+const SIZES = '(min-width: 900px) 46vw, 100vw';
+const [avif, webp] = await Promise.all([
+  getImage({ src: key, widths: [640, 960, 1280, 1600], format: 'avif', quality: 58 }),
+  getImage({ src: key, widths: [640, 960, 1280, 1600], format: 'webp', quality: 78 }),
+]);
+---
+
+<section class="key" data-light="day" aria-labelledby="key-title">
+  <figure class="photo">
+    <picture>
+      <source type="image/avif" srcset={avif.srcSet.attribute} sizes={SIZES} />
+      <img src={webp.src} srcset={webp.srcSet.attribute} sizes={SIZES} alt="Латунный ключ на бархатной ленте висит на крючке, на стене солнечный свет" width="1600" height="2000" loading="lazy" decoding="async" />
+    </picture>
+  </figure>
+
+  <div class="words">
+    <h2 id="key-title" class="display">Твой гардероб&nbsp;— только&nbsp;твой</h2>
+    <ul class="promises">
+      {promises.map((p) => (
+        <li>
+          <h3>{p.title}</h3>
+          <p>{p.text}</p>
+        </li>
+      ))}
+    </ul>
+    <p class="more"><a href="/privacy">Политика конфиденциальности</a></p>
+  </div>
+</section>
+
+<style>
+  .key {
+    position: relative;
+    display: grid;
+    background: var(--plaster);
+    overflow: hidden;
+  }
+  .photo { position: relative; height: clamp(380px, 118vw, 600px); }
+  .photo picture { height: 100%; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 48%; }
+  /* the photo's own plaster runs into the wall */
+  .photo::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 16%;
+    background: linear-gradient(0deg, var(--plaster), rgba(239, 233, 223, 0));
+  }
+
+  .words { padding: 8px var(--gutter) clamp(72px, 10vw, 120px); display: grid; gap: clamp(28px, 4vw, 44px); }
+  .words .display { max-width: 11em; }
+  .promises { list-style: none; padding: 0; display: grid; }
+  .promises li { display: grid; gap: 6px; padding: 20px 0 22px; border-top: 1px solid var(--rule); }
+  .promises li:last-child { border-bottom: 1px solid var(--rule); }
+  .promises h3 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); line-height: 1.1; }
+  .promises p { max-width: 30em; font-size: 1.0625rem; line-height: 1.5; color: var(--ink-soft); }
+  .more { font-size: 0.9375rem; }
+  .more a { color: var(--ink); text-decoration-color: var(--brass); }
+
+  @media (min-width: 900px) {
+    .key { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); min-height: min(100svh, 980px); }
+    .photo { order: 2; height: auto; }
+    .photo img { position: absolute; inset: 0; object-position: 50% 45%; }
+    .photo::after { inset: 0 auto 0 0; width: 26%; height: auto; background: linear-gradient(90deg, var(--plaster), rgba(239, 233, 223, 0)); }
+    .words { align-content: center; padding: clamp(80px, 9vw, 140px) clamp(24px, 3vw, 48px) clamp(80px, 9vw, 140px) var(--gutter); }
+    .promises li { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); column-gap: 28px; align-items: baseline; }
+  }
+</style>

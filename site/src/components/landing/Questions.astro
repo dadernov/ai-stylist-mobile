@@ -1,0 +1,49 @@
+---
+/** 7. Questions. Plain and quiet: limewash, one column, the answers under each question. */
+import FaqList from '../FaqList.astro';
+import type { FaqItem } from '../../data/faq';
+import { plans, formatRub, appStoreNote, yearlyNote } from '../../data/pricing';
+
+const lower = (items: string[]) => items.join(', ').toLowerCase();
+const [free, start, plus] = plans;
+const tryOn = ['платья', 'верх', 'низ', 'верхняя одежда', 'обувь', 'сумки', 'головные уборы', 'шарфы', 'перчатки'];
+
+const faq: FaqItem[] = [
+  {
+    q: 'Сколько это стоит?',
+    a: `${free.name}: ${lower(free.features)}. «${start.name}» — ${formatRub(start.monthly)} (${lower(start.features)}). «${plus.name}» — ${formatRub(plus.monthly)} (${lower(plus.features)}). ${yearlyNote}. ${appStoreNote}.`,
+    link: { href: '/pricing', label: 'Подробнее о тарифах' },
+  },
+  {
+    q: 'Сколько ждать примерку?',
+    a: `Около полминуты на один образ. На тарифе «${plus.name}» примерки получают приоритет в очереди.`,
+  },
+  {
+    q: 'Какие вещи можно примерить?',
+    list: tryOn,
+    listLabel: 'Можно примерить',
+    a: 'Украшения и ремни пока примерить нельзя.',
+  },
+  {
+    q: 'Что будет с моими фото?',
+    a: 'Фото себя и вещей передаются сервису генерации fal.ai только в момент генерации: для примерки и чтобы выровнять фото вещи на карточке. Готовый кадр fal.ai удаляет через час, мы — не позже чем через сутки. Фото гардероба хранятся зашифрованными и видны только тебе. Аккаунт со всеми фото удаляется в профиле одной кнопкой.',
+    link: { href: '/privacy', label: 'Политика конфиденциальности' },
+  },
+  {
+    q: 'Это для iPhone или Android?',
+    a: 'Пока только для iPhone. Приложение скоро появится в App Store.',
+  },
+];
+---
+
+<section id="faq" class="questions" data-light="day" aria-labelledby="faq-title">
+  <div class="wrap inner">
+    <h2 id="faq-title" class="display">Вопросы</h2>
+    <FaqList items={faq} />
+  </div>
+</section>
+
+<style>
+  .questions { background: var(--plaster); padding-block: clamp(72px, 10vw, 136px); }
+  .inner { display: grid; gap: clamp(28px, 4vw, 48px); max-width: calc(820px + 2 * var(--gutter)); }
+</style>

@@ -1,0 +1,408 @@
+---
+/**
+ * 2. The rail («Как это работает»). A brass rod across a lamp-lit wall; your photo, the garment
+ * and the result hang on it among the rest of the wardrobe. With scripts and motion allowed the
+ * section is pinned: scrolling slides the hangers along the rod, with a slight sway, and stops
+ * three times, once per step; the garment in the lamp's pool turns to face you, the others stand
+ * edge-on and fall into shadow. Without scripts or under reduced motion it is a plain row (wide
+ * screens) or stack (phones) of the three steps.
+ */
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import wall from '../../assets/room/rail/wall.jpg';
+import rod from '../../assets/room/rail/rod.png';
+
+const pics = import.meta.glob<ImageMetadata>('../../assets/room/rail/*.png', { eager: true, import: 'default' });
+const img = (id: string) => pics[`../../assets/room/rail/${id}.png`];
+
+interface Item {
+  id: string;
+  slot: number;
+  stop?: number;
+  alt?: string;
+}
+const ITEMS: Item[] = [
+  { id: 'empty', slot: -3.1 },
+  { id: 'jacket', slot: -1.6 },
+  { id: 'print-base', slot: 0, stop: 0, alt: 'Фото в полный рост, приколотое к вешалке: девушка в белой футболке и голубых джинсах (пример, создано ИИ)' },
+  { id: 'shirt', slot: 1.45 },
+  { id: 'blazer', slot: 2.65 },
+  { id: 'red', slot: 4, stop: 1, alt: 'Красное атласное платье на деревянной вешалке' },
+  { id: 'emerald', slot: 5.3 },
+  { id: 'cobalt', slot: 6.6 },
+  { id: 'print-red', slot: 8, stop: 2, alt: 'Готовая примерка, приколотая к вешалке: та же девушка в красном платье (пример, создано ИИ)' },
+  { id: 'skirt', slot: 9.5 },
+  { id: 'empty', slot: 10.9 },
+];
+
+const STEPS = [
+  { title: 'Сфотографируй себя', text: 'Одно фото в полный рост на ровном фоне. Если кадр не подойдёт, приложение подскажет, что поправить.' },
+  { title: 'Повесь вещь', text: 'Сними свою или сохрани картинку из магазина. TryLook уберёт фон и повесит вещь в твой гардероб.' },
+  { title: 'Посмотри в зеркало', text: 'Через полминуты ты в этой вещи. Лицо, поза и фото твои, меняется только одежда.' },
+];
+
+const items = await Promise.all(
+  ITEMS.map(async (item) => {
+    const src = img(item.id);
+    const widths = [Math.round(src.width / 2), src.width];
+    return {
+      ...item,
+      w: src.width,
+      h: src.height,
+      avif: await getImage({ src, widths, format: 'avif', quality: 60 }),
+      webp: await getImage({ src, widths, format: 'webp', quality: 80 }),
+    };
+  }),
+);
+const wallImg = await getImage({ src: wall, widths: [720, 1152], format: 'webp', quality: 70 });
+const wallAvif = await getImage({ src: wall, widths: [720, 1152], format: 'avif', quality: 55 });
+const rodImg = await getImage({ src: rod, width: 2048, format: 'webp', quality: 82 });
+const SIZES = '(min-width: 760px) min(24vw, 380px), min(74vw, 330px)';
+---
+
+<section id="how" class="rail" data-light="eve" data-rail aria-labelledby="how-title">
+  <div class="pin">
+    <picture class="wall" aria-hidden="true">
+      <source type="image/avif" srcset={wallAvif.srcSet.attribute} sizes="100vw" />
+      <img src={wallImg.src} srcset={wallImg.srcSet.attribute} sizes="100vw" alt="" width="1152" height="2048" loading="lazy" decoding="async" />
+    </picture>
+
+    <header class="head">
+      <h2 id="how-title" class="display">Как это работает</h2>
+      <p class="sub sub-live">Три остановки вдоль штанги. Листай&nbsp;— и&nbsp;вешалки поедут.</p>
+      <p class="sub sub-still">Три шага: от&nbsp;твоего фото до&nbsp;образа в&nbsp;зеркале.</p>
+    </header>
+
+    <div class="stage">
+      <img class="rod" src={rodImg.src} alt="" width="2048" height="120" loading="lazy" decoding="async" aria-hidden="true" />
+      <div class="track">
+        {items.map((it) => (
+          <div
+            class:list={['item', { 'is-stop': it.stop !== undefined }]}
+            data-slot={it.slot}
+            style={`--w:${it.w};--h:${it.h}${it.stop !== undefined ? `;--n:${it.stop + 1}` : ''}`}
+            aria-hidden={it.stop === undefined ? 'true' : undefined}
+          >
+            <div class="sway"><div class="turn">
+              <picture>
+                <source type="image/avif" srcset={it.avif.srcSet.attribute} sizes={SIZES} />
+                <img src={it.webp.src} srcset={it.webp.srcSet.attribute} sizes={SIZES} alt={it.alt ?? ''} width={it.w} height={it.h} loading="lazy" decoding="async" />
+              </picture>
+            </div></div>
+          </div>
+        ))}
+      </div>
+      <div class="dim" aria-hidden="true"></div>
+      <ol class="steps">
+        {STEPS.map((s, i) => (
+          <li class="step" data-slot={[0, 4, 8][i]} style={`--n:${i + 1}`}>
+            <span class="num" aria-hidden="true">{i + 1}</span>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+
+    <div class="progress" aria-hidden="true"><span data-progress></span></div>
+  </div>
+</section>
+
+<style>
+  .rail {
+    position: relative;
+    background: var(--wall);
+    /* the hanger's width on screen; every item keeps its size against it */
+    --hw: clamp(150px, 46vw, 210px);
+    --k: calc(var(--hw) / 368);
+  }
+  .pin { position: relative; overflow: hidden; padding: clamp(72px, 10vw, 120px) 0 clamp(64px, 9vw, 112px); }
+  .wall { position: absolute; inset: 0; z-index: 0; }
+  .wall img { width: 100%; height: 100%; object-fit: cover; object-position: 0 12%; }
+  .pin::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+      linear-gradient(180deg, rgba(21, 17, 15, 0.2) 0, rgba(21, 17, 15, 0) 30%, rgba(21, 17, 15, 0) 52%, rgba(21, 17, 15, 0.8) 84%),
+      linear-gradient(90deg, rgba(21, 17, 15, 0) 55%, rgba(21, 17, 15, 0.35));
+  }
+
+  .head {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px 40px;
+    padding-inline: var(--gutter);
+  }
+  .head .display { text-shadow: 0 2px 24px rgba(0, 0, 0, 0.4); }
+  .sub { max-width: 22em; font-size: 0.9375rem; line-height: 1.5; color: #d2c5b5; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
+  .sub-live { display: none; }
+
+  .stage { position: relative; z-index: 2; margin-top: clamp(28px, 5vw, 56px); }
+  .rod { display: none; }
+  .dim { display: none; }
+  .progress { display: none; }
+
+  /* ---------------------------------------------- still: a stack (phones) or a row (wide screens) */
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: var(--gutter);
+    row-gap: 18px;
+  }
+  .track,
+  .steps { display: contents; }
+  .steps { list-style: none; }
+  .item:not(.is-stop) { display: none; }
+  .item.is-stop {
+    grid-row: calc(var(--n) * 2 - 1);
+    position: relative;
+    justify-self: center;
+    width: 100%;
+    display: grid;
+    justify-items: center;
+    padding-top: 6px;
+    margin-top: 18px;
+  }
+  .item.is-stop::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(var(--k) * 22);
+    height: 10px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #5d4425 0%, #c9a465 30%, #f0d9a4 42%, #a8854a 62%, #5a4122 100%);
+    box-shadow: 0 10px 14px -6px rgba(0, 0, 0, 0.55);
+  }
+  .item img { width: calc(var(--k) * var(--w)); max-width: none; position: relative; }
+  .step { grid-row: calc(var(--n) * 2); text-align: center; max-width: 25em; justify-self: center; margin-bottom: 28px; }
+  .num { display: block; font: italic 400 1.75rem/1 var(--serif); color: var(--brass-light); }
+  .step h3 { margin-top: 6px; font-size: clamp(1.625rem, 1.3rem + 1.1vw, 2rem); line-height: 1.1; }
+  .step p { margin-top: 10px; font-size: 1rem; line-height: 1.5; color: #d3c7b8; }
+
+  @media (min-width: 760px) {
+    .rail { --hw: clamp(160px, 16.4vw, 250px); }
+    .stage { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(16px, 3vw, 48px); padding-inline: var(--gutter); }
+    .item.is-stop { grid-row: 1; grid-column: var(--n); margin-top: 0; }
+    .item.is-stop::before { display: none; }
+    .step { grid-row: 2; grid-column: var(--n); margin-bottom: 0; }
+    .rod {
+      display: block;
+      position: absolute;
+      z-index: 0;
+      left: 0;
+      width: 100%;
+      top: calc(var(--k) * 22 - 8px);
+      height: 16px;
+      object-fit: fill;
+      filter: drop-shadow(0 12px 10px rgba(0, 0, 0, 0.5));
+    }
+  }
+
+  /* ---------------------------------------------- live: pinned, the hangers travel along the rod */
+  .rail.is-live { height: 330vh; height: 330svh; }
+  .is-live .pin {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    min-height: 560px;
+    padding: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .is-live .head { padding-top: clamp(44px, 7svh, 72px); }
+  .is-live .head .display { font-size: clamp(2.25rem, 1.5rem + 2.4vw, 3.75rem); }
+  .is-live .sub-live { display: block; }
+  .is-live .sub-still { display: none; }
+  .is-live .stage {
+    display: block;
+    padding: 0;
+    margin-top: clamp(20px, 3svh, 36px);
+    --hw: min(52vw, 24svh, 220px);
+  }
+  .is-live .rod {
+    display: block;
+    position: absolute;
+    left: -2%;
+    width: 104%;
+    top: 0;
+    height: 15px;
+    object-fit: fill;
+    filter: drop-shadow(0 14px 10px rgba(0, 0, 0, 0.55));
+  }
+  .is-live .track {
+    display: block;
+    position: absolute;
+    inset: 0;
+    perspective: 1300px;
+    perspective-origin: 50% 0;
+  }
+  .is-live .item,
+  .is-live .item.is-stop {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: calc(7px - var(--k) * 22);
+    width: calc(var(--k) * var(--w));
+    margin: 0 0 0 calc(var(--k) * var(--w) / -2);
+    padding: 0;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .is-live .item.is-stop::before { display: none; }
+  .is-live .sway,
+  .is-live .turn { transform-origin: 50% 0; transform-style: preserve-3d; }
+  /* the lamp's pool: whatever hangs away from the middle falls into shadow */
+  .is-live .dim {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    right: 0;
+    top: -100vh;
+    bottom: -100vh;
+    pointer-events: none;
+    background: radial-gradient(ellipse max(150px, min(40vw, 560px)) 58vh at 50% calc(100vh + 24vh), rgba(14, 10, 8, 0) 34%, rgba(14, 10, 8, 0.42) 70%, rgba(14, 10, 8, 0.6) 100%);
+  }
+  .is-live .steps { display: block; position: absolute; z-index: 2; left: 0; right: 0; top: calc(var(--k) * 840); margin: 0; padding: 0; }
+  .is-live .step {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: min(25em, 84vw);
+    margin: 0 0 0 calc(min(25em, 84vw) / -2);
+    will-change: transform, opacity;
+  }
+  .is-live .progress {
+    display: block;
+    position: relative;
+    z-index: 3;
+    height: 1px;
+    margin: 0 var(--gutter) max(28px, env(safe-area-inset-bottom));
+    background: var(--rule);
+  }
+  .progress span { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--brass); transform-origin: 0 50%; transform: scaleX(0); }
+
+  @media (min-width: 760px) {
+    .is-live .stage { --hw: min(16.4vw, 25svh, 240px); }
+    .is-live .step { width: 22em; margin-left: -11em; }
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-rail]');
+  if (root) {
+    const pin = root.querySelector<HTMLElement>('.pin')!;
+    const bar = root.querySelector<HTMLElement>('[data-progress]');
+    const items = Array.from(root.querySelectorAll<HTMLElement>('.item')).map((el) => ({
+      el,
+      slot: Number(el.dataset.slot),
+      sway: el.querySelector<HTMLElement>('.sway')!,
+      turn: el.querySelector<HTMLElement>('.turn')!,
+    }));
+    const steps = Array.from(root.querySelectorAll<HTMLElement>('.step')).map((el) => ({ el, slot: Number(el.dataset.slot) }));
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+    const smooth = (t: number) => t * t * (3 - 2 * t);
+
+    // Progress → the slot in the lamp's pool: three plateaus (0, 4, 8) joined by eased runs.
+    const KEYS: Array<[number, number]> = [[0, 0], [0.16, 0], [0.42, 4], [0.58, 4], [0.84, 8], [1, 8]];
+    const focusAt = (p: number) => {
+      for (let i = 1; i < KEYS.length; i++) {
+        const [p0, f0] = KEYS[i - 1];
+        const [p1, f1] = KEYS[i];
+        if (p <= p1) return f0 + (f1 - f0) * smooth(clamp((p - p0) / (p1 - p0 || 1), 0, 1));
+      }
+      return 8;
+    };
+
+    let live = false;
+    let W = 0;
+    let gap = 0;
+    let top = 0;
+    let span = 1;
+    let f = 0;
+    let angle = 0;
+    let spin = 0;
+    let raf = 0;
+
+    const measure = () => {
+      W = pin.clientWidth;
+      gap = W < 760 ? W * 0.25 : clamp(W * 0.105, 110, 200);
+      top = root.getBoundingClientRect().top + window.scrollY;
+      span = Math.max(1, root.offsetHeight - window.innerHeight);
+    };
+
+    const layout = () => {
+      const half = W / 2;
+      for (const it of items) {
+        const d = it.slot - f;
+        const x = half + d * gap;
+        const n = (x - half) / half;
+        const t = Math.min(1, Math.abs(n) * 2.6);
+        const turn = -Math.sign(n) * Math.pow(t, 0.8) * 64;
+        it.el.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+        it.el.style.zIndex = String(100 - Math.round(Math.abs(d) * 10));
+        it.turn.style.transform = `rotateY(${turn.toFixed(2)}deg)`;
+        it.sway.style.transform = `rotate(${(angle * (1 - 0.4 * t)).toFixed(2)}deg)`;
+      }
+      for (const st of steps) {
+        const d = st.slot - f;
+        const x = half + d * gap;
+        st.el.style.transform = `translate3d(${x.toFixed(1)}px,${(Math.abs(d) * 10).toFixed(1)}px,0)`;
+        st.el.style.opacity = String(clamp(1 - Math.abs(d) / 1.1, 0, 1).toFixed(3));
+        st.el.style.visibility = Math.abs(d) > 1.1 ? 'hidden' : 'visible';
+      }
+    };
+
+    const tick = () => {
+      raf = 0;
+      const p = clamp((window.scrollY - top) / span, 0, 1);
+      const next = focusAt(p);
+      const df = next - f;
+      f = next;
+      // The garments lag behind the rod and swing back: a push against the motion, a spring, damping.
+      spin += -df * 7 - angle * 0.12;
+      spin *= 0.84;
+      angle = clamp(angle + spin, -6, 6);
+      layout();
+      if (bar) bar.style.transform = `scaleX(${p.toFixed(4)})`;
+      if (Math.abs(angle) > 0.02 || Math.abs(spin) > 0.02 || Math.abs(df) > 0.0005) raf = requestAnimationFrame(tick);
+    };
+    const request = () => { if (live && !raf) raf = requestAnimationFrame(tick); };
+
+    const clear = () => {
+      for (const it of items) { it.el.style.transform = ''; it.el.style.zIndex = ''; it.turn.style.transform = ''; it.sway.style.transform = ''; }
+      for (const st of steps) { st.el.style.transform = ''; st.el.style.opacity = ''; st.el.style.visibility = ''; }
+    };
+
+    const setLive = (on: boolean) => {
+      live = on;
+      root.classList.toggle('is-live', on);
+      if (on) {
+        measure();
+        f = focusAt(clamp((window.scrollY - top) / span, 0, 1));
+        layout();
+        request();
+      } else {
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        clear();
+      }
+    };
+
+    setLive(!reduce.matches);
+    reduce.addEventListener('change', () => setLive(!reduce.matches));
+    window.addEventListener('scroll', request, { passive: true });
+    window.addEventListener('resize', () => { if (live) { measure(); layout(); request(); } });
+    window.addEventListener('load', () => { if (live) { measure(); request(); } });
+    if ('ResizeObserver' in window) new ResizeObserver(() => { if (live) { measure(); request(); } }).observe(document.body);
+  }
+</script>

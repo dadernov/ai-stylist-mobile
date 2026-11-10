@@ -2,50 +2,74 @@
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import '../styles/global.css';
-import jostCyrillic from '@fontsource-variable/jost/files/jost-cyrillic-wght-normal.woff2?url';
+// Two faces, two subsets each (Cyrillic and Latin; Latin carries spaces, digits and punctuation).
+import serifCyr from '@fontsource/playfair-display/files/playfair-display-cyrillic-400-normal.woff2?url';
+import serifLat from '@fontsource/playfair-display/files/playfair-display-latin-400-normal.woff2?url';
+import serifCyrItalic from '@fontsource/playfair-display/files/playfair-display-cyrillic-400-italic.woff2?url';
+import serifLatItalic from '@fontsource/playfair-display/files/playfair-display-latin-400-italic.woff2?url';
+import sansCyr from '@fontsource-variable/golos-text/files/golos-text-cyrillic-wght-normal.woff2?url';
+import sansLat from '@fontsource-variable/golos-text/files/golos-text-latin-wght-normal.woff2?url';
+import sansRub from '@fontsource-variable/golos-text/files/golos-text-latin-ext-wght-normal.woff2?url';
 
 interface Props {
   title?: string;
   description?: string;
   ogImage?: string;
   noindex?: boolean;
-  /** The page opens on a full-bleed cover: the header lies transparent over it until scrolled. */
-  cover?: boolean;
-  /** The footer's giant wordmark (off where the page ends on a cover that carries it). */
-  footerMark?: boolean;
+  /** The light the page opens in: the header takes its colours. */
+  light?: 'eve' | 'day';
+  /** The browser bar colour (the first surface of the page). */
+  themeColor?: string;
 }
 
 const {
-  title = 'TryLook — ИИ-стилист: гардероб и виртуальная примерка',
-  description = 'Примерь платье, сумку или туфли до того, как надеть: TryLook собирает твой гардероб и примеряет образы на тебе с помощью ИИ.',
-  ogImage = '/og.png',
+  title = 'TryLook — твоя примерочная: гардероб и виртуальная примерка',
+  description = 'Примерь платье до того, как купить: твоё фото, вещь из гардероба или магазина — и через полминуты ты видишь себя в ней.',
+  ogImage = '/og.jpg',
   noindex = false,
-  cover = false,
-  footerMark = true,
+  light = 'day',
+  themeColor = light === 'eve' ? '#15110f' : '#efe9df',
 } = Astro.props;
 const hideFromSearch = noindex || process.env.SITE_INDEX !== '1';
 
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogUrl = new URL(ogImage, Astro.site);
+
+const CYR = 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116';
+const LAT =
+  'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD';
+const face = (family: string, url: string, range: string, extra = '') =>
+  `@font-face{font-family:'${family}';font-display:swap;src:url(${url}) format('woff2');unicode-range:${range};${extra}}`;
+const fonts = [
+  face('Playfair Display', serifCyr, CYR, 'font-weight:400;font-style:normal'),
+  face('Playfair Display', serifLat, LAT, 'font-weight:400;font-style:normal'),
+  face('Playfair Display', serifCyrItalic, CYR, 'font-weight:400;font-style:italic'),
+  face('Playfair Display', serifLatItalic, LAT, 'font-weight:400;font-style:italic'),
+  face('Golos Text', sansCyr, CYR, 'font-weight:400 700;font-style:normal'),
+  face('Golos Text', sansLat, LAT, 'font-weight:400 700;font-style:normal'),
+  // Only the ruble sign comes from the extended Latin file, and only where a price is shown.
+  face('Golos Text', sansRub, 'U+20BD', 'font-weight:400 700;font-style:normal'),
+].join('');
 ---
 
 <!doctype html>
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {hideFromSearch && <meta name="robots" content="noindex" />}
-    {/* The browser bar takes the page's colour; a page that opens on a paper passes its own. */}
-    <slot name="theme-color">
-      <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-      <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-    </slot>
+    <meta name="theme-color" content={themeColor} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" href={jostCyrillic} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={serifCyr} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={serifLat} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={sansCyr} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={sansLat} as="font" type="font/woff2" crossorigin />
+    <style is:inline set:html={fonts} />
+    <script is:inline>document.documentElement.classList.add('js');</script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TryLook" />
     <meta property="og:locale" content="ru_RU" />
@@ -55,14 +79,14 @@ const ogUrl = new URL(ogImage, Astro.site);
     <meta property="og:image" content={ogUrl} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Обложка TryLook: девушка в изумрудном платье на розовой бумаге, надпись «Примерь платье до того, как купить» (пример)" />
+    <meta property="og:image:alt" content="Примерочная TryLook вечером: девушка в изумрудном платье отражается в арочном зеркале, надпись «Примерь платье до того, как купить» (пример, создано ИИ)" />
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
   </head>
   <body>
     <a class="skip-link" href="#main">К содержимому</a>
-    <Header cover={cover} />
+    <Header light={light} />
     <main id="main"><slot /></main>
-    <Footer mark={footerMark} />
+    <Footer />
   </body>
 </html>

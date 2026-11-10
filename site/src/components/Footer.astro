@@ -1,14 +1,6 @@
 ---
+/** The end of every page: a quiet strip of limewash, the links and the year. */
 import Wordmark from './Wordmark.astro';
-
-interface Props {
-  /**
-   * The giant wordmark across the width. The landing turns it off: its final cover already
-   * carries the wordmark as a masthead right above, and two in a row read as a repeat.
-   */
-  mark?: boolean;
-}
-const { mark = true } = Astro.props;
 
 const links = [
   { href: '/pricing', label: 'Тарифы' },
@@ -18,35 +10,30 @@ const links = [
 ];
 ---
 
-<footer class:list={['site-footer', { 'no-mark': !mark }]}>
-  <div class="container inner">
+<footer class="site-footer day">
+  <div class="wrap inner">
+    <a class="mark" href="/" aria-label="TryLook, на главную"><Wordmark class="mark-svg" /></a>
     <nav aria-label="Ссылки в подвале">
       {links.map((l) => <a href={l.href}>{l.label}</a>)}
     </nav>
     <p class="copy">© 2026 TryLook</p>
-    {mark && <a class="mark" href="/" aria-label="TryLook, на главную"><Wordmark class="mark-svg" /></a>}
   </div>
 </footer>
 
 <style>
-  /* The back cover: ink, the links, and the wordmark across the whole width. */
   .site-footer {
-    --focus: var(--white);
-    background: var(--ink);
-    color: var(--white);
-    padding-top: clamp(40px, 7vw, 88px);
-    overflow: hidden;
+    background: var(--plaster);
+    border-top: 1px solid var(--rule);
+    padding-block: clamp(28px, 4vw, 44px) max(env(safe-area-inset-bottom), clamp(28px, 4vw, 44px));
   }
-  .inner { display: grid; gap: var(--sp-4) var(--sp-6); }
-  nav { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
-  nav a { font-size: var(--fs-sm); font-weight: 500; text-decoration: none; padding: 12px 0; }
-  nav a:hover { text-decoration: underline; }
-  .copy { font-size: var(--fs-sm); color: #a3a3a3; }
-  .no-mark { padding-bottom: clamp(28px, 5vw, 56px); }
-  .mark { display: block; margin-top: clamp(24px, 5vw, 64px); padding-bottom: clamp(16px, 3vw, 40px); color: inherit; }
-  .mark :global(.mark-svg) { width: 100%; }
-  @media (min-width: 768px) {
-    .inner { grid-template-columns: 1fr auto; align-items: baseline; }
-    .mark { grid-column: 1 / -1; }
+  .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 14px clamp(20px, 3vw, 40px); }
+  .mark { color: var(--ink); margin-right: auto; padding: 6px 0; }
+  .mark :global(.mark-svg) { height: 24px; width: auto; }
+  nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+  nav a { padding: 8px 0; font-size: 0.9375rem; color: var(--ink); text-decoration: none; }
+  nav a:hover { text-decoration: underline; text-decoration-color: var(--brass); }
+  .copy { font-size: 0.875rem; color: var(--ink-soft); }
+  @media (max-width: 699px) {
+    .inner { display: grid; justify-items: start; }
   }
 </style>

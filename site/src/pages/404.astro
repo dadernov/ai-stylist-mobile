@@ -1,40 +1,45 @@
 ---
-/** A small cover on the white page: lilac paper, the masthead, one line, one button home. */
+/** 404. The fitting room in the evening, and nobody in the mirror. */
+import { getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import Wordmark from '../components/Wordmark.astro';
+import room from '../assets/room/scenes/room-empty-p.jpg';
+
+const SIZES = '(min-width: 900px) 50vw, 100vw';
+const [avif, webp] = await Promise.all([
+  getImage({ src: room, widths: [640, 960, 1152], format: 'avif', quality: 58 }),
+  getImage({ src: room, widths: [640, 960, 1152], format: 'webp', quality: 76 }),
+]);
 ---
 
-<Base title="Страница не найдена — TryLook" noindex>
-  <div class="container page">
-    <section class="cover paper" data-paper="lilac" aria-labelledby="nf-title">
-      <Wordmark class="mast" />
-      <div class="lines">
-        <h1 id="nf-title">Такой страницы нет</h1>
-        <p class="lead">Страница переехала или её никогда не&nbsp;было.</p>
-        <a class="btn" href="/">На главную</a>
-      </div>
-    </section>
-  </div>
+<Base title="Страница не найдена — TryLook" noindex light="eve">
+  <section class="empty" data-light="eve" aria-labelledby="nf-title">
+    <picture class="room">
+      <source type="image/avif" srcset={avif.srcSet.attribute} sizes={SIZES} />
+      <img src={webp.src} srcset={webp.srcSet.attribute} sizes={SIZES} alt="Пустая примерочная вечером: в арочном зеркале никого нет" width="1152" height="2048" fetchpriority="high" decoding="async" />
+    </picture>
+    <div class="words">
+      <h1 id="nf-title" class="display">В&nbsp;этом зеркале пусто</h1>
+      <p class="lead">Такой страницы нет: она переехала или её никогда не&nbsp;было.</p>
+      <a class="btn" href="/">На главную</a>
+    </div>
+  </section>
 </Base>
 
 <style>
-  .page { padding-block: clamp(24px, 5vw, 64px) clamp(56px, 9vw, 112px); }
-  .cover {
-    --btn-bg: var(--on-paper);
-    --btn-text: var(--inv-paper);
-    --focus: var(--on-paper);
-    display: grid;
-    align-content: space-between;
-    gap: clamp(48px, 10vw, 120px);
-    min-height: min(78vh, 760px);
-    max-width: 960px;
-    margin-inline: auto;
-    padding: clamp(20px, 4vw, 44px);
-    border-radius: var(--r-paper);
+  .empty { position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; display: grid; align-items: end; background: var(--wall); overflow: hidden; }
+  .room,
+  .room img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+  .room img { object-fit: cover; object-position: 50% 62%; }
+  .empty::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(12, 8, 7, 0.55) 0, rgba(12, 8, 7, 0) 16%), linear-gradient(0deg, rgba(12, 8, 7, 0.96) 0, rgba(12, 8, 7, 0.85) 26%, rgba(12, 8, 7, 0) 50%); }
+  .words { display: grid; gap: 18px; justify-items: start; padding: 0 var(--gutter) max(40px, env(safe-area-inset-bottom)); max-width: 40em; }
+  .lead { color: #e7dccf; }
+  .btn { margin-top: 6px; }
+
+  @media (min-width: 900px) {
+    .empty { grid-template-columns: 1fr 1fr; align-items: center; }
+    .room { left: 50%; width: 50%; }
+    .room img { object-position: 50% 58%; }
+    .empty::before { background: linear-gradient(90deg, var(--wall) 50%, rgba(21, 17, 15, 0.6) 56%, rgba(21, 17, 15, 0) 70%); }
+    .words { padding: 0 clamp(24px, 4vw, 64px) 0 var(--gutter); }
   }
-  .cover :global(.mast) { width: 100%; color: var(--mast-paper); }
-  .lines { display: grid; gap: var(--sp-5); justify-items: start; }
-  h1 { max-width: 9ch; font-style: italic; }
-  .lead { max-width: 34ch; font-size: var(--fs-lg); line-height: 1.45; color: var(--soft-paper); }
-  .btn { min-height: 52px; padding-inline: 28px; margin-top: var(--sp-2); }
 </style>

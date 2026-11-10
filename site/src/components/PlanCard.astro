@@ -1,0 +1,95 @@
+---
+/**
+ * A membership card: pressed paper (or velvet for the middle plan) on travertine. Prices come only
+ * from data/pricing.ts; the ruble sign is set in Golos. The slot carries the card's action.
+ */
+import type { Plan } from '../data/pricing';
+import { formatRub, yearlyPer } from '../data/pricing';
+
+interface Props {
+  plan: Plan;
+  period?: 'month' | 'year';
+  velvet?: boolean;
+  level?: 2 | 3;
+}
+const { plan, period = 'month', velvet = false, level = 3 } = Astro.props;
+const Title = level === 2 ? 'h2' : 'h3';
+
+const yearly = period === 'year' && plan.yearly !== null;
+const figure = yearly ? (plan.yearly as number) : plan.monthly;
+const digits = formatRub(figure).replace(/\s?₽$/, '');
+const per = plan.monthly === 0 ? 'навсегда' : yearly ? 'в год' : 'в месяц';
+const under = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в год, /, '') : `${formatRub(plan.yearly)} ${yearlyPer(plan)}`;
+---
+
+<article class:list={['plan', { velvet }]} data-light={velvet ? 'eve' : 'day'}>
+  <Title class="name">{plan.name}</Title>
+  <p class="tagline">{plan.tagline}</p>
+  <p class="price"><span class="figure">{digits}</span><span class="rub">₽</span> <span class="per">{per}</span></p>
+  <p class="under">{under}</p>
+  <ul class="features">
+    {plan.features.map((f) => <li>{f}</li>)}
+  </ul>
+  <div class="action"><slot /></div>
+</article>
+
+<style>
+  .plan {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    padding: clamp(28px, 3vw, 40px) clamp(24px, 2.6vw, 36px) clamp(26px, 2.6vw, 36px);
+    background: #f7f2e8 var(--paper-img, none) center / 160%;
+    color: var(--ink);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+      2px 3px 3px rgba(70, 50, 30, 0.26),
+      22px 34px 40px -12px rgba(70, 50, 30, 0.4),
+      54px 74px 84px -30px rgba(70, 50, 30, 0.28);
+  }
+  /* the pressed border, a hairline inset from the edge */
+  .plan::before {
+    content: '';
+    position: absolute;
+    inset: 11px;
+    border: 1px solid rgba(30, 25, 21, 0.13);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    pointer-events: none;
+  }
+  .plan > * { position: relative; }
+  .name { font-size: clamp(1.875rem, 1.6rem + 0.8vw, 2.25rem); line-height: 1; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9); }
+  .tagline { margin-top: 8px; font-size: 0.9375rem; color: var(--ink-soft); }
+  .price {
+    margin-top: clamp(26px, 3vw, 38px);
+    font: 400 clamp(3.75rem, 3.2rem + 1.6vw, 4.75rem)/1 var(--serif);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .price .rub { font-size: 0.5em; vertical-align: 0.06em; text-shadow: none; }
+  .per { font: 400 1rem var(--sans); letter-spacing: 0; color: var(--ink-soft); text-shadow: none; }
+  .under { margin-top: 8px; min-height: 1.4em; font-size: 0.875rem; color: var(--ink-soft); }
+  .features { list-style: none; margin: clamp(22px, 2.6vw, 30px) 0 0; padding: 0; border-top: 1px solid rgba(30, 25, 21, 0.14); }
+  .features li { padding: 12px 0; font-size: 1rem; border-bottom: 1px solid rgba(30, 25, 21, 0.14); }
+  .action { margin-top: auto; padding-top: 28px; display: grid; }
+  .action :global(.btn) { width: 100%; }
+
+  .velvet {
+    background: var(--velvet-fold) var(--velvet-card-img, none) 50% 18% / 170%;
+    color: var(--ivory);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      2px 3px 3px rgba(40, 10, 15, 0.4),
+      24px 38px 44px -12px rgba(60, 20, 20, 0.5),
+      54px 74px 84px -30px rgba(70, 50, 30, 0.34);
+  }
+  .velvet::after { content: ''; position: absolute; inset: 0; background: rgba(40, 8, 14, 0.4); pointer-events: none; }
+  .velvet > * { z-index: 1; }
+  .velvet::before { border-color: rgba(243, 236, 224, 0.22); box-shadow: none; z-index: 1; }
+  .velvet .name,
+  .velvet .price { text-shadow: 0 2px 6px rgba(20, 2, 6, 0.6); }
+  .velvet :is(.tagline, .under, .per) { color: #e6d5ca; }
+  .velvet .features,
+  .velvet .features li { border-color: rgba(243, 236, 224, 0.22); }
+</style>

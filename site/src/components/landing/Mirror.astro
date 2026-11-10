@@ -1,0 +1,243 @@
+---
+/**
+ * 3. The mirror («Та же ты»). A tall brass-framed arch hangs on the closed velvet curtain; in its
+ * glass it is already morning. Before and after share the glass, split by the curtain's own edge:
+ * drag it, click anywhere on the glass, or use the arrow keys (a range input carries the value).
+ * Without scripts the edge stays in the middle and both halves show.
+ */
+import { getImage } from 'astro:assets';
+import before from '../../assets/room/mirror/before.jpg';
+import after from '../../assets/room/mirror/after.jpg';
+import velvet from '../../assets/room/plans/velvet.jpg';
+
+const SIZES = '(min-width: 900px) min(47vh, 500px), min(calc(100vw - 32px), 440px)';
+const widths = [480, 800, 1200];
+const [bAvif, bWebp, aAvif, aWebp] = await Promise.all([
+  getImage({ src: before, widths, format: 'avif', quality: 60 }),
+  getImage({ src: before, widths, format: 'webp', quality: 80 }),
+  getImage({ src: after, widths, format: 'avif', quality: 60 }),
+  getImage({ src: after, widths, format: 'webp', quality: 80 }),
+]);
+const wall = await getImage({ src: velvet, width: 1152, format: 'webp', quality: 68 });
+const edge = await getImage({ src: velvet, width: 480, format: 'webp', quality: 70 });
+---
+
+<section class="mirror" data-light="eve" aria-labelledby="mirror-title" style={`--velvet-img:url(${wall.src});--edge-img:url(${edge.src})`}>
+  <div class="wrap grid">
+    <div class="copy">
+      <h2 id="mirror-title" class="display">Та же ты. <em>Новый образ</em></h2>
+      <p class="lead">Лицо, причёска и&nbsp;поза остаются твоими, меняется только одежда.</p>
+      <p class="hint"><span class="js-only">Потяни за край шторы: слева до, справа после.</span><span class="no-js">Слева до, справа после.</span></p>
+    </div>
+
+    <figure class="ba" data-ba style="--pos:50%">
+      <div class="frame">
+        <div class="glass" data-ba-glass>
+          <picture>
+            <source type="image/avif" srcset={aAvif.srcSet.attribute} sizes={SIZES} />
+            <img class="after" src={aWebp.src} srcset={aWebp.srcSet.attribute} sizes={SIZES} alt="После: та же девушка в той же позе в изумрудном шёлковом платье, с чёрной сумкой и в туфлях на шпильке" width="1200" height="2100" loading="lazy" decoding="async" />
+          </picture>
+          <picture class="before-pic">
+            <source type="image/avif" srcset={bAvif.srcSet.attribute} sizes={SIZES} />
+            <img class="before" src={bWebp.src} srcset={bWebp.srcSet.attribute} sizes={SIZES} alt="До: девушка в белой футболке, голубых джинсах и балетках в полный рост" width="1200" height="2100" loading="lazy" decoding="async" />
+          </picture>
+          <span class="tag tag-before" aria-hidden="true">До</span>
+          <span class="tag tag-after" aria-hidden="true">После</span>
+          <span class="edge" aria-hidden="true"><span class="ring"></span></span>
+          <span class="rim" aria-hidden="true"></span>
+        </div>
+      </div>
+      <input class="range" type="range" min="0" max="100" step="1" value="50" aria-label="Край шторы: сколько видно «до»" data-ba-range />
+      <figcaption class="note-ai">Пример: девушка и&nbsp;одежда созданы ИИ</figcaption>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .mirror {
+    position: relative;
+    isolation: isolate;
+    padding-block: clamp(72px, 11vw, 140px);
+    background: var(--velvet-fold) var(--velvet-img) center / cover;
+  }
+  .mirror::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(60% 55% at 70% 45%, rgba(20, 6, 9, 0.15), rgba(20, 6, 9, 0.72)),
+      linear-gradient(180deg, rgba(21, 17, 15, 0.9) 0, rgba(21, 17, 15, 0) 22%);
+  }
+  .grid { display: grid; gap: clamp(32px, 5vw, 56px); align-items: center; }
+  .copy { display: grid; gap: 18px; max-width: 30em; }
+  .copy .display { text-shadow: 0 2px 26px rgba(10, 2, 4, 0.6); }
+  .copy em { font-style: italic; color: #ecd9c2; }
+  .copy .lead { color: #eadfd2; }
+  .hint { font-size: 0.9375rem; color: #d9c5b8; }
+  .js-only { display: none; }
+  :global(.js) .js-only { display: inline; }
+  :global(.js) .no-js { display: none; }
+
+  .ba { position: relative; justify-self: center; width: min(100%, 440px); margin: 0; }
+  .frame {
+    position: relative;
+    padding: clamp(8px, 1vw, 12px);
+    border-radius: 9999px 9999px 0 0;
+    background: linear-gradient(90deg, #5c4221 0%, #b48d4f 9%, #f0d9a4 17%, #a07b41 33%, #d9b878 55%, #f3e1b3 64%, #8e6c37 82%, #4f3a1d 100%);
+    box-shadow:
+      0 1px 0 rgba(255, 240, 210, 0.25) inset,
+      0 50px 90px -30px rgba(0, 0, 0, 0.85),
+      0 18px 40px -18px rgba(0, 0, 0, 0.7);
+  }
+  .glass {
+    position: relative;
+    aspect-ratio: 1200 / 2100;
+    overflow: hidden;
+    border-radius: 9999px 9999px 0 0;
+    background: #2a211c;
+    cursor: ew-resize;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .glass picture,
+  .glass img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .glass img { object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+  .before-pic { clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
+  .rim {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(40, 26, 12, 0.6), inset 0 0 40px rgba(30, 20, 12, 0.35);
+  }
+
+  /* the curtain's edge: a fold of velvet with a brass ring to pull */
+  .edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--pos);
+    width: 18px;
+    margin-left: -9px;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.6), rgba(255, 220, 220, 0.12) 46%, rgba(0, 0, 0, 0.62)), var(--velvet) var(--edge-img) 50% 30% / 600% auto;
+    box-shadow: -8px 0 16px -6px rgba(0, 0, 0, 0.55), 8px 0 16px -6px rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+  }
+  .ring {
+    position: absolute;
+    left: 50%;
+    top: 58%;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    background: radial-gradient(circle, transparent 48%, #5a4122 50%, #f0d9a4 56%, #b08a4f 66%, #6b4c26 74%, transparent 76%);
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
+  }
+  .ba:has(.range:focus-visible) .ring { outline: 2px solid var(--focus); outline-offset: 4px; }
+
+  .tag {
+    position: absolute;
+    bottom: 14px;
+    padding: 5px 10px;
+    border-radius: 2px;
+    background: rgba(21, 17, 15, 0.72);
+    color: var(--ivory);
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    pointer-events: none;
+  }
+  .tag-before { left: 14px; }
+  .tag-after { right: 14px; }
+
+  .range {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+    bottom: 50%;
+    left: 50%;
+  }
+  :global(html:not(.js)) .range { display: none; }
+  :global(html:not(.js)) .glass { cursor: default; }
+  .ba .note-ai { margin-top: 14px; text-align: center; color: #cdb8ab; }
+
+  @media (min-width: 900px) {
+    .grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+    .copy { gap: 22px; padding-bottom: 8vh; }
+    .ba { width: min(47vh, 500px); min-width: 340px; }
+  }
+</style>
+
+<script>
+  const fig = document.querySelector<HTMLElement>('[data-ba]');
+  const glass = fig?.querySelector<HTMLElement>('[data-ba-glass]');
+  const range = fig?.querySelector<HTMLInputElement>('[data-ba-range]');
+  if (fig && glass && range) {
+    const set = (v: number) => {
+      const pos = Math.min(100, Math.max(0, v));
+      fig.style.setProperty('--pos', `${pos}%`);
+      range.value = String(Math.round(pos));
+      range.setAttribute('aria-valuetext', `«До» ${Math.round(pos)} %, «после» ${100 - Math.round(pos)} %`);
+    };
+    const fromX = (x: number) => {
+      const r = glass.getBoundingClientRect();
+      set(((x - r.left) / r.width) * 100);
+    };
+    set(50);
+    range.addEventListener('input', () => set(Number(range.value)));
+
+    let id: number | null = null;
+    let dragging = false;
+    let sx = 0;
+    let sy = 0;
+    glass.addEventListener('pointerdown', (e) => {
+      id = e.pointerId;
+      sx = e.clientX;
+      sy = e.clientY;
+      dragging = e.pointerType === 'mouse';
+      if (dragging) { fromX(e.clientX); glass.setPointerCapture(e.pointerId); e.preventDefault(); }
+    });
+    glass.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      if (!dragging) {
+        const dx = Math.abs(e.clientX - sx);
+        if (dx > 6 && dx > Math.abs(e.clientY - sy)) { dragging = true; glass.setPointerCapture(e.pointerId); }
+        else return;
+      }
+      fromX(e.clientX);
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      // a tap (no drag) moves the edge to where the finger landed
+      if (!dragging && e.type === 'pointerup' && Math.hypot(e.clientX - sx, e.clientY - sy) < 8) fromX(e.clientX);
+      id = null;
+      dragging = false;
+    };
+    glass.addEventListener('pointerup', end);
+    glass.addEventListener('pointercancel', end);
+    glass.addEventListener('click', () => range.focus({ preventScroll: true }));
+
+    // Once, when the mirror comes into view, the curtain's edge moves a little to show it can.
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!reduce.matches && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        io.disconnect();
+        const t0 = performance.now();
+        const step = (now: number) => {
+          if (id !== null) return;
+          const t = Math.min(1, (now - t0) / 1600);
+          set(50 + Math.sin(t * Math.PI) * 16 * (1 - t * 0.3));
+          if (t < 1) requestAnimationFrame(step); else set(50);
+        };
+        window.setTimeout(() => requestAnimationFrame(step), 500);
+      }, { threshold: 0.6 });
+      io.observe(glass);
+    }
+  }
+</script>
