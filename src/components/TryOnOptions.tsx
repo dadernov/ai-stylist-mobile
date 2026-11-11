@@ -1,6 +1,6 @@
 import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
-import { Check } from 'lucide-react-native';
+import { Check, Minus } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
 import { RADII, ThemeColors } from '../constants/theme';
 import { useThemedStyles, useTheme } from '../constants/ThemeContext';
@@ -21,9 +21,10 @@ const FASTEN: { value: FastenChoice; label: string; art: Art }[] = [
 ];
 
 /** The sizes that keep the whole step on one screen: the more there is to choose, the smaller the pictures. */
-export function setupSizes(windowHeight: number, groups: number) {
+export function setupSizes(windowHeight: number, groups: number, removable = false) {
   const tight = groups >= 4;
-  const strip = tight ? 52 : windowHeight < 700 ? 76 : 104;
+  // With a «−» on each garment the pictures stay big enough to carry it (32 pt) and still be seen.
+  const strip = Math.max(removable ? 76 : 0, tight ? 52 : windowHeight < 700 ? 76 : 104);
   // The sheet (94 %) less its handle, header, action row, safe area, strip and gaps.
   const room = windowHeight * 0.94 - 165 - strip - 24;
   const card = Math.round(Math.max(46, Math.min(112, room / Math.max(groups, 1) - 28)));
@@ -35,27 +36,40 @@ export function setupSizes(windowHeight: number, groups: number) {
  * then a visual choice for what can be chosen about them. What is offered comes from each garment's own data
  * (wearChoices), never from the item at hand.
  */
-export function TryOnOptions({ photoUri, items, options, onChange, disabled }: {
+export function TryOnOptions({ photoUri, items, options, onChange, onRemove, disabled }: {
   photoUri?: string | null; items: WardrobeItem[]; options: GarmentOptions; onChange: (options: GarmentOptions) => void; disabled?: boolean;
+  /** Takes a garment out of this try-on: a «−» in the corner of each garment (the last one taken out closes the step). */
+  onRemove?: (itemId: string) => void;
 }) {
   const t = useT();
   const styles = useThemedStyles(makeStyles);
   const { height } = useWindowDimensions();
   const groups = wearChoices(items);
-  const sizes = setupSizes(height, groups.length);
+  const sizes = setupSizes(height, groups.length, Boolean(onRemove));
+  const stage = useStageColors();
   const set = (item: WardrobeItem, change: GarmentOption) => onChange({ ...options, [item.id]: { ...options[item.id], ...change } });
   const thumb = { width: Math.round(sizes.strip * 0.68), height: sizes.strip };
   // Every garment on the stage's raised ground (the coloured papers of the older designs are gone).
-  const ground = useStageColors().raised;
+  const ground = stage.raised;
   return (
     <View style={styles.list}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.strip, onRemove ? styles.stripRemovable : null]}>
         {photoUri ? <FittedImage uri={photoUri} radius={RADII.print} style={[styles.photo, thumb]} accessibilityLabel={t('Твоё фото')} /> : null}
         {items.map(item => (
-          <View key={item.id} style={[styles.thumb, thumb, { backgroundColor: ground }]}>
-            {item.imageUri ? isCutout(item.imageUri)
-              ? <Image source={{ uri: item.imageUri }} style={styles.cutout} resizeMode="contain" accessibilityLabel={item.name} />
-              : <View style={styles.printed}><Image source={{ uri: item.imageUri }} style={styles.fill} resizeMode="contain" accessibilityLabel={item.name} /></View> : null}
+          <View key={item.id} style={thumb}>
+            <View style={[styles.thumb, thumb, { backgroundColor: ground }]}>
+              {item.imageUri ? isCutout(item.imageUri)
+                ? <Image source={{ uri: item.imageUri }} style={styles.cutout} resizeMode="contain" accessibilityLabel={item.name} />
+                : <View style={styles.printed}><Image source={{ uri: item.imageUri }} style={styles.fill} resizeMode="contain" accessibilityLabel={item.name} /></View> : null}
+            </View>
+            {/* «−» in the corner, over the edge: this garment leaves this try-on (32 pt drawn, 44 to touch). */}
+            {onRemove ? (
+              <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Убрать из примерки')} accessibilityHint={item.name}
+                disabled={disabled} hitSlop={6} onPress={() => onRemove(item.id)}
+                style={[styles.remove, { backgroundColor: stage.primaryFill, borderColor: stage.ground, opacity: disabled ? 0.4 : 1 }]}>
+                <Minus size={16} strokeWidth={2.4} color={stage.primaryInk} />
+              </AppPressable>
+            ) : null}
           </View>
         ))}
       </ScrollView>
@@ -144,6 +158,9 @@ function WearArt({ art, size, ink }: { art: Art; size: number; ink: string }) {
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
   list: { gap: 12 },
   strip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // Room over and beside each garment for its «−», which stands over the corner.
+  stripRemovable: { gap: 14, paddingTop: 10, paddingRight: 12 },
+  remove: { position: 'absolute', top: -10, right: -10, width: 32, height: 32, borderRadius: 2, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   // The photo a print, the garments on the raised ground: one size, the corners of a print.
   photo: { marginRight: 6 },
   thumb: { borderRadius: RADII.print, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },

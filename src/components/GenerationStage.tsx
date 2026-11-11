@@ -32,6 +32,8 @@ export type StageSetup = {
   options: GarmentOptions;
   onOptions: (options: GarmentOptions) => void;
   onGenerate: () => void;
+  /** Takes a garment out of this try-on (its «−» on the step). */
+  onRemove?: (itemId: string) => void;
   starting?: boolean;
   error?: string | null;
   /** What keeps the look from being tried on, or from being tried on whole. */
@@ -168,7 +170,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
               {setup ? <>
                 {/* First how each garment is worn; the try-on starts from here and plays in this same window. */}
                 <FormScrollView style={{ flex: 1 }} contentContainerStyle={styles.setup} showsVerticalScrollIndicator>
-                  <TryOnOptions photoUri={setup.photoUri} items={setup.items} options={setup.options} onChange={setup.onOptions} disabled={setup.starting} />
+                  <TryOnOptions photoUri={setup.photoUri} items={setup.items} options={setup.options} onChange={setup.onOptions} onRemove={setup.onRemove} disabled={setup.starting} />
                   {setup.warnings.map(warning => <Text key={warning} style={[styles.note, { color: inkSoft(isDark) }]}>{warning}</Text>)}
                   {setup.error ? <Text style={[styles.note, { color: danger }]}>{setup.error}</Text> : null}
                 </FormScrollView>

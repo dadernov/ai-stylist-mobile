@@ -65,7 +65,14 @@ assert.match(read('components/FittingRoom.tsx'), /collectionOrder\(items, COLLEC
 // reveal that played here, no paper or pill of the older designs.
 const room = read('components/FittingRoom.tsx');
 assert.match(room, /const tryOn = useCallback\(\(\) => \{ if \(chosen\.current\.length\) dock\.prepare\(chosen\.current\); \}/);
-assert.match(room, /onTryOn=\{\(\) => \{ setPickerOpen\(false\); later\(tryOn\); \}\}/, 'the line-up goes first, then the window');
+// The owner (2026-11-11): no photo of the person before a try-on; the wardrobe is chosen right on the screen, and its bar
+// sends the choice with the same one call (no sheet to slide away first).
+assert.match(room, /<Chooser entries=\{entries\} selectedIds=\{selectedIds\} onToggle=\{onToggle\}/);
+assert.match(room, /onTryOn=\{tryOn\}/, 'the bar asks through the one tryOn');
+assert.ok(!/RunwayPhoto|PickerSheet|GarmentRow/.test(room), 'no photo and no picker sheet before a try-on');
+assert.match(room, /!modelUri \? \{ label: t\('Добавить фото'\), onPress: onAddPhoto/, 'no photo: the button adds it');
+assert.match(room, /!count \? \{ label: t\('Примерить'\), onPress: onTryOn, hint: [^}]*disabled: true \}/, 'nothing chosen: the button waits');
+assert.match(room, /dock\.onSetupRemove\(id => setSelectedIds/, 'a «−» on the step takes it out of the choice');
 assert.match(room, /<DevelopingImage key=\{current\.id\} revealKey=\{current\.id\}/);
 assert.match(room, /if \(played\) setFlashShot\(shot => shot \+ 1\)/);
 assert.ok(!/PaperBackdrop|paperFor|PillButton|borderRadius: 999|Glass/.test(room), 'nothing of the older rooms');
