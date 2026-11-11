@@ -1,45 +1,28 @@
-// «Подиум», Образы = the contact sheet: the film's strips, the frame numbers, try-ons as exits, the enlarged frame's layout.
-// No React Native here (tests/contact-sheet.cjs runs it in node).
+// «Подиум», Образы: the grid of looks and the opened look's layout. No React Native here (tests/contact-sheet.cjs).
 
-import { plural } from '../../domain/plural';
-
-/** The top note for a roll of `count` frames, as a translation key: «Образы · {count} кадр / кадра / кадров» (EN: frame / frames). */
-export const framesKey = (count: number, lang: string) =>
-  plural(count, lang, { one: 'Образы · {count} кадр', few: 'Образы · {count} кадра', many: 'Образы · {count} кадров' });
-
-/** The film is printed with frames this wide at most and at least: as many fit a strip as the phone allows. */
-const FRAME_MIN = 64;
-const FRAME_MAX = 84;
-/** The film runs this far in from each edge of the screen, and a strip of film is this far from the next. */
-export const FILM_SIDE = 6;
-export const STRIP_GAP = 10;
-/** The photo window's shape on the film: a try-on is a portrait. */
-const WINDOW_ASPECT = 0.8;
-/** FilmFrame's own height around its photo window (sprockets and edge print). */
-const FILM_EDGES = 40;
+/** A frame's shape in the grid: a portrait, as try-ons are. */
+export const FRAME_ASPECT = 0.8;
+/** The grid's gap between its two columns, and under each row. */
+export const GRID_GAP = 12;
+export const ROW_GAP = 18;
+/** Under each frame: the name (two lines at most) and one soft line. */
+const NAME_HEIGHT = 40;
+const NOTE_HEIGHT = 18;
+const CAPTION_GAP = 8;
 
 /**
- * The film for a strip `width` wide (the screen, edge to edge): how many frames a strip holds, each frame's width, its
- * photo window's height and the height of one strip with the gap after it (every row the same: the list knows each
- * row's place without measuring).
+ * The grid for a content `width`: two columns of frames, every row the same height (the list knows each row's place
+ * without measuring): the frame, the name in two lines at most, a soft line under it.
  */
-export function filmGeometry(width: number) {
-  const inner = Math.max(FRAME_MIN, width - 2 * FILM_SIDE);
-  const columns = Math.max(3, Math.min(8, Math.floor(inner / FRAME_MIN)));
-  const frameWidth = Math.min(FRAME_MAX, Math.floor(inner / columns));
-  const photoHeight = Math.round((frameWidth - 8) / WINDOW_ASPECT);
-  const stripHeight = photoHeight + FILM_EDGES;
-  return { columns, frameWidth, photoHeight, stripHeight, rowHeight: stripHeight + STRIP_GAP, inset: Math.floor((width - columns * frameWidth) / 2) };
+export function gridGeometry(width: number) {
+  const columns = 2;
+  const cellWidth = Math.floor((Math.max(120, width) - GRID_GAP * (columns - 1)) / columns);
+  const frameHeight = Math.round(cellWidth / FRAME_ASPECT);
+  const rowHeight = frameHeight + CAPTION_GAP + NAME_HEIGHT + NOTE_HEIGHT + ROW_GAP;
+  return { columns, cellWidth, frameHeight, rowHeight, nameHeight: NAME_HEIGHT, noteHeight: NOTE_HEIGHT, captionGap: CAPTION_GAP };
 }
 
-/** The frames of a roll laid in strips of `columns`, in order: each strip lists its frames' indices. */
-export function strips(count: number, columns: number) {
-  const rows: number[][] = [];
-  for (let at = 0; at < count; at += Math.max(1, columns)) rows.push(Array.from({ length: Math.min(columns, count - at) }, (_, k) => at + k));
-  return rows;
-}
-
-/** The frame chosen after the roll changed: the same one if it is still there, else the one now in its place. */
+/** The look chosen after the list changed: the same one if it is still there, else the one now in its place. */
 export function keptFrame(keys: string[], chosen: string | null, lastIndex: number) {
   if (!keys.length) return null;
   if (chosen && keys.includes(chosen)) return chosen;
@@ -47,12 +30,12 @@ export function keptFrame(keys: string[], chosen: string | null, lastIndex: numb
 }
 
 /**
- * The enlarged frame on the stage, `width` × `height` for the picture: the photograph as large as it fits whole, centred,
- * standing on the stage's foot; room kept beside a portrait for its frame number, which hangs over the photo's top-right
- * corner, half over the photo and half beyond its edge (its digits `digits` tall, at most `numberWidth` wide).
+ * The opened look's picture, `width` × `height`: the photograph as large as it fits whole, centred, standing on the
+ * box's foot; room kept beside a portrait for its exit number, which hangs over the photo's top-right corner, half over
+ * the photo and half beyond its edge (its digits `digits` tall, at most `numberWidth` wide).
  */
 export function frameStage(width: number, height: number, aspect: number) {
-  const a = aspect > 0 && Number.isFinite(aspect) ? aspect : WINDOW_ASPECT;
+  const a = aspect > 0 && Number.isFinite(aspect) ? aspect : FRAME_ASPECT;
   let photoHeight = Math.max(1, height);
   let photoWidth = photoHeight * a;
   const widest = width - (a < 1.05 ? Math.min(96, width * 0.24) : 0);
@@ -60,16 +43,16 @@ export function frameStage(width: number, height: number, aspect: number) {
   const photoLeft = Math.round((width - photoWidth) / 2);
   const photoTop = Math.round(height - photoHeight);
   const margin = width - photoLeft - Math.round(photoWidth);
-  const digits = Math.round(Math.max(36, Math.min(92, photoHeight * 0.24)));
+  const digits = Math.round(Math.max(36, Math.min(92, photoHeight * 0.22)));
   const numberWidth = Math.round(Math.max(48, Math.min(width * 0.44, margin * 2)));
   return { photoWidth: Math.round(photoWidth), photoHeight: Math.round(photoHeight), photoLeft, photoTop, photoRight: photoLeft + Math.round(photoWidth), digits, numberWidth };
 }
 
-/** Where the frame number goes: its right edge half its width beyond the photo's right edge, never off the stage. */
+/** Where the number goes: its right edge half its width beyond the photo's right edge, never off the screen. */
 export const numberLeft = (width: number, photoRight: number, numberWidth: number) => Math.round(Math.min(width - numberWidth, photoRight - numberWidth / 2));
 
-/** The stage's height for the screen's content height: large, but the film keeps more than a strip (a whole one on the smallest phone). */
-export function stageHeight(contentHeight: number, rowHeight: number, chrome: number) {
-  const film = Math.round(rowHeight * 1.4) + 30;
-  return Math.round(Math.max(132, Math.min(380, contentHeight - chrome - film, contentHeight * 0.5)));
-}
+/**
+ * The opened look's picture height for a screen of `height` (inside its safe area): as tall as leaves room for the name,
+ * one line and the two rows of actions under it without scrolling, never smaller than a usable photo.
+ */
+export const viewPictureHeight = (height: number) => Math.round(Math.max(220, Math.min(560, height - 300)));

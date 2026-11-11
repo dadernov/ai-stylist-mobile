@@ -152,7 +152,7 @@ const dress = item('dress', 'Платье', 'Верх');
 
   // «Подиум»: the ideas' line-up and «Образы» draw a look as the standing figure (tests/lineup-figure.cjs), never a grid or
   // a tilted collage; the figure waits for its pictures' shapes (a moment) instead of moving when they come.
-  for (const file of ['screens/RecommendationsScreen.tsx', 'components/lineup/LineUp.tsx', 'components/contact/FrameStage.tsx', 'components/contact/FilmRoll.tsx']) {
+  for (const file of ['screens/RecommendationsScreen.tsx', 'components/lineup/LineUp.tsx', 'components/contact/FrameStage.tsx', 'components/contact/LooksGrid.tsx']) {
     const source = fs.readFileSync(`${__dirname}/../src/${file}`, 'utf8');
     assert.match(source, /<Figure\b/, file);
     assert.ok(!/layoutLook|gridLook|piece\.rotate|<Look(Collage|Cover)\b/.test(source), `${file} has no grid, no tilt and no old cover`);

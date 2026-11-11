@@ -2,10 +2,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useT } from '../constants/i18n';
 import { Criterion, CRITERION_LABELS } from '../domain/outfits';
 import { useStageColors } from './stage/tokens';
-import { display, font, mono } from './studio/studio';
+import { font } from './studio/studio';
 
 // Процент совпадения и пять проверок одним взглядом; в развёрнутом виде — объяснение по каждой проверке. Та же оценка,
-// по которой отсортированы образы. The number is the display face; the checks are a show note's marks, not pills.
+// по которой отсортированы образы. Calm: the percent and the verdict in one line, the checks as plain words with a mark.
 const MARK: Record<Criterion['status'], string> = { good: '✓', ok: '–', bad: '✕', unknown: '?' };
 
 export function MatchSummary({ percent, criteria, detailed = false }: { percent: number; criteria: Criterion[]; detailed?: boolean }) {
@@ -16,24 +16,22 @@ export function MatchSummary({ percent, criteria, detailed = false }: { percent:
   return (
     <View style={styles.wrap} accessibilityLabel={t('Совпадение {percent}%', { percent })}>
       <View style={styles.head}>
-        <Text allowFontScaling={false} style={[display(900, `${percent}%`), styles.percent, { color: c.ink }]}>{`${percent}%`}</Text>
-        <View style={styles.verdictRow}>
-          {percent < 55 ? <View style={[styles.dot, { backgroundColor: c.tally }]} /> : null}
-          <Text style={[font('regular'), styles.verdict, { color: c.soft }]}>{t(verdict)}</Text>
-        </View>
+        {percent < 55 ? <View style={[styles.dot, { backgroundColor: c.tally }]} /> : null}
+        <Text style={[font('semibold'), styles.percent, { color: c.ink }]}>{`${percent}%`}</Text>
+        <Text style={[font('regular'), styles.verdict, { color: c.soft }]}>{t(verdict)}</Text>
       </View>
-      <View style={[styles.marks, { borderTopColor: c.line }]}>
+      <View style={styles.marks}>
         {criteria.map(criterion => (
           <View key={criterion.key} style={styles.mark}>
-            <Text style={[mono(500), styles.glyph, { color: tone(criterion.status) }]}>{MARK[criterion.status]}</Text>
-            <Text style={[mono(500), styles.markText, { color: tone(criterion.status) }]} numberOfLines={1}>{t(CRITERION_LABELS[criterion.key])}</Text>
+            <Text style={[font('medium'), styles.glyph, { color: tone(criterion.status) }]}>{MARK[criterion.status]}</Text>
+            <Text style={[font('regular'), styles.markText, { color: tone(criterion.status) }]} numberOfLines={1}>{t(CRITERION_LABELS[criterion.key])}</Text>
           </View>
         ))}
       </View>
       {detailed ? <View style={styles.notes}>
         {criteria.map(criterion => (
           <View key={criterion.key} style={styles.note}>
-            <Text style={[mono(500), styles.glyph, styles.noteGlyph, { color: tone(criterion.status) }]}>{MARK[criterion.status]}</Text>
+            <Text style={[font('medium'), styles.glyph, styles.noteGlyph, { color: tone(criterion.status) }]}>{MARK[criterion.status]}</Text>
             <Text style={[font('regular'), styles.noteText, { color: c.ink }]}>
               <Text style={font('semibold')}>{t(CRITERION_LABELS[criterion.key])}. </Text>{criterion.note}
             </Text>
@@ -46,17 +44,16 @@ export function MatchSummary({ percent, criteria, detailed = false }: { percent:
 
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
-  head: { flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', columnGap: 12 },
-  percent: { fontSize: 40, lineHeight: 42, letterSpacing: -2, paddingTop: 4 },
-  verdictRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingBottom: 6, flexShrink: 1 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  verdict: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
-  marks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
-  mark: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  glyph: { fontSize: 11, lineHeight: 15, width: 10, textAlign: 'center' },
-  markText: { fontSize: 10, lineHeight: 15, letterSpacing: 1.3, textTransform: 'uppercase' },
+  head: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8 },
+  dot: { width: 6, height: 6, borderRadius: 3, alignSelf: 'center' },
+  percent: { fontSize: 20, lineHeight: 26, fontVariant: ['lining-nums'] },
+  verdict: { fontSize: 15, lineHeight: 22, flexShrink: 1 },
+  marks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 },
+  mark: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  glyph: { fontSize: 14, lineHeight: 19, width: 12, textAlign: 'center' },
+  markText: { fontSize: 14, lineHeight: 19 },
   notes: { gap: 8 },
   note: { flexDirection: 'row', gap: 8 },
-  noteGlyph: { marginTop: 3 },
+  noteGlyph: { marginTop: 2 },
   noteText: { flex: 1, fontSize: 15, lineHeight: 22 }
 });

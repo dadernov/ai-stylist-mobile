@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Platform, StyleSheet, View } from 'react-native';
 import { WardrobeItem } from '../../data/mock';
 import { AppPressable } from '../AppPressable';
-import { ExitNumber, exitNumberMetrics, formatExit } from '../stage/ExitNumber';
+import { ExitNumber, exitNumberMetrics } from '../stage/ExitNumber';
 import { STAGE_IMAGES } from '../stage/images';
 import { useStageColors } from '../stage/tokens';
 import { useReducedMotion } from '../studio/studio';
@@ -19,14 +19,13 @@ export const PRINT_ASPECT = 0.8;
 /** The ink of what is printed on that ground. */
 const PRINT_INK = '#0C0C0D';
 
-/** What the enlarged frame shows: a photograph (a try-on), or a look's pieces standing as a figure on a print. */
+/** What the opened look shows: a photograph (a try-on), or a look's pieces standing as a figure on a print. */
 export type StagePicture = { key: string; uri?: string | null; items: WardrobeItem[]; aspect?: number | null; label: string };
 
 type Props = {
   picture: StagePicture;
-  /** The frame number, huge at the photo's top-right corner, over its edge. */
-  number: number;
-  total: number;
+  /** The exit number as shown (stage/exits), huge at the photo's top-right corner, over its edge; none for a look never tried on. */
+  number?: string | null;
   width: number;
   height: number;
   /** A tap on the picture: the photo full screen, or the look's details. */
@@ -35,11 +34,11 @@ type Props = {
 };
 
 /**
- * The chosen frame enlarged on the stage: the photograph whole and large (a look without one: its figure on a light print),
- * its frame number huge at the top-right corner, half over the photo's edge on a prepared shade. Choosing another frame
- * cross-fades the picture (at once under reduced motion) and rolls the number.
+ * The opened look: the photograph whole and large (a look without one: its figure on a light print), its exit number huge
+ * at the top-right corner, half over the photo's edge on a prepared shade. Another picture (before / after) cross-fades
+ * (at once under reduced motion).
  */
-export const FrameStage = memo(function FrameStage({ picture, number, total, width, height, onPress, accessibilityHint }: Props) {
+export const FrameStage = memo(function FrameStage({ picture, number, width, height, onPress, accessibilityHint }: Props) {
   const c = useStageColors();
   const reduced = useReducedMotion();
   const aspect = picture.uri ? (picture.aspect || PRINT_ASPECT) : PRINT_ASPECT;
@@ -57,8 +56,8 @@ export const FrameStage = memo(function FrameStage({ picture, number, total, wid
     fade.setValue(0);
     Animated.timing(fade, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start(({ finished }) => { if (finished) setPrevious(null); });
   }, [picture.key, picture.uri, aspect, reduced]);
-  const text = formatExit(number, total);
-  const m = exitNumberMetrics(text, s.digits, s.numberWidth);
+  const text = number || '';
+  const m = exitNumberMetrics(text || '00', s.digits, s.numberWidth);
   const left = numberLeft(width, s.photoRight, m.width);
   const numberTop = s.photoTop - m.digitTop + Math.round(s.digits * 0.14);
   return (
@@ -69,13 +68,13 @@ export const FrameStage = memo(function FrameStage({ picture, number, total, wid
           onPress={onPress} style={{ position: 'absolute', left: s.photoLeft, top: s.photoTop, width: s.photoWidth, height: s.photoHeight }}>
           <Picture picture={picture} rect={{ ...s, photoLeft: 0, photoTop: 0 }} />
           {/* A photograph: a shade under the number on its corner only, as wide as the digits reach over it, and more. */}
-          {picture.uri ? <Image source={c.show ? CORNER.show : CORNER.studio} resizeMode="stretch" fadeDuration={0} pointerEvents="none"
+          {picture.uri && text ? <Image source={c.show ? CORNER.show : CORNER.studio} resizeMode="stretch" fadeDuration={0} pointerEvents="none"
             style={{ position: 'absolute', right: 0, top: 0, width: Math.min(s.photoWidth, Math.max(0, s.photoRight - left) * 1.6 + 8), height: Math.min(s.photoHeight * 0.5, m.height * 1.7) }} /> : null}
         </AppPressable>
       </Animated.View>
-      <ExitNumber value={text} height={s.digits} maxWidth={s.numberWidth} style={{ position: 'absolute', left, top: numberTop }} />
+      {text ? <ExitNumber value={text} height={s.digits} maxWidth={s.numberWidth} style={{ position: 'absolute', left, top: numberTop }} /> : null}
       {/* A light print in the show: where the number crosses onto it, it turns the print's ink (no shade on a print). */}
-      {!picture.uri && c.show ? (
+      {text && !picture.uri && c.show ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: s.photoLeft, top: s.photoTop, width: s.photoWidth, height: s.photoHeight, overflow: 'hidden' }}>
           <ExitNumber value={text} height={s.digits} maxWidth={s.numberWidth} color={PRINT_INK} style={{ position: 'absolute', left: left - s.photoLeft, top: numberTop - s.photoTop }} />
         </View>

@@ -41,10 +41,9 @@ export function useShapes(uris: Array<string | null | undefined>) {
   return useMemo(() => (uri?: string | null) => (uri ? known.get(uri) : null), [key, measured]);
 }
 
-/** The day a frame was made, as film prints it on its edge: «09.11», the year only when it isn't this one («09.11.25»). */
-export function frameDate(timestamp: number, now = Date.now()) {
+/** The day a look was tried on, as its grid says it: «9 ноября», the year only when it isn't this one. */
+export function lookDay(timestamp: number, locale: string, now = Date.now()) {
   const date = new Date(timestamp);
-  const pad = (n: number) => String(n).padStart(2, '0');
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}${sameYear ? '' : `.${pad(date.getFullYear() % 100)}`}`;
+  return date.toLocaleDateString(locale, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
 }

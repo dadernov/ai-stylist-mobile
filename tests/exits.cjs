@@ -70,6 +70,6 @@ for (const file of ['components/wardrobe/Collection.tsx', 'screens/WardrobeScree
   assert.ok(!/t\('Вещь \{n\}'/.test(read(file)), `${file}: no «Вещь 07» label`);
 }
 // No paid try-on from one small icon: each icon that starts one asks first.
-assert.match(read('components/GenerationHistory.tsx'), /label=\{t\('Примерить снова'\)\}[^>]*onPress=\{\(\) => confirm\.ask\(/);
-assert.match(read('screens/FavoritesScreen.tsx'), /onPress=\{\(\) => confirm\.ask\(openItems\.map\(item => item\.name\), \(\) => tryOnLook\(current\), !frame\?\.uri\)\}/);
+assert.match(read('components/GenerationHistory.tsx'), /label: t\('Примерить снова'\)[^}]*onPress: \(\) => confirm\.ask\(/);
+assert.match(read('screens/FavoritesScreen.tsx'), /onPress: \(\) => confirm\.ask\(openItems\.map\(item => item\.name\), \(\) => tryOnLook\(open\), !openTryOn\)/);
 console.log('PASS: exits — one numbering rule, one plural rule, used everywhere; no paid try-on from one icon');

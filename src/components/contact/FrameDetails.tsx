@@ -4,7 +4,6 @@ import { ChevronRight } from 'lucide-react-native';
 import { useT } from '../../constants/i18n';
 import { WardrobeItem } from '../../data/mock';
 import { AppPressable } from '../AppPressable';
-import { ShowNote } from '../stage/ShowNote';
 import { useStageColors } from '../stage/tokens';
 import { GarmentImage } from '../studio/Garment';
 import { font } from '../studio/studio';
@@ -23,11 +22,11 @@ export function FrameDetails({ facts, pieces, onOpenItem, warnings, error, beaut
   const t = useT();
   const c = useStageColors();
   return <>
-    {facts ? <ShowNote numberOfLines={3}>{facts}</ShowNote> : null}
+    {facts ? <Text style={[font('regular'), styles.facts, { color: c.soft }]}>{facts}</Text> : null}
     {error ? <View style={styles.said}><View style={[styles.dot, { backgroundColor: c.tally }]} /><Text accessibilityRole="alert" style={[font('regular'), styles.text, { color: c.ink }]}>{error}</Text></View> : null}
     {children}
     {pieces.length ? <View>
-      <ShowNote style={styles.label}>{t('Вещи в образе')}</ShowNote>
+      <Text accessibilityRole="header" style={[font('semibold'), styles.heading, { color: c.ink }]}>{t('Вещи в образе')}</Text>
       {pieces.map((piece, n) => {
         const opens = Boolean(piece.item && onOpenItem);
         return (
@@ -49,14 +48,15 @@ export function FrameDetails({ facts, pieces, onOpenItem, warnings, error, beaut
       <View key={warning} style={styles.said}><View style={[styles.dot, { backgroundColor: c.faint }]} /><Text style={[font('regular'), styles.text, { color: c.ink }]}>{warning}</Text></View>
     ))}</View> : null}
     {beauty && (beauty.makeup || beauty.hair) ? <View style={styles.block}>
-      {beauty.makeup ? <View style={styles.advice}><ShowNote>{t('Макияж')}</ShowNote><Text style={[font('regular'), styles.text, { color: c.ink }]}>{t(beauty.makeup)}</Text></View> : null}
-      {beauty.hair ? <View style={styles.advice}><ShowNote>{t('Укладка')}</ShowNote><Text style={[font('regular'), styles.text, { color: c.ink }]}>{t(beauty.hair)}</Text></View> : null}
+      {beauty.makeup ? <View style={styles.advice}><Text accessibilityRole="header" style={[font('semibold'), styles.heading, { color: c.ink }]}>{t('Макияж')}</Text><Text style={[font('regular'), styles.text, { color: c.ink }]}>{t(beauty.makeup)}</Text></View> : null}
+      {beauty.hair ? <View style={styles.advice}><Text accessibilityRole="header" style={[font('semibold'), styles.heading, { color: c.ink }]}>{t('Укладка')}</Text><Text style={[font('regular'), styles.text, { color: c.ink }]}>{t(beauty.hair)}</Text></View> : null}
     </View> : null}
   </>;
 }
 
 const styles = StyleSheet.create({
-  label: { marginBottom: 4 },
+  facts: { fontSize: 14, lineHeight: 20 },
+  heading: { fontSize: 16, lineHeight: 21, marginBottom: 2 },
   said: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 7 },
   text: { flexShrink: 1, fontSize: 15, lineHeight: 22 },

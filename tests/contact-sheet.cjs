@@ -1,5 +1,5 @@
-// «Подиум», Образы = the contact sheet: strips of film of one height, frames in order, try-ons numbered as exits, the
-// frame kept when the roll changes, the enlarged frame whole on the stage with its number over the edge; the wiring.
+// «Подиум», Образы: a plain grid of looks (rows of one height), try-ons numbered as exits, the opened look whole with its
+// number over the edge; every action kept, the frequent ones on the opened look, the rest in «Ещё»; no film jargon left.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,27 +9,14 @@ require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileMo
 }).outputText, filename);
 const c = require('../src/components/contact/contact.ts');
 
-// The top note: «1 кадр», «2–4 кадра», «5+ кадров».
-for (const [n, key] of [[1, 'Образы · {count} кадр'], [3, 'Образы · {count} кадра'], [5, 'Образы · {count} кадров'], [11, 'Образы · {count} кадров'], [21, 'Образы · {count} кадр'], [0, 'Образы · {count} кадров']]) {
-  assert.equal(c.framesKey(n, 'ru'), key, `${n}`);
+// The grid: two columns, the frame a portrait, every row the same height, nothing wider than the content.
+for (const width of [280, 335, 350, 390, 660]) {
+  const g = c.gridGeometry(width);
+  assert.equal(g.columns, 2, `${width}: two columns`);
+  assert.ok(g.cellWidth * 2 + c.GRID_GAP <= width, `${width}: the row fits`);
+  assert.ok(Math.abs(g.cellWidth / g.frameHeight - c.FRAME_ASPECT) < 0.02, `${width}: a portrait frame`);
+  assert.equal(g.rowHeight, g.frameHeight + g.captionGap + g.nameHeight + g.noteHeight + c.ROW_GAP, `${width}: one height for every row`);
 }
-// In English «21 frames», never «21 frame».
-assert.equal(c.framesKey(21, 'en'), 'Образы · {count} кадров');
-assert.equal(c.framesKey(1, 'en'), 'Образы · {count} кадр');
-
-// The film: whole frames across the screen, never under 64 pt, every strip the same height.
-for (const width of [320, 375, 390, 430, 768]) {
-  const g = c.filmGeometry(width);
-  assert.ok(g.columns >= 4, `${width}: at least four frames a strip`);
-  assert.ok(g.frameWidth >= 64 && g.frameWidth <= 84, `${width}: frame ${g.frameWidth}`);
-  assert.ok(g.columns * g.frameWidth <= width - 2 * c.FILM_SIDE, `${width}: the strip fits the screen`);
-  assert.ok(g.inset >= c.FILM_SIDE, `${width}: centred with its margin`);
-  assert.equal(g.rowHeight, g.stripHeight + c.STRIP_GAP);
-  assert.ok(g.photoHeight > g.frameWidth - 8, 'a portrait window');
-}
-assert.deepEqual(c.strips(7, 3), [[0, 1, 2], [3, 4, 5], [6]]);
-assert.deepEqual(c.strips(0, 5), []);
-assert.deepEqual(c.strips(5, 5), [[0, 1, 2, 3, 4]]);
 
 // Finished try-ons are exits, numbered by the journal, oldest first, whatever the roll's order or filter (stage/exits).
 const e = require('../src/components/stage/exits.ts');
@@ -58,10 +45,10 @@ for (const [w, h] of [[358, 300], [288, 190], [358, 380], [700, 360]]) for (cons
   assert.ok(left < s.photoRight && left + s.numberWidth > s.photoRight - 1, `${label}: the number hangs over the photo's edge`);
   assert.ok(s.digits >= 36, `${label}: the number is big`);
 }
-for (const [content, row] of [[703, 128], [565, 136], [770, 128], [466, 136]]) {
-  const h = c.stageHeight(content, row, 208);
-  assert.ok(h >= 132 && h <= 380, `${content}: ${h}`);
-  assert.ok(content - 208 - h >= Math.round(row * 1.3) || (h === 132 && content - 208 - h >= row - 10), `${content}: the film keeps more than a strip`);
+for (const height of [480, 548, 600, 763, 1000]) {
+  const h = c.viewPictureHeight(height);
+  assert.ok(h >= 220 && h <= 560, `${height}: ${h}`);
+  assert.ok(height - h >= 300 || h === 220, `${height}: the name, one line and the actions fit under the picture`);
 }
 
 // The wiring: the screen keeps every way a look or a try-on had.
@@ -69,10 +56,18 @@ const src = path.join(__dirname, '../src');
 const read = file => fs.readFileSync(path.join(src, file), 'utf8');
 const screen = read('screens/FavoritesScreen.tsx');
 const history = read('components/GenerationHistory.tsx');
-assert.match(screen + history, /<ContactSheet /, 'both rolls are the contact sheet');
-assert.match(read('components/contact/ContactSheet.tsx'), /<FilmRoll /);
-assert.match(read('components/contact/FilmRoll.tsx'), /<FlatList /, 'the film is a list');
-assert.match(read('components/contact/FilmRoll.tsx'), /getItemLayout/, 'strips of one height: no measuring while scrolling');
+assert.match(screen + history, /<LooksGrid /, 'both parts are the grid');
+assert.equal((screen + history).match(/<LookView /g).length, 2, 'both open a look the same way');
+assert.match(screen + history, /<Segmented|<LooksHeader /, 'the two parts are a plain switch');
+assert.match(read('components/contact/RollFilter.tsx'), /<Segmented /);
+assert.match(read('components/contact/LooksGrid.tsx'), /<FlatList /, 'the grid is a list');
+assert.match(read('components/contact/LooksGrid.tsx'), /getItemLayout/, 'rows of one height: no measuring while scrolling');
+assert.match(read('components/contact/LookView.tsx'), /<MoreSheet /, '«Ещё» holds the rest');
+assert.match(read('components/contact/LookView.tsx'), /<OverlayOutlet \/>/, 'app-wide windows show over the opened look');
+// Every action that was on the frame's tools is somewhere: the primary, share and the heart on the look, the rest in «Ещё».
+for (const key of ["'download'", "'edit'", "'details'", "'compare'", "'remove'"]) assert.ok(screen.includes(`key: ${key}`), `favourites: ${key}`);
+for (const key of ["'download'", "'details'", "'compare'", "'check'"]) assert.ok(history.includes(`key: ${key}`), `try-ons: ${key}`);
+assert.match(screen, /key: 'remove'[^}]*danger: true/, 'deleting is labelled and marked');
 assert.match(screen, /handleRemove\(/, 'delete asks first');
 assert.match(screen, /<LookEditor/, 'rename and change the pieces');
 assert.match(screen, /sharing\.offer\(/, 'share a try-on');
@@ -81,7 +76,7 @@ assert.match(screen, /<PhotoViewer /, 'the photo full screen');
 assert.match(history, /store\.poll\(/, 'a try-on waiting for its check can be checked again');
 assert.match(history, /useSaveLook\(/, 'a try-on can be kept');
 assert.match(screen + history, /onOpenItem/, 'a garment of a try-on opens in the wardrobe');
-for (const source of [screen, read('components/contact/FilmRoll.tsx'), read('components/contact/FrameStage.tsx')]) {
-  assert.ok(!/borderRadius: 999|PaperSurface|paperFor|LookCover|<Chip\b/.test(source), 'nothing of the old covers, papers, chips or pills');
+for (const source of [screen, history, read('components/contact/LooksGrid.tsx'), read('components/contact/LookView.tsx'), read('components/contact/FrameStage.tsx')]) {
+  assert.ok(!/borderRadius: 999|PaperSurface|paperFor|LookCover|<Chip\b|<FilmFrame|TRYLOOK 400|mono\(/.test(source), 'no film jargon, papers, chips, pills or mono notes');
 }
-console.log('PASS: the contact sheet — strips, frame and exit numbers, the chosen frame, the enlarged frame, every way kept');
+console.log('PASS: Образы — a plain grid, exit numbers, the opened look whole, every action in reach');
