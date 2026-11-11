@@ -114,7 +114,7 @@ export const en: Record<string, string> = {
   "Почему сочетается": "Why it works",
   "Открыть {name}": "Open {name}",
   "{n} из {count}": "{n} of {count}",
-  "С чем носить": "What to wear it with",
+  "С чем носить": "Style it",
   "Ничего не нашлось. Попробуй другое слово.": "Nothing found. Try another word.",
   "Всё": "All",
   "Распознать": "Recognise",
@@ -1149,4 +1149,7 @@ export const en: Record<string, string> = {
   'Показать примерку': 'Show the try-on',
   'Показать фото до': 'Show the photo before',
   'Убрать примерку': 'Remove the try-on',
+  // fix-try: Примерка's chooser and the try-on step's «−».
+  "Убрать из примерки": "Remove from try-on",
+  "До четырёх слоёв верха, в естественном порядке": "Up to four top layers, in their natural order",
 };

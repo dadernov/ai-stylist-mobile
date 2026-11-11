@@ -854,8 +854,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
           {/* The try-on window opens over the wardrobe; only for what the try-on can dress. */}
           {canTryOn(detail) || onStyleWith ? (
             <View style={styles.detailMain}>
-              {canTryOn(detail) ? <StageButton label={t('Примерить')} onPress={() => fromCard(() => dock.prepare([detail]))} compact={width < 360} style={width < 360 ? styles.detailEven : styles.detailPrimary} /> : null}
-              {onStyleWith ? <StageButton variant="secondary" label={t('С чем носить')} onPress={() => { setDetailId(null); onStyleWith(detail); }} compact={width < 360} style={width < 360 ? styles.detailEven : styles.detailSecondary} /> : null}
+              {canTryOn(detail) ? <StageButton label={t('Примерить')} onPress={() => fromCard(() => dock.prepare([detail]))} compact={width < 360} style={styles.detailEven} /> : null}
+              {onStyleWith ? <StageButton variant="secondary" label={t('С чем носить')} onPress={() => { setDetailId(null); onStyleWith(detail); }} compact={width < 360} style={styles.detailEven} /> : null}
             </View>
           ) : null}
           {/* The facts as on the label sewn into the garment; unknown ones are left out. */}
@@ -1150,8 +1150,6 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   detailLine: { fontSize: 15, lineHeight: 21 },
   deleteButton: { marginTop: 8 },
   detailMain: { flexDirection: 'row', gap: 10 },
-  detailPrimary: { flex: 1.25 },
-  detailSecondary: { flex: 1 },
   detailEven: { flex: 1 },
   review: { gap: 10, paddingVertical: 4 },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

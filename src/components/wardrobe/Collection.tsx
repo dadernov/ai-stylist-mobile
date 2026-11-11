@@ -11,12 +11,13 @@ import { centreTick, ECHO_DISCARD_MS, echoCounts, nearestPlace, neighbourIndex, 
 import { fitLines, font, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
 import { canTryOn } from '../onboarding/firstLookLogic';
 import { ExitNumber, formatExit } from '../stage/ExitNumber';
+import { Scrubber } from '../stage/Scrubber';
 import { Spot } from '../stage/Spot';
 import { useStageScene } from '../stage/StageBackdrop';
 import { StageButton, StageIconButton } from '../stage/StageButton';
 import { StageTitle } from '../stage/StageTitle';
 import { useStageColors } from '../stage/tokens';
-import { categoryWords, collectionBands, collectionBounds, collectionGeometry, collectionKeyframes, collectionOrder, collectionWindow, factsLine, GUTTER } from './collection';
+import { categoryWords, collectionBands, collectionBounds, collectionGeometry, collectionKeyframes, collectionOrder, collectionWindow, factsLine, GUTTER, sectionRuns } from './collection';
 import { plural } from '../../domain/plural';
 import { AllItemsSheet } from './AllItemsSheet';
 
@@ -106,7 +107,8 @@ type Props = {
  * garment large in the light with its number behind it at the top left, the neighbours dimmed at both edges; a
  * horizontal swipe moves along the collection with inertia and snaps (it has ends: after the last garment comes the
  * place «＋ Добавить вещь»). Under it three things: the name, one plain line with «1 из 6», «Примерить» and «С чем
- * носить». «Все вещи» opens the grid; ＋ adds.
+ * носить». Between the stage and the name, the ruler (the owner's «крутилка»): the current list as thin ticks, a drag or a
+ * tap along it brings that garment into the light at once, and the mark follows a swipe live. «Все вещи» opens the grid; ＋ adds.
  *
  * The stage's position is one number in places on the native side; `rail.center` is the whole place nearest to it, moved
  * on only when another garment becomes nearest: that and nothing else re-renders this screen in motion.
@@ -347,6 +349,13 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const placeText = item ? t('{n} из {count}', { n: index + 1, count: list.length }) : '';
   const words = useMemo(() => categoryWords(collection, sections), [collection, sections]);
 
+  // The ruler: the list on screen (a section, or the whole collection with its sections' starts as taller ticks); its
+  // mark rides the stage's live position, so it follows a swipe on the native side.
+  const rulerMarks = useMemo(() => (section === 'Все' ? sectionRuns(collection).map(run => run.from).filter(at => at > 0) : undefined), [section, collection]);
+  const rulerPosition = useMemo(() => Animated.add(position, index - center), [position, index, center]);
+  const rulerWidth = (stage?.width ?? width) - GUTTER * 2;
+  const seek = useCallback((stop: number) => { selectionHaptic(); jumpTo(stop); }, []);
+
   const pickFromLineup = useCallback((picked: WardrobeItem) => {
     bringIn(picked.id);
     setLineupOpen(false);
@@ -414,6 +423,13 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
         }) : null}
       </View>
 
+      {/* The ruler under the garment: drag or tap along it to go through the whole list. */}
+      {list.length > 1 ? (
+        <Scrubber plain count={list.length} current={Math.min(index, list.length - 1)} position={rulerPosition} marks={rulerMarks}
+          width={rulerWidth} style={styles.ruler} onSeek={seek}
+          accessibilityLabel={t('Коллекция')} accessibilityValueText={placeText || undefined} />
+      ) : null}
+
       {/* Under the stage, three things: the name, one plain line with «1 из 6», the buttons. */}
       <Animated.View style={[styles.info, { opacity: textFade }]}>
         <Text style={[font('semibold'), styles.name, narrow && styles.nameNarrow, { color: c.ink }]} {...fitLines(title, 2, 0.8)}>{title}</Text>
@@ -428,8 +444,9 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
       {/* What to do: a try-on only for what the try-on can dress. */}
       <View style={styles.actions}>
         {item ? <>
-          {tryable ? <StageButton label={t('Примерить')} onPress={() => onTryOn(item)} compact={narrow} style={narrow ? styles.even : styles.primary} /> : null}
-          {onStyleWith ? <StageButton variant={tryable ? 'secondary' : 'primary'} label={t('С чем носить')} onPress={() => onStyleWith(item)} compact={narrow} style={narrow ? styles.even : styles.secondary} /> : null}
+          {/* One size: the same share of the row, the same height and the same label size. */}
+          {tryable ? <StageButton label={t('Примерить')} onPress={() => onTryOn(item)} compact={narrow} style={styles.even} /> : null}
+          {onStyleWith ? <StageButton variant={tryable ? 'secondary' : 'primary'} label={t('С чем носить')} onPress={() => onStyleWith(item)} compact={narrow} style={styles.even} /> : null}
         </> : (
           <StageButton label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} style={styles.even} />
         )}
@@ -459,14 +476,14 @@ const styles = StyleSheet.create({
   addPlace: { position: 'absolute', left: '16%', right: '16%', top: '34%', bottom: '18%', borderWidth: 1, borderStyle: 'dashed', borderRadius: 2,
     alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 8 },
   addText: { fontSize: 16, lineHeight: 21, textAlign: 'center' },
-  info: { marginTop: 8, minHeight: 52 },
+  // The ruler runs in the gutters; 44 pt to touch.
+  ruler: { alignSelf: 'center', marginTop: 2 },
+  info: { marginTop: 4, minHeight: 52 },
   name: { fontSize: 22, lineHeight: 27, letterSpacing: -0.3 },
   nameNarrow: { fontSize: 20, lineHeight: 25 },
   lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 4 },
   line: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 20 },
   place: { flexShrink: 0, fontSize: 15, lineHeight: 20 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 14, marginBottom: 8 },
-  primary: { flex: 1.15 },
-  secondary: { flex: 1 },
   even: { flex: 1 }
 });
