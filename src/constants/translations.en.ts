@@ -1175,4 +1175,9 @@ export const en: Record<string, string> = {
   'Один акцент — и образ собран': 'One accent and the look is done',
   'Монохром вытягивает силуэт': 'Monochrome lengthens the silhouette',
   'Подиум любит тех, кто не спешит': 'The runway loves those who take their time',
+  // fix-ideas (2026-11-11): the look of the day's window, the occasion's ideas, the look card, looks without a try-on.
+  'Открыть образ': 'Open the look',
+  'Без примерки': 'Not tried on',
+  'Стилист подбирает образы для «{event}»…': 'The stylist is putting looks together for “{event}”…',
+  'Советы': 'Tips',
 };

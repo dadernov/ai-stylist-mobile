@@ -9,6 +9,8 @@ import { SHAPE_WAIT_MS } from '../studio/Garment';
 import { font, isCutout } from '../studio/studio';
 import { useAspects } from '../studio/useAspects';
 import { FigureBox, figureLayout, figurePieces } from './figure';
+import { assumedBounds, garmentShape, pictureRect } from './garmentBounds';
+import { useGarmentBounds } from './useGarmentBounds';
 
 /** A print's paper: the white of a photograph's border, the same in both lights. */
 const PRINT_PAPER = '#F2F0EB';
@@ -44,10 +46,23 @@ export const Figure = memo(function Figure({ items, width, height, light, lit = 
   const theme = useStageColors();
   const c = light ? stageColors(light === 'show') : theme;
   const aspects = useAspects(items);
-  const pieces = useMemo(() => figurePieces(items, aspects, isCutout), [items, aspects]);
+  const bounds = useGarmentBounds(items);
+  // Each cut-out laid out by its opaque box (a long garment lying tilted stood upright), not by its picture's margins.
+  const shapes = useMemo(() => {
+    const roles = new Map(figurePieces(items, {}, isCutout).map(piece => [piece.id, piece.role]));
+    const out: Record<string, ReturnType<typeof garmentShape>> = {};
+    for (const item of items) {
+      const aspect = aspects[item.id];
+      const role = roles.get(item.id);
+      if (!role || role === 'print' || typeof aspect !== 'number' || bounds[item.id] === undefined) continue;
+      out[item.id] = garmentShape(bounds[item.id] ?? assumedBounds(aspect), aspect, role);
+    }
+    return out;
+  }, [items, aspects, bounds]);
+  const pieces = useMemo(() => figurePieces(items, Object.fromEntries(items.map(item => [item.id, shapes[item.id]?.aspect ?? aspects[item.id]])), isCutout), [items, aspects, shapes]);
   const layout = useMemo(() => figureLayout(pieces, width, height), [pieces, width, height]);
   const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
-  const pending = pieces.some(piece => piece.cutout && piece.aspect === undefined);
+  const pending = pieces.some(piece => piece.cutout && (aspects[piece.id] === undefined || bounds[piece.id] === undefined));
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     if (!pending) return;
@@ -61,6 +76,7 @@ export const Figure = memo(function Figure({ items, width, height, light, lit = 
   const poolHeight = poolWidth * 0.24;
   const shoes = layout.boxes.find(box => box.role === 'shoes' || box.role === 'boots');
   const band = shoes ? Math.max(1, Math.round((shoes.h * 0.6) / BANDS)) : 0;
+  const shoesRect = shoes ? rectOf(shoes, shapes[shoes.id], aspects[shoes.id]) : null;
   const named$ = named ? layout.boxes.find(box => box.id === named) : undefined;
   return (
     <View pointerEvents={onPiece ? 'box-none' : 'none'} style={{ width, height, opacity: hidden ? 0 : 1 }}
@@ -80,14 +96,15 @@ export const Figure = memo(function Figure({ items, width, height, light, lit = 
             opacity: c.show ? 0.9 : lit ? 0.85 : 0.6 }} />
       )) : null}
       {/* The shoes mirrored in the show's glossy floor. */}
-      {lit && reflect && c.show && shoes && byId.get(shoes.id)?.imageUri ? Array.from({ length: BANDS }, (_, i) => (
+      {lit && reflect && c.show && shoes && shoesRect && byId.get(shoes.id)?.imageUri ? Array.from({ length: BANDS }, (_, i) => (
         <View key={`r${i}`} style={{ position: 'absolute', left: shoes.x, top: height + i * band, width: shoes.w, height: band, overflow: 'hidden',
           opacity: 0.2 * Math.pow(1 - (i + 0.5) / BANDS, 1.4) }}>
           <Image source={{ uri: byId.get(shoes.id)!.imageUri }} resizeMode="contain" resizeMethod="resize" fadeDuration={0}
-            style={{ position: 'absolute', left: 0, top: -i * band, width: shoes.w, height: shoes.h, transform: [{ scaleY: -1 }] }} />
+            style={{ position: 'absolute', left: shoesRect.left - shoes.x, top: height - (shoesRect.top + shoesRect.height) - i * band, width: shoesRect.width, height: shoesRect.height,
+              transform: [{ scaleY: -1 }, ...(shoesRect.turn ? [{ rotate: `${-shoesRect.turn}deg` }] : [])] }} />
         </View>
       )) : null}
-      {layout.boxes.map(box => <Piece key={box.id} box={box} item={byId.get(box.id)} show={c.show} soft={c.soft} />)}
+      {layout.boxes.map(box => <Piece key={box.id} box={box} rect={rectOf(box, shapes[box.id], aspects[box.id])} item={byId.get(box.id)} show={c.show} soft={c.soft} />)}
       {named$ ? <NameSlip box={named$} name={byId.get(named$.id)?.name || ''} width={width} /> : null}
       {onPiece ? layout.boxes.map(box => {
         const item = byId.get(box.id);
@@ -101,12 +118,18 @@ export const Figure = memo(function Figure({ items, width, height, light, lit = 
   );
 });
 
-/** One piece: a cut-out bare in its own box, or a photograph as a print in a thin white frame with a short shadow. */
-function Piece({ box, item, show, soft }: { box: FigureBox; item?: WardrobeItem; show: boolean; soft: string }) {
+/** Where a cut-out's picture is drawn so that its garment fills its box: its margins outside the box, a tilt undone. */
+function rectOf(box: FigureBox, shape: ReturnType<typeof garmentShape> | undefined, aspect: number | null | undefined) {
+  if (box.print || !shape || typeof aspect !== 'number') return { left: box.x, top: box.y, width: box.w, height: box.h, turn: 0 };
+  return pictureRect(box, shape, aspect);
+}
+
+/** One piece: a cut-out bare (its picture placed by its garment's box), or a photograph as a print in a thin white frame. */
+function Piece({ box, rect, item, show, soft }: { box: FigureBox; rect: ReturnType<typeof rectOf>; item?: WardrobeItem; show: boolean; soft: string }) {
   const uri = item?.imageUri;
   if (!box.print && uri) {
     return <Image source={{ uri }} resizeMode="contain" resizeMethod="resize" fadeDuration={0}
-      style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h }} />;
+      style={{ position: 'absolute', left: rect.left, top: rect.top, width: rect.width, height: rect.height, ...(rect.turn ? { transform: [{ rotate: `${rect.turn}deg` }] } : null) }} />;
   }
   const frame = Math.max(2, Math.round(Math.min(box.w, box.h) * 0.045));
   return (

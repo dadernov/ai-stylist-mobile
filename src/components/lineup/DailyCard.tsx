@@ -1,0 +1,50 @@
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
+import { WardrobeItem } from '../../data/mock';
+import { useT } from '../../constants/i18n';
+import { AppPressable } from '../AppPressable';
+import { StageButton } from '../stage/StageButton';
+import { useStageColors } from '../stage/tokens';
+import { font } from '../studio/studio';
+import { Figure } from './Figure';
+
+export const DAILY_CARD_HEIGHT = 60;
+const THUMB = { width: 46, height: 52 };
+
+/**
+ * The look of the day in a small window above the line-up: its figure as a thumbnail, «Образ дня» and its name, a small
+ * «Примерить» (on a phone of 360 pt and wider). The whole row opens its card. While the day's look is still chosen, the same row says so (nothing jumps).
+ */
+export function DailyCard({ items, title, waiting, onOpen, onTryOn }: { items: WardrobeItem[] | null; title: string; waiting?: boolean; onOpen: () => void; onTryOn: () => void }) {
+  const t = useT();
+  const c = useStageColors();
+  const ready = Boolean(items?.length) && !waiting;
+  // On a narrow phone the name needs the room: the row itself opens the card, whose «Примерить» is a tap away.
+  const roomy = useWindowDimensions().width >= 360;
+  return (
+    <View style={[styles.row, { borderColor: c.line, backgroundColor: c.surface }]}>
+      <AppPressable haptics="selection" accessibilityRole="button" disabled={!ready} accessibilityLabel={ready ? `${t('Образ дня')}: ${title}` : t('Образ дня')}
+        accessibilityHint={ready ? t('Открыть образ') : undefined} onPress={onOpen} style={styles.open}>
+        <View style={[styles.thumb, { backgroundColor: c.raised }]}>
+          {ready ? <Figure items={items!} width={THUMB.width - 6} height={THUMB.height - 6} /> : null}
+        </View>
+        <View style={styles.text}>
+          <Text style={[font('regular'), styles.label, { color: c.soft }]} numberOfLines={1}>{t('Образ дня')}</Text>
+          <Text style={[font('semibold'), styles.title, { color: ready ? c.ink : c.soft }]} numberOfLines={1}>{ready ? title : t('Смотрим, что у тебя есть…')}</Text>
+        </View>
+        {ready ? <ChevronRight size={18} strokeWidth={1.6} color={c.soft} /> : null}
+      </AppPressable>
+      {ready && roomy ? <StageButton variant="secondary" size="sm" compact label={t('Примерить')} onPress={onTryOn} style={styles.try} /> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { height: DAILY_CARD_HEIGHT, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingLeft: 6, paddingRight: 8, gap: 8 },
+  open: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch' },
+  thumb: { width: THUMB.width, height: THUMB.height, borderRadius: 2, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 3, overflow: 'hidden' },
+  text: { flex: 1, minWidth: 0, gap: 1 },
+  label: { fontSize: 13, lineHeight: 17, flexShrink: 1 },
+  title: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
+  try: { flexShrink: 0 }
+});

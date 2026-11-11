@@ -228,6 +228,18 @@ const run = async () => {
   assert.equal(waiting.tryOnImageUri, fresh.tryOnImageUri);
   const local = [{ id: 'l', title: 'Файл', itemIds: ['c'], tryOnImageUri: 'file:///l.jpg' }];
   assert.equal(await favoritesDomain.settleTryOnLinks(local, now, async () => ''), local);
+  // A look saved bare from the ideas and tried on later shows that try-on: the newest whose pieces are the look's and cover
+  // every piece that can be tried on (the bag and the tights are not put on); another look's try-on never.
+  {
+    const { journalTryOn } = favoritesDomain;
+    const look = { itemIds: ['top', 'jeans', 'shoes', 'bag'] };
+    const tryable = id => id !== 'bag';
+    const job = (itemIds, at, status = 'succeeded') => ({ status, itemIds, result: { imageUri: `file:///try-ons/${at}.jpg`, updatedAt: at } });
+    assert.equal(journalTryOn(look, [], tryable), null);
+    assert.equal(journalTryOn(look, [job(['top', 'jeans', 'shoes'], 1), job(['top', 'jeans', 'shoes', 'bag'], 3), job(['top', 'jeans', 'shoes'], 2, 'pending')], tryable).updatedAt, 3, 'the newest finished one');
+    assert.equal(journalTryOn(look, [job(['top', 'jeans'], 4)], tryable), null, 'a try-on without the shoes is another look');
+    assert.equal(journalTryOn(look, [job(['top', 'jeans', 'shoes', 'coat'], 5)], tryable), null, 'nor one with a piece the look has not');
+  }
   console.log('favorites ok');
 };
 run().catch(error => { console.error(error); process.exit(1); });

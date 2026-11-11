@@ -8,7 +8,7 @@ import { useT, localeFor, useLanguage } from '../constants/i18n';
 import { GeneratedLook } from '../types/looks';
 import { WardrobeItem } from '../data/mock';
 import { reanchorTryOnUri } from '../services/tryOnPhotos';
-import { bareTwin, piecesChanged } from '../domain/favorites';
+import { bareTwin, journalTryOn, piecesChanged } from '../domain/favorites';
 import { LookEditor } from '../components/LookEditor';
 import { StudioSheet } from '../components/studio/StudioSheet';
 import { PhotoViewer, useGallerySave } from '../components/ResultKit';
@@ -85,10 +85,25 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
   const [before, setBefore] = useState(false);
   const itemsById = useMemo(() => Object.fromEntries(items.map(item => [item.id, item])), [items]);
 
+  // The try-on journal: a look saved bare and tried on later shows that try-on (journalTryOn).
+  const { jobs } = useTryOnJobs();
+  const journal = useMemo(() => new Map(looks.map(look => {
+    const own = reanchorTryOnUri(look.tryOnImageUri);
+    // The clothes must all be in it; a bag or an accessory left out of the try-on does not make it another look.
+    const found = own ? null : journalTryOn(look, jobs, id => Boolean(itemsById[id] && canTryOn(itemsById[id]) && !['Сумки', 'Аксессуары'].includes(itemsById[id].section)));
+    return [look.id, found ? { uri: reanchorTryOnUri(found.imageUri) || found.imageUri, at: found.updatedAt } : null] as const;
+  })), [looks, jobs, itemsById]);
   // A picture that can't be read any more (an old link long gone) leaves its look to the figure, with no empty frame.
-  const shapes = useShapes(looks.map(look => reanchorTryOnUri(look.tryOnImageUri)));
-  const tryOnOf = (look: GeneratedLook) => { const uri = reanchorTryOnUri(look.tryOnImageUri); return uri && shapes(uri) !== null ? uri : undefined; };
-  const shown = useMemo(() => (filter === 'tried' ? looks.filter(look => reanchorTryOnUri(look.tryOnImageUri)) : looks), [filter, looks]);
+  const shapes = useShapes(looks.flatMap(look => [reanchorTryOnUri(look.tryOnImageUri), journal.get(look.id)?.uri]));
+  /** The look's try-on as shown: its own, else the journal's; with the day it was made. */
+  const pictureOf = (look: GeneratedLook) => {
+    const own = reanchorTryOnUri(look.tryOnImageUri);
+    if (own && shapes(own) !== null) return { uri: own, at: look.tryOnUpdatedAt };
+    const linked = journal.get(look.id);
+    return linked && shapes(linked.uri) !== null ? { uri: linked.uri, at: linked.at } : null;
+  };
+  const tryOnOf = (look: GeneratedLook) => pictureOf(look)?.uri;
+  const shown = useMemo(() => (filter === 'tried' ? looks.filter(look => reanchorTryOnUri(look.tryOnImageUri) || journal.get(look.id)) : looks), [filter, looks, journal]);
   // The look opened full screen; the view keeps the look it showed while it slides out.
   const current = looks.find(look => look.id === openId) || null;
   const lastOpen = useRef<GeneratedLook | null>(null);
@@ -151,23 +166,23 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
   // A new try-on is never one tap away: it asks first.
   const confirm = useConfirmTryOn();
   // «Before» is the photo this look was made from, as the journal remembers it; none on record means no comparison, not a wrong one.
-  const { jobs } = useTryOnJobs();
   const exits = useMemo(() => exitNumbers(jobs), [jobs]);
+  const openAt = open ? pictureOf(open)?.at : undefined;
   const madeBy = open && openTryOn ? jobs.find(job => job.result && (job.result.imageUri === open.tryOnImageUri || job.result.imageUri === openTryOn || job.result.imageUri === open.tryOnSourceUri)) : undefined;
   const beforeUri = madeBy?.sourceUri;
   const exit = madeBy ? exits.get(madeBy.id) : undefined;
   const meta = open
-    ? [t(open.event), t(open.style).toLocaleLowerCase(), open.weather, open.tryOnUpdatedAt ? formatLookDate(open.tryOnUpdatedAt, localeFor(lang)) : ''].filter(Boolean)
+    ? [t(open.event), t(open.style).toLocaleLowerCase(), open.weather, openAt ? formatLookDate(openAt, localeFor(lang)) : ''].filter(Boolean)
     : [];
   const warnings = open?.tryOnWarning ? open.tryOnWarning.split(' · ').map(part => t(part)) : [];
 
-  // The grid: each look's photograph or figure, its name, one soft line.
+  // The grid: each look's try-on, or its figure on the stage with «Без примерки»; its name, one soft line.
   const grid: GridLook[] = useMemo(() => shown.map(look => {
-    const uri = tryOnOf(look);
+    const picture = pictureOf(look);
     const pieces = look.itemIds.map(id => itemsById[id]).filter(Boolean) as WardrobeItem[];
-    return { key: look.id, uri, items: pieces, name: lookTitle(look, t),
-      note: uri && look.tryOnUpdatedAt ? lookDay(look.tryOnUpdatedAt, localeFor(lang)) : t('Вещей: {count}', { count: pieces.length }) };
-  }), [shown, shapes, itemsById, t, lang]);
+    return { key: look.id, uri: picture?.uri, items: pieces, name: lookTitle(look, t),
+      note: picture ? (picture.at ? lookDay(picture.at, localeFor(lang)) : t('Примерка')) : t('Без примерки') };
+  }), [shown, shapes, journal, itemsById, t, lang]);
 
   const pictureUri = before && beforeUri ? beforeUri : openTryOn;
   const more: MoreAction[] = open ? [
@@ -205,7 +220,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
         picture={open ? { key: `${open.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: before ? undefined : pictureUri ? shapes(pictureUri) : null, items: openItems, label: lookTitle(open, t) } : null}
         number={exit ? exitText(exit, jobs) : null}
         name={open ? lookTitle(open, t) : ''}
-        line={open ? (openTryOn && open.tryOnUpdatedAt ? t('Примерка от {date}', { date: formatLookDate(open.tryOnUpdatedAt, localeFor(lang)) }) : t('Вещей: {count}', { count: openItems.length })) : ''}
+        line={open ? (openTryOn && openAt ? t('Примерка от {date}', { date: formatLookDate(openAt, localeFor(lang)) }) : openTryOn ? '' : `${t('Без примерки')} · ${t('Вещей: {count}', { count: openItems.length })}`) : ''}
         primary={open && openTryable ? { label: t(openTryOn ? 'Примерить снова' : 'Примерить'), onPress: () => confirm.ask(openItems.map(item => item.name), () => tryOnLook(open), !openTryOn) } : null}
         share={open && openTryOn ? () => sharing.offer({ uri: openTryOn, items: openItems, title: open.title }) : null}
         favourite={open ? { saved: true, onPress: () => handleRemove(open.id) } : null}

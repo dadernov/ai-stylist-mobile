@@ -62,11 +62,14 @@ COMPOSE_PROMPT = """Client: {gender}. Occasion: {event}. Wanted style: {style}. 
 Wardrobe (id | section | category | name | profile):
 {wardrobe}
 
-Put together {count} different outfits for this situation, best first. Rules:
+Put together {count} different outfits for this occasion, best first. The occasion comes first: choose each piece
+for it ({occasion}); a look that would do for any day is not what the client asked for. Rules:
 - Each outfit is complete: a top and a bottom, or a one-piece (dress, sundress, jumpsuit); shoes if the wardrobe has
   any; outerwear when it is cool (below about 15°C), raining or snowing; a bag when one suits.
-- At most one bottom, one pair of shoes, one bag. Up to 4 tops may be layered (a T-shirt under a shirt under a sweater),
-  only where layering is natural; tights only with a skirt, dress or shorts.
+- At most one bottom, one pair of shoes, one bag, one coat or jacket. At most two tops, and two only as a natural
+  layer: a T-shirt, tank top, longsleeve or turtleneck under a sweater, a cardigan or a knit vest; a shirt or blouse
+  under a sweater, cardigan, knit vest or sweatshirt. Never two tops of the same kind (two T-shirts, a T-shirt and a
+  longsleeve, two shirts), never a shirt over a T-shirt. Tights only with a skirt, dress or shorts.
 - Nothing summery (shorts, sandals, tank tops alone) below about 15°C; nothing heavy (down jackets, wool coats) above 20°C.
 - Outerwear must be warm enough: warmth 4-5 below 0°C, at least 3 below 10°C.
 - Respect formality: a theatre or an interview is not a hoodie; a walk is not a tuxedo; a bridal gown is only for
@@ -74,7 +77,7 @@ Put together {count} different outfits for this situation, best first. Rules:
 - The looks differ from one another in their main pieces; do not repeat the same top and bottom.
 - Use only ids from the list, exactly as written.
 Write the title, why and tips in {language}, in a warm, confident stylist's voice, without exclamation marks.
-JSON: {{"looks": [{{"ids": ["..."], "title": "2-4 words", "why": "one or two sentences: the idea and why it works here",
+JSON: {{"looks": [{{"ids": ["..."], "title": "2-4 words", "why": "one or two sentences: the idea and why it works for this occasion",
  "tips": ["one or two short practical tips: how to wear, tuck, roll, accessorise"]}}]}}"""
 
 
@@ -163,6 +166,60 @@ def _line(item):
     return f"{item['id']} | {item.get('section', '')} | {item.get('category', '')} | {item.get('name', '')[:40]} | " + '; '.join(x for x in parts if x)
 
 
+# What each occasion of the app asks of a look, for the stylist (the client's word for it is Russian).
+OCCASIONS = {
+    'Прогулка': 'a walk in the city: comfortable, relaxed, shoes to walk in',
+    'Работа': 'an ordinary working day at the office: neat smart casual, no sportswear',
+    'Совещание': 'an important meeting: polished business or smart, tailored pieces',
+    'Собеседование': 'a job interview: the most polished and restrained look, no sportswear, no loud prints',
+    'Учёба': 'a day of classes: comfortable casual, a bag for books',
+    'Свидание': 'a date: attractive and a little special, yet natural',
+    'Ресторан': 'dinner at a restaurant: dressed up smart casual or elegant',
+    'Театр': 'an evening at the theatre: elegant, refined',
+    'Вечеринка': 'a party: bold, festive, statement pieces welcome',
+    'Концерт': 'a concert: casual and expressive, comfortable to stand in',
+    'Свадьба': "a guest at a wedding: festive and elegant, nothing white unless it is the client's own wedding",
+    'Путешествие': 'travelling: comfortable layers and shoes, practical',
+    'Дома': 'at home: soft and comfortable',
+    'Пляж': 'the beach: light summer clothes, open shoes',
+    'Спортзал': 'the gym: sportswear only',
+}
+
+
+# Tops worn over one another, as the app pairs them (src/domain/outfits.ts LAYER_PAIRS): the light one inside, one
+# collar at most; a shirt never over a T-shirt. Any other pair of tops is two pieces worn the same way.
+LAYER_PAIRS = {
+    'Майка': ('Кардиган',), 'Топ': ('Кардиган',), 'Футболка': ('Свитер', 'Кардиган', 'Жилет'), 'Лонгслив': ('Кардиган', 'Жилет'),
+    'Водолазка': ('Свитер', 'Кардиган', 'Жилет'), 'Рубашка': ('Свитер', 'Кардиган', 'Жилет', 'Свитшот'), 'Блуза': ('Свитер', 'Кардиган', 'Жилет'),
+}
+# Inside to outside.
+TOP_LEVEL = {'Майка': 0, 'Топ': 0, 'Футболка': 0, 'Лонгслив': 0, 'Поло': 0, 'Водолазка': 0, 'Боди': 0, 'Рубашка': 1, 'Блуза': 1,
+             'Свитер': 2, 'Худи': 2, 'Свитшот': 2, 'Джемпер': 2, 'Кардиган': 3, 'Жилет': 3}
+
+
+def tops_clash(tops):
+    """Two tops worn the same way (two T-shirts, a T-shirt with a longsleeve, a shirt over a T-shirt): not one outfit."""
+    categories = [t.get('category', '') for t in tops]
+    if len(categories) < 2:
+        return False
+    if len(set(categories)) < len(categories):
+        return True
+    known = sorted((c for c in categories if c in TOP_LEVEL), key=lambda c: TOP_LEVEL[c])
+    return any(over not in LAYER_PAIRS.get(inner, ()) for inner, over in zip(known, known[1:]))
+
+
+def slot(item):
+    """Where a piece is worn: two pieces of a look never share it (a top's layer is its own: see tops_clash)."""
+    section, category = item.get('section', ''), item.get('category', '')
+    if category in ONE_PIECE:
+        return 'body'
+    if section == 'Верх':
+        return 'top:' + str(TOP_LEVEL.get(category, category))
+    if section == 'Низ':
+        return 'legs' if category in LEGWEAR else 'bottom'
+    return {'Обувь': 'feet', 'Верхняя одежда': 'outer', 'Сумки': 'bag'}.get(section, 'extra:' + category)
+
+
 HEAVY_WARMTH = {'Пуховик': 5, 'Шуба': 5, 'Парка': 5, 'Пальто': 4, 'Свитер': 4}
 
 
@@ -170,8 +227,12 @@ def _warmth(item):
     return (item.get('profile') or {}).get('warmth') or HEAVY_WARMTH.get(item.get('category'), 3)
 
 
-def check(ids, items, temperature=None, precipitation=None):
-    """The look kept if it holds whatever the model said; None when it cannot be worn."""
+def check(ids, items, temperature=None, precipitation=None, anchor_id=None):
+    """The look kept if it holds whatever the model said; None when it cannot be worn.
+
+    Around an anchor (a garment the client asked looks for) nothing else of its kind or worn in its place joins it:
+    no second T-shirt with the T-shirt, no other coat with the coat. Layering over it stays (outerwear, a cardigan).
+    """
     by_id = {item['id']: item for item in items}
     look = [by_id[i] for i in dict.fromkeys(ids) if i in by_id]
     section = lambda item: item.get('section', '')
@@ -183,8 +244,17 @@ def check(ids, items, temperature=None, precipitation=None):
     shoes = [i for i in look if section(i) == 'Обувь']
     outer = [i for i in look if section(i) == 'Верхняя одежда']
     bags = [i for i in look if section(i) == 'Сумки']
-    if len(one_piece) > 1 or len(bottoms) > 1 or len(shoes) > 1 or len(bags) > 1 or len(outer) > 2 or len(tops) > 4:
+    if len(one_piece) > 1 or len(bottoms) > 1 or len(shoes) > 1 or len(bags) > 1 or len(outer) > 2 or len(tops) > 3:
         return None
+    if tops_clash(tops):
+        return None
+    anchor = by_id.get(anchor_id) if anchor_id else None
+    if anchor is not None:
+        if anchor not in look:
+            return None
+        others = [i for i in look if i is not anchor]
+        if any(category(i) == category(anchor) or slot(i) == slot(anchor) for i in others):
+            return None
     if one_piece and (tops and not all(category(t) in ('Кардиган', 'Жилет', 'Пиджак') for t in tops) or bottoms):
         return None
     if not one_piece and not (tops and bottoms):
@@ -240,7 +310,10 @@ def compose(items, context, count=4):
     prompt = COMPOSE_PROMPT.format(
         gender={'female': 'a woman', 'male': 'a man'}.get(context.get('gender'), 'unspecified gender'),
         event=context.get('event') or 'everyday', style=context.get('style') or 'any', weather=weather,
-        anchor=f"Every outfit must include {anchor['id']} ({anchor.get('name', '')}).\n" if anchor else '',
+        anchor=(f"Every outfit is built around {anchor['id']} ({anchor.get('name', '')}, {anchor.get('category', '')}): it must be in "
+                f"each outfit, and nothing else of its kind or worn in its place joins it (no second "
+                f"{anchor.get('category', 'piece')}, no other piece worn the same way); wearing something over it, such as outerwear, is fine.\n") if anchor else '',
+        occasion=OCCASIONS.get(context.get('event') or '', 'everyday life'),
         avoid=('Do not repeat these top-and-bottom pairs, the client put them aside: ' + '; '.join(avoid[:20]) + '\n') if avoid else '',
         wardrobe='\n'.join(_line(item) for item in usable[:220]), count=count + 4,
         language={'en': 'English', 'zh': 'Simplified Chinese'}.get(context.get('language'), 'Russian'))
@@ -253,8 +326,8 @@ def compose(items, context, count=4):
         answer = _looks(_call(TEXT_URL, payload, timeout=60.)) or answer
     looks, seen = [], set()
     for raw in answer:
-        ids = check([str(i) for i in raw.get('ids') or []], usable, temperature, precipitation)
-        if not ids or (anchor and anchor['id'] not in ids):
+        ids = check([str(i) for i in raw.get('ids') or []], usable, temperature, precipitation, anchor['id'] if anchor else None)
+        if not ids:
             continue
         core = ','.join(sorted(i for i in ids if next(x for x in usable if x['id'] == i).get('section') in ('Верх', 'Низ')))
         if core in seen:
