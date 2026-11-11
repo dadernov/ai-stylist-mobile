@@ -1,63 +1,74 @@
-// The dot matrix of the generation picture and the honest percent on it.
+// The generation picture as a runway (it replaced the dot matrix on 2026-11-11, the owner: «кастомную анимацию окна при
+// генерации, которая подходит под подиум»), its line of remarks («фразы умные … их надо вернуть»), and the honest percent.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename);
-const f = require('../src/components/studio/dotField.ts');
+const g = require('../src/components/studio/generationLines.ts');
 const p = require('../src/components/studio/generationProgress.ts');
+const { en } = require('../src/constants/translations.en.ts');
+const { zh } = require('../src/constants/translations.ts');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
-// 28 across at full size, the rows following the picture's shape, centred; a small window has fewer dots, not merged ones.
-const square = f.dotGrid(360, 360);
-assert.equal(square.columns, 28);
-assert.equal(square.rows, 28);
-assert.ok(f.dotGrid(360, 480).rows > square.rows);
-assert.ok(f.dotGrid(480, 360).rows < square.rows);
-for (const [w, h] of [[360, 360], [360, 480], [390, 700], [90, 120], [1, 1]]) {
-  const grid = f.dotGrid(w, h);
-  assert.ok(grid.columns >= 1 && grid.rows >= 1);
-  if (w > 50) {
-    assert.ok(Math.abs(grid.originX * 2 + grid.columns * grid.pitch - w) < 1e-6);
-    assert.ok(grid.originX > 0 && grid.originY > 0, 'nothing touches the frame');
+// The phase is the server's real stage: read, put on, developed. Without a stage only the estimate may move it on.
+assert.equal(g.runwayPhase(undefined), 'reading');
+assert.equal(g.runwayPhase('upload'), 'reading');
+assert.equal(g.runwayPhase('queue', 90), 'reading', 'waiting its turn is never shown as dressing');
+assert.equal(g.runwayPhase('outfit'), 'dressing');
+assert.equal(g.runwayPhase('layers'), 'dressing');
+assert.equal(g.runwayPhase('top'), 'dressing', 'an older per-garment stage');
+assert.equal(g.runwayPhase('composite'), 'finishing');
+assert.equal(g.runwayPhase(null, g.NO_STAGE_DRESSING_AT), 'dressing');
+assert.ok(g.VEIL.reading > g.VEIL.dressing && g.VEIL.dressing > g.VEIL.finishing, 'the light comes up stage by stage');
+
+// The lines: 15 to 25 different ones, short, in every language, «ты» not «вы».
+const all = [...new Set([...Object.values(g.STAGE_LINES).flat(), ...g.STYLIST_LINES])];
+assert.ok(all.length >= 15 && all.length <= 25, `${all.length} lines`);
+for (const line of all) {
+  assert.ok(line.length <= 40, `«${line}» is short`);
+  assert.ok(en[line] && zh[line], `«${line}» in EN and ZH`);
+  assert.ok(!/(^|[^а-яё])(вы|вас|ваш[а-я]*)([^а-яё]|$)/i.test(line), `«${line}» says «ты»`);
+}
+for (const line of g.STYLIST_LINES) assert.ok(!Object.values(g.STAGE_LINES).flat().includes(line), 'remarks and stage lines apart');
+// Never the same twice in a row, in any stage, through stage changes too; every third one says what is happening.
+const groups = Object.keys(g.STAGE_LINES);
+for (const seed of [0, 5, 4242]) for (const group of groups) {
+  let last = '';
+  for (let step = 0; step < 60; step++) {
+    const line = g.lineAt(step, group, seed);
+    assert.notEqual(line, last, `${group} ${step}`);
+    if (g.isStageStep(step)) assert.ok(g.STAGE_LINES[group].includes(line));
+    last = line;
   }
 }
-assert.ok(f.dotGrid(90, 120).pitch >= 6);
-
-// Rim tiny and dim, a cloud inside; the blobs stay in the frame and drift slowly.
-const field = (blobs, w = 360, h = 480) => {
-  const grid = f.dotGrid(w, h);
-  const dots = [];
-  for (let row = 0; row < grid.rows; row++) for (let column = 0; column < grid.columns; column++) dots.push({ column, row, grid, ...f.dotAt(column, row, grid, w, h, blobs) });
-  return dots;
-};
-for (const seconds of [0, 6, 30, 200, 3000]) for (const seed of [0, 17, 4242]) {
-  const blobs = f.blobsAt(seconds, seed);
-  assert.equal(blobs.length, 20);
-  const dots = field(blobs);
-  const rim = dots.filter(d => d.column === 0 || d.row === 0 || d.column === d.grid.columns - 1 || d.row === d.grid.rows - 1);
-  for (const dot of rim) { assert.ok(dot.radius <= dot.grid.pitch * f.DOT_MIN_RADIUS + 1e-9, 'rim tiny'); assert.ok(dot.alpha <= f.DOT_MIN_ALPHA + 1e-9, 'rim dim'); }
-  const biggest = Math.max(...dots.map(d => d.radius));
-  assert.ok(biggest > square.pitch * 0.1, `a cloud at ${seconds}s, seed ${seed}`);
-  assert.ok(biggest <= dots[0].grid.pitch * f.DOT_MAX_RADIUS + 1e-9, 'dots never touch');
-  for (let i = 0; i < 5; i++) { assert.ok(blobs[i * 4] > 0 && blobs[i * 4] < 1); assert.ok(blobs[i * 4 + 1] > 0 && blobs[i * 4 + 1] < 1); assert.ok(blobs[i * 4 + 2] > 0); }
+for (let step = 0; step < 20; step++) for (const from of groups) for (const to of groups) {
+  if (from === to) continue;
+  const next = g.nextStageStep(step);
+  assert.ok(next > step && g.isStageStep(next));
+  assert.notEqual(g.lineAt(step, from), g.lineAt(next, to), 'a new stage is said at once, never the line just shown');
 }
-const a = f.blobsAt(100, 3); const b = f.blobsAt(100 + 1 / 60, 3);
-a.forEach((value, i) => assert.ok(Math.abs(value - b[i]) < 0.002, 'no jump between frames'));
-assert.notDeepEqual(f.blobsAt(5, 1), f.blobsAt(5, 2));
-assert.equal(f.dotSeed('job-1'), f.dotSeed('job-1'));
-assert.notEqual(f.dotSeed('job-1'), f.dotSeed('job-2'));
+assert.ok(g.LINE_MS >= 4000 && g.LINE_MS <= 5000);
+assert.equal(g.lineSeed('job-1'), g.lineSeed('job-1'));
 
-// The shader's uniforms in the declared order and count: 2 2 1 2 3 3 1 and 4 x 5.
-assert.equal(f.dotUniforms(300, 400, true, f.blobsAt(0), 0).length, 2 + 2 + 1 + 2 + 3 + 3 + 1 + 20);
-assert.equal(f.dotUniforms(300, 400, false, f.blobsAt(0), 0.5)[14], 0.5);
-const order = [...f.DOT_SKSL.matchAll(/uniform \w+ (\w+)/g)].map(match => match[1]);
-assert.deepEqual(order, ['uSize', 'uOrigin', 'uPitch', 'uCells', 'uDot', 'uGround', 'uReveal', 'uBlobs']);
-// Both themes: the dot stands out from its ground, light on dark and dark on light.
-const lum = rgb => rgb[0] + rgb[1] + rgb[2];
-assert.ok(lum(f.dotColors(true).dot) > lum(f.dotColors(true).ground) + 2);
-assert.ok(lum(f.dotColors(false).dot) < lum(f.dotColors(false).ground) - 2);
+// The garments going on: strictly increasing points (the native driver), back in the line before the loop ends, few and sized for the frame.
+for (const count of [1, 2, 3, 5]) for (let i = 0; i < count; i++) {
+  const range = g.travelRange(i, count);
+  range.input.forEach((value, k) => { if (k) assert.ok(value > range.input[k - 1], `${i}/${count}`); });
+  assert.equal(range.input[0], 0); assert.equal(range.input.at(-1), 1);
+  assert.equal(range.move[0], range.move.at(-1)); assert.equal(range.opacity[0], range.opacity.at(-1));
+}
+for (const count of [1, 2, 3, 5]) {
+  const pulse = g.arrivalPulse(count);
+  pulse.input.forEach((value, k) => { if (k) assert.ok(value > pulse.input[k - 1], `pulse ${count}`); });
+  assert.equal(pulse.output[0], pulse.output.at(-1), 'the loop joins without a jump');
+}
+for (const [width, count] of [[320, 7], [390, 3], [180, 2], [480, 1]]) {
+  const row = g.thumbLayout(width, count);
+  assert.ok(row.shown <= 5 && row.size >= 26 && row.size <= 44);
+  assert.ok(row.left >= 0 && row.left * 2 + row.shown * row.size + (row.shown - 1) * row.gap <= width + 1e-6, `${width}: the line fits`);
+}
 
 // The percent: about what the reference shows at 6 s, past 3/4 at the typical 30 s, and below 95 for ever without a result.
 assert.ok(Math.abs(p.progressTarget(6, 'outfit') - 29) < 4);
@@ -94,21 +105,22 @@ assert.ok(p.progressTarget(1, 'composite') >= 84, 'the last stage proves most is
 assert.deepEqual(p.elapsedParts(1000, 1000 + 75000), { total: 75, minutes: 1, seconds: 15 });
 assert.equal(p.elapsedParts(5000, 1000).total, 0);
 
-// How it is wired: lazy with a fallback, one fill a frame, stopped when out of sight, watchdog in place, every route the one view.
-const engine = read('src/components/studio/skiaModule.ts');
-assert.match(engine, /try \{[\s\S]*require\('@shopify\/react-native-skia\/src\/skia\/Skia'\)[\s\S]*catch/);
-assert.doesNotMatch(engine, /require\('@shopify\/react-native-skia'\)/, 'the package root loads the Canvas renderer, which asks for reanimated');
-assert.match(read('src/components/studio/skiaModule.web.ts'), /loadDots\(\): null/);
-assert.equal(require('../package.json').dependencies['@shopify/react-native-skia'], '2.14.0', 'the version Expo Go carries');
-const matrix = read('src/components/studio/DotMatrix.tsx');
-assert.match(matrix, /!\(running \|\| revealing\)\) return;/, 'one still frame when neither');
-assert.match(matrix, /cancelAnimationFrame/);
-assert.ok(!/useState\(.*Date\.now/.test(matrix), 'the frame loop does not go through React');
-assert.ok(!/<Animated\./.test(matrix), 'no view per dot');
+// How it is wired: loops on the native driver and no frame loop through React, still when out of sight or asked to be,
+// the line still under reduced motion, every route the one view, nothing of the dots left.
+const stage = read('src/components/studio/RunwayStage.tsx');
+assert.match(stage, /Animated\.loop/);
+assert.ok(!/requestAnimationFrame|setInterval\(\(\) => set(Now|Shown)/.test(stage), 'no JS per frame');
+assert.match(stage, /const NATIVE = Platform\.OS !== 'web'/);
+assert.ok(!(stage.match(/useNativeDriver: (?!NATIVE)/g) || []).length, 'every animation on the native driver');
+assert.match(stage, /if \(!moving\) \{/, 'one still frame when neither running nor allowed to move');
+assert.match(stage, /const cycling = running && !reduced/, 'reduced motion: no cycling');
+assert.ok(!/reanimated|react-native-skia/.test(stage));
 const developing = read('src/components/studio/DevelopingImage.tsx');
 assert.match(developing, /running=\{active && !reduced && developing\}/);
-assert.match(developing, /const dissolves = !reduced && !canvasBroken/, 'reduced motion: a crossfade');
-assert.ok(!/GenerationPlaceholder|blurRadius|revealStrips/.test(developing));
-assert.ok(!fs.existsSync(path.join(__dirname, '../src/components/studio/GenerationPlaceholder.tsx')));
-assert.ok(!/lookComments|StylistWhile|Sparkles/.test(read('src/components/studio/GenerationView.tsx')), 'restrained, as the reference');
-console.log('PASS: generation dots — grid, rim, drift, uniforms, themes, honest percent, wiring');
+assert.match(developing, /<RunwayLine /);
+assert.ok(!/DotMatrix|dotField|skiaModule|GenerationPlaceholder|blurRadius|revealStrips/.test(developing));
+for (const gone of ['DotMatrix.tsx', 'dotField.ts', 'GenerationPlaceholder.tsx']) assert.ok(!fs.existsSync(path.join(__dirname, '../src/components/studio', gone)), gone);
+assert.match(read('src/components/studio/GenerationView.tsx'), /garments=\{garments\}/);
+assert.match(read('src/components/GenerationStage.tsx'), /garments=\{items\.map\(item => item\.imageUri\)\} flash/);
+assert.match(read('src/components/FittingRoom.tsx'), /garments=\{pieces\.map\(item => item\.imageUri\)\}/);
+console.log('PASS: generation runway — real stages, lines that never repeat, garments on the native driver, honest percent, wiring');

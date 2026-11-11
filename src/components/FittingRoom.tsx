@@ -392,7 +392,7 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
             {/* The one generation picture, while it runs and until its reveal has played; then the frame's own layers, identical under it. */}
             {current && (busy || fieldOwed) ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               <DevelopingImage key={current.id} revealKey={current.id} photoUri={current.progress?.previewUrl || modelUri || null} resultUri={result?.imageUri || null} developing={busy} isDark={isDark} startedAt={current.createdAt} stage={current.progress?.stage}
-                active={visible && !dock.windowUp}
+                garments={pieces.map(item => item.imageUri)} active={visible && !dock.windowUp}
                 onRevealStart={() => { revealing.current = current.id; setRevealingId(current.id); successHaptic(); }}
                 onRevealEnd={() => {
                   const played = revealing.current === current.id;

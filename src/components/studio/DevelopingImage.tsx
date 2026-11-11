@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
+import { STAGE } from '../../constants/theme';
 import { font, useReducedMotion } from './studio';
-import { DotMatrix } from './DotMatrix';
-import { dotColors, dotSeed } from './dotField';
+import { RunwayLine, RunwayStage } from './RunwayStage';
+import { lineSeed } from './generationLines';
 import { progressLedger, progressTarget, progressText } from './generationProgress';
-import { PREFETCH_LIMIT_MS, placeholderFill, REVEAL_WATCHDOG_MS, RevealSurface, revealLedger } from './generationReveal';
-import { loadDots } from './skiaModule';
+import { PREFETCH_LIMIT_MS, placeholderFill, REVEAL_TOTAL_MS, REVEAL_WATCHDOG_MS, RevealSurface, revealLedger } from './generationReveal';
 
 type Props = {
-  /** The photo being dressed: shown only where nothing is running (a failed try-on, one waiting for a retry). */
+  /** The photo being dressed: dim on the runway while it runs, whole and still where nothing runs (a failed try-on, one waiting for a retry). */
   photoUri: string | null;
-  /** The finished look; when it arrives the dots open onto it. */
+  /** The finished look; when it arrives the runway's light gives way to it. */
   resultUri: string | null;
   developing: boolean;
   isDark: boolean;
   /** The sharp result once revealed (e.g. a zoomable image). */
   children?: React.ReactNode;
-  /** The view is the one on screen: the dots pause otherwise, and a look that finished meanwhile waits to be revealed until it is seen. */
+  /** The view is the one on screen: the runway stands still otherwise, and a look that finished meanwhile waits to be revealed until it is seen. */
   active?: boolean;
   /** The photo the look was made from, for the before/after wipe; without it there is no comparison. */
   beforeUri?: string | null;
@@ -28,11 +28,13 @@ type Props = {
   onRevealEnd?: () => void;
   /** The try-on's id: its reveal played once per surface wherever it finished. */
   revealKey?: string;
-  /** 'mini': the small window, the same dots and reveal without the peek and the percent. */
+  /** 'mini': the small window, the same photo and spot and reveal without the garments, the line, the peek and the percent. */
   surface?: RevealSurface;
   /** When the try-on began and its server stage, for the percent. */
   startedAt?: number;
   stage?: string | null;
+  /** The chosen garments' pictures: they go onto the figure while the look is put on. */
+  garments?: (string | undefined | null)[];
 };
 
 const PERCENT_TICK_MS = 250;
@@ -41,11 +43,12 @@ const WIPE_MS = 520;
 const WIPE_HOLD_MS = 460;
 
 /**
- * The one picture of a try-on being made, in every window: a matrix of dots in the picture's shape with a luminous cloud drifting through it;
- * then the dots grow and open onto the look, which lies sharp under them. A slider then wipes to the source photo and back.
- * With reduced motion, or with no canvas, the matrix stands still and the look crossfades; with reduced motion the peek is skipped too.
+ * The one picture of a try-on being made, in every window: the runway (RunwayStage), the photo dim under a follow spot,
+ * the garments going onto the figure, the server's real stage setting the light; one line under it changes every few
+ * seconds. Then the light gives way to the look, which lies sharp under it, and a slider wipes to the source photo and back.
+ * With reduced motion the runway stands still, the line keeps to what is happening, and the peek is skipped.
  */
-export function DevelopingImage({ photoUri, resultUri, developing, isDark, children, active = true, beforeUri, showBefore = false, onRevealStart, onRevealEnd, revealKey, surface = 'full', startedAt, stage }: Props) {
+export function DevelopingImage({ photoUri, resultUri, developing, isDark, children, active = true, beforeUri, showBefore = false, onRevealStart, onRevealEnd, revealKey, surface = 'full', startedAt, stage, garments }: Props) {
   const reduced = useReducedMotion();
   const done = Boolean(resultUri) && !developing;
   // Seen running: its reveal is owed here, even if it finishes while nobody is looking.
@@ -65,16 +68,12 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
   const revealEnd = useRef(onRevealEnd);
   revealEnd.current = onRevealEnd;
   const [revealed, setRevealed] = useState(done && !owedAtMount);
-  const [dissolving, setDissolving] = useState(false);
-  const [canvasBroken, setCanvasBroken] = useState(false);
   const playing = useRef(false);
-  // Dots that open need the canvas and the motion; otherwise the still matrix dissolves as a whole.
-  const dissolves = !reduced && !canvasBroken && Boolean(loadDots());
   // Neither running nor finished (a failed try-on, one waiting for a retry): just the photo, still and whole.
   const inPlaceholder = developing || done;
 
   useEffect(() => {
-    if (!done) { playing.current = false; haze.stopAnimation(); haze.setValue(0); setDissolving(false); setRevealed(false); return; }
+    if (!done) { playing.current = false; haze.stopAnimation(); haze.setValue(0); setRevealed(false); return; }
     if (revealed || !active || playing.current) return;
     // Played on another screen meanwhile: the look just stands here.
     if (revealKey && !revealLedger.owes(revealKey, surface)) { setRevealed(true); return; }
@@ -87,15 +86,15 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
       if (begun) return;
       begun = true;
       clearTimeout(limit);
-      if (dissolves) { setDissolving(true); return; }
-      Animated.timing(haze, { toValue: 1, duration: reduced ? 300 : 700, useNativeDriver: true }).start(({ finished }) => { if (finished) setRevealed(true); });
+      // The house light gives way: the runway fades off the look lying sharp under it.
+      Animated.timing(haze, { toValue: 1, duration: reduced ? 300 : REVEAL_TOTAL_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(({ finished }) => { if (finished) setRevealed(true); });
     };
     // The picture at hand, or a slow network has had its time. Once begun it plays on even if the screen is left.
     const limit = setTimeout(play, PREFETCH_LIMIT_MS);
     void (resultUri && /^https?:/i.test(resultUri) ? Image.prefetch(resultUri).catch(() => false) : Promise.resolve(true)).then(play);
   }, [done, active]);
 
-  // Whatever happens, a finished look on screen does not stay behind the dots.
+  // Whatever happens, a finished look on screen does not stay behind the runway.
   const showNow = () => { haze.stopAnimation(); setRevealed(true); };
   useEffect(() => {
     if (!done || !active || revealed) return;
@@ -132,19 +131,21 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
 
   const measure = (event: LayoutChangeEvent) => { setTall(event.nativeEvent.layout.height); setWide(event.nativeEvent.layout.width); };
   const neutral = placeholderFill(isDark);
+  const seed = lineSeed(revealKey);
 
   return (
     <View style={StyleSheet.absoluteFill} onLayout={measure}>
       {done ? <View pointerEvents={revealed ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>{children}</View> : null}
       {!inPlaceholder && photoUri ? <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
       {inPlaceholder && !revealed ? (
-        // Opening dots need no layer of their own; the crossfade dissolves the whole matrix off the look.
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, !dissolving ? { opacity: haze.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) } : null]}>
-          <DotMatrix width={wide} height={tall} isDark={isDark} seed={dotSeed(revealKey)} running={active && !reduced && developing} revealing={dissolving}
-            onRevealed={() => setRevealed(true)} onFailed={() => { setCanvasBroken(true); if (dissolving) setRevealed(true); }} />
+        // One layer for the whole runway: the reveal fades it off the look as a whole.
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: haze.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
+          <RunwayStage width={wide} height={tall} isDark={isDark} photoUri={photoUri} garments={garments} stage={stage} startedAt={startedAt} surface={surface}
+            running={active && !reduced && developing} reduced={reduced} seed={seed} />
+          {surface === 'full' && tall >= 160 ? <RunwayLine stage={stage} startedAt={startedAt} isDark={isDark} running={active && developing} reduced={reduced} seed={seed} /> : null}
+          {surface === 'full' ? <PercentPill jobKey={revealKey} startedAt={startedAt} stage={stage} finished={done} active={active} isDark={isDark} /> : null}
         </Animated.View>
       ) : null}
-      {inPlaceholder && !revealed && surface === 'full' ? <PercentPill jobKey={revealKey} startedAt={startedAt} stage={stage} finished={done} active={active} isDark={isDark} /> : null}
       {/* Before/after: the source photo slides over the look from the left edge, its edge a thin bright line. */}
       {revealed && beforeUri && wide ? (
         <>
@@ -162,7 +163,7 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
   );
 }
 
-/** The estimate on the picture: it ticks on its own, so the frame loop and the picture never re-render for it. */
+/** The estimate on the picture, its top right corner: it ticks on its own, so the runway never re-renders for it. */
 function PercentPill({ jobKey, startedAt, stage, finished, active, isDark }: { jobKey?: string; startedAt?: number; stage?: string | null; finished: boolean; active: boolean; isDark: boolean }) {
   const began = useRef(startedAt ?? Date.now());
   if (startedAt) began.current = startedAt;
@@ -175,18 +176,17 @@ function PercentPill({ jobKey, startedAt, stage, finished, active, isDark }: { j
     const timer = setInterval(() => setShown(read()), PERCENT_TICK_MS);
     return () => clearInterval(timer);
   }, [active, finished, stage, jobKey]);
-  const colors = dotColors(isDark);
   const percent = progressText(shown, finished);
   return (
-    <View pointerEvents="none" accessibilityLabel={`${percent} %`} style={[styles.percent, { backgroundColor: colors.groundCss, borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(18,20,23,0.12)' }]}>
-      <Text maxFontSizeMultiplier={1.2} style={[font('medium'), styles.percentText, { color: colors.dotCss }]}>{percent} %</Text>
+    <View pointerEvents="none" accessibilityLabel={`${percent} %`} style={[styles.percent, { backgroundColor: isDark ? STAGE.black : STAGE.white, borderColor: isDark ? STAGE.hairline : STAGE.studioHairline }]}>
+      <Text maxFontSizeMultiplier={1.2} style={[font('medium'), styles.percentText, { color: isDark ? STAGE.text : STAGE.ink }]}>{percent} %</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  percent: { position: 'absolute', right: 12, bottom: 12, height: 34, minWidth: 62, paddingHorizontal: 12, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center' },
-  percentText: { fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  percent: { position: 'absolute', right: 10, top: 10, height: 28, minWidth: 54, paddingHorizontal: 8, borderRadius: 2, borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center' },
+  percentText: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   before: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
   wipeEdge: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: '#FFFFFF' },
 });

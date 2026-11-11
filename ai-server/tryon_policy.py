@@ -26,6 +26,27 @@ TROUSERS = ('If the reference is trousers or jeans, put each leg fully inside it
             'Keep the reference width, rise, length and natural drape. Never turn a reference skirt into trousers. ')
 
 
+# The owner (2026-11-11): «сделай, чтобы ремень всегда застёгивался». A belt is whatever the look or the photo brings:
+# on trousers or jeans, a dress's or a trench's own belt, the person's own belt kept from image 1. Garment photos often
+# show it open, hanging or lying flat; worn, it is always closed. Said for every look, with a guard against adding one.
+BELT = ('Every belt that shows is worn fastened, whatever its garment image shows: a buckled belt is closed with the buckle '
+        'at the centre front of the waist, the strap threaded through every belt loop and through the buckle, its tip tucked '
+        'into the first loop beside the buckle; the fabric tie belt of a dress, or of a coat or trench worn closed, is tied at the '
+        'front in a neat knot or bow, or buckled if it has a buckle. A belt is never open, unbuckled or hanging loose, and its ends never dangle '
+        'down the front. ')
+# Open over the body, a coat cannot be belted at the front: its belt is tied behind the back, out of the way.
+BELT_OPEN_COAT = ('A coat or trench worn open has its belt tied behind the back, never hanging loose at the sides. ')
+# Untucked, the top hides the waistband; the rule above must not pull the belt out over it.
+BELT_HIDDEN = ('Where a top hangs untucked over the waistband, the belt stays hidden under it: never show it over the top. ')
+# Told about belts, an editor could add one to a look without any.
+BELT_NONE = ('Never add a belt that is in neither image 1 nor a garment image. ')
+
+
+def belt_instruction(untucked=False, open_coat=False):
+    """How any belt in the look is worn: fastened; hidden under an untucked top; tied behind an open coat; never added."""
+    return BELT + (BELT_OPEN_COAT if open_coat else '') + (BELT_HIDDEN if untucked else '') + BELT_NONE
+
+
 def fit_instruction(tuck):
     if tuck == 'tucked':
         return ('Fully tuck the top into the trousers or skirt all around the waist. '
@@ -475,6 +496,11 @@ def look_prompt(slots, top_category='', outer_category='', tuck='auto', names=No
         elif length(slot) == 'short':
             # Told to reach the wrists like any jacket's, a short-sleeved shirt over a T-shirt got long sleeves.
             text += f'The garment in image {image[slot]} has short sleeves, as in its photo: never lengthen them. '
+    untucked = tuck == 'untucked' or any(options.get(slot, {}).get('tuck') == 'untucked' for slot in layer_order)
+    coat_open = any(options.get(slot, {}).get('fasten') == 'open' for slot in ('outer', 'outer2') if slot in slots) or (
+        any(slot in slots for slot in ('outer', 'outer2')) and 'top' in slots
+        and not any(options.get(slot, {}).get('fasten') for slot in ('outer', 'outer2') if slot in slots))
+    text += belt_instruction(untucked=untucked, open_coat=coat_open)
     if 'shoes' in slots:
         text += 'Put the reference shoes on both feet, keeping each foot at its original position. '
     else:
@@ -548,6 +574,9 @@ def layer_prompt(upper, categories, names, base_top='', traits=None, options=Non
             'Prints, logos and details of one garment must never appear on another. ')
     for index, slot in enumerate(upper, start=2):
         text += length_sentence(slot, index, categories, traits)
+    # Layers here go on unbuttoned and open unless the user chose to close them: an open coat's belt is tied behind.
+    opened = any(not (options or {}).get(slot, {}).get('fasten') or (options or {}).get(slot, {}).get('fasten') == 'open' for slot in upper)
+    text += belt_instruction(open_coat=opened)
     return text + 'The result is a photorealistic photo with the lighting of image 1.'
 
 
@@ -588,5 +617,7 @@ def bria_instruction(slots, top_category='', outer_category='', tuck='auto', out
             parts.append('Wear the outerwear open over the top.')
         if outer_length == 'long' or (outer_length is None and outer_category in LONG_OUTER):
             parts.append('Keep the full length of the long outerwear.')
+    parts.append('Every belt that shows is buckled or tied at the centre front, the strap through the loops and the buckle, '
+                 'its tip in the first loop; never open or hanging loose. Never add a belt.')
     parts.append('Keep the face, pose, framing and background unchanged.')
     return ' '.join(part.strip() for part in parts if part.strip())

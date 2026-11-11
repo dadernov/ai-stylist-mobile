@@ -85,8 +85,8 @@ type Props = {
 
 /**
  * The window try-ons happen in: it slides up when the user taps "Try on",
- * shows the one generation view (GenerationView): a matrix of dots in the picture's shape
- * under one calm line of status, opening onto the look when it comes. With several try-ons the window leafs
+ * shows the one generation view (GenerationView): the runway in the picture's shape
+ * under one calm line of status, giving way to the look when it comes. With several try-ons the window leafs
  * through them, the first one first. Closing it early keeps them running.
  */
 export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange, onClose, setup, banner }: Props) {
@@ -235,7 +235,7 @@ function PageView({ page, width, active, onDone }: { page: StagePage; width: num
   return (
     <View style={{ flex: 1 }}>
       <GenerationView jobKey={key} busy={busy} label={busyLabel} stage={stage} startedAt={page.startedAt} sourceUri={sourceUri} photoUri={photoUri} resultUri={resultUri} active={active}
-        showBefore={showBefore} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около полминуты. Можно свернуть окно: примерка не остановится.')}
+        garments={items.map(item => item.imageUri)} flash showBefore={showBefore} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около полминуты. Можно свернуть окно: примерка не остановится.')}
         renderResult={fit => <DoubleTapArea enabled={done} onDoubleTap={doubleTap}><ZoomableImage uri={resultUri!} resizeMode={fit} accessibilityLabel={t('Результат')} /></DoubleTapArea>}
         overlay={done ? <>
           <HeartBurst shot={burst} />

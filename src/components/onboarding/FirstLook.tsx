@@ -402,7 +402,7 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob, 
         <Image source={c.show ? STAGE_IMAGES.floorPool.source : STAGE_IMAGES.contactShadow.source} resizeMode="stretch" fadeDuration={0}
           style={c.show ? styles.printPool : styles.printShadow} />
         <GenerationView jobKey={jobId} busy={!ready} label={tryOnStatusLabel(job?.progress, t)} stage={job?.progress?.stage} startedAt={job?.createdAt} sourceUri={modelUri}
-          photoUri={modelUri} resultUri={resultUri} radius={RADII.print} frameStyle={styles.frame}
+          photoUri={modelUri} resultUri={resultUri} garments={[garment.imageUri]} radius={RADII.print} frameStyle={styles.frame}
           renderResult={fit => <Image source={{ uri: resultUri! }} resizeMode={fit} style={StyleSheet.absoluteFill} />} />
       </View>
     </View>
