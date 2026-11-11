@@ -136,6 +136,17 @@ const after = m.applyTidy(wardrobe, 'd', 'file:///d.png', 'file:///d-tidy.png', 
 assert.deepEqual(after[3], { id: 'd', imageUri: 'file:///d-tidy.png', sourceImageUri: 'file:///d-photo.jpg', cutoutUri: 'file:///d-cut.png', cutoutMeta: { ...meta, tidied: true } },
   'the card picture replaced; the source photo and the cut-out kept for «Вернуть прежнее фото» stay');
 assert.equal(m.applyTidy(wardrobe, 'a', 'file:///a.png', 'file:///a-tidy.png', meta)[0].sourceImageUri, 'file:///a.png', 'no source photo: the try-on keeps the picture it had');
+// The try-on sends sourceImageUri || imageUri: exactly the same before and after a re-tidy, with or without a source photo.
+const tryOnPicture = item => item.sourceImageUri || item.imageUri;
+for (const id of ['a', 'd']) {
+  const before = wardrobe.find(item => item.id === id);
+  const tidiedNow = m.applyTidy(wardrobe, id, before.imageUri, `file:///${id}-tidy.png`, meta).find(item => item.id === id);
+  assert.equal(tryOnPicture(tidiedNow), tryOnPicture(before), `${id}: the try-on receives the untouched picture`);
+}
+// «Вернуть прежнее фото» after a re-tidy (WardrobeScreen.restoreCutout): the cut-out kept before the flat comes back.
+const restore = item => item.cutoutUri ? { ...item, imageUri: item.cutoutUri, cutoutUri: undefined, cutoutMeta: undefined } : item;
+assert.equal(restore(after[3]).imageUri, 'file:///d-cut.png');
+assert.ok(m.needsTidy(restore(after[3]), cut), 'the restored cut-out is tidied again in its turn');
 assert.equal(m.applyTidy(wardrobe, 'd', 'file:///old.png', 'file:///x.png', meta)[3].imageUri, 'file:///d.png', 'a picture changed meanwhile is never replaced');
 assert.equal(m.tidyFailure(404), 'stop', 'a server without /garment-tidy: no more asking this session');
 assert.equal(m.tidyFailure(503), 'stop');
