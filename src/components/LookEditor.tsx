@@ -3,7 +3,6 @@ import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useT } from '../constants/i18n';
 import { WardrobeItem } from '../data/mock';
 import { AppPressable } from './AppPressable';
-import { ShowNote } from './stage/ShowNote';
 import { StageButton } from './stage/StageButton';
 import { StageColors, useStageColors } from './stage/tokens';
 import { GarmentImage } from './studio/Garment';
@@ -33,7 +32,7 @@ export function LookEditor({ title, itemIds, items, onSave, onCancel }: {
   const selection = [...SLOTS.flatMap(slot => picked[slot.section] ? [picked[slot.section]!] : []), ...kept];
   return <>
     <View>
-      <ShowNote>{t('Название')}</ShowNote>
+      <Text style={[font('medium'), styles.label]}>{t('Название')}</Text>
       <TextInput style={[font('semibold'), styles.input]} placeholder={t('Название')} placeholderTextColor={c.faint} value={name} onChangeText={setName} accessibilityLabel={t('Название')}
         multiline scrollEnabled={false} returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss} />
     </View>
@@ -43,7 +42,7 @@ export function LookEditor({ title, itemIds, items, onSave, onCancel }: {
       // The name field's own line closes the first group.
       return <View key={slot.section} style={[styles.slot, n === 0 && styles.firstSlot]}>
         <View style={styles.slotHeader}>
-          <ShowNote>{t(slot.title)}</ShowNote>
+          <Text style={[font('medium'), styles.label]}>{t(slot.title)}</Text>
           <Text style={[selected ? font('semibold') : font('regular'), selected ? styles.slotValue : styles.slotEmpty]}>{selected ? selected.name : t('Не выбрано')}</Text>
         </View>
         {list.length ? <SheetStrip showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
@@ -73,6 +72,7 @@ export function LookEditor({ title, itemIds, items, onSave, onCancel }: {
 }
 
 const makeStyles = (c: StageColors) => StyleSheet.create({
+  label: { fontSize: 14, lineHeight: 19, color: c.soft },
   input: { fontSize: 24, lineHeight: 30, color: c.ink, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.edge },
   slot: { gap: 10, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
   firstSlot: { borderTopWidth: 0, paddingTop: 2 },

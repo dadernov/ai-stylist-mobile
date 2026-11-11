@@ -1,6 +1,6 @@
 // «Подиум», Идеи = today's line-up: an outfit composed as a standing figure (top over bottom at the waist, shoes on the
 // floor, the bag at hand height beside the body, accessories where they are worn, photographs as prints beside it), for
-// 1–6 pieces at the line-up's sizes on a 390 and a 320 pt phone; the headline's plural forms; the stage's layout and motion.
+// 1–6 pieces at the line-up's sizes on a 390 and a 320 pt phone; the stage's layout and motion.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
@@ -154,10 +154,6 @@ for (const [name, look] of Object.entries(looks)) {
 assert.deepEqual(f.figureLayout([], 200, 200).boxes, []);
 assert.deepEqual(f.figureLayout(f.figurePieces([shirt], {}, cutout), 0, 200).boxes, []);
 
-// The headline: «1 выход», «2–4 выхода», «5+ выходов» (and 21, 22, 11–14).
-const forms = { 1: '{count} выход', 2: '{count} выхода', 4: '{count} выхода', 5: '{count} выходов', 11: '{count} выходов', 12: '{count} выходов', 21: '{count} выход', 22: '{count} выхода', 25: '{count} выходов' };
-for (const [n, key] of Object.entries(forms)) assert.equal(f.exitsKey(Number(n), 'ru'), key, `${n}`);
-assert.equal(f.exitsKey(21, 'en'), '{count} выходов', 'English: «21 exits»');
 
 // The stage: the figure stands on the floor near the bottom with room under it; neighbours one pitch out at both edges.
 for (const [w, h] of [[390, 330], [390, 250], [320, 200], [320, 170], [430, 420]]) {
@@ -179,7 +175,6 @@ const r = f.lineupKeyframes(3, 200, 0.3, 12, 0.62, true);
 assert.deepEqual([...new Set(r.scale.outputRange)], [0.62, 1], 'reduced motion: a neighbour is smaller, but nothing grows on the way');
 assert.deepEqual(r.opacity.outputRange, [0, 0.3, 0, 1, 0, 0.3, 0], 'reduced motion: the exit in the light cross-fades');
 assert.deepEqual([...new Set(r.translateX.outputRange)], [200, 0, -200], 'reduced motion: nothing slides, an exit is in one of three places');
-assert.ok(f.pagerPitch(320) >= 72 && f.pagerPitch(390) <= 100);
 assert.deepEqual(f.lineupBands(390, 280, true, true).map(b => [b.d, b.left, b.right]), [[-1, 0, 55], [0, 55, 335], [1, 335, 390]]);
 assert.deepEqual(f.lineupBands(390, 280, false, false).map(b => b.d), [0]);
-console.log('PASS: the line-up — a standing figure for 1–6 pieces at 390 and 320, the headline\'s plurals, the stage and its motion');
+console.log('PASS: the line-up — a standing figure for 1–6 pieces at 390 and 320, the stage and its motion');

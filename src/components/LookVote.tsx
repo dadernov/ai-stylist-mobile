@@ -1,12 +1,13 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
-import { Heart, X } from 'lucide-react-native';
+import { Heart } from 'lucide-react-native';
 import { useT } from '../constants/i18n';
 import { WardrobeItem } from '../data/mock';
 import { LookVoteKind } from '../domain/lookTaste';
 import { GeneratedLook } from '../types/looks';
 import { useSaveLook } from './SaveLook';
 import { SquareButton } from './stage/SquareButton';
+import { StageButton } from './stage/StageButton';
 import { useStageColors } from './stage/tokens';
 import { font, useReducedMotion } from './studio/studio';
 
@@ -64,11 +65,12 @@ function LookHeart({ look, size, onAdded, onFailed }: { look: GeneratedLook; siz
 }
 
 /**
- * The row under a look: its main action (the caller's «Примерить выход 02», given as children), the heart and ✕. A save
- * that failed is said under the row in words with the tally dot: a toast can't show over a sheet on iOS.
+ * The row under a look: its main action (the caller's «Примерить», given as children, the widest), the heart, and a small
+ * labelled «Другой» that puts this look aside for another. A save that failed is said under the row in words with the
+ * tally dot: a toast can't show over a sheet on iOS.
  */
-export function LookActionRow({ look, onAdded, skipLabel, onSkip, children, size = 52 }: {
-  look: GeneratedLook; onAdded?: () => void; skipLabel: string; onSkip: () => void; children: ReactNode; size?: number;
+export function LookActionRow({ look, onAdded, skipLabel, skipHint, onSkip, children, size = 52 }: {
+  look: GeneratedLook; onAdded?: () => void; skipLabel: string; skipHint?: string; onSkip: () => void; children: ReactNode; size?: number;
 }) {
   const t = useT();
   const c = useStageColors();
@@ -78,7 +80,7 @@ export function LookActionRow({ look, onAdded, skipLabel, onSkip, children, size
       <View style={styles.row}>
         <View style={styles.main}>{children}</View>
         <LookHeart look={look} size={size} onAdded={onAdded} onFailed={setFailed} />
-        <SquareButton icon={X} size={size} label={skipLabel} onPress={onSkip} />
+        <StageButton variant="secondary" compact label={skipLabel} accessibilityHint={skipHint} onPress={onSkip} style={styles.skip} />
       </View>
       {failed ? (
         <View style={styles.errorRow}>
@@ -95,6 +97,7 @@ const styles = StyleSheet.create({
   rowWrap: { gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   main: { flex: 1, minWidth: 0 },
+  skip: { flexShrink: 0 },
   errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 6 },
   error: { flexShrink: 1, fontSize: 13, lineHeight: 18 }

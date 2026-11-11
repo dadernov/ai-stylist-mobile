@@ -47,28 +47,48 @@ export function collectionWindow(center: number, index: number, count: number, r
   return places;
 }
 
+/** The side gutter of the screen: nothing but the garment in the light touches the edge. */
+export const GUTTER = 20;
+
 /**
- * The stage's layout for a stage `width` × `height` (the area between the header and the name). The garment stands on a
- * floor line near the bottom, leaving room under it for its reflection and the «← 06 · 08 →» line; the giant number is
- * behind it from the top, cropped by the left edge; the neighbours hang at both edges, one pitch out.
+ * The stage's layout for a stage `width` × `height` (the area between the category words and the name). The garment
+ * stands on a floor line near the bottom, leaving room under it for its pool of light and reflection; the giant number
+ * sits behind it at the top left, inside the gutter (never cut by the edge), about a third of the stage tall, so the
+ * garment covers part of it; the neighbours hang at both edges, one pitch out.
  */
 export function collectionGeometry(width: number, height: number) {
-  const below = Math.round(Math.max(30, Math.min(52, height * 0.1)));
+  const below = Math.round(Math.max(22, Math.min(40, height * 0.07)));
   const floorY = Math.max(60, height - below);
-  const subjectHeight = Math.max(40, floorY - Math.round(height * 0.05));
+  const subjectHeight = Math.max(40, floorY - Math.round(height * 0.04));
   const subjectWidth = Math.floor(Math.min(width * 0.62, subjectHeight * 0.95));
   return {
     width, height, floorY, below, subjectWidth, subjectHeight,
     subjectLeft: (width - subjectWidth) / 2,
     subjectTop: floorY - subjectHeight,
-    /** The digits of the giant number: up to this tall and this wide, from this top, this far left (cropped by the edge). */
-    numberHeight: Math.floor(Math.min(height * 0.45, width * 0.62)),
-    numberWidth: Math.round(width * 0.94),
-    numberTop: Math.round(height * 0.02),
-    numberLeft: -Math.round(width * 0.03),
+    /** The digits of the giant number: up to this tall and this wide, from this top, this far in from the left edge. */
+    numberHeight: Math.floor(Math.min(height * 0.32, width * 0.4)),
+    numberWidth: Math.round(width * 0.6),
+    numberTop: Math.round(Math.max(4, height * 0.02)),
+    numberLeft: GUTTER,
     /** One place along the stage: a neighbour stands this far out, half in the light at the edge. */
     pitch: Math.round(width * 0.6)
   };
+}
+
+/** The category words over the stage: «Все» and the sections the wardrobe has, in the wardrobe's order. */
+export function categoryWords<T extends { section?: string }>(items: T[], order: string[]) {
+  const names = order.filter(name => items.some(item => item.section === name));
+  for (const item of items) if (item.section && !order.includes(item.section) && !names.includes(item.section)) names.push(item.section);
+  return ['Все', ...names];
+}
+
+/**
+ * The plain line under a garment's name: what it is, its colour and season, in sentence case («Рубашка · молочный ·
+ * круглый год»). Empty facts are left out; only the first word keeps its capital.
+ */
+export function factsLine(parts: Array<string | null | undefined>) {
+  const kept = parts.filter((part): part is string => Boolean(part && part.trim()));
+  return kept.map((part, at) => (at === 0 ? part : part.charAt(0).toLocaleLowerCase() + part.slice(1))).join(' · ');
 }
 
 /** How dim a neighbour at the edge of the light is, in the show and in the studio (its opacity). */

@@ -2,7 +2,7 @@ import { createContext, ReactNode, useContext, useEffect, useRef, useState } fro
 import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Camera, ImagePlus } from 'lucide-react-native';
+import { Camera, ImagePlus, Shirt } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
 import { RADII } from '../../constants/theme';
 import { useTheme } from '../../constants/ThemeContext';
@@ -32,16 +32,13 @@ import { useImageAspect } from '../studio/useImageAspect';
 import { ChoicePill } from '../studio/Glass';
 import { SaveLookButton } from '../SaveLook';
 import { lookFromJob } from '../../domain/favorites';
-import { ExitNumber } from '../stage/ExitNumber';
 import { Flash } from '../stage/Flash';
-import { noteJoin, ShowNote } from '../stage/ShowNote';
 import { Spot } from '../stage/Spot';
 import { StageBackdrop, StageLight, useStageScene } from '../stage/StageBackdrop';
 import { StageButton } from '../stage/StageButton';
-import { StageTitle } from '../stage/StageTitle';
 import { useStageColors } from '../stage/tokens';
 import { STAGE_IMAGES } from '../stage/images';
-import { font, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
+import { display, font, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
 import { canTryOn, firstLookDecision, FirstLookStep, magicView, nextStep, QUESTIONS, QuestionId } from './firstLookLogic';
 
 export type FirstLookExit = 'wardrobe' | 'recommendations';
@@ -83,9 +80,9 @@ export function useFirstLookGate({ pending, ready, local, unreadable, session, o
 }
 
 /**
- * The first run = the rehearsal before the first exit, on the same stage as the app, one thing in the light at a time:
- * your photo standing in the spot, then your first garment as «01», then the first exit (the try-on, a flash when it is
- * ready). The steps, their conditions and what they save are firstLookLogic's and unchanged.
+ * The first run, on the same stage as the app, one thing in the light at a time: your photo standing in the spot, then
+ * your first garment, then the first try-on (a flash when it is ready). Each step: «Шаг 1 из 3», a one-line title, one
+ * line of text and one main button. The steps, their conditions and what they save are firstLookLogic's and unchanged.
  */
 export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, onPreference, onDone, onLateJob }: {
   login: string;
@@ -108,7 +105,7 @@ export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, o
     if (next === 'app') onDone('wardrobe'); else setStep(next);
   };
   const { isDark } = useTheme();
-  const counter = noteJoin(t('Репетиция'), t('Шаг {step} из {total}', { step: step === 'you' ? 1 : step === 'garment' ? 2 : 3, total: 3 }));
+  const counter = t('Шаг {step} из {total}', { step: step === 'you' ? 1 : step === 'garment' ? 2 : 3, total: 3 });
   // The photo and the garment stand in a cone of light; the first exit brings its own pool (it scrolls with the print).
   const light: StageLight = step === 'magic' ? 'none' : 'spot';
   return <StageBackdrop light={light} floor={0.62}>
@@ -132,7 +129,7 @@ export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, o
   </StageBackdrop>;
 }
 
-/** «Репетиция · Шаг 1 из 3», above every step's title. */
+/** «Шаг 1 из 3», above every step's title. */
 const StepCounter = createContext('');
 
 /** A step on the stage: the heading, what stands in the light, the actions. */
@@ -141,12 +138,13 @@ function Page({ children }: { children: ReactNode }) {
   return <View style={[styles.page, { paddingBottom: 24 + insets.bottom }]}>{children}</View>;
 }
 
-/** The step's show note (with the tally: on air), its title in display capitals, one line in Golos. */
+/** The step: «Шаг 1 из 3» in plain words, its title on one line (Inter Tight 800, sentence case), one line in Golos. */
 function Heading({ title, text }: { title: string; text: string }) {
   const counter = useContext(StepCounter);
   const c = useStageColors();
   return <View style={styles.heading}>
-    <StageTitle eyebrow={counter} tally title={title} />
+    <Text style={[font('regular'), styles.counter, { color: c.soft }]}>{counter}</Text>
+    <Text accessibilityRole="header" style={[display(800, title), styles.title, { color: c.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</Text>
     <Text style={[font('regular'), styles.text, { color: c.soft }]}>{text}</Text>
   </View>;
 }
@@ -196,22 +194,24 @@ function YouInLight({ uri }: { uri?: string }) {
   </View>;
 }
 
-/** The first garment in the light as «01»: the number behind it; until it is here, the number outlined over an empty spot. */
+/** The first garment standing in the light, its name under it; until it is here, an empty frame with a garment's outline. */
 function FirstGarment({ item }: { item: WardrobeItem | null }) {
   const t = useT();
   const c = useStageColors();
   const box = useStageBox();
   const aspect = usePieceAspect(item ?? undefined);
-  const numberHeight = Math.round(box.height * 0.62);
   return <View style={{ width: box.width, alignSelf: 'center' }}>
     <View style={[styles.subject, { width: box.width, height: box.height + Math.round(box.height * 0.14) }]}
       accessible={Boolean(item)} accessibilityRole="image" accessibilityLabel={item ? item.name : undefined}>
-      <ExitNumber value="01" outline={!item} height={numberHeight} maxWidth={box.width * 0.9} opacity={item ? (c.show ? 0.9 : 1) : 1}
-        style={{ position: 'absolute', left: 0, top: 0 }} />
-      {item?.imageUri ? (aspect === undefined ? null : <Spot uri={item.imageUri} aspect={aspect} width={box.width} height={box.height} style={styles.spotFront} />)
-        : <Spot width={box.width} height={box.height} style={styles.spotFront} />}
+      {item?.imageUri ? (aspect === undefined ? null : <Spot uri={item.imageUri} aspect={aspect} width={box.width} height={box.height} style={styles.spotFront} />) : <>
+        <Spot width={box.width} height={box.height} style={styles.spotFront} />
+        <View style={[styles.emptyGarment, { left: (box.width - box.height * 0.62) / 2, top: box.height * 0.18, width: box.height * 0.62, height: box.height * 0.78, borderColor: c.edge }]}
+          accessible accessibilityLabel={t('Здесь будет твоя вещь')}>
+          <Shirt size={34} strokeWidth={1.2} color={c.soft} />
+        </View>
+      </>}
     </View>
-    <ShowNote tally={Boolean(item)} tone={item ? 'ink' : 'soft'} style={styles.exitNote}>{item ? noteJoin(t('Выход {n}', { n: '01' }), item.name) : t('Первый выход')}</ShowNote>
+    {item ? <Text style={[font('medium'), styles.garmentName, { color: c.ink }]} numberOfLines={2}>{item.name}</Text> : null}
   </View>;
 }
 
@@ -398,7 +398,6 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob, 
   return <View style={[styles.page, styles.magic, { paddingBottom: 24 + insets.bottom }]}>
     <Heading title={ready ? t('Вот и ты!') : t('Примеряем на тебя')} text={ready ? t('Твоя первая примерка готова. Дальше будет только интереснее.') : t('Это займёт около полминуты. А пока расскажи немного о себе.')} />
     <View>
-      <ShowNote tally={!ready} tone="ink" style={styles.exitNote}>{noteJoin(t('Выход {n}', { n: '01' }), garment.name)}</ShowNote>
       <View style={styles.print} accessible accessibilityLabel={ready ? t('Готовая примерка') : t('Примерка готовится')}>
         <Image source={c.show ? STAGE_IMAGES.floorPool.source : STAGE_IMAGES.contactShadow.source} resizeMode="stretch" fadeDuration={0}
           style={c.show ? styles.printPool : styles.printShadow} />
@@ -431,7 +430,11 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   page: { flexGrow: 1, justifyContent: 'center', gap: 16, paddingHorizontal: 24, paddingTop: 20, width: '100%', maxWidth: 480, alignSelf: 'center' },
   magic: { justifyContent: 'flex-start' },
-  heading: { gap: 8, marginBottom: 4 },
+  heading: { gap: 6, marginBottom: 4 },
+  counter: { fontSize: 14, lineHeight: 19 },
+  title: { fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },
+  garmentName: { fontSize: 16, lineHeight: 21, textAlign: 'center', marginTop: 2 },
+  emptyGarment: { position: 'absolute', borderWidth: 1, borderStyle: 'dashed', borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
   text: { fontSize: 15, lineHeight: 22 },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   noteDot: { width: 6, height: 6, borderRadius: 3, marginTop: 8, shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
@@ -444,7 +447,6 @@ const styles = StyleSheet.create({
   subject: { alignSelf: 'center', alignItems: 'center' },
   guide: { position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center' },
   spotFront: { position: 'absolute', left: 0, top: 0 },
-  exitNote: { marginTop: 4, marginBottom: 10 },
   // The try-on as a print standing in the light: the pool on the floor at its foot (a contact shadow in the studio).
   print: { alignSelf: 'center', width: '82%' },
   printPool: { position: 'absolute', left: '-30%', right: '-30%', bottom: -34, height: 80 },

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useT } from '../../constants/i18n';
 import { font, SHEET_CLOSE_MS } from '../studio/studio';
-import { ShowNote } from './ShowNote';
 import { StageButton } from './StageButton';
 import { StageSheet } from './StageSheet';
 import { useStageColors } from './tokens';
@@ -37,7 +36,7 @@ export function useConfirmTryOn() {
           </View>
         ))}
       </View>
-      <ShowNote>{t('Новая примерка на твоём фото')}</ShowNote>
+      <Text style={[font('regular'), styles.note, { color: c.soft }]}>{t('Новая примерка на твоём фото')}</Text>
       <StageButton label={t(asked?.first ? 'Примерить' : 'Примерить снова')} onPress={confirm} />
       <StageButton variant="secondary" label={t('Отмена')} onPress={close} />
     </StageSheet>
@@ -47,6 +46,7 @@ export function useConfirmTryOn() {
 
 const styles = StyleSheet.create({
   list: { marginTop: -4 },
-  row: { minHeight: 44, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
-  name: { fontSize: 15, lineHeight: 20, flexShrink: 1 }
+  row: { minHeight: 52, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
+  name: { fontSize: 16, lineHeight: 21, flexShrink: 1 },
+  note: { fontSize: 15, lineHeight: 21 }
 });

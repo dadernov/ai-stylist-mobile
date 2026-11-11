@@ -38,9 +38,9 @@ const LIGHT_UP_MS = 1500;
 
 /**
  * «Вход» = house lights. A black house; as the screen opens the light comes up: a cone onto the floor, a pool on it, the
- * TryLook wordmark standing in it with its reflection on the floor, the note «● Показ начинается» and one line. Under it
- * the form: sign-in and registration switch in place (nothing moves), squared fields on hairlines, the one button.
- * The keyboard pushes the stage away and keeps the field and the button above it.
+ * TryLook wordmark standing in it with its reflection on the floor, and one line. Right under it the form: «Вход» and
+ * «Регистрация» as two plain words that switch it in place (nothing moves), two squared fields, the one button. The
+ * keyboard pushes the stage away and keeps the field and the button above it.
  */
 export function AuthScreen({ onAuthenticated, initialMode = 'register', returning = false, notice }: AuthScreenProps) {
   const t = useT();
@@ -98,28 +98,28 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
       <StatusBar style="light" />
       <FormScrollView ref={scroll} contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 18 }]}>
         <House top={insets.top} width={width} height={height} reduced={reduced} onLanguage={() => setLanguageOpen(true)} langCode={lang.toUpperCase()} />
-        <View style={styles.spacer} />
 
         <View style={[styles.form, { paddingHorizontal: width < 360 ? 18 : 22 }]}>
-          <View accessibilityRole="tablist" style={[styles.tabs, { borderBottomColor: C.line }]}>
+          {/* Two plain words: the one in the ink is on; the other switches the form in place. */}
+          <View accessibilityRole="tablist" style={styles.tabs}>
             {(['signIn', 'register'] as const).map(one => {
               const on = one === mode;
               return (
                 <AppPressable key={one} haptics="selection" accessibilityRole="tab" accessibilityState={{ selected: on }}
                   accessibilityLabel={t(one === 'register' ? 'Регистрация' : 'Вход')} onPress={() => choose(one)} style={styles.tab}>
-                  <View style={[styles.tabDot, on ? { backgroundColor: C.tally, shadowColor: C.tally, shadowOpacity: 0.8 } : null]} />
-                  <Text style={[font('semibold'), styles.tabLabel, { color: on ? C.ink : C.faint }]} numberOfLines={1}>{t(one === 'register' ? 'Регистрация' : 'Вход')}</Text>
+                  <Text style={[font(on ? 'semibold' : 'regular'), styles.tabLabel, { color: on ? C.ink : C.soft }, on ? styles.tabOn : null]} numberOfLines={1}>
+                    {t(one === 'register' ? 'Регистрация' : 'Вход')}</Text>
                 </AppPressable>
               );
             })}
           </View>
-          <Text style={[font('regular'), styles.subtitle, { color: C.soft }]}>{t(returning
-            ? 'Вход по SMS больше не используется. Заведи логин и пароль — гардероб и образы останутся на месте.'
-            : 'Логин и пароль, чтобы сохранять гардероб и образы.')}</Text>
+          {/* Only the people who signed in by SMS before need a word of why they are asked again. */}
+          {returning ? <Text style={[font('regular'), styles.subtitle, { color: C.soft }]}>
+            {t('Вход по SMS больше не используется. Заведи логин и пароль — гардероб и образы останутся на месте.')}</Text> : null}
 
           <LineField
             label={t('Логин')}
-            placeholder="sasha"
+            placeholder={t('Логин')}
             value={login}
             onChangeText={setLogin}
             autoCapitalize="none"
@@ -131,7 +131,7 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
           />
           <LineField
             label={t('Пароль')}
-            placeholder="••••••••"
+            placeholder={t('Пароль')}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -171,11 +171,10 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
   );
 }
 
-/** A squared field: its name as a show note above, a hairline box that lights up in the ink while it is being filled in. */
+/** A squared field: its name as the placeholder (and read out), a hairline box that lights up in the ink while it is filled in. */
 function LineField({ label, focused, ...input }: TextInputProps & { label: string; focused: boolean }) {
   return (
     <View style={styles.field}>
-      <Text style={[mono(500), styles.label, { color: focused ? C.ink : C.soft }]}>{label}</Text>
       <TextInput
         {...input}
         accessibilityLabel={label}
@@ -217,12 +216,6 @@ function House({ top, width, height, reduced, onLanguage, langCode }: { top: num
           style={{ position: 'absolute', left: L.pool.left + L.pool.width * 0.2, top: L.pool.top + L.pool.height * 0.25, width: L.pool.width * 0.6, height: L.pool.height * 0.5, opacity: 0.7 }} />
       </Animated.View>
 
-      {/* The note: the tally dot is on from the first moment (on air); the words come up with the light. */}
-      <View style={[styles.note, { top: L.noteTop }]} accessible accessibilityLabel={t('Показ начинается')}>
-        <View style={[styles.noteDot, { backgroundColor: C.tally, shadowColor: C.tally }]} />
-        <Animated.Text style={[mono(500), styles.noteText, { color: C.ink, opacity: fade(0.05, 0.45) }]} numberOfLines={1}>{t('Показ начинается')}</Animated.Text>
-      </View>
-
       <Animated.View style={{ position: 'absolute', left: mark.left, top: mark.top, opacity: fade(0.1, 0.75) }}>
         <Wordmark width={mark.width} color={C.ink} />
       </Animated.View>
@@ -254,29 +247,24 @@ function House({ top, width, height, reduced, onLanguage, langCode }: { top: num
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#08080A' },
   scroll: { flexGrow: 1 },
-  spacer: { flexGrow: 1, minHeight: 12 },
-  note: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  noteDot: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.9, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
-  noteText: { fontSize: 10, lineHeight: 14, letterSpacing: 1.6, textTransform: 'uppercase' },
-  line: { position: 'absolute', fontSize: 16, lineHeight: 23, textAlign: 'center' },
+  line: { position: 'absolute', fontSize: 16, lineHeight: 22, textAlign: 'center' },
   language: { position: 'absolute', minWidth: 40, height: 30, borderWidth: 1, borderRadius: 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   languageText: { fontSize: 11, lineHeight: 14, letterSpacing: 1.4 },
   form: { width: '100%', maxWidth: 480, alignSelf: 'center' },
-  tabs: { flexDirection: 'row', gap: 26, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 12 },
-  // The current one has the tally dot lit above its word, as in the tab bar; the words stay where they are.
-  tab: { minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 5, flexShrink: 1, paddingBottom: 4 },
-  tabDot: { width: 5, height: 5, borderRadius: 2.5, shadowRadius: 4, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0 },
-  tabLabel: { fontSize: 16, lineHeight: 21, letterSpacing: -0.1, flexShrink: 1 },
-  subtitle: { fontSize: 14, lineHeight: 20, marginBottom: 18 },
-  field: { gap: 7, marginBottom: 12 },
-  label: { fontSize: 10, lineHeight: 14, letterSpacing: 1.4, textTransform: 'uppercase' },
-  input: { height: 52, fontSize: 17, paddingHorizontal: 14, paddingVertical: 0, borderWidth: 1, borderRadius: 2, backgroundColor: 'rgba(242,240,235,0.03)',
+  tabs: { flexDirection: 'row', gap: 22, marginBottom: 8 },
+  tab: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
+  tabLabel: { fontSize: 17, lineHeight: 22, letterSpacing: -0.1, flexShrink: 1, paddingBottom: 2 },
+  // The word that is on: the ink, underlined by a hairline of it.
+  tabOn: { textDecorationLine: 'underline' },
+  subtitle: { fontSize: 14, lineHeight: 20, marginBottom: 12 },
+  field: { marginBottom: 10 },
+  input: { height: 48, fontSize: 17, paddingHorizontal: 14, paddingVertical: 0, borderWidth: 1, borderRadius: 2, backgroundColor: 'rgba(242,240,235,0.03)',
     ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as object : {}) },
   hint: { fontSize: 12, lineHeight: 16, marginTop: -4 },
   error: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 12 },
   errorDot: { width: 6, height: 6, borderRadius: 3, marginTop: 7, shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   errorText: { flexShrink: 1, fontSize: 14, lineHeight: 20 },
-  submit: { marginTop: 16 },
+  submit: { marginTop: 12 },
   legalPress: { minHeight: 44, justifyContent: 'center' },
   legal: { fontSize: 12, lineHeight: 17 },
   legalLink: { textDecorationLine: 'underline' }

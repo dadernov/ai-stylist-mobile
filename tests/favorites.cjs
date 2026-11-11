@@ -177,9 +177,9 @@ const run = async () => {
   for (const file of ['components/GenerationStage.tsx']) {
     assert.match(read(file), /<ResultActions/, `${file} has the three buttons`);
   }
-  // «Образы» is a contact sheet: the chosen frame's tools are the same three ways (gallery, keep, once again), squared.
+  // «Образы»: the opened look keeps the same three ways (gallery, keep, once again): the primary, the heart, «Ещё».
   assert.match(read('components/GenerationHistory.tsx'), /useGallerySave\(uri\)[\s\S]*useSaveLook\(keepable\)[\s\S]*again\(selected\)/);
-  assert.match(read('screens/FavoritesScreen.tsx'), /useGallerySave\(openTryOn\)[\s\S]*tryOnLook\(current\)/);
+  assert.match(read('screens/FavoritesScreen.tsx'), /useGallerySave\(openTryOn\)[\s\S]*tryOnLook\(open\)/);
   // The runway's result has the same three, staged its own way: the gallery, the look saved, once again.
   const runwayRoom = read('components/FittingRoom.tsx');
   assert.match(runwayRoom, /useGallerySave\(result\?\.imageUri\)[\s\S]*gallery\.save\(\)/, 'the runway downloads to the gallery');
@@ -200,7 +200,8 @@ const run = async () => {
   // The window is drawn by the root outlet, above the provider in the tree: without the hand-over the button would throw.
   assert.match(read('components/GenerationDock.tsx'), /<FavoritesProvider value=\{favorites\}><GenerationStage/);
   // On the favourites screen the heart asks first, and trash and heart agree.
-  assert.match(read('screens/FavoritesScreen.tsx'), /<SquareButton icon=\{Trash2\}[^>]*onPress=\{\(\) => handleRemove\(current\.id\)\}/, 'a favourite leaves only after asking');
+  assert.match(read('screens/FavoritesScreen.tsx'), /icon: Trash2[^}]*danger: true, onPress: \(\) => handleRemove\(open\.id\)/, 'a favourite leaves only after asking');
+  assert.match(read('screens/FavoritesScreen.tsx'), /favourite=\{open \? \{ saved: true, onPress: \(\) => handleRemove\(open\.id\) \}/, 'and its heart agrees');
   assert.match(fs.readFileSync(path.join(src, '../App.tsx'), 'utf8'), /removeFavorite\(prev, id\)/);
   // Every way to the journal lands in «Образы» → «Все примерки», filtered by the garment when there is one.
   const appSource = fs.readFileSync(path.join(src, '../App.tsx'), 'utf8');

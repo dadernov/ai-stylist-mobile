@@ -4,10 +4,9 @@ import { RefreshCw } from 'lucide-react-native';
 import { useT } from '../../constants/i18n';
 import { AppPressable } from '../AppPressable';
 import { fitBox } from '../studio/railMotion';
-import { font, mono } from '../studio/studio';
+import { font } from '../studio/studio';
 import { useImageAspect } from '../studio/useImageAspect';
 import { SheetFlatList } from '../ui/FormScrollView';
-import { ShowNote } from '../stage/ShowNote';
 import { StageButton } from '../stage/StageButton';
 import { StageSheet } from '../stage/StageSheet';
 import { useStageColors } from '../stage/tokens';
@@ -16,10 +15,8 @@ const THUMB = { width: 52, height: 64 };
 
 export type ExitRow = {
   id: string;
-  /** «07» */
-  number: string;
   title: string;
-  /** The show note under it: its state and date. */
+  /** The plain line under it: its date, and what it is doing when it is not done. */
   note: string;
   state: 'running' | 'done' | 'failed';
   pictureUri?: string;
@@ -27,7 +24,7 @@ export type ExitRow = {
   current: boolean;
 };
 
-/** One try-on of the journal: its exit number, its picture as a small print (or what it is doing), its name and note. */
+/** One try-on of the journal: its picture as a small print (or what it is doing), its name and a plain line. */
 const ExitRowView = memo(function ExitRowView({ row, onPick }: { row: ExitRow; onPick: (id: string) => void }) {
   const t = useT();
   const c = useStageColors();
@@ -36,7 +33,6 @@ const ExitRowView = memo(function ExitRowView({ row, onPick }: { row: ExitRow; o
   return (
     <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Открыть примерку: {name}', { name: row.title })}
       accessibilityState={{ selected: row.current }} onPress={() => onPick(row.id)} style={[styles.row, { borderBottomColor: c.line }]}>
-      <Text style={[mono(500), styles.number, { color: row.current ? c.ink : c.soft }]}>{row.number}</Text>
       <View style={[styles.thumb, { backgroundColor: c.show ? '#0B0B0C' : '#E8E7E3' }]}>
         {row.pictureUri ? (
           <View style={[styles.print, { width: box.width + 4, height: box.height + 4 }]}>
@@ -48,15 +44,18 @@ const ExitRowView = memo(function ExitRowView({ row, onPick }: { row: ExitRow; o
       </View>
       <View style={styles.text}>
         <Text style={[font('medium'), styles.name, { color: c.ink }]} numberOfLines={2}>{row.title}</Text>
-        <ShowNote tone="faint" size={9} tally={row.state === 'running' || row.state === 'failed'} numberOfLines={2}>{row.note}</ShowNote>
+        <View style={styles.noteRow}>
+          {row.state === 'running' || row.state === 'failed' ? <View style={[styles.dot, { backgroundColor: c.tally }]} /> : null}
+          <Text style={[font('regular'), styles.note, { color: c.soft }]} numberOfLines={2}>{row.note}</Text>
+        </View>
       </View>
     </AppPressable>
   );
 });
 
 /**
- * «Недавние примерки»: the last exits, newest first, each a numbered row like the line-up's; a tap brings one onto the
- * runway. «Все примерки» goes to the whole journal in «Образы».
+ * «История» = «Недавние примерки»: the last try-ons, newest first, a picture, a name and a plain line each; a tap brings
+ * one onto the runway. «Все примерки» goes to the whole journal in «Образы».
  */
 export function ExitsSheet({ visible, title, rows, more = 0, onPick, onClose, onAll }: {
   visible: boolean; title: string; rows: ExitRow[];
@@ -73,7 +72,6 @@ export function ExitsSheet({ visible, title, rows, more = 0, onPick, onClose, on
         ListFooterComponent={more > 0 && onAll ? (
           // Older try-ons than the last twelve: the last row leads to all of them.
           <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Вся история')} onPress={onAll} style={[styles.row, styles.moreRow, { borderBottomColor: c.line }]}>
-            <Text style={[mono(500), styles.number, { color: c.soft }]}>…</Text>
             <Text style={[font('medium'), styles.name, styles.moreText, { color: c.ink }]} numberOfLines={2}>{t('Ещё {count} · все примерки', { count: more })}</Text>
             <Text style={[font('medium'), styles.name, { color: c.soft }]}>›</Text>
           </AppPressable>
@@ -86,12 +84,14 @@ export function ExitsSheet({ visible, title, rows, more = 0, onPick, onClose, on
 const styles = StyleSheet.create({
   list: { paddingBottom: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
-  number: { width: 30, fontSize: 13, lineHeight: 18, letterSpacing: 1 },
   thumb: { width: THUMB.width, height: THUMB.height, borderRadius: 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   print: { backgroundColor: '#F2F0EB', padding: 2, borderRadius: 1 },
   frame: { borderWidth: 1, borderRadius: 2 },
   text: { flex: 1, minWidth: 0, gap: 4 },
   name: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  note: { fontSize: 13, lineHeight: 18, flexShrink: 1 },
   moreRow: { minHeight: 56 },
   moreText: { flex: 1 }
 });

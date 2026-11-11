@@ -58,17 +58,19 @@ assert.equal(plural(1, 'en', forms), '{count} вещь');
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
 for (const file of walk(src).filter(name => /\.tsx?$/.test(name))) assert.ok(!/\bruPlural\b/.test(fs.readFileSync(file, 'utf8')), `${file}: the one plural`);
 assert.match(read('components/FittingRoom.tsx'), /jobNumber\(jobs, current\.id\)/);
-assert.match(read('components/FittingRoom.tsx'), /next=\{exitText\(nextExit\(jobs\), jobs\)\}/, 'the runway bar names the next exit');
+// The exit number is the result's signature only: the runway's button says «Примерить · 3 вещи», not the next exit.
+assert.ok(!/nextExit\(/.test(read('components/FittingRoom.tsx')), 'no next exit on the runway');
 assert.match(read('components/SharePoster.tsx'), /exitOfPicture\(jobs, request\.uri\)/);
 assert.match(read('components/GenerationHistory.tsx'), /jobNumber\(jobs, selected\.id\)/);
 assert.match(read('screens/FavoritesScreen.tsx'), /exitNumbers\(jobs\)/);
 assert.match(read('screens/ProfileScreen.tsx'), /exitCount\(jobs\)/, 'the pass shows the latest exit');
-// A garment's place in the collection is «Вещь 07», not an exit.
+// A garment is never an exit; and since the second pass («сейчас как-то нагромождено всё») no «Вещь 07» label either:
+// the big number behind the garment is the only number, «1 из 6» says where you are.
 for (const file of ['components/wardrobe/Collection.tsx', 'screens/WardrobeScreen.tsx']) {
-  assert.ok(!/t\('Выход \{n\}'/.test(read(file)), `${file}: garments are numbered as pieces`);
-  assert.match(read(file), /t\('Вещь \{n\}'/);
+  assert.ok(!/t\('Выход \{n\}'/.test(read(file)), `${file}: garments are not exits`);
+  assert.ok(!/t\('Вещь \{n\}'/.test(read(file)), `${file}: no «Вещь 07» label`);
 }
 // No paid try-on from one small icon: each icon that starts one asks first.
-assert.match(read('components/GenerationHistory.tsx'), /label=\{t\('Примерить снова'\)\}[^>]*onPress=\{\(\) => confirm\.ask\(/);
-assert.match(read('screens/FavoritesScreen.tsx'), /onPress=\{\(\) => confirm\.ask\(openItems\.map\(item => item\.name\), \(\) => tryOnLook\(current\), !frame\?\.uri\)\}/);
+assert.match(read('components/GenerationHistory.tsx'), /label: t\('Примерить снова'\)[^}]*onPress: \(\) => confirm\.ask\(/);
+assert.match(read('screens/FavoritesScreen.tsx'), /onPress: \(\) => confirm\.ask\(openItems\.map\(item => item\.name\), \(\) => tryOnLook\(open\), !openTryOn\)/);
 console.log('PASS: exits — one numbering rule, one plural rule, used everywhere; no paid try-on from one icon');

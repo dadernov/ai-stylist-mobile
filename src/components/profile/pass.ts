@@ -1,5 +1,5 @@
-// The backstage pass's pure maths (no React Native: tests/backstage-pass.cjs runs it in node): how big the name is set,
-// the barcode drawn from the login, the season on the pass, how the try-on photo is cropped to a credential portrait.
+// The backstage pass's pure maths (no React Native: tests/first-look.cjs runs it in node): how big the name is set, how
+// the try-on photo is cropped to the portrait, and the pass's size.
 
 /**
  * Inter Tight 900 capitals, measured (advance in em at size 1). Letters not listed are taken as 0.74 em; a character the
@@ -53,43 +53,6 @@ export function nameFit(name: string, width: number, max: number, min = 16): { f
   return { fontSize: size, lines: pack(size) > 1 ? 2 : 1 };
 }
 
-/** A 32-bit FNV-1a hash of a string: the same login always draws the same barcode. */
-export function hash32(text: string) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h >>> 0;
-}
-
-/**
- * The barcode strip: bars of 1–3 pt with gaps of 1–3 pt across `width`, drawn from the login (deterministic, not a
- * real code). Guard bars at both ends, as on a printed code. Returns each bar's x and width.
- */
-export function barcodeBars(seed: string, width: number): { x: number; w: number }[] {
-  let state = hash32(seed || 'trylook') || 1;
-  const next = () => { state ^= state << 13; state >>>= 0; state ^= state >>> 17; state ^= state << 5; state >>>= 0; return state / 0x100000000; };
-  const bars: { x: number; w: number }[] = [{ x: 0, w: 1 }, { x: 2, w: 1 }];
-  let x = 5;
-  while (x < width - 6) {
-    const w = 1 + Math.floor(next() * 3);
-    if (x + w > width - 6) break;
-    bars.push({ x, w });
-    x += w + 1 + Math.floor(next() * 3);
-  }
-  bars.push({ x: width - 3, w: 1 }, { x: width - 1, w: 1 });
-  return bars;
-}
-
-/**
- * The show season of a date, as a fashion calendar writes it: spring–summer (March to August) «SS26», autumn–winter
- * (September to February) «FW26»; January and February still belong to the autumn–winter of the year before.
- */
-export function seasonCode(date: Date) {
-  const month = date.getMonth();
-  const year = date.getFullYear();
-  if (month >= 2 && month <= 7) return `SS${String(year % 100).padStart(2, '0')}`;
-  return `FW${String((month <= 1 ? year - 1 : year) % 100).padStart(2, '0')}`;
-}
-
 /**
  * The credential portrait cut from the full-length try-on photo: the middle `share` of its width from near its top
  * (head and shoulders to the waist), scaled to fill the frame. Where to draw the whole picture inside the frame (it is
@@ -105,13 +68,17 @@ export function portraitCrop(aspect: number | null | undefined, frameWidth: numb
   return { left, top, width, height };
 }
 
-/** The pass's size on a screen this wide: a tall card 30 pt in from the sides (22 on a narrow phone), at most 340. */
+/**
+ * The pass's size on a screen this wide: a calm card 32 pt in from the sides (24 on a narrow phone), at most 320, short
+ * enough that the first rows of the list stand under it on a 390 × 844 phone: the portrait at a third of its width, the
+ * name and its one fact beside it.
+ */
 export function passGeometry(screenWidth: number) {
   const narrow = screenWidth < 360;
-  const width = Math.min(340, Math.round(screenWidth - (narrow ? 44 : 60)));
-  const pad = narrow ? 14 : 18;
+  const width = Math.min(320, Math.round(screenWidth - (narrow ? 48 : 64)));
+  const pad = narrow ? 14 : 16;
   const inner = width - pad * 2;
-  const portraitWidth = Math.round(inner * (narrow ? 0.4 : 0.38));
+  const portraitWidth = Math.round(inner * (narrow ? 0.36 : 0.34));
   const portraitHeight = Math.round(portraitWidth * 1.25);
-  return { width, pad, inner, portraitWidth, portraitHeight, columnWidth: inner - portraitWidth - (narrow ? 12 : 16), nameMax: narrow ? 34 : 42 };
+  return { width, pad, inner, portraitWidth, portraitHeight, columnWidth: inner - portraitWidth - (narrow ? 12 : 16), nameMax: narrow ? 26 : 30 };
 }

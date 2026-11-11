@@ -1,17 +1,14 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Image, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { FONTS } from '../../constants/theme';
 import { useLanguage, useT } from '../../constants/i18n';
 import { AppPressable } from '../AppPressable';
-import { ExitNumber, formatExit } from '../stage/ExitNumber';
-import { noteJoin, ShowNote } from '../stage/ShowNote';
-import { titleBox } from '../stage/StageTitle';
 import { StageColors, stageColors } from '../stage/tokens';
-import { display, isCJK, fitLines, font, mono, useReducedMotion } from '../studio/studio';
+import { display, isCJK, fitLines, font, useReducedMotion } from '../studio/studio';
 import { useImageAspect } from '../studio/useImageAspect';
 import { plural } from '../../domain/plural';
-import { barcodeBars, nameFit, passGeometry, portraitCrop } from './pass';
+import { nameFit, passGeometry, portraitCrop } from './pass';
 
 const NATIVE = Platform.OS !== 'web';
 /** How the pass hangs at rest (degrees, clockwise), and where its swing starts when the screen opens. */
@@ -28,17 +25,13 @@ const STRAP_SPREAD_END = 8;
 const CORNER = 7;
 
 export type BackstagePassProps = {
-  /** The name set in display capitals, and the login under the barcode. */
+  /** The name on the pass. */
   name: string;
-  login: string;
-  /** The try-on photo: the credential portrait (cropped to the head and shoulders); none shows a silhouette and «+ фото». */
+  /** The try-on photo: the portrait (cropped to the head and shoulders); none shows a silhouette and «+ фото». */
   portraitUri?: string;
   onPortraitPress: () => void;
-  /** Finished try-ons (each is an exit); null while the journal is still being read. */
-  exits: number | null;
-  /** Looks kept in the favourites. */
-  favorites: number;
-  season: string;
+  /** Finished try-ons; null while the journal is still being read. */
+  tryOns: number | null;
   /** Where the screen starts above the pass (the status bar): the strap comes down from beyond it. */
   topInset: number;
   screenWidth: number;
@@ -46,19 +39,17 @@ export type BackstagePassProps = {
 };
 
 /**
- * The backstage pass: a laminated show credential hanging on a lanyard. The strap comes down from the top edge of the
- * screen into a clip through the punched slot; the pass hangs a little tilted with a hard shadow on the light behind it
- * (in the studio: white on the cyclorama with a soft one). On it: the red stripe, «TRYLOOK · ЗА КУЛИСЫ», the try-on photo
- * as the portrait, the number of finished try-ons in display figures, the name in display capitals, the role, a barcode
- * drawn from the login and the access line. It swings once and settles when the screen opens (not under reduced motion).
+ * The pass, kept calm: a laminated card hanging on its lanyard from the top of the screen, the red stripe along its top;
+ * on it only the portrait (the try-on photo), the name and one fact in plain words («6 примерок», «Первая примерка
+ * впереди»). It swings once and settles when the screen opens (not under reduced motion).
  */
-export const BackstagePass = memo(function BackstagePass({ name, login, portraitUri, onPortraitPress, exits, favorites, season, topInset, screenWidth, show }: BackstagePassProps) {
+export const BackstagePass = memo(function BackstagePass({ name, portraitUri, onPortraitPress, tryOns, topInset, screenWidth, show }: BackstagePassProps) {
   const t = useT();
   const { lang } = useLanguage();
   const reduced = useReducedMotion();
   const c = stageColors(show);
   const g = passGeometry(screenWidth);
-  const fit = nameFit(name, g.inner, g.nameMax, 13);
+  const fit = nameFit(name, g.columnWidth, g.nameMax, 15);
   // The pass and its clip turn about the strap's end: measured once laid out, then the swing starts.
   const [hangHeight, setHangHeight] = useState(0);
   const angle = useRef(new Animated.Value(reduced ? REST : SWING_FROM)).current;
@@ -76,9 +67,9 @@ export const BackstagePass = memo(function BackstagePass({ name, login, portrait
   const hang = hangHeight ? [{ translateY: -hangHeight / 2 }, { rotate }, { translateY: hangHeight / 2 }] : [{ rotate: `${REST}deg` }];
 
   const strapTop = topInset + 120;
-  const hasExits = exits !== null && exits > 0;
-  const label = exits === null ? '' : hasExits ? exitLabel(t, exits, lang) : t('первый выход впереди');
-  const numberHeight = Math.min(Math.round(g.portraitHeight * 0.56), 86);
+  const fact = tryOns === null ? '' : tryOns > 0
+    ? t(plural(tryOns, lang, { one: '{count} примерка', few: '{count} примерки', many: '{count} примерок' }), { count: tryOns })
+    : t('Первая примерка впереди');
 
   return (
     <View style={[styles.hanger, { width: screenWidth, paddingTop: 2 }]}>
@@ -89,41 +80,20 @@ export const BackstagePass = memo(function BackstagePass({ name, login, portrait
         <View>
           {/* The hard shadow of the one light on what is behind (the show); the studio's is soft. */}
           {show ? <View pointerEvents="none" style={[styles.hardShadow, { borderRadius: CORNER }]} /> : null}
-          <View style={[styles.face, { borderRadius: CORNER, backgroundColor: show ? '#18181B' : '#FBFAF8', padding: g.pad, paddingTop: g.pad + 18 },
+          <View style={[styles.face, { borderRadius: CORNER, backgroundColor: show ? '#18181B' : '#FBFAF8', padding: g.pad, paddingTop: g.pad + 16 },
             show ? styles.faceShow : styles.faceStudio]}>
             <Laminate width={g.width} show={show} />
             <View pointerEvents="none" style={[styles.stripe, { backgroundColor: c.tally, borderTopLeftRadius: CORNER, borderTopRightRadius: CORNER }]} />
             <View pointerEvents="none" style={[styles.slot, { backgroundColor: c.ground, borderColor: show ? 'rgba(0,0,0,0.9)' : 'rgba(12,12,13,0.22)', left: (g.width - 46) / 2 }]} />
 
-            <View style={styles.header}>
-              <ShowNote tone="ink" color={c.ink} style={styles.headerNote}>{noteJoin('TryLook', t('За кулисы'))}</ShowNote>
-              <ShowNote color={c.soft}>{season}</ShowNote>
-            </View>
-
             <View style={[styles.row, { gap: g.inner - g.portraitWidth - g.columnWidth }]}>
               <Portrait uri={portraitUri} width={g.portraitWidth} height={g.portraitHeight} c={c} onPress={onPortraitPress} />
-              <View style={[styles.column, { width: g.columnWidth, height: g.portraitHeight }]}>
-                <View accessible accessibilityLabel={exits === null ? undefined : hasExits ? `${exits} ${label}` : label}>
-                  {exits === null ? <View style={{ height: numberHeight }} />
-                    : <ExitNumber value={hasExits ? formatExit(exits) : '01'} outline={!hasExits} height={numberHeight} maxWidth={g.columnWidth} color={c.ink} />}
-                </View>
-                <View style={styles.numberText}>
-                  {label ? <Text style={[font('semibold'), styles.numberLabel, { color: c.ink }]} numberOfLines={2}>{label}</Text> : null}
-                  <ShowNote color={c.soft} numberOfLines={1}>{t('В избранном · {n}', { n: favorites })}</ShowNote>
-                </View>
+              <View style={[styles.column, { width: g.columnWidth }]}>
+                <Text accessibilityRole="header" allowFontScaling={false}
+                  style={[display(800, name), styles.name, { fontSize: fit.fontSize, lineHeight: Math.round(fit.fontSize * (isCJK(name) ? 1.25 : 1.12)), color: c.ink }]}
+                  {...fitLines(name, 2, 0.6)}>{name}</Text>
+                {fact ? <Text style={[font('regular'), styles.fact, { color: c.soft }]} numberOfLines={2}>{fact}</Text> : null}
               </View>
-            </View>
-
-            <Text accessibilityRole="header" allowFontScaling={false}
-              style={[display(900, name), styles.name, titleBox(fit.fontSize, isCJK(name)), { lineHeight: Math.round(fit.fontSize * (isCJK(name) ? 1.2 : fit.lines > 1 ? 1 : 0.96)), letterSpacing: isCJK(name) ? 0 : fit.fontSize * -0.02, color: c.ink }]}
-              {...fitLines(name, 2, 0.6)}>{name}</Text>
-            <ShowNote tone="ink" color={c.ink} size={11} style={styles.role}>{t('Модель')}</ShowNote>
-
-            <View style={[styles.rule, { backgroundColor: c.line }]} />
-            <Barcode seed={login} width={g.inner} ink={c.ink} />
-            <View style={styles.foot}>
-              <Text style={[mono(400), styles.login, { color: c.soft }]} numberOfLines={1}>{login}</Text>
-              <ShowNote tally tone="ink" color={c.ink}>{t('Проход всюду')}</ShowNote>
             </View>
           </View>
         </View>
@@ -132,11 +102,6 @@ export const BackstagePass = memo(function BackstagePass({ name, login, portrait
     </View>
   );
 });
-
-/** «12 выходов на подиум»: the label after the number, in the plural the count takes. */
-function exitLabel(t: (key: string) => string, n: number, lang: string) {
-  return t(plural(n, lang, { one: 'выход на подиум', few: 'выхода на подиум', many: 'выходов на подиум' }));
-}
 
 /** The credential portrait: the try-on photo cut to the head and shoulders, in a hairline frame; none: a silhouette. */
 function Portrait({ uri, width, height, c, onPress }: { uri?: string; width: number; height: number; c: StageColors; onPress: () => void }) {
@@ -158,25 +123,13 @@ function Portrait({ uri, width, height, c, onPress }: { uri?: string; width: num
               <Circle cx={35} cy={18} r={12} fill={c.faint} opacity={0.55} />
               <Path d="M8 62 C8 42 20 34 35 34 C50 34 62 42 62 62 Z" fill={c.faint} opacity={0.55} />
             </Svg>
-            <Text style={[mono(500), styles.addPhoto, { color: c.ink }]}>{t('+ фото')}</Text>
+            <Text style={[font('medium'), styles.addPhoto, { color: c.ink }]}>{t('+ фото')}</Text>
           </View>
         )}
       </View>
     </AppPressable>
   );
 }
-
-/** Thin bars drawn from the login: the pass's barcode (decorative, the same for the same login). */
-const Barcode = memo(function Barcode({ seed, width, ink }: { seed: string; width: number; ink: string }) {
-  const bars = useMemo(() => barcodeBars(seed, Math.floor(width)), [seed, width]);
-  return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width, height: 30 }}>
-      <Svg width={width} height={30}>
-        {bars.map((bar, i) => <Rect key={i} x={bar.x} y={0} width={bar.w} height={i < 2 || i >= bars.length - 2 ? 30 : 26} fill={ink} />)}
-      </Svg>
-    </View>
-  );
-});
 
 /** The lamination: a soft gloss running across the pass, and the light catching its top edge. */
 function Laminate({ width, show }: { width: number; show: boolean }) {
@@ -276,18 +229,11 @@ const styles = StyleSheet.create({
   edgeLight: { position: 'absolute', left: 0, top: 3, height: StyleSheet.hairlineWidth },
   stripe: { position: 'absolute', left: 0, right: 0, top: 0, height: 3 },
   slot: { position: 'absolute', top: SLOT_TOP, width: 46, height: SLOT_HEIGHT, borderRadius: SLOT_HEIGHT / 2, borderTopWidth: 1.5 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 },
-  headerNote: { flexShrink: 1 },
-  row: { flexDirection: 'row', alignItems: 'flex-start' },
-  column: { justifyContent: 'space-between' },
-  numberText: { gap: 6 },
-  numberLabel: { fontSize: 14, lineHeight: 18, letterSpacing: -0.1, flexShrink: 1 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  column: { justifyContent: 'center', gap: 6 },
+  fact: { fontSize: 15, lineHeight: 20 },
   portrait: { borderWidth: 1, padding: 2, borderRadius: 1 },
   silhouette: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  addPhoto: { position: 'absolute', top: 10, fontSize: 10, lineHeight: 14, letterSpacing: 1.4, textTransform: 'uppercase' },
-  name: { textTransform: 'uppercase', marginTop: 12, alignSelf: 'stretch' },
-  role: { marginTop: 2 },
-  rule: { height: StyleSheet.hairlineWidth, marginTop: 14, marginBottom: 12 },
-  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 8 },
-  login: { flexShrink: 1, fontSize: 10, lineHeight: 14, letterSpacing: 2 }
+  addPhoto: { position: 'absolute', top: 8, fontSize: 12, lineHeight: 16 },
+  name: { alignSelf: 'stretch', letterSpacing: -0.3 }
 });

@@ -2,20 +2,22 @@ import { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { AppPressable } from './AppPressable';
-import { ShowNote } from './stage/ShowNote';
-import { useStageColors } from './stage/tokens';
+import { stageColors, useStageColors } from './stage/tokens';
 import { StudioSheet } from './studio/StudioSheet';
 import { font } from './studio/studio';
 
-/**
- * A quiet group of settings standing on the stage, no card: an optional show note above, every row on a hairline, a
- * hairline closing the group.
- */
+/** A group's heading: plain words in Golos, 13 pt, the soft ink, sentence case («Стиль»). */
+export function SectionTitle({ children }: { children: string }) {
+  const c = useStageColors();
+  return <Text accessibilityRole="header" style={[font('medium'), styles.groupTitle, { color: c.soft }]}>{children}</Text>;
+}
+
+/** A quiet group of settings standing on the stage, no card: an optional heading above, every row on a hairline, a hairline closing the group. */
 export function SettingsPanel({ title, children }: { title?: string; children: ReactNode }) {
   const c = useStageColors();
   return (
     <View>
-      {title ? <ShowNote tone="faint" style={styles.groupTitle}>{title}</ShowNote> : null}
+      {title ? <SectionTitle>{title}</SectionTitle> : null}
       <View style={[styles.group, { borderBottomColor: c.line }]}>{children}</View>
     </View>
   );
@@ -64,10 +66,13 @@ export function SettingsRow({ title, hint, value, right, danger, chevron, onPres
  * A choice between two or three, squared: a hairline box, the chosen part filled with the ink («Показ / Студия»). Each
  * part is a radio for screen readers, 44 pt tall to the touch.
  */
-export function SegmentSwitch<T extends string>({ options, value, onChange, accessibilityLabel }: {
+export function SegmentSwitch<T extends string>({ options, value, onChange, accessibilityLabel, light }: {
   options: { value: T; label: string }[]; value: T; onChange: (value: T) => void; accessibilityLabel: string;
+  /** Force a light (a control on the result's flash-grey is always the show's): by default the theme's. */
+  light?: 'show' | 'studio';
 }) {
-  const c = useStageColors();
+  const theme = useStageColors();
+  const c = light ? stageColors(light === 'show') : theme;
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel} style={[styles.segments, { borderColor: c.edge }]}>
       {options.map(option => {
@@ -110,9 +115,9 @@ export function ChoiceSheet<T extends string>({ visible, title, options, value, 
 }
 
 const styles = StyleSheet.create({
-  groupTitle: { marginBottom: 10 },
+  groupTitle: { fontSize: 13, lineHeight: 18, marginBottom: 8 },
   group: { borderBottomWidth: StyleSheet.hairlineWidth },
-  row: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderTopWidth: StyleSheet.hairlineWidth },
+  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
   body: { flex: 1, gap: 3 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   title: { flexShrink: 1, fontSize: 16, lineHeight: 21, letterSpacing: -0.1 },

@@ -8,7 +8,6 @@
 // A garment photographed with its own ground (not a cut-out) never goes inside the figure: it stands beside it on the
 // floor as a small white-framed print. The whole is then scaled into its box with the floor on the box's bottom edge
 // and the body's axis in the middle.
-import { plural } from '../../domain/plural';
 
 /** What a piece is in the figure: where it is worn, and so where it goes and what stands in front of what. */
 export type FigureRole =
@@ -289,9 +288,6 @@ export function figureLayout(pieces: FigurePiece[], width: number, height: numbe
 
 // --- The line-up -----------------------------------------------------------------------------------------------------
 
-/** The headline's first line for `count` exits, as a translation key: «{count} выход», «{count} выхода», «{count} выходов». */
-export const exitsKey = (count: number, lang: string) => plural(count, lang, { one: '{count} выход', few: '{count} выхода', many: '{count} выходов' });
-
 /**
  * The stage of the line-up, `width` × `height`: the figure in the light stands on a floor line near the bottom (room under
  * it for the pool), its box `figureWidth` × `figureHeight`; the neighbours stand one `pitch` out at both edges, smaller
@@ -339,8 +335,6 @@ export function lineupKeyframes(at: number, pitch: number, dim: number, lift: nu
   };
 }
 
-/** The pager under the stage: one exit number every `pitch` pt, the current one in the middle. */
-export const pagerPitch = (width: number) => Math.round(Math.max(72, Math.min(100, width * 0.235)));
 
 /** Where a tap on the stage lands: the exit in the light, or a neighbour at either edge (relative places −1, 0, +1). */
 export function lineupBands(width: number, figureWidth: number, hasPrevious: boolean, hasNext: boolean) {

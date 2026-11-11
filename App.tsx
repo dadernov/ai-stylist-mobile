@@ -11,6 +11,7 @@ import { GolosText_400Regular } from '@expo-google-fonts/golos-text/400Regular';
 import { GolosText_500Medium } from '@expo-google-fonts/golos-text/500Medium';
 import { GolosText_600SemiBold } from '@expo-google-fonts/golos-text/600SemiBold';
 import { StudioBackdrop } from './src/components/studio/StudioBackdrop';
+import { Images, Lightbulb, LucideIcon, PersonStanding, Shirt, UserRound } from 'lucide-react-native';
 import { StageBackdrop } from './src/components/stage/StageBackdrop';
 import { StageToast } from './src/components/stage/StageToast';
 import { HouseLights } from './src/components/stage/HouseLights';
@@ -75,8 +76,8 @@ const TABS: Array<{ key: TabKey; label: string }> = [
 ];
 
 // The quiet strip at the bottom: its height over the home indicator, and each tab's touch target.
-const TAB_STRIP_HEIGHT = 54;
-const TAB_TOUCH = 48;
+const TAB_STRIP_HEIGHT = 58;
+const TAB_TOUCH = 52;
 const NATIVE_DRIVER = Platform.OS !== 'web';
 
 const textWithDefaults = Text as unknown as { defaultProps?: { allowFontScaling?: boolean } };
@@ -703,26 +704,41 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
   );
 }
 
+/** The five tabs' icons: plain line pictures that read at once. */
+const TAB_ICONS: Record<TabKey, LucideIcon> = {
+  wardrobe: Shirt,
+  fitting: PersonStanding,
+  recommendations: Lightbulb,
+  favorites: Images,
+  profile: UserRound
+};
+
 /**
- * The tab bar: five words in Golos, small and quiet; the active one bright with the tally dot lit above it. No capsule,
- * no icons. Every tab keeps its role and Russian label for screen readers and the QA harness. The dot moves at once.
+ * The tab bar: five tabs, each an icon with its name under it (Golos 11–12 pt), a fifth of the width and 52 pt tall. The
+ * active one in full ink with the tally dot lit over its icon, the others soft. No capsule. Every tab keeps its role and
+ * Russian label for screen readers and the QA harness.
  */
 function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: TabKey) => void; bottom: number }) {
   const { isDark } = useTheme();
   const t = useT();
   const { width } = useWindowDimensions();
-  // A narrow phone: tighter margins and a smaller word, so the longest name fits in every language.
+  // A narrow phone: a smaller word, so the longest name fits in every language.
   const narrow = width < 360;
   const c = stageColors(isDark);
   return (
-    <View accessibilityRole="tablist" style={[tabStyles.strip, { bottom, height: TAB_STRIP_HEIGHT, paddingHorizontal: narrow ? 4 : 10 }]}>
+    <View accessibilityRole="tablist" style={[tabStyles.strip, { height: TAB_STRIP_HEIGHT + bottom, paddingBottom: bottom, backgroundColor: c.ground, borderTopColor: c.line }]}>
       {TABS.map(tab => {
         const isActive = tab.key === active;
+        const Icon = TAB_ICONS[tab.key];
+        const ink = isActive ? c.ink : c.soft;
         return (
-          <AppPressable key={tab.key} haptics="selection" hitSlop={{ top: 6, bottom: 6 }} style={tabStyles.tab}
+          <AppPressable key={tab.key} haptics="selection" style={tabStyles.tab}
             accessibilityRole="tab" accessibilityLabel={t(tab.label)} accessibilityState={{ selected: isActive }} onPress={() => onSelect(tab.key)}>
-            <View style={[tabStyles.dot, isActive ? { backgroundColor: c.tally, shadowColor: c.tally, shadowOpacity: 0.8 } : null]} />
-            <Text style={[font('medium'), tabStyles.name, narrow && tabStyles.nameNarrow, { color: isActive ? c.ink : c.faint }]} {...fitLines(t(tab.label), 1, 0.8)}>{t(tab.label)}</Text>
+            <View style={tabStyles.iconBox}>
+              <Icon size={23} strokeWidth={isActive ? 1.9 : 1.6} color={ink} />
+              {isActive ? <View style={[tabStyles.dot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
+            </View>
+            <Text style={[font(isActive ? 'semibold' : 'medium'), tabStyles.name, narrow && tabStyles.nameNarrow, { color: ink }]} {...fitLines(t(tab.label), 1, 0.8)}>{t(tab.label)}</Text>
           </AppPressable>
         );
       })}
@@ -731,11 +747,14 @@ function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: 
 }
 
 const tabStyles = StyleSheet.create({
-  strip: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
-  tab: { flex: 1, height: TAB_TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
-  dot: { width: 5, height: 5, borderRadius: 2.5, marginBottom: 6, shadowRadius: 4, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0 },
-  name: { fontSize: 12, lineHeight: 16, letterSpacing: 0.1 },
-  nameNarrow: { fontSize: 11, lineHeight: 15 }
+  // From the bottom edge of the screen, over the home indicator's room (`bottom`), with a hairline on top.
+  strip: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'stretch', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 3 },
+  tab: { flex: 1, minHeight: TAB_TOUCH, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 2 },
+  iconBox: { width: 28, height: 26, alignItems: 'center', justifyContent: 'center' },
+  // The tally: a small lamp at the icon's top right.
+  dot: { position: 'absolute', top: -1, right: -3, width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+  name: { fontSize: 12, lineHeight: 15, letterSpacing: 0 },
+  nameNarrow: { fontSize: 11, lineHeight: 14 }
 });
 
 export default function App() {

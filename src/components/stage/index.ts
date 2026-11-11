@@ -32,3 +32,7 @@ export type { StageImage } from './images';
 export { stageColors, useStageColors } from './tokens';
 export type { StageColors } from './tokens';
 export { Wordmark, WORDMARK_RATIO } from '../studio/Wordmark';
+export { Segmented } from './Segmented';
+export type { SegmentedOption, SegmentedProps } from './Segmented';
+export { MoreSheet } from './MoreSheet';
+export type { MoreAction, MoreSheetProps } from './MoreSheet';

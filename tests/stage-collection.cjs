@@ -8,6 +8,14 @@ require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileMo
 }).outputText, filename);
 const c = require('../src/components/wardrobe/collection.ts');
 
+// The plain line under a name: sentence case, empty facts left out.
+assert.equal(c.factsLine(['Рубашка', 'Молочный', 'Круглый год']), 'Рубашка · молочный · круглый год');
+assert.equal(c.factsLine(['', 'Молочный', undefined]), 'Молочный');
+assert.equal(c.factsLine([]), '');
+// The category words: «Все», then the sections the wardrobe has, known ones in order, others after.
+assert.deepEqual(c.categoryWords([{ section: 'Низ' }, { section: 'Платья' }, { section: 'Верх' }], ['Верх', 'Низ', 'Обувь']), ['Все', 'Верх', 'Низ', 'Платья']);
+assert.deepEqual(c.categoryWords([], ['Верх']), ['Все']);
+
 // Show order: the known sections first, each in the wardrobe's own order; unknown ones after, as first met.
 const pieces = [
   { id: 'a', section: 'Низ' }, { id: 'b', section: 'Верх' }, { id: 'c', section: 'Платья' }, { id: 'd', section: 'Верх' },
@@ -33,16 +41,18 @@ assert.deepEqual(c.collectionWindow(13, 6, 7), [11, 12, 13], 'at the last (the e
 assert.deepEqual(c.collectionWindow(0, 0, 0), []);
 assert.deepEqual(c.collectionWindow(0, 0, 1), [0]);
 
-// The stage: the garment stands on a floor line inside the stage with room under it; the number starts at the top and is
-// cropped at the left; a neighbour hangs half in the light at each edge.
+// The stage: the garment stands on a floor line inside the stage with room under it; the number sits at the top left
+// inside the gutter (never cut by the edge), about a third of the stage tall; a neighbour hangs half in the light at
+// each edge.
 for (const [w, h] of [[390, 534], [390, 460], [320, 258], [320, 340], [430, 600], [390, 170]]) {
   const g = c.collectionGeometry(w, h);
   assert.ok(g.floorY < h && g.floorY > h * 0.6, `${w}x${h}: the floor near the foot`);
-  assert.ok(h - g.floorY >= 30, 'room under the floor for the reflection and the neighbours\' numbers');
+  assert.ok(h - g.floorY >= 22, 'room under the floor for the pool and the reflection');
   assert.ok(g.subjectTop >= 0 && g.subjectTop + g.subjectHeight === g.floorY, 'the garment stands on the floor');
   assert.ok(g.subjectWidth <= w * 0.62 + 1e-9, 'the neighbours keep their half of the edge');
   assert.ok(Math.abs(g.subjectLeft * 2 + g.subjectWidth - w) < 1e-9, 'centred');
-  assert.ok(g.numberHeight <= h * 0.45 + 1e-9 && g.numberTop >= 0 && g.numberLeft <= 0);
+  assert.ok(g.numberHeight <= h * 0.32 + 1e-9 && g.numberTop >= 0, 'the number is a third of the stage, not the stage');
+  assert.ok(g.numberLeft >= 16 && g.numberLeft + g.numberWidth <= w, 'the number inside the gutter: never cut by the edge');
   assert.ok(g.pitch > g.subjectWidth / 2 && g.pitch < w, 'a neighbour is at the edge, not on top of the garment');
 }
 

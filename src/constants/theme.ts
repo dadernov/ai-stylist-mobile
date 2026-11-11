@@ -177,17 +177,18 @@ export const SHADOWS: Record<'card' | 'floating' | 'button', ViewStyle> = {
  * line height never goes under the face's own box (see StageTitle), so Й and Ё are never cut on iOS.
  */
 export const TYPE: Record<'display' | 'title' | 'eyebrow' | 'body' | 'caption' | 'screenTitle' | 'itemTitle' | 'sectionTitle' | 'price' | 'note', TextStyle> = {
-  screenTitle: { fontFamily: FONTS.display, fontSize: 32, lineHeight: 38, letterSpacing: -1.2, textTransform: 'uppercase' },
+  // A screen's title: one calm line, Inter Tight 800, sentence case (StageTitle sets it).
+  screenTitle: { fontFamily: FONTS.displayHeavy, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
   // A garment's or a look's name: Golos 600.
   itemTitle: { fontFamily: FONTS.textSemibold, fontSize: 23, lineHeight: 28, letterSpacing: -0.3 },
   sectionTitle: { fontFamily: FONTS.textSemibold, fontSize: 19, lineHeight: 24, letterSpacing: -0.2 },
   price: { fontFamily: FONTS.textSemibold, fontSize: 20, lineHeight: 24, fontVariant: ['lining-nums'] },
   display: { fontFamily: FONTS.display, fontSize: 30, lineHeight: 36, letterSpacing: -1, textTransform: 'uppercase' },
   title: { fontFamily: FONTS.textSemibold, fontSize: 16, lineHeight: 22 },
-  // A field's or a group's label: a show note.
-  eyebrow: { fontFamily: FONTS.monoMedium, fontSize: 10, lineHeight: 14, letterSpacing: 1.4, textTransform: 'uppercase' },
+  // A field's or a group's label: plain Golos, sentence case.
+  eyebrow: { fontFamily: FONTS.textMedium, fontSize: 13, lineHeight: 18 },
   body: { fontFamily: FONTS.text, fontSize: 15, lineHeight: 22 },
   caption: { fontFamily: FONTS.text, fontSize: 12, lineHeight: 16 },
-  // A show note: «ВЫХОД 07 · ШЁЛК».
-  note: { fontFamily: FONTS.monoMedium, fontSize: 10, lineHeight: 14, letterSpacing: 1.4, textTransform: 'uppercase' }
+  // A show note: «ВЫХОД 07». At most once a screen, never for what the user must read to use it; never under 11 pt.
+  note: { fontFamily: FONTS.monoMedium, fontSize: 11, lineHeight: 15, letterSpacing: 0.66, textTransform: 'uppercase' }
 };

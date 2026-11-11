@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Linking, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { ArrowRightLeft, ChevronDown, ChevronUp, MapPin, RefreshCw, SlidersHorizontal, X } from 'lucide-react-native';
+import { ArrowRightLeft, ChevronDown, ChevronUp, MapPin, SlidersHorizontal, X } from 'lucide-react-native';
 import { useFavorites } from '../components/SaveLook';
 import { SheetStrip } from '../components/ui/FormScrollView';
 import { useFavoriteColors } from '../components/useFavoriteColors';
@@ -8,15 +8,14 @@ import { OptionPicker } from '../components/ui/OptionPicker';
 import { AppPressable } from '../components/AppPressable';
 import { GarmentImage } from '../components/studio/Garment';
 import { StudioSheet } from '../components/studio/StudioSheet';
-import { display, isCJK, fitLines, font, mono, SHEET_CLOSE_MS } from '../components/studio/studio';
+import { display, fitLines, font, SHEET_CLOSE_MS } from '../components/studio/studio';
 import { LookActionRow, VoteHandler } from '../components/LookVote';
-import { ShowNote, noteJoin, StageButton, StageEmpty, titleBox, useStageColors, useStageScene } from '../components/stage';
-import { formatExit } from '../components/stage/ExitNumber';
+import { StageButton, StageEmpty, useStageColors, useStageScene } from '../components/stage';
 import { Figure } from '../components/lineup/Figure';
 import { LineUp, LineupExit } from '../components/lineup/LineUp';
 import { SquareButton } from '../components/stage/SquareButton';
-import { exitsKey, figureRole } from '../components/lineup/figure';
-import { useLanguage, useT, localeFor } from '../constants/i18n';
+import { figureRole } from '../components/lineup/figure';
+import { useLanguage, useT } from '../constants/i18n';
 import { GeneratedLook } from '../types/looks';
 import { WardrobeItem } from '../data/mock';
 import { Gender } from '../types/profile';
@@ -100,9 +99,8 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const tryOn = (pieces: WardrobeItem[]) => { if (pieces.length) dock.prepare(pieces); };
   const { lang } = useLanguage();
   const c = useStageColors();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
   const narrow = windowWidth < 360;
-  const short = windowHeight < 720;
   const [event, setEvent] = useState(initialEvent && EVENTS.includes(initialEvent) ? initialEvent : 'Прогулка');
   const [style, setStyle] = useState(initialStyle && STYLES.includes(initialStyle) ? initialStyle : 'Кэжуал');
   const [anchorId, setAnchorId] = useState(anchorRequest?.id || 'any');
@@ -211,7 +209,6 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     if (endKind && !searching && n > 0) out.push({ key: END, kind: 'end', number: n + 1, label: t(endKind === 'gaps' ? 'Не хватает' : 'Отложенные') });
     return out;
   }, [dailyReady, daily.selection, daily.info?.title, daily.state, thinking, ideas, swapped, items, t, event, endKind, searching]);
-  const total = exits.length;
   // The exit in the light gone (put aside, the ideas arrived): the one now in its place steps into the light.
   const lastFocus = useRef(0);
   const found = exits.findIndex(exit => exit.key === focusKey);
@@ -240,7 +237,6 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const index = currentIdea ? openIndex : lastOpen.current?.index ?? 0;
   const ids = look ? (cardDaily ? look.itemIds : swapped[look.id] || look.itemIds) : [];
   const about = look ? describeLook(look, ids, index, items, cardDaily ? undefined : anchor?.id, cardDaily ? heroPrecipitation : precipitation, t) : null;
-  const cardNumber = cardDaily ? 1 : (exits.find(exit => exit.key === look?.id)?.number ?? index + 1);
 
   // A new occasion, style, weather or anchor starts again from the first look.
   const fresh = () => { Keyboard.dismiss(); setHidden([]); setOpenId(null); setFocusKey(null); };
@@ -313,24 +309,25 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const alternatives = selectedForSwap ? items.filter(item => item.section === selectedForSwap.section && !ids.includes(item.id) && onePiece(item) === onePiece(selectedForSwap)) : [];
 
   // --- What the screen says. ---
-  const locale = localeFor(lang);
-  const [now] = useState(() => new Date());
-  const date = (daily.now || now).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'long' });
   const degrees = temperature === null ? '' : formatDegrees(temperature);
-  const sky = precipitationChoice === 'rain' ? t('Дождь') : precipitationChoice === 'snow' ? t('Снег') : precipitationChoice === 'none' ? t('Без осадков')
+  const sky = precipitationChoice === 'rain' ? t('дождь') : precipitationChoice === 'snow' ? t('снег') : precipitationChoice === 'none' ? t('без осадков')
     : manualTemperature === null && live ? t(describeWeatherCode(live.code)) : '';
-  const weatherNote = degrees ? noteJoin(degrees, sky) : weatherLoading ? t('Определяем погоду…')
-    : weatherError === 'permission' ? t('Разрешить геолокацию') : weatherError ? t('Погода недоступна') : '';
-  const pressWeather = () => {
-    if (!degrees && weatherError === 'permission') { void Linking.openSettings().catch(() => {}); return; }
-    if (!degrees && weatherError) { void reload(); return; }
-    Keyboard.dismiss(); setTuning(true);
+  // «+7°, пасмурно» when the weather is known; else a plain way to let the app see it.
+  const weatherLine = degrees ? (sky ? `${degrees}, ${sky}` : degrees) : '';
+  const enableWeather = () => {
+    if (weatherError === 'permission') { void Linking.openSettings().catch(() => {}); return; }
+    void reload();
   };
-  const headlineSize = narrow ? (short ? 30 : 34) : short ? 36 : 44;
-  // The count once it is known; while the stylist still picks, the exits without a number. The number stands a little
-  // apart from its word (the display face's tight space would glue them).
-  const headline = (searching ? [t('Выходы'), t('на сегодня')] : [t(exitsKey(lookCount, lang), { count: lookCount }), t('на сегодня')])
-    .map(line => line.replace(/^(\d+) /, '$1\u2004'));
+  const openTuning = () => { Keyboard.dismiss(); setTuning(true); };
+  const lookExits = exits.filter(exit => exit.kind === 'look');
+  const focusedLook = focused?.kind === 'look' ? lookExits.indexOf(focused) + 1 : 0;
+  // Under the stage, in plain words: where we are in today's looks.
+  const caption = !focused ? ''
+    : focused.kind === 'search' ? t('Подбираем образы…')
+    : focused.kind === 'end' ? t(endKind === 'gaps' ? 'Не хватает вещей' : 'Все варианты просмотрены')
+    : focused.key === DAILY && lookExits.length > 1 ? t('Образ дня, {n} из {count}', { n: focusedLook, count: lookExits.length })
+    : focused.key === DAILY ? t('Образ дня')
+    : t('{n} из {count}', { n: focusedLook, count: lookExits.length });
   const focusedLine = !focused ? ''
     : focused.kind === 'search' ? focused.note
     : focused.kind === 'end' ? (endKind === 'gaps' ? t('Для точного подбора под «{event}» не хватает: {items}.', { event: t(event).toLocaleLowerCase(), items: gaps.slice(0, 4).join(', ') })
@@ -338,52 +335,50 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     : focused.key === DAILY && daily.info ? stylistLine(daily.info.title, !live && daily.settled ? t('Погоду пока не вижу, так что образ на любой день') : focusedAbout?.tips[0] || '')
     : focusedAbout ? stylistLine(focusedAbout.title, (focusedIdea?.source === 'stylist' && focusedIdea.why ? focusedIdea.why : focusedAbout.tips[0]) || '') : '';
   const lineTitle = focused?.kind === 'look' ? focused.name : '';
-  // Today's line-up numbers its own exits (01…N of today's looks, «Примерить выход 02»): a different counter from the
-  // journal's exits (stage/exits), on purpose. It is a programme for today, not the try-ons made.
-  const exitNumber = focused ? formatExit(focused.number, total) : '';
   const emptyWardrobe = !items.length;
   const nothing = !emptyWardrobe && !lookCount && !searching;
+  const gapsLine = gaps.length ? t('Для точного подбора под «{event}» не хватает: {items}.', { event: t(event).toLocaleLowerCase(), items: gaps.slice(0, 4).join(', ') }) : '';
 
   return <View style={styles.screen}>
-    {/* The show note: the day, and the weather the exits are chosen for (or the way to let the app see it). */}
-    <View style={styles.noteRow}>
-      <ShowNote tone="ink" style={styles.noteLeft}>{date}</ShowNote>
-      {weatherNote ? <AppPressable haptics="selection" accessibilityRole="button" hitSlop={12} onPress={pressWeather} style={styles.noteRight}
-        accessibilityLabel={degrees ? `${t('Погода и основа образа')}: ${degrees}` : weatherNote}>
-        <ShowNote tally={Boolean(!degrees && weatherError && weatherError !== 'permission')} tone={degrees ? 'soft' : 'ink'}>{weatherNote}</ShowNote>
-      </AppPressable> : null}
+    {/* One calm title, the weather in plain words under it (or the way to turn it on); the settings at the right. */}
+    <View style={styles.head}>
+      <View style={styles.headText}>
+        <Text accessibilityRole="header" allowFontScaling={false} style={[display(800, t('Идеи на сегодня')), styles.title, narrow && styles.titleNarrow, { color: c.ink }]}
+          numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t('Идеи на сегодня')}</Text>
+        {weatherLine ? (
+          <AppPressable accessibilityRole="button" accessibilityLabel={`${t('Погода и основа образа')}: ${weatherLine}`} hitSlop={10} onPress={openTuning} style={styles.subPress}>
+            <Text style={[font('regular'), styles.sub, { color: c.soft }]} numberOfLines={1}>{weatherLine}</Text>
+          </AppPressable>
+        ) : weatherLoading ? (
+          <Text style={[font('regular'), styles.sub, { color: c.soft }]} numberOfLines={1}>{t('Определяем погоду…')}</Text>
+        ) : (
+          <AppPressable accessibilityRole="button" hitSlop={10} onPress={enableWeather} style={styles.subPress}>
+            <Text style={[font('medium'), styles.sub, styles.link, { color: c.ink }]} numberOfLines={1}>{t('Включить погоду')}</Text>
+          </AppPressable>
+        )}
+      </View>
+      {!emptyWardrobe ? <SquareButton icon={SlidersHorizontal} size={44} label={t('Погода и основа образа')} onPress={openTuning} /> : null}
     </View>
 
     {emptyWardrobe ? (
       <View style={styles.emptyWrap}>
         <EmptyLight />
-        <StageEmpty number="01" title={t('Начнём с гардероба')} hint={t('Добавь вещи в гардероб, чтобы подобрать сочетания.')} actionLabel={t('К гардеробу')} onAction={onWardrobe} />
+        <StageEmpty title={t('Добавь вещи в гардероб, чтобы подобрать сочетания.')} actionLabel={t('К гардеробу')} onAction={onWardrobe} />
       </View>
     ) : <>
-      {/* «4 выхода на сегодня»: two display lines, each fitted to its line; the weather and the base of the look at the right. */}
-      <View style={styles.headRow}>
-        <View style={styles.headText} accessible accessibilityRole="header" accessibilityLabel={headline.join(' ')}>
-          {headline.map((line, n) => (
-            <Text key={n} allowFontScaling={false} style={[display(900, line), styles.headline, titleBox(headlineSize, isCJK(line)), { color: c.ink }, n > 0 && !isCJK(line) && { marginTop: -Math.round(headlineSize * 0.2) }]}
-              numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{line}</Text>
-          ))}
-        </View>
-        <SquareButton icon={SlidersHorizontal} size={40} label={t('Погода и основа образа')} onPress={() => { Keyboard.dismiss(); setTuning(true); }} style={styles.tune} />
-      </View>
-
-      {/* The occasions: a quiet line of words, the chosen one with the red dot; the piece the looks are built around first. */}
+      {/* The occasions: plain words, the chosen one with the red dot; the piece the looks are built around first. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.occasions} contentContainerStyle={styles.occasionRow} keyboardShouldPersistTaps="handled">
         {anchor ? <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={`${t('Образы вокруг «{name}»', { name: anchor.name })}. ${t('Без привязки к вещи')}`}
           hitSlop={10} onPress={() => { setAnchorId('any'); fresh(); }} style={[styles.anchor, { borderColor: c.edge }]}>
-          <Text style={[mono(500), styles.word, { color: c.ink }]} numberOfLines={1}>{t('Вокруг: {name}', { name: anchor.name })}</Text>
-          <X size={12} strokeWidth={1.8} color={c.ink} />
+          <Text style={[font('medium'), styles.word, { color: c.ink }]} numberOfLines={1}>{t('Вокруг: {name}', { name: anchor.name })}</Text>
+          <X size={14} strokeWidth={1.8} color={c.ink} />
         </AppPressable> : null}
         {EVENTS.map(value => {
           const on = event === value;
           return <AppPressable key={value} haptics="selection" accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t(value)} hitSlop={10}
             onPress={() => { setEvent(value); fresh(); }} style={styles.wordPress}>
             {on ? <View style={[styles.wordDot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
-            <Text style={[mono(500), styles.word, { color: on ? c.ink : c.soft }]}>{t(value)}</Text>
+            <Text style={[font(on ? 'medium' : 'regular'), styles.word, { color: on ? c.ink : c.soft }]}>{t(value)}</Text>
           </AppPressable>;
         })}
       </ScrollView>
@@ -391,29 +386,26 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
       {nothing ? (
         <View style={styles.emptyWrap}>
           <EmptyLight />
-          <StageEmpty number={formatExit(1)} title={t(hidden.length ? 'Все варианты просмотрены' : 'Пока нет подходящих вещей')}
-            hint={[t(hidden.length ? 'Верни отложенные варианты или выбери другой повод.' : 'Добавь вещи или выбери другой повод и стиль.'),
-              gaps.length ? t('Для точного подбора под «{event}» не хватает: {items}.', { event: t(event).toLocaleLowerCase(), items: gaps.slice(0, 4).join(', ') }) : ''].filter(Boolean).join(' ')}
-            actionLabel={t(hidden.length ? 'Вернуть варианты' : 'К гардеробу')} onAction={hidden.length ? () => { setHidden([]); setOpenId(null); } : onWardrobe} />
+          <StageEmpty title={hidden.length ? t('Все варианты просмотрены') : gapsLine || t('Добавь вещи или выбери другой повод и стиль.')}
+            actionLabel={t(hidden.length ? 'Вернуть варианты' : gapsLine ? 'Добавить вещи' : 'К гардеробу')} onAction={hidden.length ? () => { setHidden([]); setOpenId(null); } : onWardrobe} />
         </View>
       ) : <>
-        <LineUp exits={exits} index={focusIndex} total={total} paused={tuning || cardOpen}
+        <LineUp exits={exits} index={focusIndex} caption={caption} paused={tuning || cardOpen}
           onFocus={key => setFocusKey(key)} onOpen={openExit} />
 
-        {/* One stylist line: the name of the exit, why it works. Tapping it opens the exit's card. */}
+        {/* The stylist's line, two lines at most: the look's name, why it works. Tapping it opens the whole card. */}
         <AppPressable accessibilityRole={focused?.kind === 'look' ? 'button' : 'text'} disabled={focused?.kind !== 'look'} feedback={false}
-          accessibilityHint={focused?.kind === 'look' ? t('Почему сочетается') : undefined} onPress={() => focused && openExit(focused.key)}
-          style={[styles.line, { height: (short ? 2 : 3) * 21 + 6 }]}>
-          <Text style={[font('regular'), styles.lineText, { color: c.soft }]} numberOfLines={short ? 2 : 3}>
+          accessibilityHint={focused?.kind === 'look' ? t('Почему сочетается') : undefined} onPress={() => focused && openExit(focused.key)} style={styles.line}>
+          <Text style={[font('regular'), styles.lineText, { color: c.soft }]} numberOfLines={2}>
             {lineTitle && focusedLine.startsWith(lineTitle) ? <><Text style={[font('semibold'), { color: c.ink }]}>{focusedLine.slice(0, lineTitle.length + 1)}</Text>{focusedLine.slice(lineTitle.length + 1)}</> : focusedLine}
           </Text>
         </AppPressable>
 
-        {/* What to do with it: try this exit on, keep it, put it aside; at the end, what the wardrobe needs. */}
+        {/* Try it on, keep it, or another one; at the end, what the wardrobe needs. */}
         <View style={styles.actions}>
           {focused?.kind === 'look' && focusedSave ? (
-            <LookActionRow look={focusedSave} onAdded={saveFocused} skipLabel={t(focused.key === DAILY ? 'Не сегодня' : 'Не сейчас')} onSkip={skipFocused}>
-              <StageButton label={t('Примерить выход {n}', { n: exitNumber })} onPress={tryFocused} compact={narrow} />
+            <LookActionRow look={focusedSave} onAdded={saveFocused} skipLabel={t('Другой')} skipHint={t(focused.key === DAILY ? 'Не сегодня' : 'Не сейчас')} onSkip={skipFocused}>
+              <StageButton label={t('Примерить')} onPress={tryFocused} />
             </LookActionRow>
           ) : focused?.kind === 'end' ? (
             <View style={styles.endActions}>
@@ -426,26 +418,25 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
       </>}
     </>}
 
-    {/* Weather, precipitation, the style and the piece to build around, from the button by the headline. */}
+    {/* Weather, precipitation, the style and the piece to build around, from the settings button. */}
     <StudioSheet visible={tuning} title={t('Погода и основа образа')} onClose={() => { Keyboard.dismiss(); setTuning(false); }}>
       <View style={styles.group}>
-        <ShowNote>{t('Погода рядом с тобой')}</ShowNote>
+        <Heading>{t('Погода рядом с тобой')}</Heading>
         <View style={styles.liveRow}>
           <MapPin size={16} strokeWidth={1.6} color={c.soft} style={{ marginTop: 3 }} />
           <Text style={[font('regular'), styles.body, { color: c.ink, flex: 1 }]}>{liveText}</Text>
           {weatherError === 'permission' ? <StageButton variant="secondary" size="sm" label={t('Открыть настройки')} onPress={() => { void Linking.openSettings().catch(() => {}); }} />
-            : !weatherLoading ? <SquareButton icon={RefreshCw} size={40} label={t('Обновить погоду')} onPress={() => { void reload(); }} /> : null}
+            : !weatherLoading ? <StageButton variant="secondary" size="sm" label={t('Обновить')} accessibilityLabel={t('Обновить погоду')} onPress={() => { void reload(); }} /> : null}
         </View>
       </View>
-      <View style={[styles.rule, { backgroundColor: c.line }]} />
       <View style={styles.group}>
-        <ShowNote>{t('Температура')}</ShowNote>
+        <Heading>{t('Температура')}</Heading>
         <View style={styles.controlRow}>
           <View style={[styles.field, { borderColor: c.edge }]}>
             <TextInput value={weather} onChangeText={value => { setWeather(value); setHidden([]); setOpenId(null); }}
               accessibilityLabel={t('Температура')} placeholder={live ? String(Math.round(live.temperature)) : '—'} placeholderTextColor={c.faint} keyboardType="numbers-and-punctuation" returnKeyType="done" onSubmitEditing={Keyboard.dismiss} maxLength={5}
               style={[font('semibold'), styles.fieldInput, { color: c.ink }]} />
-            <Text style={[mono(500), styles.unit, { color: c.soft }]}>°C</Text>
+            <Text style={[font('regular'), styles.unit, { color: c.soft }]}>°C</Text>
           </View>
           <Text style={[font('regular'), styles.muted, { color: c.soft, flex: 1, alignSelf: 'center' }]}>{t(weather.trim() ? 'Своя температура вместо текущей' : 'Температура подставлена автоматически; можно ввести свою')}</Text>
         </View>
@@ -453,45 +444,52 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
           <Text style={[font('regular'), styles.muted, { color: c.ink }]}>{t('Температура от −60 до +60 °C')}</Text></View> : null}
       </View>
       <View style={styles.group}>
-        <ShowNote>{t('Осадки')}</ShowNote>
+        <Heading>{t('Осадки')}</Heading>
         <Words value={precipitationChoice} onChange={value => { setPrecipitationChoice(value as PrecipitationChoice); fresh(); }}
           options={[['auto', live ? t('По погоде: {value}', { value: t(live.precipitation === 'rain' ? 'дождь' : live.precipitation === 'snow' ? 'снег' : 'без осадков') }) : t('По погоде')],
             ['none', t('Без осадков')], ['rain', t('Дождь')], ['snow', t('Снег')]]} />
       </View>
       <View style={styles.group}>
-        <ShowNote>{t('Стиль')}</ShowNote>
+        <Heading>{t('Стиль')}</Heading>
         <Words value={style} onChange={value => { setStyle(value); fresh(); }} options={STYLES.map(value => [value, t(value)])} />
       </View>
       <View style={styles.group}>
-        <ShowNote>{t('Вокруг какой вещи')}</ShowNote>
+        <Heading>{t('Вокруг какой вещи')}</Heading>
         <OptionPicker options={['any', ...items.map(item => item.id)]} value={anchor?.id || 'any'} labels={Object.fromEntries([['any', t('Без привязки к вещи')], ...items.map(item => [item.id, item.name])])}
           onChange={value => { setAnchorId(value); fresh(); }} label={t('Основа образа')} />
       </View>
     </StudioSheet>
 
-    {/* The card of an exit, opened from the stage: the figure, the row Примерить / ♡ / ✕, why it works, its pieces (each
-        can be swapped), how well it fits and the advice. */}
-    <StudioSheet visible={cardOpen} title={about ? noteJoin(t('Выход {n}', { n: formatExit(cardNumber, total) }), about.title) : ''} onClose={close}>
+    {/* The card of a look, opened from the stage: the figure, Примерить / ♡ / Другой, then plain sections: why it works,
+        its pieces (each can be swapped), how well it fits, the advice. */}
+    <StudioSheet visible={cardOpen} title={about?.title} onClose={close}>
       {look && about && toSave ? <>
         <CardFigure items={about.selection} />
-        <LookActionRow look={toSave} onAdded={saved} skipLabel={t(cardDaily ? 'Не сегодня' : 'Не сейчас')} onSkip={hide}>
+        <LookActionRow look={toSave} onAdded={saved} skipLabel={t('Другой')} skipHint={t(cardDaily ? 'Не сегодня' : 'Не сейчас')} onSkip={hide}>
           <StageButton label={t('Примерить')} onPress={tryOnIdea} />
         </LookActionRow>
-        {why ? <Text style={[font('regular'), styles.body, { color: c.ink }]}>{why}</Text> : null}
+        {why ? <View style={styles.section}>
+          <Heading>{t('Почему сочетается')}</Heading>
+          <Text style={[font('regular'), styles.body, { color: c.ink }]}>{why}</Text>
+        </View> : null}
         {/* The pieces; tapping one offers what could replace it (the anchor piece, and the look of the day, stay as they are). */}
-        <SheetStrip showsHorizontalScrollIndicator={false} style={styles.stripBleed} contentContainerStyle={styles.pieces}>
-          {about.selection.map(item => {
-            const swappable = !cardDaily && item.id !== anchor?.id;
-            const on = replaceId === item.id;
-            return <AppPressable key={item.id} haptics="selection" disabled={!swappable} accessibilityRole="button" accessibilityLabel={swappable ? t('Заменить {name}', { name: item.name }) : item.name}
-              accessibilityState={{ selected: on }} onPress={() => setReplaceId(on ? null : item.id)} style={styles.piece}>
-              <Tile item={item} selected={on} badge={swappable} />
-              <Text style={[font('regular'), styles.pieceName, { color: on ? c.ink : c.soft }]} numberOfLines={2}>{item.name}</Text>
-            </AppPressable>;
-          })}
-        </SheetStrip>
-        {selectedForSwap ? <View style={styles.group}>
-          <ShowNote tally>{t('Вместо «{name}»', { name: selectedForSwap.name })}</ShowNote>
+        <View style={styles.section}>
+          <Heading>{t('Вещи в образе')}</Heading>
+          <SheetStrip showsHorizontalScrollIndicator={false} style={styles.stripBleed} contentContainerStyle={styles.pieces}>
+            {about.selection.map(item => {
+              const swappable = !cardDaily && item.id !== anchor?.id;
+              const on = replaceId === item.id;
+              return <AppPressable key={item.id} haptics="selection" disabled={!swappable} accessibilityRole="button" accessibilityLabel={swappable ? t('Заменить {name}', { name: item.name }) : item.name}
+                accessibilityState={{ selected: on }} onPress={() => setReplaceId(on ? null : item.id)} style={styles.piece}>
+                <Tile item={item} selected={on} />
+                <Text style={[font('regular'), styles.pieceName, { color: on ? c.ink : c.soft }]} numberOfLines={2}>{item.name}</Text>
+              </AppPressable>;
+            })}
+          </SheetStrip>
+          {!cardDaily && !selectedForSwap ? <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{t('Нажми на вещь, чтобы заменить её.')}</Text> : null}
+        </View>
+        {selectedForSwap ? <View style={styles.section}>
+          <Heading>{t('Вместо «{name}»', { name: selectedForSwap.name })}</Heading>
           {alternatives.length ? <SheetStrip showsHorizontalScrollIndicator={false} style={styles.stripBleed} contentContainerStyle={styles.pieces}>
             {alternatives.map(item => <AppPressable key={item.id} haptics="selection" accessibilityRole="button" accessibilityLabel={t('Выбрать замену') + `: ${item.name}`}
               onPress={() => replace(selectedForSwap.id, item.id)} style={styles.piece}>
@@ -500,26 +498,32 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
             </AppPressable>)}
           </SheetStrip> : <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{t('Других вещей в этой категории нет.')}</Text>}
         </View> : null}
-        <MatchSummary percent={about.match.percent} criteria={about.match.criteria} detailed={expanded} />
-        {about.palette.length ? <ShowNote>{about.palette.map(color => t(color)).join(' · ')}</ShowNote> : null}
-        {about.advice.warnings.slice(0, expanded ? undefined : 1).map(warning => <View key={warning} style={styles.warning}>
-          <View style={[styles.errorDot, { backgroundColor: c.tally }]} />
-          <Text style={[font('regular'), styles.body, { color: c.ink }]}>{warning}</Text>
-        </View>)}
-        {!cardDaily && about.swaps.length ? <View>{about.swaps.map((swap, n) => <AppPressable key={swap.from.id} accessibilityRole="button" onPress={() => replace(swap.from.id, swap.to.id)}
-          style={[styles.swap, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-          <ArrowRightLeft size={18} strokeWidth={1.6} color={c.ink} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[font('semibold'), styles.swapName, { color: c.ink }]}>{swap.to.name}</Text>
-            <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{swap.reason}</Text>
-            <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{t('Вместо «{name}»', { name: swap.from.name })}</Text>
-          </View>
-        </AppPressable>)}</View> : null}
+        <View style={styles.section}>
+          <Heading>{t('Совпадение')}</Heading>
+          <MatchSummary percent={about.match.percent} criteria={about.match.criteria} detailed={expanded} />
+          {about.palette.length ? <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{`${t('Цвета')}: ${about.palette.map(color => t(color).toLocaleLowerCase()).join(', ')}`}</Text> : null}
+          {about.advice.warnings.slice(0, expanded ? undefined : 1).map(warning => <View key={warning} style={styles.warning}>
+            <View style={[styles.errorDot, { backgroundColor: c.tally }]} />
+            <Text style={[font('regular'), styles.body, { color: c.ink }]}>{warning}</Text>
+          </View>)}
+        </View>
+        {!cardDaily && about.swaps.length ? <View style={styles.section}>
+          <Heading>{t('Можно заменить')}</Heading>
+          <View>{about.swaps.map((swap, n) => <AppPressable key={swap.from.id} accessibilityRole="button" onPress={() => replace(swap.from.id, swap.to.id)}
+            style={[styles.swap, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+            <ArrowRightLeft size={18} strokeWidth={1.6} color={c.ink} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[font('semibold'), styles.swapName, { color: c.ink }]}>{swap.to.name}</Text>
+              <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{swap.reason}</Text>
+              <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{t('Вместо «{name}»', { name: swap.from.name })}</Text>
+            </View>
+          </AppPressable>)}</View>
+        </View> : null}
         {expanded ? <View style={{ gap: 10 }}>{otherTips.map(text => <Text key={text} style={[font('regular'), styles.body, { color: c.ink }]}>{text}</Text>)}
           {beautyAdvice ? <Text style={[font('regular'), styles.body, { color: c.ink }]}>{[look.makeup, look.hair].filter(Boolean).map(text => t(text)).join('\n')}</Text> : null}
         </View> : null}
         <AppPressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.details}>
-          <Text style={[font('medium'), styles.link, { color: c.ink }]}>{t(expanded ? 'Свернуть' : 'Почему сочетается')}</Text>
+          <Text style={[font('medium'), styles.linkText, { color: c.ink }]}>{t(expanded ? 'Свернуть' : 'Все советы')}</Text>
           {expanded ? <ChevronUp size={16} color={c.ink} /> : <ChevronDown size={16} color={c.ink} />}
         </AppPressable>
       </> : null}
@@ -533,7 +537,13 @@ function EmptyLight() {
   return null;
 }
 
-/** The figure at the top of an exit's card, standing on the sheet's floor. */
+/** A section's heading inside a sheet: plain Golos, sentence case. */
+function Heading({ children }: { children: string }) {
+  const c = useStageColors();
+  return <Text accessibilityRole="header" style={[font('semibold'), styles.heading, { color: c.ink }]}>{children}</Text>;
+}
+
+/** The figure at the top of a look's card, standing on the sheet's floor. */
 function CardFigure({ items }: { items: WardrobeItem[] }) {
   const [width, setWidth] = useState(0);
   return (
@@ -544,17 +554,16 @@ function CardFigure({ items }: { items: WardrobeItem[] }) {
 }
 
 /** A piece's tile in the card: the garment on a raised square (a photograph as a print), its frame red when chosen. */
-function Tile({ item, selected, badge }: { item: WardrobeItem; selected?: boolean; badge?: boolean }) {
+function Tile({ item, selected }: { item: WardrobeItem; selected?: boolean }) {
   const c = useStageColors();
   return (
     <View style={[styles.tile, { backgroundColor: c.raised, borderColor: selected ? c.tally : 'transparent' }]}>
       <GarmentImage item={item} print printRadius={1} style={styles.tileImage} />
-      {badge ? <View style={[styles.swapBadge, { backgroundColor: c.surface, borderColor: c.edge }]}><ArrowRightLeft size={11} strokeWidth={1.8} color={c.ink} /></View> : null}
     </View>
   );
 }
 
-/** A choice among a few: a quiet line of mono words, the chosen one with the red dot (no chips). */
+/** A choice among a few: a row of plain words, the chosen one with the red dot (no chips). */
 function Words({ value, options, onChange }: { value: string; options: string[][]; onChange: (value: string) => void }) {
   const c = useStageColors();
   return (
@@ -564,53 +573,55 @@ function Words({ value, options, onChange }: { value: string; options: string[][
         return <AppPressable key={key} haptics="selection" accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label}
           onPress={() => onChange(key)} style={styles.wordChoice}>
           {on ? <View style={[styles.wordDot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
-          <Text style={[mono(500), styles.word, { color: on ? c.ink : c.soft }]} {...fitLines(label, 2)}>{label}</Text>
+          <Text style={[font(on ? 'medium' : 'regular'), styles.word, { color: on ? c.ink : c.soft }]} {...fitLines(label, 2)}>{label}</Text>
         </AppPressable>;
       })}
     </View>
   );
 }
 
-// The figure at the top of an exit's card.
+// The figure at the top of a look's card.
 const CARD_FIGURE = 230;
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  noteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 22 },
-  noteLeft: { flexShrink: 0 },
-  noteRight: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end' },
-  headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 4 },
+  // 20 pt gutters: the shell gives 16, the screen 4 more (the stage still runs edge to edge).
+  screen: { flex: 1, marginHorizontal: 4 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 2 },
   headText: { flex: 1, minWidth: 0 },
-  headline: { textTransform: 'uppercase' },
-  tune: { marginTop: 8 },
-  occasions: { flexGrow: 0, marginHorizontal: -16, marginTop: 2 },
-  occasionRow: { gap: 18, paddingHorizontal: 16, alignItems: 'center', minHeight: 32 },
-  anchor: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 2, paddingHorizontal: 8, height: 26, maxWidth: 220 },
-  wordPress: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
+  title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
+  titleNarrow: { fontSize: 26, lineHeight: 32 },
+  subPress: { alignSelf: 'flex-start', minHeight: 24, justifyContent: 'center' },
+  sub: { fontSize: 15, lineHeight: 21 },
+  link: { textDecorationLine: 'underline' },
+  occasions: { flexGrow: 0, marginHorizontal: -20, marginTop: 14 },
+  occasionRow: { gap: 20, paddingHorizontal: 20, alignItems: 'center', minHeight: 36 },
+  anchor: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 2, paddingHorizontal: 10, height: 32, maxWidth: 240 },
+  wordPress: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
   wordDot: { width: 5, height: 5, borderRadius: 2.5, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
-  word: { flexShrink: 1, fontSize: 10, lineHeight: 14, letterSpacing: 1.3, textTransform: 'uppercase' },
-  // A fixed height: the stage above never moves when the next exit's line is shorter.
-  line: { justifyContent: 'center', marginTop: 2 },
+  word: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
+  // Two lines, always the same height: the stage above never moves when the next look's line is shorter.
+  line: { height: 2 * 21 + 6, justifyContent: 'center', marginTop: 4 },
   lineText: { fontSize: 15, lineHeight: 21 },
-  actions: { marginTop: 8, marginBottom: 6 },
+  actions: { marginTop: 12, marginBottom: 8 },
   actionsPlaceholder: { height: 52 },
   endActions: { flexDirection: 'row', gap: 8 },
   grow: { flex: 1 },
   emptyWrap: { flex: 1, justifyContent: 'center' },
   group: { gap: 10 },
+  section: { gap: 10, marginTop: 6 },
+  heading: { fontSize: 16, lineHeight: 21 },
   body: { fontSize: 15, lineHeight: 22, flexShrink: 1 },
-  muted: { fontSize: 13, lineHeight: 18 },
-  link: { fontSize: 14, lineHeight: 20 },
+  muted: { fontSize: 14, lineHeight: 19 },
+  linkText: { fontSize: 15, lineHeight: 20 },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rule: { height: StyleSheet.hairlineWidth },
   controlRow: { flexDirection: 'row', gap: 12 },
   field: { width: 112, height: 48, borderRadius: 2, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 },
   fieldInput: { flex: 1, minWidth: 0, fontSize: 20, fontVariant: ['lining-nums'] },
-  unit: { fontSize: 11, letterSpacing: 1.2 },
+  unit: { fontSize: 15 },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   errorDot: { width: 6, height: 6, borderRadius: 3, marginTop: 1 },
-  words: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 4 },
-  wordChoice: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, maxWidth: '100%' },
+  words: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 2 },
+  wordChoice: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, maxWidth: '100%' },
   warning: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   swap: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
   swapName: { fontSize: 17, lineHeight: 22 },
@@ -621,6 +632,5 @@ const styles = StyleSheet.create({
   piece: { width: 84, gap: 6 },
   tile: { width: 84, height: 100, borderRadius: 2, borderWidth: 1, overflow: 'hidden' },
   tileImage: { position: 'absolute', left: 9, top: 9, width: 64, height: 80 },
-  pieceName: { fontSize: 12, lineHeight: 16 },
-  swapBadge: { position: 'absolute', top: 5, right: 5, width: 22, height: 22, borderRadius: 2, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' }
+  pieceName: { fontSize: 13, lineHeight: 17 }
 });

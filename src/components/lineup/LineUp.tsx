@@ -5,15 +5,14 @@ import { WardrobeItem } from '../../data/mock';
 import { useT } from '../../constants/i18n';
 import { selectionHaptic } from '../../services/haptics';
 import { AppPressable } from '../AppPressable';
-import { ExitNumber, formatExit } from '../stage/ExitNumber';
 import { STAGE_IMAGES } from '../stage/images';
 import { Spot } from '../stage/Spot';
 import { useStageScene } from '../stage/StageBackdrop';
 import { useStageColors } from '../stage/tokens';
 import { rubberBand, snapTarget } from '../studio/railMotion';
-import { display, mono, useReducedMotion } from '../studio/studio';
+import { font, useReducedMotion } from '../studio/studio';
 import { Figure } from './Figure';
-import { lineupBands, lineupGeometry, lineupKeyframes, pagerPitch } from './figure';
+import { lineupBands, lineupGeometry, lineupKeyframes } from './figure';
 
 const NATIVE = Platform.OS !== 'web';
 /** On the web `hidden` is still a scroll container: a click on a figure half off the stage would scroll the stage. */
@@ -24,7 +23,7 @@ const RADIUS = 2;
 /** How long the name of a tapped piece stays on the stage, and when its card opens. */
 const NAME_MS = 1500;
 const OPEN_AFTER_MS = 420;
-export const PAGER_HEIGHT = 58;
+export const PAGER_HEIGHT = 28;
 
 /** One exit of the line-up: a look (its pieces), the light still searching, or the empty place after the last. */
 export type LineupExit =
@@ -42,8 +41,8 @@ type Props = {
   onFocus: (key: string) => void;
   /** The exit in the light tapped: its card; with a piece when a piece of the figure was tapped. */
   onOpen: (key: string, item?: WardrobeItem) => void;
-  /** How many digits the numbers have (formatExit). */
-  total: number;
+  /** Said under the stage: «2 из 3». */
+  caption: string;
   /** Something covers the stage (a sheet): no keys. */
   paused?: boolean;
 };
@@ -57,7 +56,7 @@ type Props = {
  * The stage's position is one number on the native side: the list index of the exit in the light. Only a new exit
  * coming nearest re-renders anything.
  */
-export function LineUp({ exits, index, onFocus, onOpen, total, paused }: Props) {
+export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props) {
   const t = useT();
   const c = useStageColors();
   const reduced = useReducedMotion();
@@ -200,8 +199,7 @@ export function LineUp({ exits, index, onFocus, onOpen, total, paused }: Props) 
     for (let at = Math.max(0, index - RADIUS); at <= Math.min(count - 1, index + RADIUS); at++) out.push(at);
     return out;
   }, [index, count]);
-  // «Выход 02» here is today's line-up's own order (its looks for today, 01…N), on purpose not the journal's exits.
-  const stageLabel = exit ? (exit.kind === 'look' ? `${t('Выход {n}', { n: formatExit(exit.number, total) })}: ${exit.name}` : exit.kind === 'search' ? exit.note : exit.label) : '';
+  const stageLabel = exit ? (exit.kind === 'look' ? `${exit.name}. ${caption}` : exit.kind === 'search' ? exit.note : exit.label) : '';
 
   return (
     <View style={styles.wrap}>
@@ -225,18 +223,18 @@ export function LineUp({ exits, index, onFocus, onOpen, total, paused }: Props) 
         )) : null}
         {stage ? places.map(at => (
           <Place key={`${exits[at].key}:${reduced}`} at={at} exit={exits[at]} geometry={geometry} position={position} dim={c.neighbour}
-            reduced={reduced} focused={at === index} total={total} named={named && named.key === exits[at].key ? named.id : null}
+            reduced={reduced} focused={at === index} named={named && named.key === exits[at].key ? named.id : null}
             onPiece={pressPiece} />
         )) : null}
       </View>
-      <Pager exits={exits} index={index} position={position} reduced={reduced} total={total} onPick={moveTo} />
+      <Caption text={caption} />
     </View>
   );
 }
 
 /** One exit on the stage, all its motion an interpolation of the stage's position on the native side. */
-const Place = memo(function Place({ at, exit, geometry, position, dim, reduced, focused, total, named, onPiece }: {
-  at: number; exit: LineupExit; geometry: Geometry; position: Animated.Value; dim: number; reduced: boolean; focused: boolean; total: number;
+const Place = memo(function Place({ at, exit, geometry, position, dim, reduced, focused, named, onPiece }: {
+  at: number; exit: LineupExit; geometry: Geometry; position: Animated.Value; dim: number; reduced: boolean; focused: boolean;
   named: string | null; onPiece: (key: string, item: WardrobeItem) => void;
 }) {
   const frames = useMemo(() => lineupKeyframes(at, geometry.pitch, dim, geometry.lift, geometry.neighbourScale, reduced), [at, geometry.pitch, dim, geometry.lift, geometry.neighbourScale, reduced]);
@@ -260,17 +258,17 @@ const Place = memo(function Place({ at, exit, geometry, position, dim, reduced, 
         {exit.kind === 'look' ? (
           <Figure items={exit.items} width={figureWidth} height={figureHeight} lit reflect={focused} onPiece={focused ? piece : undefined} named={named} />
         ) : exit.kind === 'search' ? (
-          <SearchLight width={figureWidth} height={figureHeight} note={exit.note} />
+          <SearchLight width={figureWidth} height={figureHeight} />
         ) : (
-          <EmptyExit width={figureWidth} height={figureHeight} number={formatExit(exit.number, total)} />
+          <EmptyExit width={figureWidth} height={figureHeight} />
         )}
       </Animated.View>
     </View>
   );
 });
 
-/** The light searching the empty floor while the looks are put together: a slow pool, a show note. */
-function SearchLight({ width, height, note }: { width: number; height: number; note: string }) {
+/** The light searching the empty floor while the looks are put together: a slow pool (the words are said under the stage). */
+function SearchLight({ width, height }: { width: number; height: number }) {
   const c = useStageColors();
   const reduced = useReducedMotion();
   const sweep = useRef(new Animated.Value(0.5)).current;
@@ -287,84 +285,41 @@ function SearchLight({ width, height, note }: { width: number; height: number; n
   const poolWidth = width * 1.1;
   const poolHeight = poolWidth * 0.26;
   return (
-    <View style={{ width, height }} accessibilityLiveRegion="polite">
+    <View style={{ width, height }}>
       <Animated.Image source={c.show ? STAGE_IMAGES.floorPool.source : STAGE_IMAGES.contactShadow.source} resizeMode="stretch" fadeDuration={0}
         style={{ position: 'absolute', left: (width - poolWidth) / 2, top: height - poolHeight * 0.5, width: poolWidth, height: poolHeight,
           opacity: sweep.interpolate({ inputRange: [0, 0.5, 1], outputRange: c.show ? [0.55, 1, 0.55] : [0.25, 0.5, 0.25] }),
           transform: [{ translateX: sweep.interpolate({ inputRange: [0, 1], outputRange: [-width * 0.32, width * 0.32] }) }] }} />
-      <View style={[styles.searchNote, { top: height * 0.56 }]}>
-        <Text style={[mono(500), styles.searchText, { color: c.soft }]} numberOfLines={2}>{note}</Text>
-      </View>
     </View>
   );
 }
 
-/** The place after the last exit: an empty spot of light with the next number outlined in it. */
-function EmptyExit({ width, height, number }: { width: number; height: number; number: string }) {
-  const spot = Math.min(width, 260);
-  const tall = Math.min(height * 0.42, 150);
+/** The place after the last exit: an empty spot of light where more could stand (what is missing is said under it). */
+function EmptyExit({ width, height }: { width: number; height: number }) {
+  const spot = Math.min(width, 240);
+  const tall = Math.min(height * 0.3, 110);
   return (
-    <View style={{ width, height, alignItems: 'center' }}>
+    <View style={{ width, height }}>
       <Spot width={spot} height={tall} style={{ position: 'absolute', left: (width - spot) / 2, top: height - tall }} />
-      <ExitNumber value={number} outline roll={false} height={tall * 0.78} maxWidth={spot * 0.8}
-        style={{ position: 'absolute', top: height - tall * 1.02, alignSelf: 'center' }} />
     </View>
   );
 }
 
-/** The exit numbers under the stage, sliding with it: the current one bright, the red dot and its label under it. */
-const Pager = memo(function Pager({ exits, index, position, reduced, total, onPick }: {
-  exits: LineupExit[]; index: number; position: Animated.Value; reduced: boolean; total: number; onPick: (at: number) => void;
-}) {
-  const t = useT();
+/** Under the stage: where the line-up is, in plain words («2 из 3»), and nothing else. */
+function Caption({ text }: { text: string }) {
   const c = useStageColors();
-  const [width, setWidth] = useState(0);
-  const pitch = pagerPitch(width || 390);
-  const narrow = width > 0 && width < 340;
-  // Under reduced motion the numbers do not slide: they are set where the exit in the light is.
-  const shift = useMemo(() => reduced ? null : position.interpolate({ inputRange: [0, 1], outputRange: [0, -pitch], extrapolate: 'extend' }), [reduced, position, pitch]);
-  if (exits.length === 0) return <View style={styles.pager} />;
   return (
-    <View style={[styles.pager, WEB_CLIP]} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-      {width ? (
-        <Animated.View style={[styles.pagerRow, { left: width / 2 - pitch / 2, transform: [{ translateX: shift ?? -index * pitch }] }]}>
-          {exits.map((exit, at) => {
-            const near = reduced ? null : { inputRange: [at - 1, at, at + 1], outputRange: [0.3, 1, 0.3], extrapolate: 'clamp' as const };
-            const on = { inputRange: [at - 0.5, at, at + 0.5], outputRange: [0, 1, 0], extrapolate: 'clamp' as const };
-            const current = at === index;
-            const number = formatExit(exit.number, total);
-            return (
-              <AppPressable key={exit.key} haptics="selection" accessibilityRole="button" accessibilityState={{ selected: current }}
-                accessibilityLabel={`${t('Выход {n}', { n: number })}: ${exit.label}`} hitSlop={4} onPress={() => onPick(at)} style={[styles.cell, { width: pitch }]}>
-                <Animated.Text allowFontScaling={false} style={[display(900, number), styles.number, narrow && styles.numberNarrow,
-                  { color: exit.kind === 'look' ? c.ink : c.faint, opacity: near ? position.interpolate(near) : current ? 1 : 0.3 }]}>{exit.kind === 'end' ? '＋' : number}</Animated.Text>
-                <View style={styles.labelRow}>
-                  <Animated.View style={[styles.dot, { backgroundColor: c.tally, shadowColor: c.tally, opacity: reduced ? (current ? 1 : 0) : position.interpolate(on) }]} />
-                  <Animated.Text style={[mono(500), styles.label, { color: current ? c.ink : c.soft, opacity: near ? position.interpolate({ ...near, outputRange: [0.75, 1, 0.75] }) : 1 }]}
-                    numberOfLines={1}>{exit.label}</Animated.Text>
-                </View>
-              </AppPressable>
-            );
-          })}
-        </Animated.View>
-      ) : null}
+    <View style={styles.caption}>
+      <Text style={[font('regular'), styles.captionText, { color: c.soft }]} numberOfLines={1}>{text}</Text>
     </View>
   );
-});
+}
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, minHeight: 170 + PAGER_HEIGHT },
   // The stage runs edge to edge; it is the one flexible child of a screen of fixed height.
-  stage: { flex: 1, minHeight: 170, marginHorizontal: -16, overflow: 'hidden' },
+  stage: { flex: 1, minHeight: 170, marginHorizontal: -20, overflow: 'hidden' },
   plane: { position: 'absolute', top: 0, left: 0, right: 0 },
-  searchNote: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 8 },
-  searchText: { fontSize: 10, lineHeight: 14, letterSpacing: 1.4, textTransform: 'uppercase', textAlign: 'center' },
-  pager: { height: PAGER_HEIGHT, marginHorizontal: -16, overflow: 'hidden' },
-  pagerRow: { position: 'absolute', top: 2, flexDirection: 'row' },
-  cell: { alignItems: 'center', height: PAGER_HEIGHT - 4, paddingTop: 2 },
-  number: { fontSize: 30, lineHeight: 32, height: 32, letterSpacing: -1.6 },
-  numberNarrow: { fontSize: 27, lineHeight: 30, height: 30 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 5, maxWidth: '100%', paddingHorizontal: 4 },
-  dot: { width: 5, height: 5, borderRadius: 2.5, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
-  label: { flexShrink: 1, fontSize: 9, lineHeight: 12, letterSpacing: 1.1, textTransform: 'uppercase' }
+  caption: { height: 28, justifyContent: 'center', alignItems: 'center' },
+  captionText: { fontSize: 14, lineHeight: 19 }
 });

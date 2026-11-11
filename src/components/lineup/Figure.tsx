@@ -6,7 +6,7 @@ import { AppPressable } from '../AppPressable';
 import { STAGE_IMAGES } from '../stage/images';
 import { stageColors, useStageColors } from '../stage/tokens';
 import { SHAPE_WAIT_MS } from '../studio/Garment';
-import { isCutout, mono } from '../studio/studio';
+import { font, isCutout } from '../studio/studio';
 import { useAspects } from '../studio/useAspects';
 import { FigureBox, figureLayout, figurePieces } from './figure';
 
@@ -126,7 +126,7 @@ function NameSlip({ box, name, width }: { box: FigureBox; name: string; width: n
     <View pointerEvents="none" style={[styles.slipRow, { left, width: slip, top: Math.max(0, box.y + box.h * 0.42 - 12) }]}>
       <View style={[styles.slip, { backgroundColor: c.surface, borderColor: c.edge }]}>
         <View style={[styles.dot, { backgroundColor: c.tally }]} />
-        <Text style={[mono(500), styles.slipText, { color: c.ink }]} numberOfLines={2}>{name}</Text>
+        <Text style={[font('medium'), styles.slipText, { color: c.ink }]} numberOfLines={2}>{name}</Text>
       </View>
     </View>
   );
@@ -141,5 +141,5 @@ const styles = StyleSheet.create({
   slipRow: { position: 'absolute', alignItems: 'center' },
   slip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingHorizontal: 8, paddingVertical: 5, maxWidth: '100%' },
   dot: { width: 5, height: 5, borderRadius: 2.5 },
-  slipText: { flexShrink: 1, fontSize: 10, lineHeight: 13, letterSpacing: 1.2, textTransform: 'uppercase' }
+  slipText: { flexShrink: 1, fontSize: 13, lineHeight: 17 }
 });

@@ -1,43 +1,58 @@
 import { ReactNode } from 'react';
 import { StyleProp, StyleSheet, Text, useWindowDimensions, View, ViewStyle } from 'react-native';
-import { display, fitLines, isCJK } from '../studio/studio';
-import { ShowNote } from './ShowNote';
+import { display, font, isCJK } from '../studio/studio';
 import { useStageColors } from './tokens';
 
 export type StageTitleProps = {
-  /** The display line, set in capitals. */
+  /** The screen's title: one line, sentence case («Гардероб»). */
   title: string;
-  /** A show note above it: «КОЛЛЕКЦИЯ · 24 ВЕЩИ». */
+  /** A plain line under it in Golos («6 вещей»). */
+  subtitle?: string;
+  /** Older name of the line under the title (it was a mono note above it): shown as the subtitle when there is none. */
   eyebrow?: string;
-  /** Light the eyebrow's tally dot. */
+  /** A red dot of light before the subtitle (something is on: a running try-on). */
   tally?: boolean;
-  /** Something at the right of the title row (a link, a ＋). */
+  /** Something at the right of the title row (a labelled text button, a ＋). */
   right?: ReactNode;
-  /** The display size (default 32, 28 under 360 pt). */
+  /** The title's size (default 28, 26 under 360 pt). */
   size?: number;
   color?: string;
   style?: StyleProp<ViewStyle>;
 };
 
 /**
- * A screen's title: a mono show note and a display line in Inter Tight 900 capitals. Several words wrap to two lines,
- * one long word shrinks to its line (fitLines). The line is tight, but the text box keeps room above and below it so
- * Й, Ё and the descenders are never cut on iOS.
+ * A screen's title: one calm line in Inter Tight 800, sentence case, with an optional plain subtitle in Golos under it.
+ * A title too long for its line shrinks a little on that one line (never wraps, never cut). The text box keeps room above
+ * and below the line so Й, Ё and the descenders are never cut on iOS.
  */
-export function StageTitle({ title, eyebrow, tally, right, size, color, style }: StageTitleProps) {
+export function StageTitle({ title, subtitle, eyebrow, tally, right, size, color, style }: StageTitleProps) {
   const c = useStageColors();
   const narrow = useWindowDimensions().width < 360;
-  const F = size ?? (narrow ? 28 : 32);
+  const F = size ?? (narrow ? 26 : 28);
+  const line = subtitle ?? eyebrow;
   return (
     <View style={[styles.wrap, style]}>
-      {eyebrow ? <ShowNote tally={tally}>{eyebrow}</ShowNote> : null}
       <View style={styles.row}>
-        <Text accessibilityRole="header" style={[display(900, title), styles.title, titleBox(F, isCJK(title)), { color: color || c.ink }]} {...fitLines(title, 2, 0.7)}>{title}</Text>
+        <View style={styles.text}>
+          <Text accessibilityRole="header" style={[display(800, title), calmBox(F, isCJK(title)), { color: color || c.ink }]}
+            numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
+          {line ? (
+            <View style={styles.subRow}>
+              {tally ? <View style={[styles.tally, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
+              <Text style={[font('regular'), styles.subtitle, { color: c.soft }]} numberOfLines={1}>{line}</Text>
+            </View>
+          ) : null}
+        </View>
         {right ? <View style={styles.right}>{right}</View> : null}
       </View>
     </View>
   );
 }
+
+/** The text box of a one-line title of size F: the face's whole box fits in the line, so nothing is cut on iOS. */
+const calmBox = (F: number, cjk: boolean) => cjk
+  ? { fontSize: F, lineHeight: Math.round(F * 1.25) }
+  : { fontSize: F, lineHeight: Math.round(F * 1.22), letterSpacing: -F * 0.02 };
 
 /**
  * The text box of a display line of size F: line height 0.96 F (tight), with 0.13 F above and 0.08 F below so the
@@ -49,8 +64,11 @@ export const titleBox = (F: number, cjk = false) => cjk
   : { fontSize: F, lineHeight: Math.round(F * 0.96), letterSpacing: -F * 0.035, paddingTop: Math.ceil(F * 0.13), paddingBottom: Math.ceil(F * 0.08) };
 
 const styles = StyleSheet.create({
-  wrap: { gap: 2 },
-  row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
-  title: { flexShrink: 1, textTransform: 'uppercase' },
-  right: { flexShrink: 0, paddingBottom: 10 }
+  wrap: {},
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  text: { flexShrink: 1, minWidth: 0 },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 1 },
+  tally: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+  subtitle: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
+  right: { flexShrink: 0 }
 });
