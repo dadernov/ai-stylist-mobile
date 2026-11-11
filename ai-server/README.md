@@ -97,6 +97,41 @@ Response:
 }
 ```
 
+`bgRemovedBase64` is the tidied cut-out (`cutout_tidy.py`, below) and comes with
+`cutoutMeta`; `/garment-flat` sends the same `cutoutMeta` next to its `image`.
+Only the picture sent to the app is tidied: recognition, the flat's check and the
+try-on keep the untidied cut-out.
+
+### Cut-out tidying
+
+`cutout_tidy.tidy_cutout(rgba, category)` (PIL/numpy, 20-120 ms for a 1280 px
+cut-out, no models) trims the picture to the garment with a 2% margin, eats the
+halo (alpha eroded by 0.4% of the long side, 2-6 px, feathered inwards; the soft
+edge takes the colour of the solid garment next to it, so neither the floor's
+tint nor the dark rim of rembg's premultiplied edge is left) and stands clothes
+upright: tops, bottoms, outerwear and dresses leaning 3-30 degrees are turned to
+the angle that makes them most mirror-symmetric (the mask's principal axis when
+they are not symmetric enough to trust it). Shoes, bags and accessories are never
+turned. Colour casts are left alone.
+
+`cutoutMeta`: `{"w", "h", "fill", "rotatedDeg", "tidied"}`: the picture's size,
+its mean opacity (the garment's share of the box, for equal visual weight on the
+board), the degrees it was turned counter-clockwise, and `false` when tidying
+gave up on an odd picture (it is then cropped as before).
+
+`POST /garment-tidy` (multipart form: `file`, optional `category`: a category or
+section name) tidies a garment the app already has. Free (no fal), per account,
+`AI_TIDY_PER_MINUTE` (default 30) a minute; upload limit 15 MB. A PNG/WebP with
+transparency is tidied as it is; a photo without it is first cut out like
+`/analyze` does, but only when the models are free within a second: otherwise
+422 with a message, so the app keeps its picture instead of asking again.
+
+```json
+{"image": "data:image/png;base64,...", "cutoutMeta": {"w": 612, "h": 800, "fill": 0.71, "rotatedDeg": -12.5, "tidied": true}}
+```
+
+Tests: `python -m unittest test_cutout_tidy.py`.
+
 `POST /tryon-model` (multipart form: `file`)
 
 Response:

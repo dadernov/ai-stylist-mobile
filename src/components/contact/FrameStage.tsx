@@ -6,16 +6,16 @@ import { ExitNumber, exitNumberMetrics } from '../stage/ExitNumber';
 import { STAGE_IMAGES } from '../stage/images';
 import { useStageColors } from '../stage/tokens';
 import { useReducedMotion } from '../studio/studio';
-import { Figure } from '../lineup/Figure';
+import { Board } from '../lineup/Board';
 import { frameStage, numberLeft } from './contact';
 
 const NATIVE = Platform.OS !== 'web';
 /** The shade laid on the photo's corner under the number (prepared alpha images, no blur): dark in the show, light in the studio. */
 const CORNER = { show: STAGE_IMAGES.shadeCornerTopRightDark.source, studio: STAGE_IMAGES.shadeCornerTopRightLight.source };
-/** A look with no photograph stands as its figure in this shape. */
+/** A look with no photograph shows its board in this shape. */
 export const PRINT_ASPECT = 0.8;
 
-/** What the opened look shows: a photograph (a try-on), or a look's pieces standing as a figure on a print. */
+/** What the opened look shows: a photograph (a try-on), or a look's pieces as its board. */
 export type StagePicture = { key: string; uri?: string | null; items: WardrobeItem[]; aspect?: number | null; label: string };
 
 type Props = {
@@ -30,7 +30,7 @@ type Props = {
 };
 
 /**
- * The opened look: the photograph whole and large (a look without one: its figure on a light print), its exit number huge
+ * The opened look: the photograph whole and large (a look without one: its board in a thin frame), its exit number huge
  * at the top-right corner, half over the photo's edge on a prepared shade. Another picture (before / after) cross-fades
  * (at once under reduced motion).
  */
@@ -73,20 +73,19 @@ export const FrameStage = memo(function FrameStage({ picture, number, width, hei
   );
 });
 
-/** The picture itself in its rect: a photo shown whole, or the figure on its print. */
+/** The picture itself in its rect: a photo shown whole, or the look's board in a thin frame. */
 function Picture({ picture, rect }: { picture: StagePicture; rect: { photoLeft: number; photoTop: number; photoWidth: number; photoHeight: number } }) {
   const c = useStageColors();
   const box = { position: 'absolute' as const, left: rect.photoLeft, top: rect.photoTop, width: rect.photoWidth, height: rect.photoHeight };
   if (picture.uri) {
     return <Image source={{ uri: picture.uri }} resizeMode="contain" resizeMethod="resize" fadeDuration={0} style={[box, styles.photo]} />;
   }
-  // No try-on: the look's figure standing in the stage's own light (the line-up's and the card's figure), not on a print.
-  const inset = Math.round(rect.photoWidth * 0.08);
-  const floor = Math.round(rect.photoHeight * 0.1);
+  // No try-on: the look's board (the line-up's and the card's), in the same frame a photograph has.
+  const inset = 8;
   return (
     <View style={[box, styles.print, { backgroundColor: c.show ? c.ground : c.surface, borderColor: c.line }]}>
-      <View style={{ position: 'absolute', left: inset, top: inset, width: rect.photoWidth - inset * 2, height: rect.photoHeight - inset - floor }}>
-        <Figure items={picture.items} width={rect.photoWidth - inset * 2} height={rect.photoHeight - inset - floor} lit />
+      <View style={{ position: 'absolute', left: inset, top: inset }}>
+        <Board items={picture.items} width={rect.photoWidth - inset * 2} height={rect.photoHeight - inset * 2} />
       </View>
     </View>
   );

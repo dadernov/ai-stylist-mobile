@@ -71,9 +71,11 @@ class GarmentFlat(FlatCase):
         result = await self.call(prediction())
         image = self.picture(result['image'])
         self.assertEqual(image.mode, 'RGBA')
-        # 600 x 800 garment, 4% margin each side (32 px), then at most 800 px.
+        # 600 x 800 garment, tidied (cutout_tidy): its halo eaten (3 px a side), a 2% margin each side (16 px),
+        # then at most 800 px.
         self.assertLessEqual(max(image.size), app.FLAT_MAX_SIDE)
-        self.assertAlmostEqual(image.width / image.height, 664 / 864, places=2)
+        self.assertAlmostEqual(image.width / image.height, 626 / 826, places=2)
+        self.assertEqual((result['cutoutMeta']['w'], result['cutoutMeta']['h']), image.size)
         alpha = np.asarray(image.getchannel('A'))
         self.assertEqual(alpha[0, 0], 0)
         self.assertEqual(alpha[image.height // 2, image.width // 2], 255)
@@ -165,7 +167,7 @@ class GarmentFlatResilience(FlatCase):
                 alpha = rgba.getchannel('A'); alpha.paste(20, (0, 0, 1024, 60)); rgba.putalpha(alpha)
             return rgba, b''
         image = self.picture((await self.call(prediction(), rembg=remove))['image'])
-        self.assertAlmostEqual(image.width / image.height, 664 / 864, places=2)
+        self.assertAlmostEqual(image.width / image.height, 626 / 826, places=2)
 
     async def test_a_failure_after_the_check_returns_the_picture_without_the_analysis(self):
         with patch.object(app, 'extract_palette', side_effect=RuntimeError('boom')):

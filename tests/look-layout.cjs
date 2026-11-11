@@ -150,15 +150,16 @@ const dress = item('dress', 'Платье', 'Верх');
   assert.ok(evening.find(p => p.id === 'heels').x > evening.find(p => p.id === 'frock').x, 'shoes at the foot of the dress');
   console.log('PASS: the collage — the lead largest, shoes and bag smaller, lower and in front, a little overlap, inside and centred');
 
-  // «Подиум»: the ideas' line-up and «Образы» draw a look as the standing figure (tests/lineup-figure.cjs), never a grid or
-  // a tilted collage; the figure waits for its pictures' shapes (a moment) instead of moving when they come.
-  for (const file of ['screens/RecommendationsScreen.tsx', 'components/lineup/LineUp.tsx', 'components/contact/FrameStage.tsx', 'components/contact/LooksGrid.tsx']) {
+  // «Разворот»: the ideas' line-up, the look's card and «Образы» draw a look as its board (tests/lineup-board.cjs): equal
+  // cells, never a tilted collage, never a figure «wearing» the pieces.
+  for (const file of ['screens/RecommendationsScreen.tsx', 'components/lineup/LineUp.tsx', 'components/lineup/DailyCard.tsx', 'components/contact/FrameStage.tsx', 'components/contact/LooksGrid.tsx']) {
     const source = fs.readFileSync(`${__dirname}/../src/${file}`, 'utf8');
-    assert.match(source, /<Figure\b/, file);
-    assert.ok(!/layoutLook|gridLook|piece\.rotate|<Look(Collage|Cover)\b/.test(source), `${file} has no grid, no tilt and no old cover`);
+    assert.match(source, /<Board\b/, file);
+    assert.ok(!/<Figure\b|layoutLook|gridLook|piece\.rotate|<Look(Collage|Cover)\b/.test(source), `${file} has no figure, no tilt and no old cover`);
   }
-  const figure = fs.readFileSync(`${__dirname}/../src/components/lineup/Figure.tsx`, 'utf8');
-  assert.match(figure, /figureLayout\(pieces, width, height\)/);
-  assert.match(figure, /opacity: hidden \? 0 : 1/, 'unseen until the shapes are known: nothing jumps');
-  console.log('PASS: the line-up and «Образы» stand looks up as figures');
+  const board = fs.readFileSync(`${__dirname}/../src/components/lineup/Board.tsx`, 'utf8');
+  assert.match(board, /boardGrid\(pieces\.length, width, height/);
+  assert.match(board, /resizeMode="contain"/);
+  assert.ok(!/rotate/.test(board), 'nothing on the board is turned');
+  console.log('PASS: the line-up, the card and «Образы» show looks as boards');
 }

@@ -1,4 +1,5 @@
 import type { AiResult, FlatAnalysis, FlatGarment } from '../services/ai';
+import { decodeCutoutMeta } from './cutoutMeta';
 
 // The photo's doubts about its own reading: the flat's reading replaces them with its own.
 const READING_DOUBTS = ['Тип вещи определён неуверенно', 'Рисунок определён неуверенно'];
@@ -46,7 +47,8 @@ export function readFlatResponse(result: any): FlatGarment {
   if (result?.skipped === true) return { image: '', checked: false, skipped: true };
   if (typeof result?.image !== 'string') throw new Error('no image');
   const analysis = result.analysis && typeof result.analysis === 'object' && typeof result.analysis.category === 'string' ? result.analysis : undefined;
-  return { image: result.image, analysis, checked: result.checked !== false };
+  const cutoutMeta = decodeCutoutMeta(result.cutoutMeta);
+  return { image: result.image, analysis, checked: result.checked !== false, ...(cutoutMeta ? { cutoutMeta } : {}) };
 }
 
 /** The colour a reading names: the server's colorName (its colour head and the cut-out's pixels, right far more often)

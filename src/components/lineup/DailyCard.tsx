@@ -6,13 +6,14 @@ import { AppPressable } from '../AppPressable';
 import { StageButton } from '../stage/StageButton';
 import { useStageColors } from '../stage/tokens';
 import { font } from '../studio/studio';
-import { Figure } from './Figure';
+import { Board } from './Board';
+import { boardPieces } from './board';
 
 export const DAILY_CARD_HEIGHT = 60;
 const THUMB = { width: 46, height: 52 };
 
 /**
- * The look of the day in a small window above the line-up: its figure as a thumbnail, «Образ дня» and its name, a small
+ * The look of the day in a small window above the line-up: its board as a thumbnail (its first four pieces, 2 × 2), «Образ дня» and its name, a small
  * «Примерить» (on a phone of 360 pt and wider). The whole row opens its card. While the day's look is still chosen, the same row says so (nothing jumps).
  */
 export function DailyCard({ items, title, waiting, onOpen, onTryOn }: { items: WardrobeItem[] | null; title: string; waiting?: boolean; onOpen: () => void; onTryOn: () => void }) {
@@ -25,8 +26,8 @@ export function DailyCard({ items, title, waiting, onOpen, onTryOn }: { items: W
     <View style={[styles.row, { borderColor: c.line, backgroundColor: c.surface }]}>
       <AppPressable haptics="selection" accessibilityRole="button" disabled={!ready} accessibilityLabel={ready ? `${t('Образ дня')}: ${title}` : t('Образ дня')}
         accessibilityHint={ready ? t('Открыть образ') : undefined} onPress={onOpen} style={styles.open}>
-        <View style={[styles.thumb, { backgroundColor: c.raised }]}>
-          {ready ? <Figure items={items!} width={THUMB.width - 6} height={THUMB.height - 6} /> : null}
+        <View style={[styles.thumb, { backgroundColor: c.show ? c.raised : c.surface, borderColor: c.line }]}>
+          {ready ? <Board items={boardPieces(items!).slice(0, 4)} width={THUMB.width} height={THUMB.height} mini /> : null}
         </View>
         <View style={styles.text}>
           <Text style={[font('regular'), styles.label, { color: c.soft }]} numberOfLines={1}>{t('Образ дня')}</Text>
@@ -42,7 +43,7 @@ export function DailyCard({ items, title, waiting, onOpen, onTryOn }: { items: W
 const styles = StyleSheet.create({
   row: { height: DAILY_CARD_HEIGHT, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, paddingLeft: 6, paddingRight: 8, gap: 8 },
   open: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch' },
-  thumb: { width: THUMB.width, height: THUMB.height, borderRadius: 2, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 3, overflow: 'hidden' },
+  thumb: { width: THUMB.width + 2, height: THUMB.height + 2, borderRadius: 2, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   text: { flex: 1, minWidth: 0, gap: 1 },
   label: { fontSize: 13, lineHeight: 17, flexShrink: 1 },
   title: { fontSize: 15, lineHeight: 20, flexShrink: 1 },

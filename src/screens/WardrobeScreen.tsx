@@ -24,6 +24,7 @@ import { AddQueueStrip } from '../components/studio/AddQueueStrip';
 import type { AddQueueControl } from '../components/useAddQueue';
 import { flatRunningFor, MAX_BATCH, queueActive, roomInQueue } from '../domain/addQueue';
 import { createFlatLedger, cutoutToKeep } from '../domain/flatLedger';
+import type { CutoutMeta } from '../domain/cutoutMeta';
 import { persistPhoto } from '../services/photos';
 import { hasAiConsent } from '../services/aiConsent';
 import { PhotoSourcePicker, PhotoSource } from '../components/PhotoSourcePicker';
@@ -323,14 +324,16 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   const forgetFlat = (id: string) => { for (const [request, target] of flatTargets.current) if (target === id) flatTargets.current.delete(request); };
   // The cut-out a flat replaces, as a file (a data URL must not reach the stored wardrobe): getting it back costs nothing.
   const keepCutout = async (cutout?: string) => { try { return (await persistPhoto(cutout, login)) || undefined; } catch { return undefined; } };
-  const putFlat = async (id: string, flat: string) => {
+  // What the server measured of each tidied picture the draft was offered (a cut-out, a flat): kept with the one saved.
+  const metaOf = useRef(new Map<string, CutoutMeta>());
+  const putFlat = async (id: string, flat: string, cutoutMeta?: CutoutMeta) => {
     const item = itemsRef.current.find(other => other.id === id);
     if (!item) return;
     const cutoutUri = await keepCutout(cutoutToKeep(item));
     // A new card picture is read for its style vector again.
-    onItemsChange(latest => latest.map(other => other.id === id ? { ...other, imageUri: flat, cutoutUri, styleVec: undefined } : other));
+    onItemsChange(latest => latest.map(other => other.id === id ? { ...other, imageUri: flat, cutoutUri, styleVec: undefined, cutoutMeta } : other));
   };
-  const restoreCutout = (id: string) => onItemsChange(latest => latest.map(item => item.id === id && item.cutoutUri ? { ...item, imageUri: item.cutoutUri, cutoutUri: undefined, styleVec: undefined } : item));
+  const restoreCutout = (id: string) => onItemsChange(latest => latest.map(item => item.id === id && item.cutoutUri ? { ...item, imageUri: item.cutoutUri, cutoutUri: undefined, styleVec: undefined, cutoutMeta: undefined } : item));
   // Smoothing an item already in the wardrobe, from its card: the one in progress.
   const [flatBusyId, setFlatBusyId] = useState<string | null>(null);
   // Claimed synchronously before the consent await: a double tap, or a flat of the same photo still on its way, never pays twice.
@@ -350,7 +353,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
       // Not compared with the photo (the server's recognition was down or busy): it never replaces a card unseen.
       if (!flat.checked) { Alert.alert(t('Не удалось выровнять фото'), t('Не получилось проверить, что на ровном фото та же вещь, поэтому оставили прежнее. Попробуй позже.')); return; }
       forgetFlat(item.id);
-      await putFlat(item.id, flat.image);
+      await putFlat(item.id, flat.image, flat.cutoutMeta);
     } catch (error: any) {
       Alert.alert(t('Не удалось выровнять фото'), t(String(error?.message || 'Попробуй ещё раз.')));
     } finally {
@@ -514,6 +517,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
       tags: draftPalette.length ? draftPalette : [],
       imageUri: draftPhoto,
       cutoutUri: existing?.imageUri === draftPhoto ? existing?.cutoutUri : undefined,
+      cutoutMeta: existing?.imageUri === draftPhoto ? existing?.cutoutMeta : metaOf.current.get(draftPhoto),
       sourceImageUri: sourcePhoto || draftPhoto,
       size: draftSize,
       store: draftStore,
@@ -583,7 +587,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
       // Saved already: only its picture changes, never what it was saved as. An unchecked flat (not compared with the photo)
       // never goes onto a saved card, and in the draft it is only offered: the person picks it or not.
       const saved = flatTargets.current.get(requestId);
-      if (saved) { flatTargets.current.delete(requestId); if (flat.checked) await putFlat(saved, flat.image); return; }
+      if (flat.cutoutMeta) metaOf.current.set(flat.image, flat.cutoutMeta);
+      if (saved) { flatTargets.current.delete(requestId); if (flat.checked) await putFlat(saved, flat.image, flat.cutoutMeta); return; }
       if (flatRequestRef.current !== requestId) return;
       setDraftFlat({ flat: flat.image, cutout, busy: false });
       if (flat.checked) setDraftPhoto(flat.image);
@@ -655,6 +660,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
       if (analysisRequestRef.current !== requestId) return; // ответ на уже неактуальное фото
       setAnalysis(result);
       applyReading(result);
+      if (result.bgRemovedBase64 && result.cutoutMeta) metaOf.current.set(result.bgRemovedBase64, result.cutoutMeta);
       // The same photo read again: the draft stays on the flat or the cut-out it shows.
       if (result.bgRemovedBase64 && flatForRef.current !== photoUri) {
         setDraftPhoto(result.bgRemovedBase64);

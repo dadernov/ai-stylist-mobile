@@ -1,3 +1,5 @@
+import type { CutoutMeta } from '../domain/cutoutMeta';
+
 export type ClothingItem = {
   id: string;
   name: string;
@@ -47,6 +49,9 @@ export type WardrobeItem = ClothingItem & {
   styleVec?: string;
   /** Added in a batch and read without certainty: the person is asked to check it. */
   needsReview?: boolean;
+  /** What the server measured of the cut-out on the card (imageUri): its trimmed size and opaque share, whether it was
+   *  tidied. Absent on older items until the background re-tidy reaches them (services/tidyQueue). */
+  cutoutMeta?: CutoutMeta;
 };
 
 export const wardrobeItems: WardrobeItem[] = [];

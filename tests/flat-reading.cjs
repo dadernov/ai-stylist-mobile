@@ -67,6 +67,10 @@ assert.equal(readFlatResponse({ image: 'x', checked: false }).checked, false);
 assert.equal(readFlatResponse({ image: 'x', checked: true, analysis: { category: 'Худи' } }).analysis.category, 'Худи');
 assert.equal(readFlatResponse({ image: 'x', analysis: { category: 7 } }).analysis, undefined);
 assert.throws(() => readFlatResponse({}));
+// The server's measure of the tidied flat comes with it (a broken one is dropped, snake_case from an older build read).
+assert.deepEqual(readFlatResponse({ image: 'x', cutoutMeta: { w: 400, h: 600, fill: 0.62, rotatedDeg: -8, tidied: true } }).cutoutMeta, { w: 400, h: 600, fill: 0.62, rotatedDeg: -8, tidied: true });
+assert.equal(readFlatResponse({ image: 'x', cutoutMeta: { w: 0, h: 600, fill: 0.6 } }).cutoutMeta, undefined);
+assert.equal(readFlatResponse({ image: 'x', cutoutMeta: { w: 10, h: 20, fill: 0.5, rotated_deg: 12 } }).cutoutMeta.rotatedDeg, 12);
 // A flat sent alongside /analyze for a category of no flat section: skipped, with nothing to show.
 assert.deepEqual(readFlatResponse({ skipped: true, checked: false }), { image: '', checked: false, skipped: true });
 

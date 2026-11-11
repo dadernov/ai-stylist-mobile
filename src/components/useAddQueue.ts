@@ -23,7 +23,9 @@ function itemOf(id: string, result: AiResult, card: string, source: string, name
   const pattern = result.pattern || 'Не определено';
   return { id, name: suggestItemName({ category, color, pattern }) || name(category), category, section: getSectionByCategory(category), color: color || 'Не определено',
     season: result.season || 'Не определено', pattern, tags: [...new Set(palette)].slice(0, 5), imageUri: card, sourceImageUri: source,
-    traits: result.traits ? decodeTraits(result.traits) : undefined, needsReview: needsCheck(result) || undefined };
+    traits: result.traits ? decodeTraits(result.traits) : undefined, needsReview: needsCheck(result) || undefined,
+    // The server's measure of its tidied cut-out, when the card is that cut-out.
+    cutoutMeta: result.bgRemovedBase64 && result.cutoutMeta ? result.cutoutMeta : undefined };
 }
 
 /** HEIC and sideways photos become an upright JPEG, bounded as the single add's picker bounds them: a 24 MP original is over the server's limit. */
@@ -120,7 +122,7 @@ export function useAddQueue({ login, ready, setItems, name }: { login: string; r
           made = !flat.skipped;
           if (!flat.skipped && flat.checked && alive.current && !isPurged(login)) {
             const stored = (await persistPhoto(flat.image, login)) || flat.image;
-            if (alive.current) setItems(items => items.map(other => other.id === itemId && other.imageUri === card ? { ...other, imageUri: stored, cutoutUri: card, styleVec: undefined } : other));
+            if (alive.current) setItems(items => items.map(other => other.id === itemId && other.imageUri === card ? { ...other, imageUri: stored, cutoutUri: card, styleVec: undefined, cutoutMeta: flat.cutoutMeta } : other));
           }
         } catch { /* the cut-out stays */ }
         update(queue => markFlatSettled(queue, entry.id, made));

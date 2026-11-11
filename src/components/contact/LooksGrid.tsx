@@ -4,10 +4,13 @@ import { WardrobeItem } from '../../data/mock';
 import { AppPressable } from '../AppPressable';
 import { useStageColors } from '../stage/tokens';
 import { font } from '../studio/studio';
-import { Figure } from '../lineup/Figure';
+import { Board } from '../lineup/Board';
 import { gridGeometry, GRID_GAP } from './contact';
 
-/** One look in the grid: its try-on photograph, or its pieces printed as a small standing figure; its name and one line. */
+/** The board's margin inside its frame. */
+const BOARD_INSET = 6;
+
+/** One look in the grid: its try-on photograph, or its pieces as a small board; its name and one line. */
 export type GridLook = {
   key: string;
   uri?: string | null;
@@ -24,8 +27,8 @@ export type GridLook = {
 type Geometry = ReturnType<typeof gridGeometry>;
 
 /**
- * «Образы» as a plain grid: two columns of frames (a thin frame, the photograph whole in it or the look's figure on a light
- * print), the name under each in Golos, a soft line under the name. Rows of one height in one FlatList: nothing is
+ * «Образы» as a plain grid: two columns of frames (a thin frame, the photograph whole in it or the look's board without
+ * names), the name under each in Golos, a soft line under the name. Rows of one height in one FlatList: nothing is
  * measured while it scrolls, the pictures are small.
  */
 export function LooksGrid({ data, width, onOpen }: { data: GridLook[]; width: number; onOpen: (key: string) => void }) {
@@ -58,8 +61,8 @@ const Cell = memo(function Cell({ look, geometry, onOpen }: { look: GridLook; ge
         {look.uri ? (
           <Image source={{ uri: look.uri }} resizeMode="contain" resizeMethod="resize" fadeDuration={0} style={{ width: cellWidth - 2, height: frameHeight - 2 }} />
         ) : (
-          // No try-on: the look's figure standing in the stage's own light, the same frame as a photograph.
-          <View style={styles.figure}><Figure items={look.items} width={cellWidth - 20} height={frameHeight - 26} lit reflect={false} /></View>
+          // No try-on: the look's board, small and without names, in the same frame as a photograph.
+          <View style={styles.board}><Board items={look.items} width={cellWidth - 2 - BOARD_INSET * 2} height={frameHeight - 2 - BOARD_INSET * 2} names={false} /></View>
         )}
         {look.busy ? <View style={[styles.busy, { backgroundColor: c.surface }]}><ActivityIndicator size="small" color={c.ink} /></View> : null}
       </View>
@@ -81,7 +84,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 16 },
   row: { flexDirection: 'row', gap: GRID_GAP },
   frame: { borderWidth: 1, borderRadius: 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  figure: { position: 'absolute', left: 10, right: 10, top: 8, bottom: 18, alignItems: 'center' },
+  board: { position: 'absolute', left: BOARD_INSET, top: BOARD_INSET },
   busy: { position: 'absolute', right: 8, bottom: 8, width: 32, height: 32, borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 15, lineHeight: 20 },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
