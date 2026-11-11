@@ -145,17 +145,19 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
   assert.ok(!('barcodeBars' in pass) && !('seasonCode' in pass));
   const passFile = fs.readFileSync(path.join(__dirname, '../src/components/profile/BackstagePass.tsx'), 'utf8');
   assert.ok(!/Проход всюду|За кулисы|'Модель'|Barcode|ExitNumber/.test(passFile), 'none of the invented badges');
-  for (const aspect of [0.5625, 0.75, 1, 1.5, null]) {
-    const crop = pass.portraitCrop(aspect, 112, 140);
-    assert.ok(crop.width >= 112 - 0.01 && crop.height >= 140 - 0.01, `${aspect}: the portrait fills its frame`);
-    assert.ok(crop.left <= 0.01 && crop.left + crop.width >= 112 - 0.01 && crop.top <= 0.01 && crop.top + crop.height >= 140 - 0.01, `${aspect}: no gap at an edge`);
-    if (aspect) assert.ok(Math.abs(crop.width / crop.height - aspect) < 0.001, `${aspect}: never stretched`);
+  // The owner (2026-11-11): the whole photo in the window, never cropped: portrait and landscape photos fit inside it.
+  for (const aspect of [0.5625, 0.75, 1, 1.5, 16 / 9, null]) {
+    const fit = pass.portraitFit(aspect, 112, 146);
+    assert.ok(fit.left >= -0.01 && fit.top >= -0.01 && fit.left + fit.width <= 112.01 && fit.top + fit.height <= 146.01, `${aspect}: the whole photo inside the frame`);
+    assert.ok(Math.abs(fit.width - 112) < 0.01 || Math.abs(fit.height - 146) < 0.01, `${aspect}: as large as the frame allows`);
+    if (aspect) assert.ok(Math.abs(fit.width / fit.height - aspect) < 0.001, `${aspect}: never stretched`);
   }
+  assert.ok(!/AppPressable|onPortraitPress/.test(passFile), 'the portrait is a picture, not a button');
   for (const width of [320, 375, 390, 430]) {
     const g = pass.passGeometry(width);
     assert.ok(g.width <= width - 40 && g.inner === g.width - g.pad * 2 && g.columnWidth >= 100, `${width}: the pass fits with its column`);
     // Short enough that the list's first rows stand under it: the card (its pads, the slot, the portrait) under 200 pt.
     assert.ok(g.pad * 2 + 16 + g.portraitHeight <= 200, `${width}: a calm, short pass`);
   }
-  console.log('PASS: backstage pass — name sizes at 228–304 pt, no invented badges, portrait crop, a short pass');
+  console.log('PASS: backstage pass — name sizes at 228–304 pt, no invented badges, the whole portrait, a short pass');
 }
