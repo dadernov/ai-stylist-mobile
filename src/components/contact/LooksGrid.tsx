@@ -6,7 +6,6 @@ import { useStageColors } from '../stage/tokens';
 import { font } from '../studio/studio';
 import { Figure } from '../lineup/Figure';
 import { gridGeometry, GRID_GAP } from './contact';
-import { PRINT_GROUND } from './FrameStage';
 
 /** One look in the grid: its try-on photograph, or its pieces printed as a small standing figure; its name and one line. */
 export type GridLook = {
@@ -55,11 +54,12 @@ const Cell = memo(function Cell({ look, geometry, onOpen }: { look: GridLook; ge
   return (
     <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={[look.name, look.note].filter(Boolean).join('. ')}
       onPress={() => onOpen(look.key)} style={{ width: cellWidth }}>
-      <View style={[styles.frame, { height: frameHeight, borderColor: c.line, backgroundColor: look.uri ? c.raised : PRINT_GROUND }]}>
+      <View style={[styles.frame, { height: frameHeight, borderColor: c.line, backgroundColor: look.uri ? c.raised : c.show ? c.ground : c.surface }]}>
         {look.uri ? (
           <Image source={{ uri: look.uri }} resizeMode="contain" resizeMethod="resize" fadeDuration={0} style={{ width: cellWidth - 2, height: frameHeight - 2 }} />
         ) : (
-          <Figure items={look.items} width={cellWidth - 24} height={frameHeight - 22} light="studio" />
+          // No try-on: the look's figure standing in the stage's own light, the same frame as a photograph.
+          <View style={styles.figure}><Figure items={look.items} width={cellWidth - 20} height={frameHeight - 26} lit reflect={false} /></View>
         )}
         {look.busy ? <View style={[styles.busy, { backgroundColor: c.surface }]}><ActivityIndicator size="small" color={c.ink} /></View> : null}
       </View>
@@ -81,6 +81,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 16 },
   row: { flexDirection: 'row', gap: GRID_GAP },
   frame: { borderWidth: 1, borderRadius: 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  figure: { position: 'absolute', left: 10, right: 10, top: 8, bottom: 18, alignItems: 'center' },
   busy: { position: 'absolute', right: 8, bottom: 8, width: 32, height: 32, borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 15, lineHeight: 20 },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -48,8 +48,10 @@ type DockApi = {
   windowUp: boolean;
   /** The look shown in full on the screen itself: the corner window and the «ready» banner leave it alone. */
   showingInline: (id: string | null) => void;
+  /** A garment taken out of the look on its setup step (its «−»): told to whoever holds a choice of garments. Returns the unsubscribe. */
+  onSetupRemove: (listener: (itemId: string) => void) => () => void;
 };
-const DockContext = createContext<DockApi>({ open: () => {}, prepare: () => {}, viewed: () => {}, windowUp: false, showingInline: () => {} });
+const DockContext = createContext<DockApi>({ open: () => {}, prepare: () => {}, viewed: () => {}, windowUp: false, showingInline: () => {}, onSetupRemove: () => () => {} });
 
 /** Opens a try-on in the big generation window, or a new one at its setup step; closing leaves a running try-on in the dock. */
 export const useGenerationDock = () => useContext(DockContext);
@@ -166,7 +168,12 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   const [inlineId, setInlineId] = useState<string | null>(null);
   const inlineRef = useRef<string | null>(null);
   const showingInline = useCallback((id: string | null) => { inlineRef.current = id; setInlineId(id); }, []);
-  const api = useMemo(() => ({ open, prepare, viewed, windowUp, showingInline }), [open, prepare, viewed, windowUp, showingInline]);
+  const removeListeners = useRef(new Set<(itemId: string) => void>());
+  const onSetupRemove = useCallback((listener: (itemId: string) => void) => {
+    removeListeners.current.add(listener);
+    return () => { removeListeners.current.delete(listener); };
+  }, []);
+  const api = useMemo(() => ({ open, prepare, viewed, windowUp, showingInline, onSetupRemove }), [open, prepare, viewed, windowUp, showingInline, onSetupRemove]);
   const byId = new Map(jobs.map(job => [job.id, job]));
   const dockJobs = docked.map(id => byId.get(id)).filter(Boolean) as TryOnJob[];
   // A page asked for by its look (the small window, "Open the generation") becomes a number once the look is docked.
@@ -285,6 +292,23 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     }
   };
 
+  // A garment taken out on the setup step («−»): the step goes on with the rest, its fingerprint worked out again before
+  // its button can send it (the button stays dim meanwhile); the last one taken out closes the step. Nothing is sent here.
+  const removeFromSetup = (id: string) => {
+    const look = setup;
+    if (!look || starting) return;
+    const rest = look.items.filter(item => item.id !== id);
+    removeListeners.current.forEach(listener => listener(id));
+    if (!rest.length) { close(); return; }
+    const { [id]: _gone, ...options } = look.options;
+    setSetup({ ...look, items: rest, options, context: null, fresh: false, name: '' });
+    const same = (current: TryOnSetup) => current.items.length === rest.length && current.items.every((item, at) => item.id === rest[at].id);
+    void tryOnContext(modelUri || '', rest).catch(() => null).then(context => {
+      const fresh = Boolean(context) && store.getSnapshot().jobs.some(job => job.context === context && job.status === 'succeeded');
+      setSetup(current => (current && same(current) ? { ...current, context, fresh } : current));
+    });
+  };
+
   const sharing = useShareChoice(login);
   // The root outlet draws the window above the favourites' provider: they are handed on to it.
   const favorites = useFavorites();
@@ -328,7 +352,8 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
         // What stands in the way is said here: the button below stays dim until it is solved.
         warnings: warningsOf(setup),
         canGenerate: canSend(setup),
-        onOptions: options => setSetup(current => current && { ...current, options }), onGenerate: () => { void generate(); } }}
+        onOptions: options => setSetup(current => current && { ...current, options }), onGenerate: () => { void generate(); },
+        onRemove: removeFromSetup }}
     /></FavoritesProvider>
   ) : windowOpen && dockJobs.length ? (
     <FavoritesProvider value={favorites}><GenerationStage

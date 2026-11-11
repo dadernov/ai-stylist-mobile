@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PhotoViewer } from '../components/ResultKit';
 import { usePhotoPicker } from '../components/usePhotoPicker';
 import { PhotoSource, PhotoSourcePicker } from '../components/PhotoSourcePicker';
 import { useTheme } from '../constants/ThemeContext';
@@ -79,7 +78,6 @@ export function ProfileScreen({
   const { lang, setLang } = useLanguage();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -112,7 +110,6 @@ export function ProfileScreen({
   return (
     <View style={styles.container}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <PhotoViewer uri={previewUri} onClose={() => setPreviewUri(null)} />
       <ChoiceSheet visible={languageOpen} title={t('Язык')} options={LANGUAGES.map(item => ({ value: item.code, label: item.label }))} value={lang}
         onChoose={code => { setLang(code); setLanguageOpen(false); }} onClose={() => setLanguageOpen(false)} />
       {helpOpen ? <ProductHelp onClose={() => setHelpOpen(false)} /> : null}
@@ -123,8 +120,8 @@ export function ProfileScreen({
         scrollEventThrottle={16} onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: NATIVE })}>
         {/* A length of strap shows under the clock, so the pass reads as hanging from it. */}
         <View style={{ paddingTop: insets.top + STRAP_SHOWN }} onLayout={event => setPassBottom(event.nativeEvent.layout.height)}>
-          {/* The full-length picture opens on a tap on the portrait; with none, the camera or the gallery. */}
-          <BackstagePass name={name} portraitUri={portrait} onPortraitPress={() => (modelUri ? setPreviewUri(modelUri) : setSourceOpen(true))}
+          {/* The portrait is only a picture (a tap does nothing): the photo is changed in «Фото для примерки» below. */}
+          <BackstagePass name={name} portraitUri={portrait}
             tryOns={exits} topInset={insets.top + STRAP_SHOWN} screenWidth={width} show={isDark} />
         </View>
 

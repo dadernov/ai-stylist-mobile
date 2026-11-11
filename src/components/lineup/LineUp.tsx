@@ -9,10 +9,10 @@ import { STAGE_IMAGES } from '../stage/images';
 import { Spot } from '../stage/Spot';
 import { useStageScene } from '../stage/StageBackdrop';
 import { useStageColors } from '../stage/tokens';
-import { rubberBand, snapTarget } from '../studio/railMotion';
+import { rubberBand } from '../studio/railMotion';
 import { font, useReducedMotion } from '../studio/studio';
 import { Figure } from './Figure';
-import { lineupBands, lineupGeometry, lineupKeyframes } from './figure';
+import { lineupBands, lineupGeometry, lineupKeyframes, lineupSnap } from './figure';
 
 const NATIVE = Platform.OS !== 'web';
 /** On the web `hidden` is still a scroll container: a click on a figure half off the stage would scroll the stage. */
@@ -74,14 +74,24 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
   });
 
   const position = useRef(new Animated.Value(index)).current;
-  const live = useRef({ exits, index, reduced, pitch: geometry.pitch, onFocus, onOpen, now: index, target: index, drag: null as null | { base: number; grab: number; dx: number; origin: number } }).current;
+  const live = useRef({ exits, index, reduced, pitch: geometry.pitch, onFocus, onOpen, now: index, target: index, drag: null as null | { base: number; grab: number; dx: number; origin: number }, dragEnded: 0 }).current;
+  // A tap is never the end of a drag (on the web the release still clicks what is under the finger).
+  const justDragged = () => Date.now() - live.dragEnded < 350;
   live.exits = exits;
   live.reduced = reduced;
   live.pitch = Math.max(1, geometry.pitch);
   live.onFocus = onFocus;
   live.onOpen = onOpen;
 
-  // Whichever exit is nearest comes into the light, with a tick.
+  // Whichever exit is nearest comes into the light with a tick. The screen hears of it (onFocus re-renders the whole
+  // screen: the line under the stage, the buttons) only once the finger has let go: told at mid-drag, that re-render
+  // stalled the finger's frames right at the half-way point, and the stage seemed to stick there.
+  const told = useRef(index);
+  const tell = (at: number) => {
+    if (at === told.current || !live.exits[at]) return;
+    told.current = at;
+    live.onFocus(live.exits[at].key);
+  };
   const arrive = (value: number) => {
     live.now = value;
     if (!live.exits.length) return;
@@ -89,11 +99,13 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
     if (nearest !== live.index) {
       live.index = nearest;
       selectionHaptic();
-      live.onFocus(live.exits[nearest].key);
     }
+    // Landing: told when the stage is nearly there (the last of the spring is too small to stall).
+    if (!live.drag && Math.abs(value - live.target) < 0.12) tell(live.target);
   };
   useEffect(() => {
-    const id = position.addListener(({ value }) => { arrive(value); });
+    // Under the finger JS knows the position better than the native side's late reports of the last spring.
+    const id = position.addListener(({ value }) => { if (!live.drag) arrive(value); });
     return () => position.removeListener(id);
   }, []);
   useEffect(() => { if (NATIVE) Animated.timing(position, { toValue: live.index, duration: 0, useNativeDriver: true }).start(); }, []);
@@ -102,8 +114,9 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
     live.target = target;
     const animation = live.reduced
       ? Animated.timing(position, { toValue: target, duration: 260, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE })
-      : Animated.spring(position, { toValue: target, velocity, stiffness: 200, damping: 27, mass: 1, restSpeedThreshold: 0.005, restDisplacementThreshold: 0.001, useNativeDriver: NATIVE });
-    animation.start();
+      // Close to critically damped: it carries the flick's momentum and settles on the exit without a wobble.
+      : Animated.spring(position, { toValue: target, velocity, stiffness: 180, damping: 26, mass: 1, overshootClamping: false, restSpeedThreshold: 0.01, restDisplacementThreshold: 0.002, useNativeDriver: NATIVE });
+    animation.start(({ finished }) => { if (finished) { live.now = target; tell(target); } });
   }, []);
   const moveTo = useCallback((to: number) => {
     const target = Math.max(0, Math.min(live.exits.length - 1, to));
@@ -111,32 +124,39 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
     runTo(target);
   }, []);
 
-  // A new list (an exit put aside, the ideas arriving): the stage stands where the exit in the light now is.
+  // A new list (an exit put aside, the ideas arriving): the stage stands where the exit in the light now is. A finger
+  // still on it carries on from there.
   const listKey = exits.map(exit => exit.key).join('|');
   useLayoutEffect(() => {
     position.stopAnimation();
-    live.index = live.now = live.target = index;
+    live.index = live.now = live.target = told.current = index;
     position.setValue(index);
+    if (live.drag) { live.drag.base = index + (live.drag.dx - live.drag.grab) / live.pitch; live.drag.origin = index; }
   }, [listKey]);
   // The exit chosen from outside (a number of the pager): the stage moves there.
-  useEffect(() => { if (index !== live.index) { live.index = index; runTo(index); } }, [index]);
+  useEffect(() => { told.current = index; if (index !== live.target) { live.index = index; runTo(index); } }, [index]);
 
   const land = (dx: number, velocityX: number) => {
     const drag = live.drag;
     live.drag = null;
     if (!drag) return;
+    live.dragEnded = Date.now();
     const max = live.exits.length - 1;
     if (live.reduced) {
       // Nothing followed the finger: a clear swipe steps one exit, and the exits cross-fade.
       if (Math.abs(dx) > 36 || Math.abs(velocityX) > 0.3) runTo(Math.max(0, Math.min(max, live.target + (dx < 0 ? 1 : -1))));
       return;
     }
-    const target = snapTarget({ position: Math.min(max, Math.max(0, live.now)), velocityX, anchor: live.target, origin: drag.origin, min: 0, max });
-    runTo(target, Math.max(-14, Math.min(14, -velocityX * 1000 / live.pitch)));
+    const target = lineupSnap({ position: Math.min(max, Math.max(0, live.now)), origin: drag.origin, velocityX, max });
+    // The finger's speed carries on into the spring (in exits a second), so a flick never slows down before it lands.
+    runTo(target, Math.max(-12, Math.min(12, -velocityX * 1000 / live.pitch)));
   };
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+    // Taken before a piece or a band (pressables under the finger) can hold on to it.
+    onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
     onPanResponderTerminationRequest: () => false,
+    onShouldBlockNativeResponder: () => true,
     onPanResponderGrant: (_, g) => {
       const drag = { base: live.now, grab: g.dx, dx: g.dx, origin: live.now };
       live.drag = drag;
@@ -185,6 +205,7 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const pressPiece = useCallback((key: string, item: WardrobeItem) => {
+    if (justDragged()) return;
     timers.current.forEach(clearTimeout);
     setNamed({ key, id: item.id });
     timers.current = [
@@ -218,7 +239,7 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
         {stage ? lineupBands(stage.width, geometry.figureWidth, index > 0, index < count - 1).map(band => (
           <AppPressable key={`band${band.d}`} accessibilityRole="button" focusable={false} feedback={false}
             accessibilityLabel={band.d === 0 ? stageLabel : exits[index + band.d]?.label}
-            onPress={() => { if (band.d !== 0) moveTo(live.target + band.d); else if (exit) onOpen(exit.key); }}
+            onPress={() => { if (justDragged()) return; if (band.d !== 0) moveTo(live.target + band.d); else if (exit) onOpen(exit.key); }}
             style={[{ position: 'absolute', top: geometry.figureTop, height: geometry.figureHeight, left: band.left, width: band.right - band.left }, NO_RING]}>{null}</AppPressable>
         )) : null}
         {stage ? places.map(at => (

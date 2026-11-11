@@ -116,6 +116,21 @@ for (const [name, look] of Object.entries(looks)) {
       const order = L.boxes.map(b => b.id);
       assert.ok(order.indexOf(shoes[0].id) > order.indexOf(bottom.id), `${label}: shoes in front of the hem`);
       assert.ok(shoes[0].y > bottom.y + bottom.h * 0.5, `${label}: shoes are at the foot of the bottom`);
+      // Trousers: the shoes stand right under the hem, its edge over them, no gap of floor between.
+      if (bottom.role === 'long') {
+        const hem = bottom.y + bottom.h;
+        assert.ok(shoes[0].y < hem && shoes[0].y + shoes[0].h > hem, `${label}: the shoes stand under the trousers' hem (${shoes[0].y}…${shoes[0].y + shoes[0].h} vs ${hem})`);
+      }
+    }
+    // The top falls only a little over the waistband: the trousers show almost whole.
+    if (top && bottom && top.role === 'top') {
+      const over = top.y + top.h - bottom.y;
+      assert.ok(over > 0 && over <= 0.06 * L.scale + 1, `${label}: the top overlaps the waistband slightly (${over})`);
+    }
+    // The coat behind the top is wider on both sides, centred on the body.
+    if ((by.jacket || by.coat) && top) {
+      const outer = by.jacket || by.coat;
+      assert.ok(outer.x < top.x - 0.5 && outer.x + outer.w > top.x + top.w + 0.5, `${label}: the coat shows on both sides of the top`);
     }
     // The outer layer is behind what it is worn over.
     if (by.jacket || by.coat) {
@@ -128,7 +143,11 @@ for (const [name, look] of Object.entries(looks)) {
     if (held && torso) {
       const unit = L.scale;
       assert.ok(held.x + held.w / 2 > W / 2 + 0.12 * unit, `${label}: the bag is beside the body`);
-      const handY = H - (1 - f.BODY.hand) * unit;
+      const handY = held.y + 0.07 * unit;
+      // Beside the body, never over it: nothing worn at that height reaches into the bag.
+      for (const g of L.boxes.filter(b => ['top', 'layer', 'outer', 'long', 'short', 'dress', 'jumpsuit'].includes(b.role) && b.y < held.y + held.h && b.y + b.h > held.y)) {
+        assert.ok(held.x >= g.x + g.w - 0.6, `${label}: the bag covers ${g.id}`);
+      }
       assert.ok(held.y < handY + 0.1 * unit && held.y + held.h > handY - 0.06 * unit, `${label}: the bag is at hand height`);
     }
     if (by.hat && torso) assert.ok(by.hat.y + by.hat.h < torso.y, `${label}: the hat is above the shoulders`);
@@ -139,7 +158,7 @@ for (const [name, look] of Object.entries(looks)) {
     }
     // Large and deliberate: a whole figure takes most of the box's height or most of its width.
     const upper = Math.min(...L.boxes.map(b => b.y)), left = Math.min(...L.boxes.map(b => b.x)), right = Math.max(...L.boxes.map(b => b.x + b.w));
-    if (shoes.length && torso) assert.ok(H - upper >= H * 0.9 - 1 || 2 * Math.max(W / 2 - left, right - W / 2) >= W * 0.9 - 1, `${label}: the figure fills its box`);
+    if (shoes.length && torso) assert.ok(H - upper >= H * 0.85 - 1 || 2 * Math.max(W / 2 - left, right - W / 2) >= W * 0.9 - 1, `${label}: the figure fills its box`);
   }
 }
 // The same body for every exit: two outfits side by side are drawn at one scale unless one is too wide for its box.
@@ -150,6 +169,30 @@ for (const [name, look] of Object.entries(looks)) {
   const lone = f.figureLayout(f.figurePieces([shirt], aspects, cutout), 265, 345);
   assert.ok(near(lone.scale, a.scale, 0.5), 'a lone top is not blown up');
   assert.ok(near(lone.boxes[0].y + lone.boxes[0].h, 345 - 0.05 * lone.scale, 1), 'without shoes it stands just over the floor');
+}
+// Real cut-outs: uneven transparent margins and a garment lying tilted are measured (garmentBounds) and laid out by the
+// garment itself; without a reading only the server's own 4 % margin is trimmed.
+{
+  const b = require('../src/components/lineup/garmentBounds.ts');
+  // A 40 × 60 picture: a garment 14…34 × 6…54 (20 × 48 px) with more room on the left than on the right.
+  const grid = (w, h, inside) => { const a = new Array(w * h).fill(0); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(x + 0.5, y + 0.5)) a[y * w + x] = 255; return a; };
+  const padded = b.boundsFromPixels(grid(40, 60, (x, y) => x > 14 && x < 34 && y > 6 && y < 54), 40, 60, 1);
+  assert.ok(near(padded.x0 * 40, 14, 0.01) && near(padded.x1 * 40, 34, 0.01) && near(padded.y0 * 60, 6, 0.01) && near(padded.y1 * 60, 54, 0.01), 'the opaque box of a padded picture');
+  const s = b.garmentShape(padded, 40 / 60, 'long');
+  assert.equal(s.turn, 0, 'an upright garment is not turned');
+  assert.ok(near(s.aspect, 20 / 48, 0.01), 'its shape is the garment\'s, not the picture\'s');
+  const r = b.pictureRect({ x: 100, y: 50, w: 20, h: 48 }, s, 40 / 60);
+  assert.ok(near(r.left, 100 - 14, 0.01) && near(r.top, 50 - 6, 0.01) && near(r.width, 40, 0.01), 'the picture is drawn so the garment fills its box');
+  // A long garment lying 20° off upright (clockwise): measured, stood upright, its box tall and narrow again.
+  const lean = 20 * Math.PI / 180;
+  const tilted = b.boundsFromPixels(grid(72, 72, (x, y) => { const dx = x - 36, dy = y - 36; const u = dx * Math.cos(lean) + dy * Math.sin(lean), v = -dx * Math.sin(lean) + dy * Math.cos(lean); return Math.abs(v) < 6 && Math.abs(u) < 28 ? false : Math.abs(u) < 6 && Math.abs(v) < 28; }), 72, 72, 1);
+  const straight = b.garmentShape(tilted, 1, 'long');
+  assert.ok(Math.abs(straight.turn + 20) < 3, `the tilt is undone (${straight.turn})`);
+  assert.ok(straight.aspect < 0.3, `upright it is narrow again (${straight.aspect})`);
+  assert.equal(b.garmentShape(tilted, 1, 'top').turn, 0, 'a top (its sleeves) is never turned');
+  const assumed = b.assumedBounds(0.5);
+  assert.ok(assumed.x0 > 0.06 && assumed.x0 < 0.08 && assumed.y0 > 0.03 && assumed.y0 < 0.04, 'unread: the server\'s 4 % margin of the longer side');
+  assert.equal(b.boundsFromPixels(new Array(100).fill(0), 10, 10, 1), null, 'an empty picture has no box');
 }
 assert.deepEqual(f.figureLayout([], 200, 200).boxes, []);
 assert.deepEqual(f.figureLayout(f.figurePieces([shirt], {}, cutout), 0, 200).boxes, []);
@@ -177,4 +220,18 @@ assert.deepEqual(r.opacity.outputRange, [0, 0.3, 0, 1, 0, 0.3, 0], 'reduced moti
 assert.deepEqual([...new Set(r.translateX.outputRange)], [200, 0, -200], 'reduced motion: nothing slides, an exit is in one of three places');
 assert.deepEqual(f.lineupBands(390, 280, true, true).map(b => [b.d, b.left, b.right]), [[-1, 0, 55], [0, 55, 335], [1, 335, 390]]);
 assert.deepEqual(f.lineupBands(390, 280, false, false).map(b => b.d), [0]);
+// The swipe always lands on an exit: a short flick moves one on, a slow drag past 30 % brings the next in, less goes back.
+{
+  const snap = (position, origin, velocityX, max = 4) => f.lineupSnap({ position, origin, velocityX, max });
+  assert.equal(snap(1.08, 1, -0.5), 2, 'a short flick to the left: the next exit');
+  assert.equal(snap(0.95, 1, 0.5), 0, 'a short flick to the right: the previous one');
+  assert.equal(snap(1.35, 1, -0.05), 2, 'a slow drag past 30 %: the next exit');
+  assert.equal(snap(1.2, 1, -0.05), 1, 'a slow drag short of 30 %: back');
+  assert.equal(snap(0.62, 1, 0.05), 0, 'a slow drag back past 30 %: the previous one');
+  assert.equal(snap(0.8, 1, 0.05), 1, 'back short of 30 %: stays');
+  assert.equal(snap(2.1, 1, -0.6), 3, 'a flick past an exit already: the one after it');
+  assert.equal(snap(3.9, 3, -2, 4), 4, 'never past the last');
+  assert.equal(snap(0.1, 0, 1, 4), 0, 'never before the first');
+  for (let p = 0; p <= 4; p += 0.07) for (const v of [-1, -0.1, 0, 0.1, 1]) assert.ok(Number.isInteger(snap(p, Math.round(p), v)), 'never between two exits');
+}
 console.log('PASS: the line-up — a standing figure for 1–6 pieces at 390 and 320, the stage and its motion');

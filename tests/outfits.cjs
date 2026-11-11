@@ -395,3 +395,32 @@ console.log('PASS: anchor preserved, sport eligibility, explicit weather conflic
   assert.ok(!swaps.some(swap => swap.to.category === 'Юбка'));
   console.log('PASS: bare legs are not offered for the cold, whatever the garment');
 }
+
+// «С чем носить» around a T-shirt never adds another T-shirt (or a top worn the same way); layering over it stays.
+{
+  const { lookHoldsTogether, getOutfitSwaps } = require('../src/domain/outfits.ts');
+  const tee = item('tee', 'Футболка', 'Верх'), tee2 = item('tee2', 'Футболка', 'Верх'), longsleeve = item('ls', 'Лонгслив', 'Верх');
+  const shirt = item('shirt', 'Рубашка', 'Верх'), sweater = item('sweater', 'Свитер', 'Верх'), cardigan = item('cardigan', 'Кардиган', 'Верх');
+  const jeans = item('jeans', 'Джинсы', 'Низ'), trousers = item('trousers', 'Брюки', 'Низ'), sneakers = item('sneakers', 'Кроссовки', 'Обувь');
+  const jacket = item('jacket', 'Куртка', 'Верхняя одежда'), coat = item('coat', 'Пальто', 'Верхняя одежда');
+  assert.equal(lookHoldsTogether([tee, tee2, jeans, sneakers]), false, 'two T-shirts are not one outfit');
+  assert.equal(lookHoldsTogether([tee, longsleeve, jeans, sneakers]), false, 'a T-shirt and a longsleeve are worn the same way');
+  assert.equal(lookHoldsTogether([tee, shirt, jeans, sneakers]), false, 'a shirt is never over a T-shirt');
+  assert.equal(lookHoldsTogether([tee, sweater, jeans, sneakers, jacket], 'tee'), true, 'over the T-shirt: a sweater and a jacket');
+  assert.equal(lookHoldsTogether([tee, jeans, sneakers, jacket, coat], 'coat'), false, 'around a coat no other coat');
+  assert.equal(lookHoldsTogether([shirt, jeans, sneakers], 'tee'), false, 'the anchor is in the look');
+  const wardrobe = [tee, tee2, longsleeve, shirt, sweater, cardigan, jeans, trousers, sneakers, jacket, coat];
+  for (const temperature of [22, 12, 2]) for (const event of ['Прогулка', 'Работа', 'Свидание']) {
+    const looks = buildLooks(wardrobe, 'Кэжуал', event, `${temperature}°C`, temperature, 'female', false, { anchorId: 'tee' });
+    assert.ok(looks.length, `ideas around the T-shirt at ${temperature}°C, ${event}`);
+    for (const look of looks) {
+      const pieces = look.itemIds.map(id => wardrobe.find(other => other.id === id));
+      assert.ok(pieces.some(piece => piece.id === 'tee'), 'the T-shirt is in every idea');
+      assert.ok(!pieces.some(piece => ['tee2', 'ls', 'shirt'].includes(piece.id)), `no second T-shirt-like top: ${look.itemIds}`);
+    }
+  }
+  // A swap offered in the card keeps it so: the sweater over the T-shirt is never swapped for another T-shirt.
+  const swaps = getOutfitSwaps([tee, sweater, jeans, sneakers], wardrobe, { style: 'Кэжуал', event: 'Прогулка', temperature: 22 }, 'tee');
+  assert.ok(!swaps.some(swap => ['tee2', 'ls', 'shirt'].includes(swap.to.id)), 'no swap to a second T-shirt');
+  console.log('PASS: around a garment no second piece of its kind; layering over it stays');
+}

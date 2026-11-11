@@ -1,6 +1,5 @@
-import type { ViewInstance } from 'react-native';
 import { usePhotoPicker } from './usePhotoPicker';
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Download, RefreshCw, Share2, X } from 'lucide-react-native';
@@ -17,8 +16,8 @@ import { formatLookDate } from '../domain/lookDate';
 import { tryOnStatusLabel } from './tryOnStatus';
 import { DevelopingImage } from './studio/DevelopingImage';
 import { GenerationStatus } from './studio/GenerationView';
-import { useFrameAspect, useImageAspect } from './studio/useImageAspect';
-import { fitRect, heldAspect, MeasuredAspect } from './studio/imageFit';
+import { useFrameAspect } from './studio/useImageAspect';
+import { fitRect } from './studio/imageFit';
 import { revealLedger } from './studio/generationReveal';
 import { successHaptic } from '../services/haptics';
 import { useShareChoice } from './SharePoster';
@@ -29,24 +28,20 @@ import { lookFromJob } from '../domain/favorites';
 import { useSaveLook } from './SaveLook';
 import { isLegwear } from '../domain/legwear';
 import { accessorySlot, TRYON_SECTIONS } from '../domain/accessories';
-import { usePhotoAdvice } from './PhotoAdvice';
 import { coverRect, STAGE_IMAGES } from './stage/images';
 import { ExitNumber } from './stage/ExitNumber';
 import { exitText, jobNumber } from './stage/exits';
 import { useConfirmTryOn } from './stage/ConfirmTryOn';
-import { SquareButton } from './stage/SquareButton';
 import { Flash } from './stage/Flash';
 import { noteJoin } from './stage/ShowNote';
 import { useStageScene } from './stage/StageBackdrop';
 import { StageButton, StageIconButton } from './stage/StageButton';
 import { StageTitle } from './stage/StageTitle';
-import { StageSheet } from './stage/StageSheet';
 import { stageColors, StageColors, useStageColors } from './stage/tokens';
 import { COLLECTION_SECTIONS, collectionOrder } from './wardrobe/collection';
 import { plural } from '../domain/plural';
 import { exitPlacement, noteLine, openingExit } from './runway/runway';
-import { GarmentRow } from './runway/GarmentRow';
-import { PickerSheet, PickItem } from './runway/PickerSheet';
+import { Chooser, PickItem } from './runway/Chooser';
 import { ExitRow, ExitsSheet } from './runway/ExitsSheet';
 
 type Props = {
@@ -82,9 +77,9 @@ const withAlpha = (color: string, alpha: number) => {
 };
 
 /**
- * «Примерка», the runway, kept plain. Before a try-on: the title with «Сменить фото» and «История», the person's photo
- * standing large in the light, the chosen garments as a row of tiles under it (each with its ✕, then «＋ Добавить»), and
- * one button: «Выбрать вещи», or «Примерить · 3 вещи». A try-on in the stage: while it runs the lights go down and the one
+ * «Примерка», kept plain. Before a try-on it is the garment chooser: the title with «Сменить фото» and «История», the
+ * whole wardrobe as squares to tap (no photo of the person here: it is in Профиль), and the bar over the tab bar:
+ * «Очистить» and «Примерить · 3 вещи». A try-on in the stage: while it runs the lights go down and the one
  * generation view plays in the photo's place; when it lands, a flash, and the result stands on flash-grey with its exit
  * number huge at its lower corner, its name, one line, «Сохранить в образы» and two labelled buttons.
  */
@@ -107,9 +102,9 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
   // «Примерить» (the bar, the picker's button): the one way a try-on is asked for from here. Garments brought here
   // (initialItemIds) are only picked: the dock may start a paid try-on at once, so it is asked only by a tap.
   const tryOn = useCallback(() => { if (chosen.current.length) dock.prepare(chosen.current); }, [dock.prepare]);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [exitsOpen, setExitsOpen] = useState(false);
-  const [adviceOpen, setAdviceOpen] = useState(false);
+  // A garment taken out of the try-on on its setup step (its «−») is taken out of the choice here too.
+  useEffect(() => dock.onSetupRemove(id => setSelectedIds(previous => previous.filter(one => one !== id))), [dock.onSetupRemove]);
 
   // The try-on in the stage (an exit), or none: the runway. A newly started try-on takes the stage, so its generation shows.
   const { jobs, ready, error } = useTryOnJobs();
@@ -179,20 +174,17 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
     return { id: job.id, title: coverLines(job.name, pieces, t('и'), job.garments).title || job.name,
       note: noteLine(said, formatLookDate(job.result?.updatedAt ?? job.createdAt, localeFor(lang))), state, pictureUri: job.result?.imageUri, current: job.id === current?.id };
   }), [jobs, items, lang, t, current?.id]);
-  const { advice } = usePhotoAdvice(modelUri);
-  const later = (action: () => void) => setTimeout(action, SHEET_CLOSE_MS);
 
   return (
     <View style={styles.room}>
       {current ? (
         <ExitStage key={current.id} job={current} jobs={jobs} items={items} modelUri={modelUri} visible={visible} onLooked={() => show(current)}
           onBack={() => setStageId(null)}
-          // «Ещё вещь»: back on the runway with this look's pieces chosen, and the line-up open to add one.
+          // «Ещё вещь»: back at the chooser with this look's pieces chosen, to add one.
           onMore={() => {
             const present = current.itemIds.flatMap(id => items.filter(item => item.id === id));
             if (present.length) setSelectedIds(present.map(item => item.id));
             setStageId(null);
-            setPickerOpen(true);
           }}
           // «Ещё раз»: the look's pieces go back into the picker and go to the dock with the choices it had: its setup step, or the try-on itself when there is nothing to choose.
           onRedo={job => {
@@ -203,152 +195,72 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
             setTimeout(() => dock.prepare(present, { options: job.options, name, itemIds: job.itemIds }), SHEET_CLOSE_MS);
           }} />
       ) : (
-        <Runway items={items} modelUri={modelUri} selection={selection} tryOnLabel={tryOnLabel} adviceCount={advice.length} hasHistory={jobs.length > 0}
-          error={error ? t(error) : ''} onChangePhoto={askModel} onAddPhoto={askModel} onPick={() => setPickerOpen(true)} onRemove={toggle} onTryOn={tryOn}
-          onWardrobe={onWardrobe} onHistory={() => setExitsOpen(true)} onAdvice={() => setAdviceOpen(true)} />
+        <Runway items={items} modelUri={modelUri} entries={pickEntries} selectedIds={selectedIds} tryOnLabel={tryOnLabel} layersHint={layersHint} hasHistory={jobs.length > 0}
+          error={error ? t(error) : ''} onToggle={toggle} onClear={() => setSelectedIds([])} onChangePhoto={askModel} onAddPhoto={askModel} onTryOn={tryOn}
+          onWardrobe={onWardrobe} onHistory={() => setExitsOpen(true)} />
       )}
 
-      <PickerSheet visible={pickerOpen} entries={pickEntries} selectedIds={selectedIds} layersHint={layersHint} tryOnLabel={tryOnLabel} onToggle={toggle} onClear={() => setSelectedIds([])}
-        onClose={() => setPickerOpen(false)}
-        // The try-on window opens once the line-up has slid away: iOS drops a window opened while another goes.
-        onTryOn={() => { setPickerOpen(false); later(tryOn); }}
-        emptyAction={{ label: t('Добавить вещи'), onPress: () => { setPickerOpen(false); onWardrobe(); } }} />
       <ExitsSheet visible={exitsOpen} title={t('Недавние примерки')} rows={exitRows} more={Math.max(0, jobs.length - exitRows.length)} onClose={() => setExitsOpen(false)}
         onPick={id => { setExitsOpen(false); const job = jobs.find(one => one.id === id); if (job) show(job); }}
         onAll={onOpenHistory ? () => { setExitsOpen(false); onOpenHistory(); } : undefined} />
-      <StageSheet visible={adviceOpen} title={t('Фото можно улучшить')} onClose={() => setAdviceOpen(false)}>
-        {advice.map(line => (
-          <View key={line} style={styles.adviceLine}>
-            <View style={[styles.dot, { backgroundColor: STAGE.tally }]} />
-            <AdviceText>{line}</AdviceText>
-          </View>
-        ))}
-        {/* The photo sources open once this sheet has gone (iOS shows one window at a time). */}
-        <StageButton label={t('Заменить фото')} onPress={() => { setAdviceOpen(false); later(askModel); }} />
-      </StageSheet>
       <PhotoSourcePicker visible={sourceOpen} onClose={() => setSourceOpen(false)} onSelect={source => { void pickModel(source); }} />
       {cropModal}
     </View>
   );
 }
 
-function AdviceText({ children }: { children: ReactNode }) {
-  const c = useStageColors();
-  return <Text style={[font('regular'), styles.adviceBody, { color: c.ink }]}>{children}</Text>;
-}
-
 /**
- * The runway before a try-on: the title and its two links, the photo standing in the light, the chosen garments under it
- * and one button. Without a photo, an empty frame of a figure's height waits in the pool of light and the button adds it.
+ * «Примерка» before a try-on: the title and its two links, the whole wardrobe as squares to choose from (Chooser), and the
+ * bar fixed over the tab bar: one plain line, «Очистить» and the one button. No photo: the button adds it (the grid can be
+ * used meanwhile); nothing chosen: «Примерить» waits, dim, with the line saying what to choose.
  */
-function Runway({ items, modelUri, selection, tryOnLabel, adviceCount, hasHistory, error, onChangePhoto, onAddPhoto, onPick, onRemove, onTryOn, onWardrobe, onHistory, onAdvice }: {
-  items: WardrobeItem[]; modelUri?: string; selection: WardrobeItem[]; tryOnLabel: string; adviceCount: number; hasHistory: boolean; error: string;
-  onChangePhoto: () => void; onAddPhoto: () => void; onPick: () => void; onRemove: (item: WardrobeItem) => void; onTryOn: () => void;
-  onWardrobe: () => void; onHistory: () => void; onAdvice: () => void;
+function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint, hasHistory, error, onToggle, onClear, onChangePhoto, onAddPhoto, onTryOn, onWardrobe, onHistory }: {
+  items: WardrobeItem[]; modelUri?: string; entries: PickItem[]; selectedIds: string[]; tryOnLabel: string; layersHint: boolean; hasHistory: boolean; error: string;
+  onToggle: (item: WardrobeItem) => void; onClear: () => void; onChangePhoto: () => void; onAddPhoto: () => void; onTryOn: () => void;
+  onWardrobe: () => void; onHistory: () => void;
 }) {
   const t = useT();
   const c = useStageColors();
   const dock = useGenerationDock();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
-  const stageRef = useRef<ViewInstance>(null);
-  // Where the stage starts in the window: the backdrop's pool of light is laid on the floor under the photo.
-  const [stageY, setStageY] = useState<number | undefined>(undefined);
-  const measured = useImageAspect(modelUri);
-  const held = useRef<MeasuredAspect>(undefined);
-  held.current = heldAspect(held.current, measured);
-  const floorGapOf = (height: number) => Math.round(Math.max(12, Math.min(26, height * 0.05)));
-  const floorGap = box ? floorGapOf(box.height) : 20;
-  const floorY = box ? box.height - floorGap : 0;
-  // The photograph stands inside the content's margins, as large as they allow, at the top of the stage; the floor is
-  // its foot (a wide photo leaves the room under it to the pool of light, not a dark band over it).
-  const fitted = box && modelUri && held.current !== undefined ? fitRect(held.current, box.width - EDGE * 2, floorY) : null;
-  const photo = fitted ? { ...fitted, x: fitted.x + EDGE, y: 0 } : null;
-  const footY = photo ? photo.height : floorY;
-  const floor = stageY !== undefined && windowHeight > 0 ? Math.min(0.95, (stageY + footY) / windowHeight) : undefined;
-  // The house lights go down while the try-on window is up over the runway.
-  useStageScene({ light: dock.windowUp ? 'none' : 'pool', floor });
-  const measure = () => stageRef.current?.measureInWindow((_x: number, y: number, _w: number, h: number) => {
-    if (h > 0) setStageY(value => (value === y ? value : y));
-  });
+  // The house lights stay low over the grid, and go down while the try-on window is up.
+  useStageScene({ light: dock.windowUp ? 'none' : 'spot', floor: 0.32 });
 
-  const count = selection.length;
-  // The one button, and the one plain line over it when there is something to say.
-  const action = !modelUri ? { label: t('Добавить фото'), onPress: onAddPhoto, hint: t('Нужно фото в полный рост') }
-    : !items.length ? { label: t('Добавить вещи'), onPress: onWardrobe, hint: t('Гардероб пока пуст') }
-      : !count ? { label: t('Выбрать вещи'), onPress: onPick, hint: t('Выбери верх, низ, обувь или сумку') }
-        : { label: tryOnLabel, onPress: onTryOn, hint: t('≈ 1 минута') };
-  // On a narrow phone the two links go under the title, so neither is squeezed.
+  const count = selectedIds.length;
+  // The one button, and the one plain line over it.
+  const action = !modelUri ? { label: t('Добавить фото'), onPress: onAddPhoto, hint: t('Нужно фото в полный рост'), disabled: false }
+    : !items.length ? { label: t('Добавить вещи'), onPress: onWardrobe, hint: t('Гардероб пока пуст'), disabled: false }
+      : !count ? { label: t('Примерить'), onPress: onTryOn, hint: t('Выбери верх, низ, обувь или сумку'), disabled: true }
+        // On a short phone the grid keeps the room the time would take; what to do is always said.
+        : { label: tryOnLabel, onPress: onTryOn, hint: layersHint ? t('До четырёх слоёв верха, в естественном порядке') : windowHeight < 700 ? '' : t('≈ 1 минута'), disabled: false };
+  // On a narrow phone two links go under the title, so neither is squeezed; one keeps to the title's line.
   const narrow = windowWidth < 360;
+  const linksBelow = narrow && Boolean(modelUri) && hasHistory;
   const links = (
     <View style={styles.links}>
       {modelUri ? <StageButton variant="link" label={t('Сменить фото')} accessibilityLabel={t('Заменить фото')} onPress={onChangePhoto} /> : null}
       {hasHistory ? <StageButton variant="link" label={t('История')} accessibilityLabel={t('Недавние примерки')} onPress={onHistory} /> : null}
     </View>
   );
-  const photoTop = 0;
   return (
-    <View style={styles.room}>
+    <View style={[styles.room, styles.gutter]}>
       {/* A moderate one-line title (26 pt): the two links beside it keep their room on a 390 pt phone. */}
-      <StageTitle title={t('Примерка')} size={26} right={narrow ? undefined : links} />
-      {narrow && (modelUri || hasHistory) ? <View style={styles.linksBelow}>{links}</View> : null}
-      {modelUri && adviceCount ? (
-        <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Фото можно улучшить')} onPress={onAdvice} hitSlop={8} style={styles.adviceLink}>
-          <Text style={[font('regular'), styles.adviceText, { color: c.soft }]} numberOfLines={2}>
-            {`${t('Фото можно улучшить')} — `}<Text style={[font('medium'), styles.underline, { color: c.ink }]}>{t('как?')}</Text>
-          </Text>
-        </AppPressable>
-      ) : null}
+      <StageTitle title={t('Примерка')} size={26} right={linksBelow ? undefined : links} />
+      {linksBelow ? <View style={styles.linksBelow}>{links}</View> : null}
 
-      {/* The stage: edge to edge, the photo standing on the floor line, the pool of light at its feet. */}
-      <View ref={stageRef} style={styles.stage} onLayout={event => {
-        const { width, height } = event.nativeEvent.layout;
-        setBox(value => (value && value.width === width && value.height === height ? value : { width, height }));
-        measure();
-      }}>
-        {photo && modelUri ? <RunwayPhoto uri={modelUri} left={photo.x} top={photoTop} width={photo.width} height={photo.height} /> : null}
-        {!modelUri && box ? <EmptyFrame box={box} floorY={floorY} onPress={onAddPhoto} /> : null}
+      <Chooser entries={entries} selectedIds={selectedIds} onToggle={onToggle} empty={t('Гардероб пока пуст')} />
+
+      {/* The bar over the tab bar: what to do, then «Очистить» and the one button. */}
+      <View style={[styles.bar, { borderTopColor: c.line }]}>
+        {error ? <View style={styles.errorLine}><View style={[styles.dot, { backgroundColor: c.tally }]} /><Text style={[font('regular'), styles.errorText, { color: c.ink }]} numberOfLines={2}>{error}</Text></View> : null}
+        {action.hint ? <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={2}>{action.hint}</Text> : null}
+        <View style={styles.barRow}>
+          {items.length ? <StageButton variant="secondary" label={t('Очистить')} disabled={!count} onPress={onClear} compact={narrow} style={styles.clear} /> : null}
+          <StageButton label={action.label} onPress={action.onPress} disabled={action.disabled} compact={narrow} style={styles.even}
+            accessibilityHint={action.disabled ? action.hint : undefined} />
+        </View>
       </View>
-
-      {count ? <View style={styles.chosen}><GarmentRow items={selection} onRemove={onRemove} onAdd={onPick} /></View> : null}
-      {error ? <View style={styles.errorLine}><View style={[styles.dot, { backgroundColor: c.tally }]} /><Text style={[font('regular'), styles.errorText, { color: c.ink }]} numberOfLines={2}>{error}</Text></View> : null}
-      <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={2}>{action.hint}</Text>
-      <StageButton label={action.label} onPress={action.onPress} />
     </View>
-  );
-}
-
-/**
- * The person's photo on the runway: a photograph standing in the light, crisp-edged and large, on the floor line. In the
- * show a hairline keeps its edge against the dark and the stage's own pool of light lies on the floor under it; in the
- * studio it stands on the cyclorama with a soft contact shadow. Nothing is laid over the picture, so a light or a dark
- * background reads the same way: a print on the stage.
- */
-function RunwayPhoto({ uri, left, top, width, height }: { uri: string; left: number; top: number; width: number; height: number }) {
-  const t = useT();
-  const c = useStageColors();
-  return (
-    <>
-      {!c.show ? <Image source={STAGE_IMAGES.contactShadow.source} resizeMode="stretch" fadeDuration={0} pointerEvents="none"
-        style={{ position: 'absolute', left: left - width * 0.06, top: top + height - 10, width: width * 1.12, height: 26 }} /> : null}
-      <View pointerEvents="none" style={[styles.print, { left, top, width, height, borderColor: c.show ? 'rgba(242,240,235,0.16)' : 'rgba(12,12,13,0.10)' }]}>
-        <Image source={{ uri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')} style={{ width: width - 2, height: height - 2 }} />
-      </View>
-    </>
-  );
-}
-
-/** No photo yet: an empty frame of a figure's height standing in the pool of light, one line in it; a tap adds the photo. */
-function EmptyFrame({ box, floorY, onPress }: { box: { width: number; height: number }; floorY: number; onPress: () => void }) {
-  const t = useT();
-  const c = useStageColors();
-  const height = Math.round(floorY * 0.86);
-  const width = Math.round(Math.min(box.width * 0.56, Math.max(150, height * 0.42)));
-  return (
-    <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Добавить фото')} onPress={onPress}
-      style={[styles.empty, { left: (box.width - width) / 2, top: floorY - height, width, height, borderColor: c.edge }]}>
-      <Text style={[font('semibold'), styles.emptyTitle, { color: c.ink }]}>{t('Начнём с твоего фото')}</Text>
-    </AppPressable>
   );
 }
 
@@ -480,7 +392,7 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
             {/* The one generation picture, while it runs and until its reveal has played; then the frame's own layers, identical under it. */}
             {current && (busy || fieldOwed) ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               <DevelopingImage key={current.id} revealKey={current.id} photoUri={current.progress?.previewUrl || modelUri || null} resultUri={result?.imageUri || null} developing={busy} isDark={isDark} startedAt={current.createdAt} stage={current.progress?.stage}
-                active={visible && !dock.windowUp}
+                garments={pieces.map(item => item.imageUri)} active={visible && !dock.windowUp}
                 onRevealStart={() => { revealing.current = current.id; setRevealingId(current.id); successHaptic(); }}
                 onRevealEnd={() => {
                   const played = revealing.current === current.id;
@@ -548,24 +460,21 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
 
 const styles = StyleSheet.create({
   room: { flex: 1 },
+  // 20 pt gutters, as in Гардероб: the App's 16 and 4 more here.
+  gutter: { paddingHorizontal: 4 },
   links: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   linksBelow: { marginTop: 2, marginBottom: 2 },
-  adviceLink: { marginTop: 6, alignSelf: 'flex-start' },
-  adviceText: { fontSize: 14, lineHeight: 19 },
-  underline: { textDecorationLine: 'underline' },
   // The stage runs edge to edge; it has a height because it is the one flexible child of a screen of fixed height.
   stage: { flex: 1, minHeight: 170, marginHorizontal: -EDGE, marginTop: 8 },
   layer: { position: 'absolute', left: 0, top: 0 },
-  print: { position: 'absolute', borderWidth: StyleSheet.hairlineWidth * 2, borderRadius: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  empty: { position: 'absolute', borderWidth: 1, borderRadius: 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
-  emptyTitle: { fontSize: 19, lineHeight: 24, letterSpacing: -0.2, textAlign: 'center' },
-  chosen: { marginTop: 12 },
-  hint: { fontSize: 14, lineHeight: 19, marginTop: 14, marginBottom: 10 },
+  // The bar over the tab bar: a hairline, one line, «Очистить» and the one button.
+  bar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, paddingBottom: 4 },
+  barRow: { flexDirection: 'row', gap: 10 },
+  clear: { flex: 0.62 },
+  hint: { fontSize: 14, lineHeight: 19, marginBottom: 10 },
   errorLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   errorText: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 7 },
-  adviceLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  adviceBody: { flex: 1, fontSize: 15, lineHeight: 22 },
   panel: { position: 'absolute', top: -12, left: -EDGE, right: -EDGE, bottom: 0, overflow: 'hidden' },
   exitHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
   headRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },

@@ -157,3 +157,23 @@ export function mergeSavedLooks(favorites: GeneratedLook[], saved: SavedLook[]):
   }
   return merged;
 }
+
+/**
+ * The try-on of a saved look that the try-on journal holds although the look itself does not: the look was saved bare
+ * (from the ideas) and tried on later, or its picture was saved as a favourite of its own because the try-on left out a
+ * piece it can't put on (a bag, tights). The newest finished try-on whose pieces are all the look's and cover every piece
+ * of it that can be tried on. `tryable(id)`: whether that piece of the look can be put on in a try-on.
+ */
+export function journalTryOn(look: Pick<GeneratedLook, 'itemIds'>, jobs: Array<{ status: string; itemIds: string[]; result?: { imageUri: string; updatedAt: number } }>,
+  tryable: (id: string) => boolean): { imageUri: string; updatedAt: number } | null {
+  const pieces = new Set(look.itemIds);
+  const needed = look.itemIds.filter(tryable);
+  if (!needed.length) return null;
+  let best: { imageUri: string; updatedAt: number } | null = null;
+  for (const job of jobs) {
+    if (job.status !== 'succeeded' || !job.result?.imageUri || !job.itemIds.length) continue;
+    if (!job.itemIds.every(id => pieces.has(id)) || !needed.every(id => job.itemIds.includes(id))) continue;
+    if (!best || job.result.updatedAt > best.updatedAt) best = job.result;
+  }
+  return best;
+}

@@ -1251,5 +1251,74 @@ class FaceRestore(unittest.TestCase):
             self.assertIsNone(app._face_restored_output_url(Image.new('RGB', (64, 128)), prepared), 'no face is not retried')
 
 
+class Belt(unittest.TestCase):
+    """«Сделай, чтобы ремень всегда застёгивался»: every belt that shows is worn fastened, in every kind of look."""
+    FASTENED = 'Every belt that shows is worn fastened, whatever its garment image shows: a buckled belt is closed with the buckle at the centre front of the waist'
+    THREADED = 'the strap threaded through every belt loop and through the buckle, its tip tucked into the first loop beside the buckle'
+    NEVER_OPEN = 'A belt is never open, unbuckled or hanging loose, and its ends never dangle down the front.'
+    NEVER_ADDED = 'Never add a belt that is in neither image 1 nor a garment image.'
+    HIDDEN = 'Where a top hangs untucked over the waistband, the belt stays hidden under it'
+    BEHIND = 'A coat or trench worn open has its belt tied behind the back'
+
+    def look(self, slots, top='', outer='', tuck='auto', categories=None, options=None):
+        return tryon_policy.look_prompt(slots, top, outer, tuck, app._CATEGORY_NOUNS, categories or {}, options or {})
+
+    def assert_fastened(self, prompt, label):
+        for words in (self.FASTENED, self.THREADED, self.NEVER_OPEN, self.NEVER_ADDED):
+            self.assertIn(words, prompt, label)
+
+    def test_every_look_wears_its_belt_fastened(self):
+        looks = {
+            'trousers with a top': self.look(['top', 'bottom', 'shoes'], 'Футболка', categories={'bottom': 'Брюки'}),
+            'jeans alone, the photo\'s top kept': self.look(['bottom'], categories={'bottom': 'Джинсы'}),
+            'a top alone, the photo\'s trousers and belt kept': self.look(['top'], 'Рубашка'),
+            'a dress with its belt': self.look(['top', 'shoes'], 'Платье'),
+            'a trench over a dress': self.look(['top', 'outer'], 'Платье', 'Тренч'),
+            'a trench alone': self.look(['outer'], outer='Тренч'),
+            'a coat worn closed': self.look(['top', 'bottom', 'outer'], 'Футболка', 'Пальто', options={'outer': {'fasten': 'closed'}}),
+            'tucked in': self.look(['top', 'bottom'], 'Рубашка', tuck='tucked'),
+            'shoes only': self.look(['shoes']),
+        }
+        for label, prompt in looks.items():
+            self.assert_fastened(prompt, label)
+        # A tie belt is tied in front on a dress and a closed trench.
+        self.assertIn('the fabric tie belt of a dress, or of a coat or trench worn closed, is tied at the front in a neat knot or bow',
+                      looks['a dress with its belt'])
+
+    def test_an_untucked_top_keeps_the_belt_hidden(self):
+        untucked = self.look(['top', 'bottom'], 'Рубашка', tuck='untucked')
+        self.assertIn('worn untucked: its hem hangs loose outside the trousers, over the waistband, hiding the belt', untucked)
+        self.assertIn(self.HIDDEN, untucked)
+        self.assert_fastened(untucked, 'the rule stays: a belt that does show is fastened')
+        layer = self.look(['top', 'top2', 'bottom'], 'Футболка', categories={'top2': 'Рубашка'}, options={'top2': {'tuck': 'untucked'}})
+        self.assertIn(self.HIDDEN, layer, 'an untucked layer hides it too')
+        self.assertNotIn(self.HIDDEN, self.look(['top', 'bottom'], 'Рубашка', tuck='tucked'))
+        self.assertNotIn(self.HIDDEN, self.look(['top', 'bottom'], 'Рубашка'))
+
+    def test_an_open_coat_ties_its_belt_behind(self):
+        # Over a top the outerwear is worn open unless the user closes it.
+        self.assertIn(self.BEHIND, self.look(['top', 'bottom', 'outer'], 'Футболка', 'Тренч'))
+        self.assertIn(self.BEHIND, self.look(['top', 'outer'], 'Платье', 'Тренч', options={'outer': {'fasten': 'open'}}))
+        closed = self.look(['top', 'bottom', 'outer'], 'Футболка', 'Тренч', options={'outer': {'fasten': 'closed'}})
+        self.assertNotIn(self.BEHIND, closed)
+        self.assertIn('and a belt, if it has one, is tied', closed)
+        self.assertNotIn(self.BEHIND, self.look(['top', 'bottom'], 'Футболка'))
+
+    def test_the_layer_pass_and_bria_say_it_too(self):
+        layered = tryon_policy.layer_prompt(['outer'], {'outer': 'Тренч'}, app._CATEGORY_NOUNS, 'Футболка')
+        self.assert_fastened(layered, 'layer pass')
+        self.assertIn(self.BEHIND, layered)
+        self.assertNotIn(self.BEHIND, tryon_policy.layer_prompt(['outer'], {'outer': 'Тренч'}, app._CATEGORY_NOUNS, 'Футболка',
+                                                                options={'outer': {'fasten': 'closed'}}))
+        bria = tryon_policy.bria_instruction(['top', 'bottom'], 'Рубашка')
+        self.assertIn('Every belt that shows is buckled or tied at the centre front', bria)
+        self.assertIn('never open or hanging loose. Never add a belt.', bria)
+
+    def test_the_belt_is_said_once_and_before_the_last_words(self):
+        prompt = self.look(['top', 'bottom', 'outer', 'shoes'], 'Футболка', 'Тренч')
+        self.assertEqual(prompt.count(self.FASTENED), 1)
+        self.assertLess(prompt.index(self.FASTENED), prompt.index('Laid over image 1'))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -37,6 +37,45 @@ class CheckTest(unittest.TestCase):
         self.assertTrue(stylist.check(['tee', 'jeans', 'sneakers', 'leather'], WARDROBE, 17, 'rain'))
 
 
+LAYERS = WARDROBE + [item('tee2', 'Верх', 'Футболка'), item('longsleeve', 'Верх', 'Лонгслив'), item('shirt', 'Верх', 'Рубашка'),
+                     item('cardigan', 'Верх', 'Кардиган'), item('trench', 'Верхняя одежда', 'Тренч', 3)]
+
+
+class SameKindTest(unittest.TestCase):
+    def test_never_two_tops_worn_the_same_way(self):
+        self.assertIsNone(stylist.check(['tee', 'tee2', 'jeans', 'sneakers'], LAYERS))
+        self.assertIsNone(stylist.check(['tee', 'longsleeve', 'jeans', 'sneakers'], LAYERS))
+        self.assertIsNone(stylist.check(['tee', 'shirt', 'jeans', 'sneakers'], LAYERS))  # a shirt never over a T-shirt
+        self.assertEqual(stylist.check(['tee', 'sweater', 'jeans', 'sneakers'], LAYERS), ['tee', 'sweater', 'jeans', 'sneakers'])
+        self.assertEqual(stylist.check(['shirt', 'cardigan', 'jeans', 'sneakers'], LAYERS), ['shirt', 'cardigan', 'jeans', 'sneakers'])
+
+    def test_around_a_tee_no_second_tee(self):
+        for other in ('tee2', 'longsleeve', 'shirt'):
+            self.assertIsNone(stylist.check(['tee', other, 'jeans', 'sneakers'], LAYERS, anchor_id='tee'), other)
+        # Worn over it: a sweater, a cardigan, a jacket.
+        self.assertTrue(stylist.check(['tee', 'sweater', 'jeans', 'sneakers'], LAYERS, anchor_id='tee'))
+        self.assertTrue(stylist.check(['tee', 'cardigan', 'jeans', 'sneakers', 'leather'], LAYERS, anchor_id='tee'))
+        self.assertIsNone(stylist.check(['shirt', 'jeans', 'sneakers'], LAYERS, anchor_id='tee'), 'the anchor must be in it')
+
+    def test_around_a_coat_or_bottom_no_second_of_its_kind(self):
+        self.assertIsNone(stylist.check(['tee', 'jeans', 'sneakers', 'leather', 'trench'], LAYERS, anchor_id='trench'))
+        self.assertTrue(stylist.check(['tee', 'jeans', 'sneakers', 'trench'], LAYERS, anchor_id='trench'))
+        self.assertTrue(stylist.check(['dress', 'tights', 'heels'], LAYERS, anchor_id='dress'))
+
+    def test_compose_drops_a_second_tee_around_the_tee(self):
+        answer = json.dumps({'looks': [
+            {'ids': ['tee', 'tee2', 'jeans', 'sneakers'], 'title': 'Two tees'},
+            {'ids': ['tee', 'longsleeve', 'jeans', 'sneakers'], 'title': 'Tee and longsleeve'},
+            {'ids': ['tee', 'jeans', 'sneakers', 'leather'], 'title': 'Tee and jacket'},
+            {'ids': ['tee', 'sweater', 'skirt', 'heels'], 'title': 'Tee under a sweater'}]})
+        with mock.patch.object(stylist, '_call', return_value=answer) as call:
+            looks = stylist.compose(LAYERS, {'anchorId': 'tee', 'temperature': 16, 'event': 'Работа'}, 4)
+        self.assertEqual(sorted(look['title'] for look in looks), ['Tee and jacket', 'Tee under a sweater'])
+        prompt = call.call_args[0][1]['prompt']
+        self.assertIn('no second Футболка', prompt)
+        self.assertIn('working day at the office', prompt)
+
+
 class ComposeTest(unittest.TestCase):
     def test_keeps_valid_unique_looks(self):
         answer = json.dumps({'looks': [

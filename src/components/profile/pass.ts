@@ -54,18 +54,16 @@ export function nameFit(name: string, width: number, max: number, min = 16): { f
 }
 
 /**
- * The credential portrait cut from the full-length try-on photo: the middle `share` of its width from near its top
- * (head and shoulders to the waist), scaled to fill the frame. Where to draw the whole picture inside the frame (it is
- * clipped by the frame); a photo too wide for that is fitted by its height instead, centred.
+ * The portrait on the pass: the whole try-on photo fitted inside the frame (never cropped, never stretched), centred, the
+ * frame's ground around it. A tall full-length photo fills the height, a landscape one the width. An unknown shape is
+ * taken as 3:4.
  */
-export function portraitCrop(aspect: number | null | undefined, frameWidth: number, frameHeight: number, share = 0.52, headroom = 0.05) {
+export function portraitFit(aspect: number | null | undefined, frameWidth: number, frameHeight: number) {
   const ratio = aspect && aspect > 0 && Number.isFinite(aspect) ? aspect : 0.75;
-  let width = frameWidth / share;
+  let width = frameWidth;
   let height = width / ratio;
-  if (height < frameHeight) { height = frameHeight; width = height * ratio; }
-  const left = (frameWidth - width) / 2;
-  const top = -Math.min(height * headroom, height - frameHeight);
-  return { left, top, width, height };
+  if (height > frameHeight) { height = frameHeight; width = height * ratio; }
+  return { left: (frameWidth - width) / 2, top: (frameHeight - height) / 2, width, height };
 }
 
 /**
@@ -78,7 +76,8 @@ export function passGeometry(screenWidth: number) {
   const width = Math.min(320, Math.round(screenWidth - (narrow ? 48 : 64)));
   const pad = narrow ? 14 : 16;
   const inner = width - pad * 2;
-  const portraitWidth = Math.round(inner * (narrow ? 0.36 : 0.34));
-  const portraitHeight = Math.round(portraitWidth * 1.25);
+  // The window for the whole photo: a little larger than the old head-and-shoulders crop, about a full-length photo's shape.
+  const portraitWidth = Math.round(inner * (narrow ? 0.4 : 0.4));
+  const portraitHeight = Math.round(portraitWidth * 1.3);
   return { width, pad, inner, portraitWidth, portraitHeight, columnWidth: inner - portraitWidth - (narrow ? 12 : 16), nameMax: narrow ? 26 : 30 };
 }

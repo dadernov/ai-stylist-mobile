@@ -3,12 +3,11 @@ import { Animated, Image, Platform, StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { FONTS } from '../../constants/theme';
 import { useLanguage, useT } from '../../constants/i18n';
-import { AppPressable } from '../AppPressable';
 import { StageColors, stageColors } from '../stage/tokens';
 import { display, isCJK, fitLines, font, useReducedMotion } from '../studio/studio';
 import { useImageAspect } from '../studio/useImageAspect';
 import { plural } from '../../domain/plural';
-import { nameFit, passGeometry, portraitCrop } from './pass';
+import { nameFit, passGeometry, portraitFit } from './pass';
 
 const NATIVE = Platform.OS !== 'web';
 /** How the pass hangs at rest (degrees, clockwise), and where its swing starts when the screen opens. */
@@ -27,9 +26,8 @@ const CORNER = 7;
 export type BackstagePassProps = {
   /** The name on the pass. */
   name: string;
-  /** The try-on photo: the portrait (cropped to the head and shoulders); none shows a silhouette and «+ фото». */
+  /** The try-on photo: the portrait, shown whole in its window; none shows a silhouette. Not a button: it is changed in the list. */
   portraitUri?: string;
-  onPortraitPress: () => void;
   /** Finished try-ons; null while the journal is still being read. */
   tryOns: number | null;
   /** Where the screen starts above the pass (the status bar): the strap comes down from beyond it. */
@@ -43,7 +41,7 @@ export type BackstagePassProps = {
  * on it only the portrait (the try-on photo), the name and one fact in plain words («6 примерок», «Первая примерка
  * впереди»). It swings once and settles when the screen opens (not under reduced motion).
  */
-export const BackstagePass = memo(function BackstagePass({ name, portraitUri, onPortraitPress, tryOns, topInset, screenWidth, show }: BackstagePassProps) {
+export const BackstagePass = memo(function BackstagePass({ name, portraitUri, tryOns, topInset, screenWidth, show }: BackstagePassProps) {
   const t = useT();
   const { lang } = useLanguage();
   const reduced = useReducedMotion();
@@ -87,7 +85,7 @@ export const BackstagePass = memo(function BackstagePass({ name, portraitUri, on
             <View pointerEvents="none" style={[styles.slot, { backgroundColor: c.ground, borderColor: show ? 'rgba(0,0,0,0.9)' : 'rgba(12,12,13,0.22)', left: (g.width - 46) / 2 }]} />
 
             <View style={[styles.row, { gap: g.inner - g.portraitWidth - g.columnWidth }]}>
-              <Portrait uri={portraitUri} width={g.portraitWidth} height={g.portraitHeight} c={c} onPress={onPortraitPress} />
+              <Portrait uri={portraitUri} width={g.portraitWidth} height={g.portraitHeight} c={c} />
               <View style={[styles.column, { width: g.columnWidth }]}>
                 <Text accessibilityRole="header" allowFontScaling={false}
                   style={[display(800, name), styles.name, { fontSize: fit.fontSize, lineHeight: Math.round(fit.fontSize * (isCJK(name) ? 1.25 : 1.12)), color: c.ink }]}
@@ -103,31 +101,33 @@ export const BackstagePass = memo(function BackstagePass({ name, portraitUri, on
   );
 });
 
-/** The credential portrait: the try-on photo cut to the head and shoulders, in a hairline frame; none: a silhouette. */
-function Portrait({ uri, width, height, c, onPress }: { uri?: string; width: number; height: number; c: StageColors; onPress: () => void }) {
+/**
+ * The credential portrait: the whole try-on photo inside a hairline frame, on the frame's ground (a landscape photo leaves
+ * the ground above and below it); none: a silhouette. A picture, not a button: a tap on it does nothing.
+ */
+function Portrait({ uri, width, height, c }: { uri?: string; width: number; height: number; c: StageColors }) {
   const t = useT();
   const aspect = useImageAspect(uri);
   const inset = 3;
   const w = width - inset * 2, h = height - inset * 2;
-  const crop = portraitCrop(aspect, w, h);
+  const fit = portraitFit(aspect, w, h);
   return (
-    <AppPressable onPress={onPress} accessibilityRole={uri ? 'imagebutton' : 'button'} accessibilityLabel={t(uri ? 'Фото для примерки' : '+ Добавить фото модели')}
+    <View accessible accessibilityRole="image" accessibilityLabel={t(uri ? 'Фото для примерки' : 'Нет фото')}
       style={[styles.portrait, { width, height, borderColor: uri ? c.line : c.edge }]}>
       <View style={{ width: w, height: h, overflow: 'hidden', backgroundColor: c.show ? '#0E0E10' : '#ECEBE7' }}>
         {uri ? (
-          aspect === undefined ? null : <Image source={{ uri }} resizeMode="stretch" fadeDuration={0} accessibilityLabel={t('Фото профиля')}
-            style={{ position: 'absolute', left: crop.left, top: crop.top, width: crop.width, height: crop.height }} />
+          aspect === undefined ? null : <Image source={{ uri }} resizeMode="stretch" fadeDuration={0}
+            style={{ position: 'absolute', left: fit.left, top: fit.top, width: fit.width, height: fit.height }} />
         ) : (
           <View style={styles.silhouette}>
             <Svg width={w * 0.7} height={h * 0.62} viewBox="0 0 70 62">
               <Circle cx={35} cy={18} r={12} fill={c.faint} opacity={0.55} />
               <Path d="M8 62 C8 42 20 34 35 34 C50 34 62 42 62 62 Z" fill={c.faint} opacity={0.55} />
             </Svg>
-            <Text style={[font('medium'), styles.addPhoto, { color: c.ink }]}>{t('+ фото')}</Text>
           </View>
         )}
       </View>
-    </AppPressable>
+    </View>
   );
 }
 
@@ -234,6 +234,5 @@ const styles = StyleSheet.create({
   fact: { fontSize: 15, lineHeight: 20 },
   portrait: { borderWidth: 1, padding: 2, borderRadius: 1 },
   silhouette: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  addPhoto: { position: 'absolute', top: 8, fontSize: 12, lineHeight: 16 },
   name: { alignSelf: 'stretch', letterSpacing: -0.3 }
 });

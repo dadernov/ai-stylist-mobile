@@ -93,14 +93,16 @@ console.log('daily-look ok');
   assert.ok(factSize(288, ['10 ноября']) <= 38, 'never larger than about the title on a narrow phone');
   assert.ok(factSize(358, ['10 ноября']) >= factSize(358, ['10 ноября', '+12°']), 'the date alone is no smaller');
 
-  // «Подиум»: the look of the day is exit 01 of today's line-up, a figure in the light (no paper, no tint); the heart and ✕
-  // are the row's; without the weather its stylist line says so plainly.
+  // The owner (2026-11-11): «образ дня запихни в маленькое окно». The look of the day has its own small window above the
+  // line-up (DailyCard: a thumbnail, its name, «Примерить»; the row opens its card); the line-up is the occasion's ideas.
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/RecommendationsScreen.tsx'), 'utf8');
-  assert.match(screen, /key: DAILY, kind: 'look', number: \+\+n, label: t\('Сегодня'\)/);
+  assert.match(screen, /<DailyCard items=\{dailyReady/);
+  assert.match(screen, /onOpen=\{\(\) => openExit\(DAILY\)\}/);
+  assert.ok(!/key: DAILY, kind: 'look'/.test(screen), 'the look of the day is no exit of the line-up');
   assert.match(screen, /<LookActionRow /);
   assert.match(screen, /Погоду пока не вижу, так что образ на любой день/);
   assert.ok(!/useStudioPaper|useStudioTint|studioTint|paperForLook/.test(screen + hero), 'no papers or tints left');
-  console.log('PASS: the look of the day — facts on one line in every language, exit 01 of the line-up, the row');
+  console.log('PASS: the look of the day — facts on one line in every language, its own small window, the row');
 }
 
 {

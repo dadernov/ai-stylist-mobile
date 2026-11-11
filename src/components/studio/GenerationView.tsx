@@ -4,6 +4,7 @@ import { useTheme } from '../../constants/ThemeContext';
 import { useT } from '../../constants/i18n';
 import { selectionHaptic, successHaptic } from '../../services/haptics';
 import { FittedFrame } from '../ui/FittedFrame';
+import { Flash } from '../stage/Flash';
 import { DevelopingImage } from './DevelopingImage';
 import { font, glassEdge, inkSoft, useReducedMotion } from './studio';
 import { elapsedParts } from './generationProgress';
@@ -79,6 +80,10 @@ type Props = {
   /** The photo being dressed, or the intermediate frame once there is one. */
   photoUri: string | null;
   resultUri: string | null;
+  /** The chosen garments' pictures, for the runway: they go onto the figure while the look is put on. */
+  garments?: (string | undefined | null)[];
+  /** The camera flash over the frame once its reveal has played (a screen with a flash of its own leaves it out). */
+  flash?: boolean;
   active?: boolean;
   radius?: number;
   frameStyle?: StyleProp<ViewStyle>;
@@ -96,9 +101,10 @@ type Props = {
 
 /**
  * THE generation view: every window a try-on is watched in shows this, big or small, staying or coming back.
- * The status over it and the dots in the picture's shape while it runs, opening onto the look when it comes.
+ * The status over it and the runway in the picture's shape while it runs (DevelopingImage), giving way to the look when
+ * it comes, and the camera flash once that reveal has played here.
  */
-export function GenerationView({ jobKey, busy, label, stage, sourceUri, photoUri, resultUri, active = true, radius = RESULT_RADIUS, frameStyle, showBefore = false, renderResult, startedAt, overlay, note, onRevealStart, onRevealEnd }: Props) {
+export function GenerationView({ jobKey, busy, label, stage, sourceUri, photoUri, resultUri, garments, flash = false, active = true, radius = RESULT_RADIUS, frameStyle, showBefore = false, renderResult, startedAt, overlay, note, onRevealStart, onRevealEnd }: Props) {
   const { isDark } = useTheme();
   const done = Boolean(resultUri) && !busy;
   // The frame is the picture's own rect: in the source photo's shape from the start, the result's once it is known.
@@ -107,15 +113,21 @@ export function GenerationView({ jobKey, busy, label, stage, sourceUri, photoUri
   const [statusUp, setStatusUp] = useState(busy);
   useEffect(() => { if (busy) setStatusUp(true); }, [busy]);
   const showNote = useNoteTime(busy && Boolean(note));
+  // The flash: once, when a reveal seen here has played (not on a look reopened later).
+  const played = useRef(false);
+  const [flashShot, setFlashShot] = useState(0);
   return (
     <>
       {busy || statusUp ? <GenerationStatus label={label} stage={stage} startedAt={startedAt} active={active && busy} /> : null}
       <FittedFrame aspect={aspect} radius={radius} holdHeight={!done || settling} style={frameStyle}>
         <DevelopingImage photoUri={photoUri} resultUri={resultUri} developing={busy || settling} isDark={isDark} active={active} beforeUri={sourceUri} showBefore={showBefore}
-          revealKey={jobKey} startedAt={startedAt} stage={stage} onRevealStart={() => { successHaptic(); onRevealStart?.(); }} onRevealEnd={() => { setStatusUp(false); onRevealEnd?.(); }}>
+          revealKey={jobKey} startedAt={startedAt} stage={stage} garments={garments}
+          onRevealStart={() => { played.current = true; successHaptic(); onRevealStart?.(); }}
+          onRevealEnd={() => { setStatusUp(false); if (played.current) setFlashShot(shot => shot + 1); played.current = false; onRevealEnd?.(); }}>
           {resultUri ? renderResult(fit) : null}
         </DevelopingImage>
         {overlay}
+        {flash ? <Flash fire={flashShot} /> : null}
       </FittedFrame>
       {busy && note && showNote ? <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={[styles.note, { color: inkSoft(isDark) }]}>{note}</Text> : null}
     </>

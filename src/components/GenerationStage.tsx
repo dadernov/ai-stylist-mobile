@@ -32,6 +32,8 @@ export type StageSetup = {
   options: GarmentOptions;
   onOptions: (options: GarmentOptions) => void;
   onGenerate: () => void;
+  /** Takes a garment out of this try-on (its «−» on the step). */
+  onRemove?: (itemId: string) => void;
   starting?: boolean;
   error?: string | null;
   /** What keeps the look from being tried on, or from being tried on whole. */
@@ -83,8 +85,8 @@ type Props = {
 
 /**
  * The window try-ons happen in: it slides up when the user taps "Try on",
- * shows the one generation view (GenerationView): a matrix of dots in the picture's shape
- * under one calm line of status, opening onto the look when it comes. With several try-ons the window leafs
+ * shows the one generation view (GenerationView): the runway in the picture's shape
+ * under one calm line of status, giving way to the look when it comes. With several try-ons the window leafs
  * through them, the first one first. Closing it early keeps them running.
  */
 export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange, onClose, setup, banner }: Props) {
@@ -168,7 +170,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
               {setup ? <>
                 {/* First how each garment is worn; the try-on starts from here and plays in this same window. */}
                 <FormScrollView style={{ flex: 1 }} contentContainerStyle={styles.setup} showsVerticalScrollIndicator>
-                  <TryOnOptions photoUri={setup.photoUri} items={setup.items} options={setup.options} onChange={setup.onOptions} disabled={setup.starting} />
+                  <TryOnOptions photoUri={setup.photoUri} items={setup.items} options={setup.options} onChange={setup.onOptions} onRemove={setup.onRemove} disabled={setup.starting} />
                   {setup.warnings.map(warning => <Text key={warning} style={[styles.note, { color: inkSoft(isDark) }]}>{warning}</Text>)}
                   {setup.error ? <Text style={[styles.note, { color: danger }]}>{setup.error}</Text> : null}
                 </FormScrollView>
@@ -233,7 +235,7 @@ function PageView({ page, width, active, onDone }: { page: StagePage; width: num
   return (
     <View style={{ flex: 1 }}>
       <GenerationView jobKey={key} busy={busy} label={busyLabel} stage={stage} startedAt={page.startedAt} sourceUri={sourceUri} photoUri={photoUri} resultUri={resultUri} active={active}
-        showBefore={showBefore} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около полминуты. Можно свернуть окно: примерка не остановится.')}
+        garments={items.map(item => item.imageUri)} flash showBefore={showBefore} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около полминуты. Можно свернуть окно: примерка не остановится.')}
         renderResult={fit => <DoubleTapArea enabled={done} onDoubleTap={doubleTap}><ZoomableImage uri={resultUri!} resizeMode={fit} accessibilityLabel={t('Результат')} /></DoubleTapArea>}
         overlay={done ? <>
           <HeartBurst shot={burst} />

@@ -12,12 +12,8 @@ import { frameStage, numberLeft } from './contact';
 const NATIVE = Platform.OS !== 'web';
 /** The shade laid on the photo's corner under the number (prepared alpha images, no blur): dark in the show, light in the studio. */
 const CORNER = { show: STAGE_IMAGES.shadeCornerTopRightDark.source, studio: STAGE_IMAGES.shadeCornerTopRightLight.source };
-/** The ground of a look with no photograph: the studio's light print, the same in both lights (a contact print). */
-export const PRINT_GROUND = '#EDECE8';
-/** A look with no photograph is printed in this shape. */
+/** A look with no photograph stands as its figure in this shape. */
 export const PRINT_ASPECT = 0.8;
-/** The ink of what is printed on that ground. */
-const PRINT_INK = '#0C0C0D';
 
 /** What the opened look shows: a photograph (a try-on), or a look's pieces standing as a figure on a print. */
 export type StagePicture = { key: string; uri?: string | null; items: WardrobeItem[]; aspect?: number | null; label: string };
@@ -73,12 +69,6 @@ export const FrameStage = memo(function FrameStage({ picture, number, width, hei
         </AppPressable>
       </Animated.View>
       {text ? <ExitNumber value={text} height={s.digits} maxWidth={s.numberWidth} style={{ position: 'absolute', left, top: numberTop }} /> : null}
-      {/* A light print in the show: where the number crosses onto it, it turns the print's ink (no shade on a print). */}
-      {text && !picture.uri && c.show ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: s.photoLeft, top: s.photoTop, width: s.photoWidth, height: s.photoHeight, overflow: 'hidden' }}>
-          <ExitNumber value={text} height={s.digits} maxWidth={s.numberWidth} color={PRINT_INK} style={{ position: 'absolute', left: left - s.photoLeft, top: numberTop - s.photoTop }} />
-        </View>
-      ) : null}
     </View>
   );
 });
@@ -90,11 +80,13 @@ function Picture({ picture, rect }: { picture: StagePicture; rect: { photoLeft: 
   if (picture.uri) {
     return <Image source={{ uri: picture.uri }} resizeMode="contain" resizeMethod="resize" fadeDuration={0} style={[box, styles.photo]} />;
   }
+  // No try-on: the look's figure standing in the stage's own light (the line-up's and the card's figure), not on a print.
   const inset = Math.round(rect.photoWidth * 0.08);
+  const floor = Math.round(rect.photoHeight * 0.1);
   return (
-    <View style={[box, styles.print, { borderColor: c.show ? 'transparent' : c.line }]}>
-      <View style={{ position: 'absolute', left: inset, top: inset, width: rect.photoWidth - inset * 2, height: rect.photoHeight - inset * 2 - 6 }}>
-        <Figure items={picture.items} width={rect.photoWidth - inset * 2} height={rect.photoHeight - inset * 2 - 6} light="studio" lit />
+    <View style={[box, styles.print, { backgroundColor: c.show ? c.ground : c.surface, borderColor: c.line }]}>
+      <View style={{ position: 'absolute', left: inset, top: inset, width: rect.photoWidth - inset * 2, height: rect.photoHeight - inset - floor }}>
+        <Figure items={picture.items} width={rect.photoWidth - inset * 2} height={rect.photoHeight - inset - floor} lit />
       </View>
     </View>
   );
@@ -102,5 +94,5 @@ function Picture({ picture, rect }: { picture: StagePicture; rect: { photoLeft: 
 
 const styles = StyleSheet.create({
   photo: { backgroundColor: '#0B0B0C' },
-  print: { backgroundColor: PRINT_GROUND, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth }
+  print: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderRadius: 2 }
 });

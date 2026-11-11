@@ -149,6 +149,16 @@ const eventBonus: Record<string, { good?: string[]; bad?: string[] }> = {
   Дома: { good: ['Футболка', 'Худи', 'Свитшот', 'Джоггеры', 'Леггинсы', 'Шорты', 'Лонгслив'], bad: ['Пиджак', 'Туфли', 'Пальто'] },
   Концерт: { good: ['Футболка', 'Джинсы', 'Кеды', 'Ботинки', 'Куртка', 'Кроссовки'], bad: ['Туфли', 'Балетки'] },
   Собеседование: { good: ['Рубашка', 'Блуза', 'Брюки', 'Пиджак', 'Лоферы', 'Туфли'], bad: ['Шорты', 'Худи', 'Джоггеры', 'Майка', 'Сандалии'] },
+  // Each occasion its own pieces, so the ideas visibly change with it.
+  Прогулка: { good: ['Джинсы', 'Кроссовки', 'Кеды', 'Футболка', 'Свитшот', 'Лонгслив', 'Куртка', 'Бомбер', 'Ботинки', 'Рюкзак'], bad: ['Клатч'] },
+  Работа: { good: ['Рубашка', 'Блуза', 'Брюки', 'Лоферы', 'Пиджак', 'Водолазка', 'Юбка', 'Кардиган'], bad: ['Шорты', 'Майка', 'Джоггеры', 'Леггинсы', 'Сандалии'] },
+  Совещание: { good: ['Пиджак', 'Рубашка', 'Блуза', 'Брюки', 'Туфли', 'Лоферы', 'Водолазка'], bad: ['Худи', 'Джоггеры', 'Шорты', 'Майка', 'Леггинсы', 'Сандалии'] },
+  Учёба: { good: ['Джинсы', 'Свитшот', 'Худи', 'Кеды', 'Кроссовки', 'Рюкзак', 'Лонгслив', 'Свитер'], bad: ['Клатч'] },
+  Свидание: { good: ['Платье', 'Блуза', 'Юбка', 'Туфли', 'Балетки', 'Рубашка', 'Клатч', 'Сумка'], bad: ['Джоггеры', 'Леггинсы'] },
+  Ресторан: { good: ['Платье', 'Блуза', 'Рубашка', 'Брюки', 'Туфли', 'Лоферы', 'Пиджак', 'Клатч'], bad: ['Джоггеры', 'Шорты', 'Леггинсы'] },
+  Театр: { good: ['Платье', 'Пиджак', 'Туфли', 'Брюки', 'Блуза', 'Клатч', 'Рубашка'], bad: ['Худи', 'Джоггеры', 'Шорты', 'Леггинсы', 'Кроссовки'] },
+  Вечеринка: { good: ['Платье', 'Топ', 'Юбка', 'Туфли', 'Клатч', 'Блуза'], bad: ['Джоггеры', 'Леггинсы'] },
+  Свадьба: { good: ['Платье', 'Пиджак', 'Туфли', 'Клатч', 'Блуза', 'Юбка'], bad: ['Худи', 'Кроссовки', 'Джоггеры', 'Шорты', 'Леггинсы'] },
 };
 export function styleFit(item: WardrobeItem, style: string) {
   const rule = styleRules[style];
@@ -618,6 +628,32 @@ const LAYER_PAIRS: Record<string, string[]> = {
 };
 const MID_LAYERS = new Set(Object.values(LAYER_PAIRS).flat());
 const LAYER_MAX_TEMPERATURE = 17;
+// Inside to outside: two tops of one level are worn the same way (two T-shirts, a T-shirt and a longsleeve).
+const TOP_LEVEL: Record<string, number> = { Майка: 0, Топ: 0, Футболка: 0, Лонгслив: 0, Поло: 0, Водолазка: 0, Боди: 0, Рубашка: 1, Блуза: 1,
+  Свитер: 2, Худи: 2, Свитшот: 2, Джемпер: 2, Кардиган: 3, Жилет: 3 };
+/** Where a piece is worn: two pieces of one look never share it. Tops by their layer (TOP_LEVEL). */
+export function wornSlot(item: WardrobeItem) {
+  if (isOnePiece(item)) return 'body';
+  if (item.section === 'Верх') return `top:${TOP_LEVEL[item.category] ?? item.category}`;
+  if (item.section === 'Низ') return isLegwear(item) ? 'legs' : 'bottom';
+  return ({ Обувь: 'feet', 'Верхняя одежда': 'outer', Сумки: 'bag' } as Record<string, string>)[item.section] ?? `extra:${item.category}`;
+}
+/**
+ * Whether a look holds together as one outfit (the server's stylist.check says the same): its tops are a natural layer
+ * (LAYER_PAIRS), never two worn the same way; around an anchor, nothing else of its kind or worn in its place joins it
+ * (no second T-shirt with the T-shirt), while something worn over it (a coat, a cardigan) still does.
+ */
+export function lookHoldsTogether(selection: WardrobeItem[], anchorId?: string) {
+  const tops = selection.filter(item => item.section === 'Верх' && !isOnePiece(item));
+  const categories = tops.map(item => item.category);
+  if (new Set(categories).size < categories.length) return false;
+  const known = tops.filter(item => item.category in TOP_LEVEL).sort((a, b) => TOP_LEVEL[a.category] - TOP_LEVEL[b.category]);
+  for (let n = 1; n < known.length; n++) if (!LAYER_PAIRS[known[n - 1].category]?.includes(known[n].category)) return false;
+  const anchor = anchorId ? selection.find(item => item.id === anchorId) : undefined;
+  if (anchorId && !anchor) return false;
+  if (anchor && selection.some(item => item.id !== anchor.id && (item.category === anchor.category || wornSlot(item) === wornSlot(anchor)))) return false;
+  return true;
+}
 // A knit vest is worn over something, never on bare skin; so is a cardigan in a
 // man's wardrobe (a buttoned one is a top of its own in a woman's).
 const needsBase = (item: WardrobeItem, gender: Gender) => item.category === 'Жилет' || (item.category === 'Кардиган' && gender !== 'female');
@@ -700,6 +736,7 @@ export function buildLooks(items: WardrobeItem[], style: string, event: string, 
       const selection = [top, mid, bottom, shoe, layer].filter(Boolean) as WardrobeItem[];
       if (!selection.length) continue;
       if (options.taste?.disliked.has(lookExact(selection))) continue;
+      if (!lookHoldsTogether(selection, anchor && selection.includes(anchor) ? anchor.id : undefined)) continue;
       if (tightsAnchor && !selection.some(item => SKIRTS.has(item.category))) continue;
       let score = selection.reduce((total, item) => total + preference(item), 0) + paletteScore(selection) + tasteOfPairs(options.taste, selection);
       if (top) score += 12;
@@ -796,6 +833,7 @@ export function getOutfitSwaps(selection: WardrobeItem[], wardrobe: WardrobeItem
       if (current.has(to.id) || to.section !== from.section || isOnePiece(from) !== isOnePiece(to) || isLegwear(from) !== isLegwear(to)) continue;
       if (context.event === 'Спортзал' && !describe(to).sporty) continue;
       const replaced = selection.map(item => item.id === from.id ? to : item);
+      if (!lookHoldsTogether(replaced, anchorId && selection.some(item => item.id === anchorId) ? anchorId : undefined)) continue;
       if (coldBareLegs(replaced, context.temperature).length > coldBareLegs(selection, context.temperature).length) continue;
       const gain = itemScore(to, context) - itemScore(from, context) + paletteScore(replaced) - paletteScore(selection);
       if (gain < 4) continue;
