@@ -3,7 +3,7 @@ import { forwardRef, useEffect, useRef, useState } from 'react';
 import { Image, PixelRatio, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { WardrobeItem } from '../data/mock';
 import { STAGE } from '../constants/theme';
-import { Lang, localeFor, useLanguage, useT } from '../constants/i18n';
+import { useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
 import { decodeDailyLook, isDailyLook, localDay } from '../domain/dailyLook';
 import { accountKey } from '../services/accountStorage';
@@ -15,7 +15,7 @@ import { fitRect, pictureFit } from './studio/imageFit';
 import { StudioSheet } from './studio/StudioSheet';
 import { useImageAspect } from './studio/useImageAspect';
 import { Wordmark, WORDMARK_RATIO } from './studio/Wordmark';
-import { font, mono } from './studio/studio';
+import { font } from './studio/studio';
 import { ExitNumber } from './stage/ExitNumber';
 import { exitOfPicture, exitText } from './stage/exits';
 import { STAGE_IMAGES } from './stage/images';
@@ -39,32 +39,19 @@ const FOOT_AIR = 16;
 // The tallest the exit number's digits may be on the card.
 const DIGITS = 96;
 
-/** The issue's date in words: «10 ноября 2026», «November 10, 2026», «2026年11月10日». */
-export function issueDate(at: number, lang: Lang) {
-  const date = new Date(at);
-  // A cover writes the Russian year bare, without «г.».
-  if (lang === 'ru') return `${date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} ${date.getFullYear()}`;
-  return date.toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
 /**
  * The look as a 9:16 show card, the same in either theme: the show's black, the TryLook wordmark in Inter Tight at the
- * top with what the card is («Мой образ», «Образ дня») in mono, the try-on as large as the card allows (never cropped,
- * never under a word), its exit number huge at the photo's lower-left edge when the journal knows it, and beside it the
- * look's name and a mono line with the date. Everything scales with `width`: it is shown small and captured at full size.
+ * top, the try-on as large as the card allows (never cropped, never under a word), its exit number huge at the photo's
+ * lower-left edge when the journal knows it, and beside it the look's name. Nothing else: no codes, no dates. Everything
+ * scales with `width`: it is shown small and captured at full size.
  */
 export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; width: number; exit?: string; onReady?: () => void }>(function SharePoster({ request, width, exit, onReady }, ref) {
   const t = useT();
-  const { lang } = useLanguage();
   const s = width / 360;
   const height = width * 16 / 9;
   const ink = STAGE.text;
-  const soft = STAGE.textSoft;
   const cover = coverLines(request.title, request.items, t('и'));
-  const headline = cover.title || t('Мой образ');
-  // The issue is the day the card is made, said in the language the app speaks now.
-  const [madeAt] = useState(Date.now);
-  const issued = issueDate(madeAt, lang);
+  const headline = cover.title || t(request.daily ? 'Образ дня' : 'Мой образ');
   const aspect = useImageAspect(request.uri);
   // The number, in card units: it rises over the photo's lower edge by a third of its digits; the caption stands beside it.
   const place = exit ? exitPlacement(exit, 360, DIGITS, 0.3) : null;
@@ -81,11 +68,9 @@ export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; wid
   const laidOut = loaded && words > 0 && aspect !== undefined;
   const told = useRef(false);
   useEffect(() => { if (laidOut && !told.current) { told.current = true; onReady?.(); } }, [laidOut]);
-  const note = { fontSize: 10 * s, lineHeight: 14 * s, letterSpacing: 1.4 * s };
   return <View ref={ref} collapsable={false} style={{ width, height, overflow: 'hidden', backgroundColor: STAGE.black }}>
     <View style={[styles.head, { top: TOP * s, left: EDGE * s, right: EDGE * s }]}>
       <Wordmark width={MARK * s} color={ink} />
-      <Text style={[mono(500), note, styles.caps, { color: soft, flexShrink: 1 }]} numberOfLines={1}>{t(request.daily ? 'Образ дня' : 'Мой образ')}</Text>
     </View>
     <View style={{ position: 'absolute', left: photo.x, top: head, width: photo.width, height: photo.height, overflow: 'hidden' }}>
       <Image source={{ uri: request.uri }} resizeMode={pictureFit(aspect)} onLoadEnd={() => setLoaded(true)} style={StyleSheet.absoluteFill} />
@@ -99,10 +84,6 @@ export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; wid
       {/* A long name the look was given sets smaller, in three lines at most. */}
       <Text style={[font('semibold'), { color: ink, letterSpacing: -0.3 * s }, headline.length > 30 ? { fontSize: 19 * s, lineHeight: 23 * s } : { fontSize: 24 * s, lineHeight: 28 * s }]}
         numberOfLines={3}>{headline}</Text>
-      <View style={[styles.line, { marginTop: 8 * s, gap: 7 * s }]}>
-        <View style={{ width: 6 * s, height: 6 * s, borderRadius: 3 * s, backgroundColor: STAGE.tally }} />
-        <Text style={[mono(500), note, styles.caps, { color: soft, flexShrink: 1 }]} numberOfLines={2}>{issued}</Text>
-      </View>
     </View>
   </View>;
 });

@@ -108,15 +108,16 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
     const L = houseLayout(width, top, wordmark, height);
     assert.ok(L.mark.left >= 16 && L.mark.left + L.mark.width <= width - 16, `${width}: the wordmark fits with a gutter`);
     assert.ok(Math.abs(L.mark.height - L.mark.width * wordmark.ratio) < 0.01, `${width}: the wordmark keeps its proportions`);
-    assert.ok(L.noteTop >= top + 44, `${width}: the note clears the clock and the language button`);
+    assert.ok(L.mark.top >= top + 40, `${width}: the wordmark clears the clock and the language button`);
     assert.ok(Math.abs(L.floor - (L.mark.top + L.mark.height * wordmark.baseline)) <= 1.5, `${width}: the wordmark stands on the floor line`);
     assert.ok(Math.abs(L.cone.height * 0.8 - L.floor) < 0.5, `${width}: the cone comes down onto the floor line`);
     assert.ok(L.pool.top < L.floor && L.pool.top + L.pool.height > L.floor, `${width}: the pool lies on the floor line`);
     assert.equal(L.reflection.top, L.floor, `${width}: the reflection starts at the floor`);
     assert.ok(L.reflection.band * REFLECTION_BANDS >= L.reflection.height - REFLECTION_BANDS, `${width}: the bands cover the reflection`);
     assert.ok(L.lineTop >= L.reflection.top + L.reflection.height, `${width}: the line is under the reflection`);
-    // The form (about 410 pt) and its button fit under the stage on a phone of normal height.
-    if (height >= 667) assert.ok(L.height + 410 <= height + 8, `${width}×${height}: the stage leaves room for the form`);
+    // The whole form (about 300 pt: the two words, two fields, the rule, the button, the policy line) and its button fit
+    // under the stage without scrolling, 320 × 568 included.
+    assert.ok(L.height + 300 <= height, `${width}×${height}: the stage leaves room for the whole form`);
   }
   const auth = fs.readFileSync(path.join(__dirname, '../src/screens/AuthScreen.tsx'), 'utf8');
   assert.ok(!/Apple|sendCode|verifyCode/.test(auth), 'only the sign-in methods the app has: login and password')
@@ -127,7 +128,7 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
 }
 
 {
-  // «Профиль» = the backstage pass: the name never breaks a word, the barcode is the login's, the season, the portrait.
+  // «Профиль» = the backstage pass, kept calm: the name never breaks a word, the portrait, a pass small enough for the list.
   const pass = require('../src/components/profile/pass.ts');
   for (const width of [228, 260, 294, 304]) {
     for (const name of ['Аня', 'qalook', 'Александра Константинопольская', 'Анна-Мария Ивановна Шереметьева', 'aleksandra.konstantinopolskaya', '王小明']) {
@@ -140,14 +141,10 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
   }
   assert.equal(pass.nameFit('Аня', 294, 42).fontSize, 42, 'a short name is set at full size');
   assert.equal(pass.nameFit('Аня', 294, 42).lines, 1);
-  const bars = pass.barcodeBars('qalook', 294);
-  assert.deepEqual(bars, pass.barcodeBars('qalook', 294), 'the same login, the same barcode');
-  assert.notDeepEqual(bars, pass.barcodeBars('sasha', 294), 'another login, another barcode');
-  assert.ok(bars.every(bar => bar.x >= 0 && bar.x + bar.w <= 294 && bar.w >= 1 && bar.w <= 3), 'bars inside the strip');
-  assert.ok(bars.length > 40, 'a full strip');
-  assert.equal(pass.seasonCode(new Date(2026, 10, 10)), 'FW26');
-  assert.equal(pass.seasonCode(new Date(2027, 0, 15)), 'FW26', 'January still belongs to the last autumn–winter');
-  assert.equal(pass.seasonCode(new Date(2027, 2, 1)), 'SS27');
+  // No barcode, no season code: the pass says only the name and one fact in words.
+  assert.ok(!('barcodeBars' in pass) && !('seasonCode' in pass));
+  const passFile = fs.readFileSync(path.join(__dirname, '../src/components/profile/BackstagePass.tsx'), 'utf8');
+  assert.ok(!/Проход всюду|За кулисы|'Модель'|Barcode|ExitNumber/.test(passFile), 'none of the invented badges');
   for (const aspect of [0.5625, 0.75, 1, 1.5, null]) {
     const crop = pass.portraitCrop(aspect, 112, 140);
     assert.ok(crop.width >= 112 - 0.01 && crop.height >= 140 - 0.01, `${aspect}: the portrait fills its frame`);
@@ -157,6 +154,8 @@ console.log('PASS: first look gate, steps, try-on eligibility, job views, questi
   for (const width of [320, 375, 390, 430]) {
     const g = pass.passGeometry(width);
     assert.ok(g.width <= width - 40 && g.inner === g.width - g.pad * 2 && g.columnWidth >= 100, `${width}: the pass fits with its column`);
+    // Short enough that the list's first rows stand under it: the card (its pads, the slot, the portrait) under 200 pt.
+    assert.ok(g.pad * 2 + 16 + g.portraitHeight <= 200, `${width}: a calm, short pass`);
   }
-  console.log('PASS: backstage pass — name sizes at 228–304 pt, barcode from the login, season, portrait crop, geometry');
+  console.log('PASS: backstage pass — name sizes at 228–304 pt, no invented badges, portrait crop, a short pass');
 }

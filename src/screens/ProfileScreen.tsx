@@ -9,7 +9,7 @@ import { useTheme } from '../constants/ThemeContext';
 import { LANGUAGES, useLanguage, useT } from '../constants/i18n';
 import { Gender } from '../types/profile';
 import { SettingSwitch, StylePreferencesFields } from '../components/StylePreferencesFields';
-import { ChoiceSheet, SegmentSwitch, SettingsPanel, SettingsRow } from '../components/SettingsRows';
+import { ChoiceSheet, SectionTitle, SegmentSwitch, SettingsPanel, SettingsRow } from '../components/SettingsRows';
 import { MorningLookSettings } from '../components/MorningLookSettings';
 import { MorningControl } from '../components/useMorningLook';
 import { PhotoAdvice } from '../components/PhotoAdvice';
@@ -17,9 +17,7 @@ import { PhotoGuide } from '../components/PhotoGuide';
 import { ProductHelp } from '../components/ProductHelp';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
 import { BackstagePass } from '../components/profile/BackstagePass';
-import { seasonCode } from '../components/profile/pass';
 import { exitCount } from '../components/stage/exits';
-import { ShowNote } from '../components/stage/ShowNote';
 import { useStageScene } from '../components/stage/StageBackdrop';
 import { useStageColors } from '../components/stage/tokens';
 import { font } from '../components/studio/studio';
@@ -53,10 +51,10 @@ const NATIVE = Platform.OS !== 'web';
 const STRAP_SHOWN = 34;
 
 /**
- * «Профиль» = the backstage pass. The pass hangs on its lanyard from the top of the screen (BackstagePass): the try-on
- * photo as its portrait, the name, the finished try-ons as one big number. Under it a quiet list on hairlines: the
- * photo, the light («Показ / Студия»), the language, the style settings, the help and the data; signing out and
- * deleting the account at the very bottom, as plain words (deleting with the tally dot and App's confirmation).
+ * «Профиль» = the backstage pass, kept calm. The pass hangs on its lanyard from the top of the screen (BackstagePass): the
+ * try-on photo as its portrait, the name, how many try-ons in words. Under it a plain list on hairlines: the photo, the
+ * light («Показ / Студия»), the language, the style settings, the help and the data; signing out and deleting the account
+ * at the very bottom as labelled rows (deleting with the tally dot and App's confirmation).
  */
 export function ProfileScreen({
   displayName,
@@ -99,7 +97,6 @@ export function ProfileScreen({
   const { jobs, ready } = useTryOnJobs();
   // The pass's big number is the latest exit's (stage/exits: the finished try-ons with their picture).
   const exits = useMemo(() => (ready ? exitCount(jobs) : null), [jobs, ready]);
-  const season = useMemo(() => seasonCode(new Date()), []);
 
   const name = t(displayName) || contact;
   // One photo of the person: the try-on photo is also the pass's portrait (no separate avatar to pick).
@@ -127,8 +124,8 @@ export function ProfileScreen({
         {/* A length of strap shows under the clock, so the pass reads as hanging from it. */}
         <View style={{ paddingTop: insets.top + STRAP_SHOWN }} onLayout={event => setPassBottom(event.nativeEvent.layout.height)}>
           {/* The full-length picture opens on a tap on the portrait; with none, the camera or the gallery. */}
-          <BackstagePass name={name} login={contact} portraitUri={portrait} onPortraitPress={() => (modelUri ? setPreviewUri(modelUri) : setSourceOpen(true))}
-            exits={exits} favorites={favoritesCount} season={season} topInset={insets.top + STRAP_SHOWN} screenWidth={width} show={isDark} />
+          <BackstagePass name={name} portraitUri={portrait} onPortraitPress={() => (modelUri ? setPreviewUri(modelUri) : setSourceOpen(true))}
+            tryOns={exits} topInset={insets.top + STRAP_SHOWN} screenWidth={width} show={isDark} />
         </View>
 
         <View style={styles.page}>
@@ -149,7 +146,7 @@ export function ProfileScreen({
           </SettingsPanel>
 
           <View style={styles.section}>
-            <ShowNote tone="faint">{t('Как снять фото')}</ShowNote>
+            <SectionTitle>{t('Как снять фото')}</SectionTitle>
             <Text style={[font('regular'), styles.note, { color: c.soft }]}>
               {t('Встань в полный рост, лицом к камере, руки чуть в стороны. Лучше всего — облегающая одежда: лосины или шорты и топ, спортивная форма. Тогда примерка точно повторит твою фигуру.')}
             </Text>
@@ -165,11 +162,11 @@ export function ProfileScreen({
             <SettingsRow title={t('Согласие на обработку фото ИИ')} hint={t('Посмотреть условия или отозвать разрешение')} onPress={onRevokeAiConsent} />
           </SettingsPanel>
 
-          {/* At the very bottom, plain words. «Выход» alone would read as an exit onto the runway: the row says what it does. */}
-          <View style={styles.quiet}>
-            <QuietAction label={t('Выйти из аккаунта')} onPress={onLogout} />
-            <QuietAction danger label={t('Удалить аккаунт')} hint={t('Удалит аккаунт и все данные без возможности восстановления')} onPress={onDeleteAccount} />
-          </View>
+          {/* At the very bottom, labelled rows. «Выход» alone would read as an exit onto the runway: the row says what it does. */}
+          <SettingsPanel>
+            <SettingsRow title={t('Выйти из аккаунта')} chevron={false} onPress={onLogout} />
+            <SettingsRow danger title={t('Удалить аккаунт')} hint={t('Удалит аккаунт и все данные без возможности восстановления')} onPress={onDeleteAccount} />
+          </SettingsPanel>
         </View>
       </Animated.ScrollView>
       {insets.top > 0 ? (
@@ -179,32 +176,12 @@ export function ProfileScreen({
   );
 }
 
-/** A last action as plain words: signing out, or deleting the account (with the tally dot; App asks first). */
-function QuietAction({ label, hint, danger, onPress }: { label: string; hint?: string; danger?: boolean; onPress: () => void }) {
-  const c = useStageColors();
-  return (
-    <AppPressable haptics accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} onPress={onPress} style={styles.quietRow}>
-      <View style={styles.quietTitle}>
-        {danger ? <View style={[styles.dot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
-        <Text style={[font(danger ? 'medium' : 'regular'), styles.quietLabel, { color: danger ? c.ink : c.soft }]}>{label}</Text>
-      </View>
-      {hint ? <Text style={[font('regular'), styles.quietHint, { color: c.soft }]}>{hint}</Text> : null}
-    </AppPressable>
-  );
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingBottom: 28 },
-  page: { paddingHorizontal: 20, paddingTop: 40, gap: 34 },
+  page: { paddingHorizontal: 20, paddingTop: 28, gap: 26 },
   section: { gap: 10 },
   note: { fontSize: 13, lineHeight: 19 },
   guide: { paddingVertical: 6 },
-  scrim: { position: 'absolute' },
-  quiet: { gap: 4, marginTop: -6 },
-  quietRow: { minHeight: 48, justifyContent: 'center', paddingVertical: 6, alignSelf: 'flex-start' },
-  quietTitle: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  quietLabel: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
-  quietHint: { fontSize: 12, lineHeight: 16, marginTop: 2, paddingLeft: 15 },
-  dot: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } }
+  scrim: { position: 'absolute' }
 });

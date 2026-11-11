@@ -58,7 +58,8 @@ assert.equal(plural(1, 'en', forms), '{count} вещь');
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
 for (const file of walk(src).filter(name => /\.tsx?$/.test(name))) assert.ok(!/\bruPlural\b/.test(fs.readFileSync(file, 'utf8')), `${file}: the one plural`);
 assert.match(read('components/FittingRoom.tsx'), /jobNumber\(jobs, current\.id\)/);
-assert.match(read('components/FittingRoom.tsx'), /next=\{exitText\(nextExit\(jobs\), jobs\)\}/, 'the runway bar names the next exit');
+// The exit number is the result's signature only: the runway's button says «Примерить · 3 вещи», not the next exit.
+assert.ok(!/nextExit\(/.test(read('components/FittingRoom.tsx')), 'no next exit on the runway');
 assert.match(read('components/SharePoster.tsx'), /exitOfPicture\(jobs, request\.uri\)/);
 assert.match(read('components/GenerationHistory.tsx'), /jobNumber\(jobs, selected\.id\)/);
 assert.match(read('screens/FavoritesScreen.tsx'), /exitNumbers\(jobs\)/);

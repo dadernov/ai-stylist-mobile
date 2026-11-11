@@ -29,7 +29,20 @@ export const runwayZh: Record<string, string> = {
   'Примерить снова?': '再次试穿？',
   'Примерить этот образ?': '试穿这套造型？',
   'Новая примерка на твоём фото': '在你的照片上重新试穿',
-  'Ещё {count} · все примерки': '还有 {count} 个 · 全部试穿'
+  'Ещё {count} · все примерки': '还有 {count} 个 · 全部试穿',
+  // The tidy pass: plain words on the runway, the pass, the sign-in.
+  'Сменить фото': '更换照片',
+  'как?': '怎么做？',
+  '≈ 1 минута': '约 1 分钟',
+  'До и после': '前后对比',
+  'Примерить · {count} вещь': '试穿 · {count} 件',
+  'Примерить · {count} вещи': '试穿 · {count} 件',
+  'Примерить · {count} вещей': '试穿 · {count} 件',
+  '{count} примерка': '{count} 次试穿',
+  '{count} примерки': '{count} 次试穿',
+  '{count} примерок': '{count} 次试穿',
+  'Первая примерка впереди': '第一次试穿即将开始',
+  'Здесь будет твоя вещь': '这里会出现你的单品'
 };
 
 export const runwayEn: Record<string, string> = {
@@ -60,5 +73,18 @@ export const runwayEn: Record<string, string> = {
   'Примерить снова?': 'Try on again?',
   'Примерить этот образ?': 'Try on this look?',
   'Новая примерка на твоём фото': 'A new try-on on your photo',
-  'Ещё {count} · все примерки': '{count} more · all try-ons'
+  'Ещё {count} · все примерки': '{count} more · all try-ons',
+  // The tidy pass: plain words on the runway, the pass, the sign-in.
+  'Сменить фото': 'Change photo',
+  'как?': 'how?',
+  '≈ 1 минута': '≈ 1 minute',
+  'До и после': 'Before and after',
+  'Примерить · {count} вещь': 'Try on · {count} piece',
+  'Примерить · {count} вещи': 'Try on · {count} pieces',
+  'Примерить · {count} вещей': 'Try on · {count} pieces',
+  '{count} примерка': '{count} try-on',
+  '{count} примерки': '{count} try-ons',
+  '{count} примерок': '{count} try-ons',
+  'Первая примерка впереди': 'Your first try-on is ahead',
+  'Здесь будет твоя вещь': 'Your piece will be here'
 };
