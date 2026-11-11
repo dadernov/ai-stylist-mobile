@@ -222,7 +222,7 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   const t = useT();
   const c = useStageColors();
   const dock = useGenerationDock();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   // The house lights stay low over the grid, and go down while the try-on window is up.
   useStageScene({ light: dock.windowUp ? 'none' : 'spot', floor: 0.32 });
 
@@ -231,7 +231,8 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   const action = !modelUri ? { label: t('Добавить фото'), onPress: onAddPhoto, hint: t('Нужно фото в полный рост'), disabled: false }
     : !items.length ? { label: t('Добавить вещи'), onPress: onWardrobe, hint: t('Гардероб пока пуст'), disabled: false }
       : !count ? { label: t('Примерить'), onPress: onTryOn, hint: t('Выбери верх, низ, обувь или сумку'), disabled: true }
-        : { label: tryOnLabel, onPress: onTryOn, hint: layersHint ? t('До четырёх слоёв верха, в естественном порядке') : t('≈ 1 минута'), disabled: false };
+        // On a short phone the grid keeps the room the time would take; what to do is always said.
+        : { label: tryOnLabel, onPress: onTryOn, hint: layersHint ? t('До четырёх слоёв верха, в естественном порядке') : windowHeight < 700 ? '' : t('≈ 1 минута'), disabled: false };
   // On a narrow phone two links go under the title, so neither is squeezed; one keeps to the title's line.
   const narrow = windowWidth < 360;
   const linksBelow = narrow && Boolean(modelUri) && hasHistory;
@@ -252,7 +253,7 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
       {/* The bar over the tab bar: what to do, then «Очистить» and the one button. */}
       <View style={[styles.bar, { borderTopColor: c.line }]}>
         {error ? <View style={styles.errorLine}><View style={[styles.dot, { backgroundColor: c.tally }]} /><Text style={[font('regular'), styles.errorText, { color: c.ink }]} numberOfLines={2}>{error}</Text></View> : null}
-        <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={2}>{action.hint}</Text>
+        {action.hint ? <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={2}>{action.hint}</Text> : null}
         <View style={styles.barRow}>
           {items.length ? <StageButton variant="secondary" label={t('Очистить')} disabled={!count} onPress={onClear} compact={narrow} style={styles.clear} /> : null}
           <StageButton label={action.label} onPress={action.onPress} disabled={action.disabled} compact={narrow} style={styles.even}

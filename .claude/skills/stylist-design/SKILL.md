@@ -18,8 +18,8 @@ gutters. The exit number appears only behind the focused garment, on a finished 
 ## One staging per tab (no two layouts alike)
 Гардероб = the collection (`wardrobe/Collection`: title + count, category words, one garment in the light, its number
 behind at the top left, the plain ruler under it, name / one plain line / two equal buttons; «Все вещи» = a grid sheet) ·
-Примерка = the runway (photo full-bleed, pool at the feet, «Примерить» bar with the next exit; generation view untouched;
-reveal = `Flash` then flash-grey) · Идеи = today's line-up (numbered exits, a figure on the floor) · Образы = the contact
+Примерка = the garment chooser (no photo of the person: the wardrobe as squares, three a row, a bar «Очистить» /
+«Примерить · N вещи» over the tab bar; the result still lands here: generation view untouched; reveal = `Flash` then flash-grey) · Идеи = today's line-up (numbered exits, a figure on the floor) · Образы = the contact
 sheet (`FilmFrame` strips, the chosen frame big) · Профиль = the backstage pass, «Показ / Студия» · Вход = house lights.
 
 ## Tokens (src/constants/theme.ts; never invent values)
