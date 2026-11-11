@@ -34,6 +34,7 @@ import garment_guard
 import tryon_matte
 import tryon_frame
 import tryon_debug
+import cutout_tidy
 import access
 import accounts
 import fal_tryon
@@ -1391,14 +1392,37 @@ def _flat_jpeg(flat: Image.Image):
     return 'data:image/jpeg;base64,' + base64.b64encode(buffer.getvalue()).decode()
 
 
-def _flat_cutout_picture(flat_rgba: Image.Image):
-    """The cut-out cropped to the garment with a small margin, at most FLAT_MAX_SIDE, as a PNG data URL."""
-    # Faint matting at the edge does not count as garment: the crop follows what can be seen.
-    x0, y0, x1, y1 = flat_rgba.getchannel("A").point(lambda value: 255 if value > 32 else 0).getbbox()
+def _cropped_cutout(rgba: Image.Image, faint: int):
+    """The cut-out cropped to the garment (alpha above `faint`) with a 4% margin: the picture before tidying."""
+    box = rgba.getchannel("A").point(lambda value: 255 if value > faint else 0).getbbox()
+    if not box:
+        return rgba
+    x0, y0, x1, y1 = box
     margin = max(8, round(max(x1 - x0, y1 - y0) * 0.04))
-    card = flat_rgba.crop((max(0, x0 - margin), max(0, y0 - margin), min(flat_rgba.width, x1 + margin), min(flat_rgba.height, y1 + margin)))
-    card.thumbnail((FLAT_MAX_SIDE, FLAT_MAX_SIDE), Image.Resampling.LANCZOS)
-    return _image_to_data_url(card, compress_level=CUTOUT_PNG_LEVEL)
+    return rgba.crop((max(0, x0 - margin), max(0, y0 - margin), min(rgba.width, x1 + margin), min(rgba.height, y1 + margin)))
+
+
+def _app_cutout(rgba: Image.Image, category: str = "", max_side: int = 0, faint: int = 32):
+    """(PNG data URL, cutoutMeta) of the cut-out the app shows: tidied (cutout_tidy: trimmed, halo eaten,
+    stood upright), at most max_side. `rgba` itself is never changed: recognition, the flat's check and the
+    try-on keep reading the untidied cut-out (_PHOTO_CUTS), exactly as before. When tidying gives up, the
+    picture is cropped as it always was and its meta says tidied: false."""
+    card, meta = cutout_tidy.tidy_cutout(rgba, category)
+    if not meta.get("tidied"):
+        card = _cropped_cutout(rgba, faint)
+    if max_side and max(card.size) > max_side:
+        card = card.copy()
+        card.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+    meta = {**meta, "w": card.width, "h": card.height}
+    return _image_to_data_url(card, compress_level=CUTOUT_PNG_LEVEL), meta
+
+
+def _flat_cutout_picture(flat_rgba: Image.Image, category: str = ""):
+    """(PNG data URL, cutoutMeta): the flat's cut-out for the card, tidied, at most FLAT_MAX_SIDE.
+
+    The flat is drawn upright by the editor, so with no category (the hint is often empty) it is only trimmed
+    and its halo eaten; faint matting at the edge does not count as garment."""
+    return _app_cutout(flat_rgba, category, FLAT_MAX_SIDE)
 
 
 def _flat_card(content: bytes, flat: Image.Image, section_hint: str = ""):
@@ -1422,7 +1446,7 @@ def _flat_card(content: bytes, flat: Image.Image, section_hint: str = ""):
         print(f"Garment flat: no cut-out (cover {flat_cover:.3f})", flush=True)
         raise HTTPException(502, FLAT_NO_CUTOUT)
     try:
-        picture = _flat_cutout_picture(flat_rgba)
+        picture, cutout_meta = _flat_cutout_picture(flat_rgba, section_hint)
     except Exception as exc:
         print(f"Garment flat UNCHECKED, sent uncut: the crop failed ({type(exc).__name__})", flush=True)
         return {"image": _flat_jpeg(flat), "checked": False}
@@ -1433,7 +1457,7 @@ def _flat_card(content: bytes, flat: Image.Image, section_hint: str = ""):
     except Exception as exc:
         # Refusing a paid flat for our own outage would be worse than showing it unchecked.
         print(f"Garment flat UNCHECKED, sent without analysis: recognition failed ({type(exc).__name__}: {str(exc)[:120]})", flush=True)
-        return {"image": picture, "checked": False}
+        return {"image": picture, "cutoutMeta": cutout_meta, "checked": False}
     if flat_view["similarity"] < FLAT_MIN_SIMILARITY or _garment_zone(photo_view["category"]) != _garment_zone(flat_view["category"]):
         print(f"Garment flat rejected: similarity {flat_view['similarity']:.3f}, {photo_view['category']} -> {flat_view['category']}", flush=True)
         raise HTTPException(422, FLAT_DIFFERENT)
@@ -1447,9 +1471,9 @@ def _flat_card(content: bytes, flat: Image.Image, section_hint: str = ""):
                          **_colour_name(flat_view.get("embedding"), flat_rgba)})
     except Exception as exc:
         print(f"Garment flat checked, sent without analysis: {type(exc).__name__}: {str(exc)[:120]}", flush=True)
-        return {"image": picture, "checked": True}
+        return {"image": picture, "cutoutMeta": cutout_meta, "checked": True}
     print(f"Garment flat: similarity {flat_view['similarity']:.3f}, {photo_view['category']} / {flat_view['category']} -> {result['category']}", flush=True)
-    return {"image": picture, "analysis": analysis, "checked": True}
+    return {"image": picture, "cutoutMeta": cutout_meta, "analysis": analysis, "checked": True}
 
 
 async def _take_models(timeout: float):
@@ -1568,6 +1592,60 @@ async def garment_flat(file: UploadFile = File(...), section_hint: str = Form(""
         return {"image": _flat_jpeg(image), "checked": False}
     # Shielded: a request dropped meanwhile must not cancel the work before it starts, or the lock stays taken.
     return await asyncio.shield(asyncio.to_thread(_holding_models, _flat_card, content, image, section_hint))
+
+
+# /garment-tidy: the picture is tidied at most this large (then sent at most FLAT_MAX_SIDE), so a big upload
+# costs no more than an /analyze cut-out; a photo without transparency waits this long for the models to cut it.
+TIDY_WORK_SIDE = 1280
+TIDY_MODEL_WAIT = 1.0
+TIDY_BUSY = "Сервер сейчас занят и не может вырезать вещь из фото без прозрачного фона. Карточка останется как есть."
+TIDY_NO_CUTOUT = "Не удалось отделить вещь от фона на этом фото. Карточка останется как есть."
+
+
+def _tidy_source(content: bytes):
+    """The upload upright, in sRGB, at most TIDY_WORK_SIDE, and whether it is already a cut-out (has transparency)."""
+    with Image.open(BytesIO(content)) as source:
+        _check_image_size(source)
+        image = image_color.to_srgb(ImageOps.exif_transpose(source))
+    if image.mode != "RGBA":
+        image = image.convert("RGBA") if "A" in image.getbands() else image.convert("RGB")
+    image.thumbnail((TIDY_WORK_SIDE, TIDY_WORK_SIDE), Image.Resampling.LANCZOS)
+    cut = image.mode == "RGBA" and image.getchannel("A").getextrema()[0] <= cutout_tidy.ALPHA_SEEN
+    return image, cut
+
+
+@app.post("/garment-tidy")
+async def garment_tidy(file: UploadFile = File(...), category: str = Form(""), device: str = Depends(access.require_account)):
+    """A garment's cut-out tidied for the board, so the app can tidy garments it already has (free, no fal).
+
+    file: a PNG/WebP cut-out with transparency (or a JPEG photo, cut out here first when the models are free
+    within TIDY_MODEL_WAIT, otherwise 422 so the app keeps its picture and does not ask again at once).
+    category: a category or section name; only clothes (tops, bottoms, outerwear, dresses) are stood upright.
+    Answer: {"image": PNG data URL at most FLAT_MAX_SIDE, "cutoutMeta": {w, h, fill, rotatedDeg, tidied}}.
+    """
+    access.throttle(device, 'garment-tidy', _env_int('AI_TIDY_PER_MINUTE', 30))
+    content = await file.read(15 * 1024 * 1024 + 1)
+    if not content or len(content) > 15 * 1024 * 1024:
+        raise HTTPException(413, "Нужно фото размером не больше 15 МБ.")
+    try:
+        image, cut = await asyncio.to_thread(_tidy_source, content)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(422, PHOTO_UNREADABLE)
+    if not cut:
+        if not await _take_models(TIDY_MODEL_WAIT):
+            raise HTTPException(422, TIDY_BUSY)
+        try:
+            # Shielded: a request dropped meanwhile must not cancel the work before it starts, or the lock stays taken.
+            image, cover = await asyncio.shield(asyncio.to_thread(_holding_models, _garment_foreground, image.convert("RGB")))
+        except Exception as exc:
+            print(f"Garment tidy: the cut-out failed ({type(exc).__name__}: {str(exc)[:120]})", flush=True)
+            raise HTTPException(422, TIDY_NO_CUTOUT)
+        if not 0.02 < cover < 0.98:
+            raise HTTPException(422, TIDY_NO_CUTOUT)
+    picture, meta = await asyncio.to_thread(_app_cutout, image, category.strip(), FLAT_MAX_SIDE)
+    return {"image": picture, "cutoutMeta": meta}
 
 
 @app.post("/garment-traits")
@@ -1773,17 +1851,12 @@ def analyze(file: UploadFile = File(...), section_hint: str = Form(""), device: 
         if not background_removed:
             result["warnings"].append("Фон не удалось надёжно отделить. Цвет может включать фон фотографии.")
             result["needsReview"] = True
-        cutout = ""
+        cutout, cutout_meta = "", None
         if background_removed:
-            box = alpha.getbbox()
-            if box:
-                x0, y0, x1, y1 = box
-                margin = max(8, round(max(x1 - x0, y1 - y0) * 0.04))
-                foreground = foreground.crop((max(0, x0 - margin), max(0, y0 - margin),
-                                              min(foreground.width, x1 + margin), min(foreground.height, y1 + margin)))
-            cutout = _image_to_data_url(foreground, compress_level=CUTOUT_PNG_LEVEL)
+            # Only the picture sent to the app is tidied; the foreground kept above for the flat stays as it was.
+            cutout, cutout_meta = _app_cutout(foreground, result.get("category") or result.get("section") or section_hint, faint=0)
         result.update({"dominantColor": palette[0] if palette and not result.get('wornByPerson') else None, "palette": palette,
-                       "bgRemovedBase64": cutout, "backgroundRemoved": background_removed})
+                       "bgRemovedBase64": cutout, "cutoutMeta": cutout_meta, "backgroundRemoved": background_removed})
         if result['analysisSource'] != 'unavailable':
             _ANALYSIS_CACHE[key] = result
         while len(_ANALYSIS_CACHE) > 12:
