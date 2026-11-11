@@ -9,7 +9,7 @@ export type ShowNoteProps = {
   tally?: boolean;
   /** 'ink' bright, 'soft' (default) secondary, 'faint' quiet. */
   tone?: 'ink' | 'soft' | 'faint';
-  /** 10 (default) or 11; the tracking is 0.14 em. */
+  /** 11 (default) or larger: a note is never set under 11 pt. The tracking is 0.06 em. */
   size?: number;
   numberOfLines?: number;
   color?: string;
@@ -17,20 +17,24 @@ export type ShowNoteProps = {
   textStyle?: StyleProp<TextStyle>;
 };
 
-/** A show note: IBM Plex Mono 500 in capitals with wide tracking, «ВЫХОД 07 · ШЁЛК», with an optional tally dot. */
-export function ShowNote({ children, tally, tone = 'soft', size = 10, numberOfLines = 1, color, style, textStyle }: ShowNoteProps) {
+/**
+ * A show note: IBM Plex Mono 500 in capitals, «ВЫХОД 08», with an optional tally dot. At most once a screen, and never
+ * for something the user must read to use it: information is said in plain Golos.
+ */
+export function ShowNote({ children, tally, tone = 'soft', size = 11, numberOfLines = 1, color, style, textStyle }: ShowNoteProps) {
   const c = useStageColors();
   const ink = color || (tone === 'ink' ? c.ink : tone === 'faint' ? c.faint : c.soft);
+  const F = Math.max(11, size);
   return (
     <View style={[styles.row, style]}>
       {tally ? <View style={[styles.tally, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
-      <Text style={[mono(500), styles.text, { fontSize: size, lineHeight: Math.round(size * 1.4), letterSpacing: size * 0.14, color: ink }, textStyle]}
+      <Text style={[mono(500), styles.text, { fontSize: F, lineHeight: Math.round(F * 1.4), letterSpacing: F * 0.06, color: ink }, textStyle]}
         numberOfLines={numberOfLines}>{children}</Text>
     </View>
   );
 }
 
-/** Joins show-note facts with a middle dot, skipping the empty ones: «ВЫХОД 07 · ШЁЛК». */
+/** Joins facts with a middle dot, skipping the empty ones: «Рубашка · молочный». */
 export const noteJoin = (...parts: Array<string | null | undefined | false>) => parts.filter(Boolean).join(' · ');
 
 const styles = StyleSheet.create({

@@ -25,7 +25,7 @@ export type StageButtonProps = {
   light?: 'show' | 'studio';
   /** A destructive action («Удалить»): a tally dot before the label (red is light, never the text). */
   danger?: boolean;
-  /** Tighter padding and a 14 pt label: two buttons sharing a row on a narrow phone keep their labels on one line. */
+  /** Tighter padding and a 15 pt label: two buttons sharing a row on a narrow phone keep their labels on one line. */
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
@@ -44,7 +44,7 @@ export function StageButton({ label, onPress, variant = 'primary', icon: Icon, s
     return (
       <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={accessibilityLabel || label} accessibilityHint={accessibilityHint}
         accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress} hitSlop={12} style={[{ opacity: disabled ? 0.4 : 1 }, style]}>
-        <Text style={[font('medium'), styles.link, { color: c.soft }]} numberOfLines={1}>{label}</Text>
+        <Text style={[font('medium'), styles.link, { color: c.ink }]} numberOfLines={1}>{label}</Text>
       </AppPressable>
     );
   }
@@ -82,9 +82,9 @@ const styles = StyleSheet.create({
   md: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 12 },
   sm: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 8 },
   compact: { paddingHorizontal: 8 },
-  labelMd: { fontSize: 15, lineHeight: 20, textAlign: 'center', flexShrink: 1, letterSpacing: -0.1 },
+  labelMd: { fontSize: 16, lineHeight: 21, textAlign: 'center', flexShrink: 1, letterSpacing: -0.1 },
   labelSm: { fontSize: 14, lineHeight: 18, textAlign: 'center', flexShrink: 1 },
-  labelCompact: { fontSize: 14, lineHeight: 18 },
-  link: { fontSize: 14, lineHeight: 18 },
+  labelCompact: { fontSize: 15, lineHeight: 20 },
+  link: { fontSize: 15, lineHeight: 20 },
   tally: { width: 6, height: 6, borderRadius: 3 }
 });

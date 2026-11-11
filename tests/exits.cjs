@@ -63,10 +63,11 @@ assert.match(read('components/SharePoster.tsx'), /exitOfPicture\(jobs, request\.
 assert.match(read('components/GenerationHistory.tsx'), /jobNumber\(jobs, selected\.id\)/);
 assert.match(read('screens/FavoritesScreen.tsx'), /exitNumbers\(jobs\)/);
 assert.match(read('screens/ProfileScreen.tsx'), /exitCount\(jobs\)/, 'the pass shows the latest exit');
-// A garment's place in the collection is «Вещь 07», not an exit.
+// A garment is never an exit; and since the second pass («сейчас как-то нагромождено всё») no «Вещь 07» label either:
+// the big number behind the garment is the only number, «1 из 6» says where you are.
 for (const file of ['components/wardrobe/Collection.tsx', 'screens/WardrobeScreen.tsx']) {
-  assert.ok(!/t\('Выход \{n\}'/.test(read(file)), `${file}: garments are numbered as pieces`);
-  assert.match(read(file), /t\('Вещь \{n\}'/);
+  assert.ok(!/t\('Выход \{n\}'/.test(read(file)), `${file}: garments are not exits`);
+  assert.ok(!/t\('Вещь \{n\}'/.test(read(file)), `${file}: no «Вещь 07» label`);
 }
 // No paid try-on from one small icon: each icon that starts one asks first.
 assert.match(read('components/GenerationHistory.tsx'), /label=\{t\('Примерить снова'\)\}[^>]*onPress=\{\(\) => confirm\.ask\(/);

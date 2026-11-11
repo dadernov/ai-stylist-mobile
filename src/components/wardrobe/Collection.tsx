@@ -8,18 +8,17 @@ import { selectionHaptic } from '../../services/haptics';
 import { AppPressable } from '../AppPressable';
 import { usePieceAspect, SHAPE_WAIT_MS } from '../studio/Garment';
 import { centreTick, ECHO_DISCARD_MS, echoCounts, nearestPlace, neighbourIndex, rubberBand, snapTarget } from '../studio/railMotion';
-import { fitLines, font, mono, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
+import { fitLines, font, SHEET_CLOSE_MS, useReducedMotion } from '../studio/studio';
 import { canTryOn } from '../onboarding/firstLookLogic';
 import { ExitNumber, formatExit } from '../stage/ExitNumber';
-import { Scrubber } from '../stage/Scrubber';
-import { noteJoin, ShowNote } from '../stage/ShowNote';
 import { Spot } from '../stage/Spot';
 import { useStageScene } from '../stage/StageBackdrop';
 import { StageButton, StageIconButton } from '../stage/StageButton';
+import { StageTitle } from '../stage/StageTitle';
 import { useStageColors } from '../stage/tokens';
-import { collectionBands, collectionBounds, collectionGeometry, collectionKeyframes, collectionOrder, collectionWindow, sectionRuns } from './collection';
+import { categoryWords, collectionBands, collectionBounds, collectionGeometry, collectionKeyframes, collectionOrder, collectionWindow, factsLine, GUTTER } from './collection';
 import { plural } from '../../domain/plural';
-import { LineupSheet } from './LineupSheet';
+import { AllItemsSheet } from './AllItemsSheet';
 
 const NATIVE = Platform.OS !== 'web';
 const TICK_GAP_MS = 40;
@@ -40,11 +39,14 @@ type Geometry = ReturnType<typeof collectionGeometry>;
  * framed print), or the empty spot after the last one. All of its motion is an interpolation of the stage's position on
  * the native side: it slides one pitch a place, the neighbours dimmed and a little smaller at the edges.
  */
-const Place = memo(function Place({ at, entry, geometry, position, dim, reduced, depth, focused }: {
+const Place = memo(function Place({ at, entry, geometry, position, dim, reduced, depth, focused, addLabel }: {
   at: number; entry?: Entry; geometry: Geometry; position: Animated.Value; dim: number; reduced: boolean; depth: number;
   /** In the light: only this one is mirrored in the floor (the neighbours draw no reflection). */
   focused: boolean;
+  /** The words of the add place after the last garment («＋ Добавить вещь»); none for an empty wardrobe's bare spot. */
+  addLabel?: string;
 }) {
+  const c = useStageColors();
   const item = entry && !isAdd(entry) ? entry : undefined;
   const aspect = usePieceAspect(item);
   // A piece whose shape is not known yet waits out of sight rather than standing square and then jumping.
@@ -74,6 +76,12 @@ const Place = memo(function Place({ at, entry, geometry, position, dim, reduced,
       <Animated.View style={{ position: 'absolute', left: subjectLeft, top: subjectTop, width: subjectWidth, height: subjectHeight,
         opacity: pending && !waited ? 0 : motion.opacity, transform }}>
         <Spot uri={item?.imageUri} aspect={aspect ?? null} width={subjectWidth} height={subjectHeight} reflection={focused} />
+        {!item && addLabel ? (
+          <View style={[styles.addPlace, { borderColor: c.edge }]}>
+            <Plus size={30} strokeWidth={1.4} color={c.ink} />
+            <Text style={[font('medium'), styles.addText, { color: c.ink }]} numberOfLines={2}>{addLabel}</Text>
+          </View>
+        ) : null}
       </Animated.View>
     </View>
   );
@@ -94,10 +102,11 @@ type Props = {
 };
 
 /**
- * Гардероб, the collection: one garment large in the light with its giant exit number behind it, the neighbours dimmed
- * at both edges; a horizontal swipe moves along the collection with inertia and snaps (it has ends: after the last
- * garment comes the empty spot where a new one goes). Under it: the name, a show note, the scrubber 01…N with the
- * sections marked (their words under it filter), «Примерить» and «С чем носить». «Все вещи» opens the line-up; ＋ adds.
+ * Гардероб, the collection: the title with how many, «Все вещи» and ＋; the categories as a row of plain words; one
+ * garment large in the light with its number behind it at the top left, the neighbours dimmed at both edges; a
+ * horizontal swipe moves along the collection with inertia and snaps (it has ends: after the last garment comes the
+ * place «＋ Добавить вещь»). Under it three things: the name, one plain line with «1 из 6», «Примерить» and «С чем
+ * носить». «Все вещи» opens the grid; ＋ adds.
  *
  * The stage's position is one number in places on the native side; `rail.center` is the whole place nearest to it, moved
  * on only when another garment becomes nearest: that and nothing else re-renders this screen in motion.
@@ -116,7 +125,6 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   // The collection in show order, and each garment's exit number in it.
   const collection = useMemo(() => collectionOrder(items, sections), [items, sections]);
   const numbers = useMemo(() => new Map(collection.map((item, at) => [item.id, at + 1])), [collection]);
-  const runs = useMemo(() => sectionRuns(collection), [collection]);
   const total = collection.length;
   const list = useMemo(() => (section === 'Все' ? collection : collection.filter(item => item.section === section)), [collection, section]);
   const entries = useMemo<Entry[]>(() => [...list, ADD_ENTRY], [list]);
@@ -132,8 +140,8 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const focusId = entry?.id ?? null;
   useEffect(() => { if (focusId !== rail.id) setRail(current => ({ ...current, id: focusId })); }, [focusId, rail.id]);
   // The last piece of a section gone: back to the whole collection.
-  const present = useMemo(() => runs.map(run => run.section), [runs]);
-  useEffect(() => { if (section !== 'Все' && !present.includes(section)) setSection('Все'); }, [present, section]);
+  const present = useMemo(() => new Set(collection.map(one => one.section || '')), [collection]);
+  useEffect(() => { if (section !== 'Все' && !present.has(section)) setSection('Все'); }, [present, section]);
 
   const geometry = useMemo(() => collectionGeometry(stage?.width ?? width, stage?.height ?? 0), [stage, width]);
   // The light's floor meets the garment's floor line: the stage's place in the window, measured once it is laid out.
@@ -321,49 +329,56 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
 
   const places = useMemo(() => collectionWindow(center, index, count).map(at => ({ at, entry: entries[index + at - center] })), [center, index, count, entries]);
 
-  // What the screen says about the garment in the light.
+  // What the screen says about the garment in the light: its name, one plain line, where it is in the list.
   const empty = total === 0;
   const number = item ? numbers.get(item.id) ?? index + 1 : total + 1;
   const numberText = formatExit(number, total + 1);
   const previous = entries[index - 1];
   const next = entries[index + 1];
-  const tag = (one?: Entry) => (!one ? '' : isAdd(one) ? '＋' : formatExit(numbers.get(one.id) ?? 0, total + 1));
-  const facts = item ? [item.category && item.category !== 'Не определено' ? t(item.category) : '',
-    item.color && item.color !== 'Не определено' && !item.color.startsWith('#') ? t(item.color) : '',
-    item.profile?.material || item.material, item.season && item.season !== 'Не определено' ? t(item.season) : ''].filter(Boolean) as string[] : [];
-  // A garment's place in the collection is «Вещь 07»: «Выход» is a try-on's number (stage/exits), a different counter.
-  const note = item ? noteJoin(t('Вещь {n}', { n: numberText }), ...facts.slice(0, 3)) : empty ? t('Первая вещь') : t('Вещь {n}', { n: numberText });
+  const known = (value?: string) => (value && value !== 'Не определено' && !value.startsWith('#') ? t(value) : '');
+  // On a narrow phone the line keeps to one line: what it is and its colour.
+  const facts = item ? factsLine(width < 360 ? [known(item.category), known(item.color)] : [known(item.category), known(item.color), known(item.season)]) : '';
   const title = item ? item.name : empty ? t('Гардероб ждёт первую вещь') : t('Новая вещь');
-  const hint = item ? '' : empty ? t('Сфотографируй любимую вещь, а категорию, цвет и сезон мы определим сами.') : t('Сфотографируй вещь или выбери фото из галереи: она выйдет следующей.');
+  const line = item ? facts : empty ? '' : t('Сфотографируй её или выбери фото из галереи.');
   const tryable = item ? canTryOn(item) : false;
   const narrow = width < 360;
-  const header = empty ? t('Коллекция')
-    : section !== 'Все' ? noteJoin(t('Коллекция'), t(section), t('{n} из {count}', { n: list.length, count: total }))
-    : t(plural(total, lang, { one: 'Коллекция · {count} вещь', few: 'Коллекция · {count} вещи', many: 'Коллекция · {count} вещей' }), { count: total });
+  const countText = t(plural(total, lang, { one: '{count} вещь', few: '{count} вещи', many: '{count} вещей' }), { count: total });
   const stageLabel = item ? t('Открыть {name}', { name: item.name }) : t('Добавить вещь');
-  const placeText = item ? t('{n} из {count}', { n: number, count: total }) : '';
+  const placeText = item ? t('{n} из {count}', { n: index + 1, count: list.length }) : '';
+  const words = useMemo(() => categoryWords(collection, sections), [collection, sections]);
 
-  // The scrubber: the whole collection on the scale; the stops are what the current list can reach.
-  const stops = useMemo(() => list.map(one => (numbers.get(one.id) ?? 1) - 1), [list, numbers]);
-  const scalePosition = useMemo(() => Animated.add(position, index - center), [position, index, center]);
-  const scaleWidth = (stage?.width ?? width) - 48;
   const pickFromLineup = useCallback((picked: WardrobeItem) => {
     bringIn(picked.id);
     setLineupOpen(false);
-    // Its card, once the line-up has gone: iOS drops a window opened while another slides away.
+    // Its card, once the sheet has gone: iOS drops a window opened while another slides away.
     setTimeout(() => live.onOpen(picked), SHEET_CLOSE_MS);
   }, []);
 
   return (
     <View style={styles.screen}>
-      {/* The header: what is on, the line-up, ＋. Nothing is laid over it: the giant number starts under it. */}
-      <View style={styles.header}>
-        <ShowNote tone="ink" style={styles.headerNote}>{header}</ShowNote>
+      {/* The title and how many; at the right «Все вещи» and ＋. The giant number starts under them, never against them. */}
+      <StageTitle title={t('Гардероб')} subtitle={empty ? undefined : countText} right={(
         <View style={styles.headerRight}>
           {!empty ? <StageButton variant="link" label={t('Все вещи')} onPress={() => setLineupOpen(true)} /> : null}
-          <StageIconButton icon={Plus} label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} />
+          <StageIconButton icon={Plus} size={40} label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} />
         </View>
-      </View>
+      )} />
+
+      {/* The categories: plain words, the one shown underlined with a red line of light. */}
+      {words.length > 2 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.wordList} contentContainerStyle={styles.words}>
+          {words.map(word => {
+            const on = section === word;
+            return (
+              <AppPressable key={word || '—'} haptics="selection" accessibilityRole="button" accessibilityState={{ selected: on }}
+                accessibilityLabel={t(word || 'Другое')} hitSlop={8} style={styles.word} onPress={() => setSection(word)}>
+                <Text style={[font(on ? 'semibold' : 'regular'), styles.wordText, { color: on ? c.ink : c.soft }]}>{t(word || 'Другое')}</Text>
+                <View style={[styles.underline, { backgroundColor: on ? c.tally : 'transparent' }]} />
+              </AppPressable>
+            );
+          })}
+        </ScrollView>
+      ) : <View style={styles.wordGap} />}
 
       {/* The stage: the number behind, the garments in the light, taps in bands. */}
       <View ref={stageRef} style={[styles.stage, WEB_CLIP]}
@@ -378,20 +393,15 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
           else if (item) onOpen(item);
           else onAdd();
         }}>
-        {stage ? (
-          <ExitNumber value={numberText} outline={!item} height={geometry.numberHeight} maxWidth={geometry.numberWidth}
+        {stage && item ? (
+          <ExitNumber value={numberText} height={geometry.numberHeight} maxWidth={geometry.numberWidth}
             style={{ position: 'absolute', left: geometry.numberLeft, top: geometry.numberTop }} />
         ) : null}
         {stage ? places.map(({ at, entry: standing }) => (
           <Place key={`${at}:${reduced}`} at={at} entry={standing} geometry={geometry} position={position}
-            dim={c.neighbour} reduced={reduced} depth={10 - Math.abs(at - center)} focused={at === center} />
+            dim={c.neighbour} reduced={reduced} depth={10 - Math.abs(at - center)} focused={at === center}
+            addLabel={empty ? undefined : t('Добавить вещь')} />
         )) : null}
-        {stage ? (
-          <View pointerEvents="none" style={[styles.neighbours, { top: geometry.floorY + geometry.below - 20 }]}>
-            <Text style={[mono(500), styles.neighbourText, { color: c.faint }]}>{previous ? `← ${tag(previous)}` : ''}</Text>
-            <Text style={[mono(500), styles.neighbourText, { color: c.faint }]}>{next ? `${tag(next)} →` : ''}</Text>
-          </View>
-        ) : null}
         {/* Taps: the garment in the light and its neighbours, each a band of its own (not focusable: the stage is the
             one accessible element, and on the web a focused band would ask to be scrolled to). */}
         {stage ? collectionBands(stage.width, geometry.subjectWidth, Boolean(previous), Boolean(next)).map(band => {
@@ -404,74 +414,58 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
         }) : null}
       </View>
 
-      {/* The garment in the light: its name, its show note. */}
+      {/* Under the stage, three things: the name, one plain line with «1 из 6», the buttons. */}
       <Animated.View style={[styles.info, { opacity: textFade }]}>
-        <Text style={[font('semibold'), styles.name, narrow && styles.nameNarrow, { color: c.ink }]} {...fitLines(title, 2, 0.75)}>{title}</Text>
-        {hint ? <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={3}>{hint}</Text>
-          : <ShowNote style={styles.note} numberOfLines={2}>{note}</ShowNote>}
+        <Text style={[font('semibold'), styles.name, narrow && styles.nameNarrow, { color: c.ink }]} {...fitLines(title, 2, 0.8)}>{title}</Text>
+        {line || placeText ? (
+          <View style={styles.lineRow}>
+            <Text style={[font('regular'), styles.line, { color: c.soft }]} numberOfLines={2}>{line}</Text>
+            {placeText ? <Text style={[font('regular'), styles.place, { color: c.soft }]} numberOfLines={1}>{placeText}</Text> : null}
+          </View>
+        ) : null}
       </Animated.View>
-
-      {/* The scale and the sections under it. */}
-      {!empty ? (
-        <>
-          <Scrubber count={total} current={item ? number - 1 : (stops[stops.length - 1] ?? 0)} stops={stops} position={scalePosition}
-            marks={runs.map(run => run.from).filter(at => at > 0)} width={scaleWidth} style={styles.scale}
-            accessibilityLabel={t('Коллекция')} accessibilityValueText={placeText || undefined}
-            onSeek={stop => jumpTo(stop)} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sectionList} contentContainerStyle={styles.sections}>
-            {[{ section: 'Все', from: 0, to: total - 1, count: total }, ...runs].map(run => {
-              const on = section === run.section;
-              const range = run.section === 'Все' ? '' : run.from === run.to ? formatExit(run.from + 1, total) : `${formatExit(run.from + 1, total)}–${formatExit(run.to + 1, total)}`;
-              return (
-                <AppPressable key={run.section || '—'} haptics="selection" accessibilityRole="button" accessibilityState={{ selected: on }}
-                  accessibilityLabel={t(run.section || 'Другое')} hitSlop={10} style={styles.sectionWord}
-                  onPress={() => setSection(on && run.section !== 'Все' ? 'Все' : run.section)}>
-                  {on ? <View style={[styles.sectionDot, { backgroundColor: c.tally }]} /> : null}
-                  <Text style={[mono(500), styles.sectionText, { color: on ? c.ink : c.soft }]}>{`${t(run.section || 'Другое')}${range ? ` ${range}` : ''}`}</Text>
-                </AppPressable>
-              );
-            })}
-          </ScrollView>
-        </>
-      ) : null}
 
       {/* What to do: a try-on only for what the try-on can dress. */}
       <View style={styles.actions}>
         {item ? <>
           {tryable ? <StageButton label={t('Примерить')} onPress={() => onTryOn(item)} compact={narrow} style={narrow ? styles.even : styles.primary} /> : null}
-          {onStyleWith ? <StageButton variant="secondary" label={t('С чем носить')} onPress={() => onStyleWith(item)} compact={narrow} style={narrow ? styles.even : styles.secondary} /> : null}
+          {onStyleWith ? <StageButton variant={tryable ? 'secondary' : 'primary'} label={t('С чем носить')} onPress={() => onStyleWith(item)} compact={narrow} style={narrow ? styles.even : styles.secondary} /> : null}
         </> : (
           <StageButton label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} style={styles.even} />
         )}
       </View>
 
-      <LineupSheet visible={lineupOpen} collection={collection} sections={sections} onClose={() => setLineupOpen(false)} onPick={pickFromLineup} />
+      <AllItemsSheet visible={lineupOpen} collection={collection} sections={sections} onClose={() => setLineupOpen(false)} onPick={pickFromLineup} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
-  headerNote: { flexShrink: 1 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  // 20 pt gutters: the App's 16 and 4 more here.
+  screen: { flex: 1, paddingHorizontal: GUTTER - 16 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  // The category words run edge to edge (a long one scrolls off rather than being cut at the margin).
+  wordList: { flexGrow: 0, flexShrink: 0, height: 48, marginTop: 8, marginHorizontal: -GUTTER },
+  words: { gap: 20, paddingHorizontal: GUTTER, minHeight: 44, alignItems: 'center' },
+  word: { minHeight: 40, justifyContent: 'center' },
+  wordText: { fontSize: 15, lineHeight: 20 },
+  // The category shown: a short red line under it (light, not a fill).
+  underline: { height: 2, marginTop: 4, borderRadius: 1 },
+  wordGap: { height: 12 },
   // The stage runs edge to edge; it has a height because it is the one flexible child of a screen of fixed height.
-  stage: { flex: 1, minHeight: 170, marginHorizontal: -16, overflow: 'hidden' },
+  stage: { flex: 1, minHeight: 170, marginHorizontal: -GUTTER, overflow: 'hidden' },
   plane: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
-  neighbours: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
-  neighbourText: { fontSize: 10, lineHeight: 14, letterSpacing: 1.2 },
-  info: { marginTop: 4, minHeight: 50 },
-  name: { fontSize: 23, lineHeight: 28, letterSpacing: -0.35 },
-  nameNarrow: { fontSize: 21, lineHeight: 26 },
-  note: { marginTop: 5 },
-  hint: { fontSize: 14.5, lineHeight: 20, marginTop: 6 },
-  scale: { marginTop: 6, alignSelf: 'center' },
-  sectionList: { flexGrow: 0, marginHorizontal: -16 },
-  sections: { gap: 18, paddingHorizontal: 24, alignItems: 'center', minHeight: 26 },
-  sectionWord: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 26 },
-  sectionDot: { width: 5, height: 5, borderRadius: 2.5 },
-  sectionText: { fontSize: 10, lineHeight: 14, letterSpacing: 1.3, textTransform: 'uppercase' },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 10, marginBottom: 6 },
+  // The add place after the last garment: a quiet outlined place in the light, «＋ Добавить вещь».
+  addPlace: { position: 'absolute', left: '16%', right: '16%', top: '34%', bottom: '18%', borderWidth: 1, borderStyle: 'dashed', borderRadius: 2,
+    alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 8 },
+  addText: { fontSize: 16, lineHeight: 21, textAlign: 'center' },
+  info: { marginTop: 8, minHeight: 52 },
+  name: { fontSize: 22, lineHeight: 27, letterSpacing: -0.3 },
+  nameNarrow: { fontSize: 20, lineHeight: 25 },
+  lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 4 },
+  line: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 20 },
+  place: { flexShrink: 0, fontSize: 15, lineHeight: 20 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 14, marginBottom: 8 },
   primary: { flex: 1.15 },
   secondary: { flex: 1 },
   even: { flex: 1 }

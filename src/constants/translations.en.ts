@@ -1122,4 +1122,7 @@ export const en: Record<string, string> = {
   'Сохранить обложку': 'Save cover',
   'Собираю обложку…': 'Making the cover…',
   'Обложка не получилась. Попробуй ещё раз или отправь только фото.': 'The cover didn\'t work out. Try again or send just the photo.',
+  // tidy-shell: Гардероб.
+  'Сфотографируй её или выбери фото из галереи.': 'Take a photo of it or pick one from your gallery.',
+  'Удалить вещь': 'Delete item',
 };

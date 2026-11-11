@@ -10,7 +10,7 @@ import { FormScrollView } from '../ui/FormScrollView';
 import { StageIconButton } from '../stage/StageButton';
 import { GroundProvider } from './PaperBackdrop';
 import { SheetGestureContext, SheetHandle, useSheetDrag, useSheetGestureBlock } from './SheetHandle';
-import { backdropDim, font, handleTint, INK, INK_ON_DARK, inkSoft, mono, sheetFill } from './studio';
+import { backdropDim, font, handleTint, INK, INK_ON_DARK, inkSoft, sheetFill } from './studio';
 
 type StudioSheetProps = {
   visible: boolean;
@@ -31,8 +31,8 @@ type StudioSheetProps = {
 
 /**
  * The one bottom sheet of the app (StageSheet): graphite in the show, white in the studio, sliding up over the screen,
- * which stays visible, dimmed, above it; tapping there closes it. A hairline along its top, the title a show note in
- * mono capitals, a round ✕. It holds an OverlayOutlet, so the AI consent, the generation window and any window opened from
+ * which stays visible, dimmed, above it; tapping there closes it. A hairline along its top, the title in Golos 600 18 pt,
+ * sentence case, a clear ✕. It holds an OverlayOutlet, so the AI consent, the generation window and any window opened from
  * inside it appear over it (iOS shows a modal only from the screen on top).
  */
 export function StudioSheet({ visible, title, subtitle, onClose, children, height, scroll = true, dismissOnBackdrop = true, closeLabel }: StudioSheetProps) {
@@ -62,11 +62,11 @@ export function StudioSheet({ visible, title, subtitle, onClose, children, heigh
           {title ? (
             <View style={styles.header}>
               <View style={styles.heading}>
-                {/* Never cut: a long look name wraps, and past three lines' worth it sets smaller. */}
-                <Text accessibilityRole="header" style={[mono(500), styles.title, { color: isDark ? INK_ON_DARK : INK }]}>{title}</Text>
+                {/* Never cut: a long title wraps (up to three lines). */}
+                <Text accessibilityRole="header" style={[font('semibold'), styles.title, { color: isDark ? INK_ON_DARK : INK }]} numberOfLines={3}>{title}</Text>
                 {subtitle ? <Text style={[font('regular'), styles.subtitle, { color: inkSoft(isDark) }]} numberOfLines={1}>{subtitle}</Text> : null}
               </View>
-              <StageIconButton icon={X} onPress={onClose} label={closeLabel || t('Закрыть')} />
+              <StageIconButton icon={X} size={40} onPress={onClose} label={closeLabel || t('Закрыть')} />
             </View>
           ) : null}
           </View>
@@ -97,10 +97,10 @@ const styles = StyleSheet.create({
   fit: { maxHeight: '88%' },
   handle: { marginTop: -8, marginBottom: -21 },
   // Its foot keeps the serif's descenders clear of the body scrolling under it (the body's own top padding is less by as much).
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, marginTop: 14, paddingBottom: 4 },
-  heading: { flex: 1, gap: 4 },
-  title: { fontSize: 11, lineHeight: 15, letterSpacing: 1.5, textTransform: 'uppercase' },
-  subtitle: { fontSize: 13, lineHeight: 18 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, marginTop: 16, paddingBottom: 6 },
+  heading: { flex: 1, gap: 3, minWidth: 0 },
+  title: { fontSize: 18, lineHeight: 23, letterSpacing: -0.2, flexShrink: 1 },
+  subtitle: { fontSize: 14, lineHeight: 19 },
   body: { gap: 14, paddingHorizontal: 20 },
   frame: { flexShrink: 1, flexGrow: 1 }
 });

@@ -7,7 +7,7 @@ import { useT } from '../constants/i18n';
 import { AppPressable } from './AppPressable';
 import { StageIconButton } from './stage/StageButton';
 import { GroundProvider } from './studio/PaperBackdrop';
-import { backdropDim, font, hairline, INK, INK_ON_DARK, sheetFill, mono } from './studio/studio';
+import { backdropDim, font, hairline, INK, INK_ON_DARK, sheetFill } from './studio/studio';
 
 export type PhotoSource = 'gallery' | 'camera';
 
@@ -43,8 +43,8 @@ export function PhotoSourcePicker({ visible, onClose, onSelect, onSelectMany }: 
           <SafeAreaView edges={['bottom']}>
             <GroundProvider paper={null}>
               <View style={styles.heading}>
-                <Text accessibilityRole="header" style={[mono(500), styles.title, { color: ink }]}>{t('Добавить фото')}</Text>
-                <StageIconButton icon={X} label={t('Закрыть выбор фото')} onPress={onClose} />
+                <Text accessibilityRole="header" style={[font('semibold'), styles.title, { color: ink }]}>{t('Добавить фото')}</Text>
+                <StageIconButton icon={X} size={40} label={t('Закрыть выбор фото')} onPress={onClose} />
               </View>
               {([{ source: 'gallery', title: 'Из галереи', icon: ImagePlus }, ...(onSelectMany ? [{ source: 'many', title: 'Несколько из галереи', icon: Images }] as const : []), { source: 'camera', title: 'Снять фото', icon: Camera }] as const).map(({ source, title, icon: Icon }) => (
                 <AppPressable key={source} accessibilityRole="button" accessibilityLabel={t(title)} haptics="selection" onPress={() => choose(source)}
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   // A sheet: full width, its top a little rounded (14), the rows straight across it.
   sheet: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 22, paddingBottom: 8, borderTopLeftRadius: 10, borderTopRightRadius: 10 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  title: { flex: 1, fontSize: 11, lineHeight: 15, letterSpacing: 1.5, textTransform: 'uppercase' },
+  title: { flex: 1, fontSize: 18, lineHeight: 23, letterSpacing: -0.2 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 14 },
   optionText: { flex: 1, fontSize: 16, lineHeight: 20 }
 });
