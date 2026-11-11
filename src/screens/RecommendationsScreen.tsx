@@ -11,10 +11,11 @@ import { StudioSheet } from '../components/studio/StudioSheet';
 import { display, fitLines, font, SHEET_CLOSE_MS } from '../components/studio/studio';
 import { LookActionRow, VoteHandler } from '../components/LookVote';
 import { StageButton, StageEmpty, useStageColors, useStageScene } from '../components/stage';
-import { Figure } from '../components/lineup/Figure';
+import { Board } from '../components/lineup/Board';
 import { LineUp, LineupExit } from '../components/lineup/LineUp';
 import { SquareButton } from '../components/stage/SquareButton';
-import { figureRole } from '../components/lineup/figure';
+import { boardRole } from '../components/lineup/board';
+import { namedPiece } from '../domain/namedPiece';
 import { useLanguage, useT } from '../constants/i18n';
 import { GeneratedLook } from '../types/looks';
 import { WardrobeItem } from '../data/mock';
@@ -85,9 +86,15 @@ type About = ReturnType<typeof describeLook>;
 
 /** The word under an exit's number: the look of the day, else the category of the piece that leads the look. */
 function leadLabel(selection: WardrobeItem[], t: T) {
-  const rank = (item: WardrobeItem) => { const role = figureRole(item); return role === 'dress' || role === 'jumpsuit' ? 0 : role === 'top' ? 1 : role === 'outer' ? 2 : role === 'long' || role === 'short' ? 3 : 4; };
+  const rank = (item: WardrobeItem) => { const role = boardRole(item); return role === 'top' ? 0 : role === 'layer' ? 1 : role === 'outer' ? 2 : role === 'bottom' ? 3 : 4; };
   const lead = [...selection].sort((a, b) => rank(a) - rank(b))[0];
   return lead?.category && lead.category !== 'Не определено' ? t(lead.category) : '';
+}
+
+/** The piece a stylist's look names in its title or why (the board's red dot); none for a rule-made or swapped look. */
+function namedOf(look: GeneratedLook | null | undefined, selection: WardrobeItem[], asComposed: boolean, t: T) {
+  if (!look || look.source !== 'stylist' || !asComposed) return null;
+  return namedPiece(selection, look.title, look.why, piece => [piece.category || '', t(piece.category || '')]);
 }
 
 /** One line in Golos: the look's name, then why it works. */
@@ -104,7 +111,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const narrow = windowWidth < 360;
   const { height: windowHeight } = useWindowDimensions();
   // The card's figure: large, yet the name and Примерить still show under it on a small phone.
-  const cardFigure = Math.round(Math.max(190, Math.min(320, windowHeight * 0.34)));
+  const cardFigure = Math.round(Math.max(220, Math.min(360, windowHeight * 0.4)));
   const [event, setEvent] = useState(initialEvent && EVENTS.includes(initialEvent) ? initialEvent : 'Прогулка');
   const [style, setStyle] = useState(initialStyle && STYLES.includes(initialStyle) ? initialStyle : 'Кэжуал');
   const [anchorId, setAnchorId] = useState(anchorRequest?.id || 'any');
@@ -206,8 +213,8 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     let n = 0;
     if (thinking) out.push({ key: SEARCH, kind: 'search', number: 1, label: t(event), note: t('Стилист подбирает образы для «{event}»…', { event: t(event).toLocaleLowerCase() }) });
     else ideas.forEach((idea, at) => {
-      const { selection, title } = lookOf(idea, swapped[idea.id] || idea.itemIds, at, items, t);
-      out.push({ key: idea.id, kind: 'look', number: ++n, label: leadLabel(selection, t) || t(event), items: selection, name: title });
+      const { selection, title, asComposed } = lookOf(idea, swapped[idea.id] || idea.itemIds, at, items, t);
+      out.push({ key: idea.id, kind: 'look', number: ++n, label: leadLabel(selection, t) || t(event), items: selection, name: title, named: namedOf(idea, selection, asComposed, t) });
     });
     if (endKind && !searching && n > 0) out.push({ key: END, kind: 'end', number: n + 1, label: t(endKind === 'gaps' ? 'Не хватает' : 'Отложенные') });
     return out;
@@ -477,7 +484,8 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
         well it fits in one line, and the rest of the advice folded under «Советы». */}
     <StudioSheet visible={cardOpen} title={cardDaily ? t('Образ дня') : look ? t(look.event || event) : ''} onClose={close}>
       {look && about && toSave ? <>
-        <CardFigure items={about.selection} height={cardFigure} />
+        <CardBoard items={about.selection} height={cardFigure} named={namedOf(look, about.selection, (cardDaily ? look.itemIds : ids).join(',') === look.itemIds.join(','), t)}
+          onPiece={cardDaily ? undefined : item => { if (item.id !== anchor?.id) setReplaceId(current => current === item.id ? null : item.id); }} />
         <View style={styles.cardHead}>
           <Text accessibilityRole="header" style={[font('semibold'), styles.cardTitle, { color: c.ink }]} {...fitLines(about.title, 2)}>{about.title}</Text>
           {why ? <Text style={[font('regular'), styles.cardWhy, { color: c.soft }]} numberOfLines={expanded ? undefined : 3}>{why}</Text> : null}
@@ -561,13 +569,12 @@ function Heading({ children }: { children: string }) {
   return <Text accessibilityRole="header" style={[font('semibold'), styles.heading, { color: c.ink }]}>{children}</Text>;
 }
 
-/** The figure at the top of a look's card, large, standing in its own light on the sheet's floor. */
-function CardFigure({ items, height }: { items: WardrobeItem[]; height: number }) {
-  const c = useStageColors();
+/** The look's board at the top of its card, large: a tapped cell offers what could replace that piece. */
+function CardBoard({ items, height, named, onPiece }: { items: WardrobeItem[]; height: number; named?: string | null; onPiece?: (item: WardrobeItem) => void }) {
   const [width, setWidth] = useState(0);
   return (
-    <View style={[styles.cardStage, { height: height + 30, backgroundColor: c.show ? c.ground : c.surface, borderColor: c.line }]} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-      {width ? <Figure items={items} width={Math.min(width - 24, 340)} height={height} lit /> : null}
+    <View style={[styles.cardStage, { height }]} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+      {width ? <Board items={items} width={width} height={height} named={named} onPiece={onPiece} /> : null}
     </View>
   );
 }
@@ -647,7 +654,7 @@ const styles = StyleSheet.create({
   swap: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
   swapName: { fontSize: 17, lineHeight: 22 },
   details: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, borderTopWidth: StyleSheet.hairlineWidth },
-  cardStage: { alignItems: 'center', justifyContent: 'flex-start', paddingTop: 8, overflow: 'hidden', borderRadius: 2, borderWidth: StyleSheet.hairlineWidth },
+  cardStage: { overflow: 'hidden' },
   cardHead: { gap: 8, marginTop: 4 },
   cardTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3, flexShrink: 1 },
   cardWhy: { fontSize: 15, lineHeight: 22, flexShrink: 1 },

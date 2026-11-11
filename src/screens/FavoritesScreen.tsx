@@ -55,7 +55,7 @@ const lookTitle = (look: GeneratedLook, t: (key: string) => string) => look.titl
 
 /**
  * «Образы»: the title, the switch «Избранное | Примерки», and a plain grid of looks (a try-on's photograph, or the look's
- * pieces printed as a small standing figure; the name under each). A look opens full screen (LookView): the photograph
+ * pieces as a small board; the name under each). A look opens full screen (LookView): the photograph
  * large with its exit number, one primary action, share, the heart and «Ещё» with every other action. The try-ons are
  * GenerationHistory, the same grid and the same opened view.
  */
@@ -93,7 +93,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
     const found = own ? null : journalTryOn(look, jobs, id => Boolean(itemsById[id] && canTryOn(itemsById[id]) && !['Сумки', 'Аксессуары'].includes(itemsById[id].section)));
     return [look.id, found ? { uri: reanchorTryOnUri(found.imageUri) || found.imageUri, at: found.updatedAt } : null] as const;
   })), [looks, jobs, itemsById]);
-  // A picture that can't be read any more (an old link long gone) leaves its look to the figure, with no empty frame.
+  // A picture that can't be read any more (an old link long gone) leaves its look to its board, with no empty frame.
   const shapes = useShapes(looks.flatMap(look => [reanchorTryOnUri(look.tryOnImageUri), journal.get(look.id)?.uri]));
   /** The look's try-on as shown: its own, else the journal's; with the day it was made. */
   const pictureOf = (look: GeneratedLook) => {
@@ -176,7 +176,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
     : [];
   const warnings = open?.tryOnWarning ? open.tryOnWarning.split(' · ').map(part => t(part)) : [];
 
-  // The grid: each look's try-on, or its figure on the stage with «Без примерки»; its name, one soft line.
+  // The grid: each look's try-on, or its board with «Без примерки»; its name, one soft line.
   const grid: GridLook[] = useMemo(() => shown.map(look => {
     const picture = pictureOf(look);
     const pieces = look.itemIds.map(id => itemsById[id]).filter(Boolean) as WardrobeItem[];

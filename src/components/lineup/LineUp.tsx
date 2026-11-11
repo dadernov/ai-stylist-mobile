@@ -11,23 +11,20 @@ import { useStageScene } from '../stage/StageBackdrop';
 import { useStageColors } from '../stage/tokens';
 import { rubberBand } from '../studio/railMotion';
 import { font, useReducedMotion } from '../studio/studio';
-import { Figure } from './Figure';
-import { lineupBands, lineupGeometry, lineupKeyframes, lineupSnap } from './figure';
+import { Board } from './Board';
+import { lineupGeometry, lineupKeyframes, lineupSnap } from './board';
 
 const NATIVE = Platform.OS !== 'web';
 /** On the web `hidden` is still a scroll container: a click on a figure half off the stage would scroll the stage. */
 const WEB_CLIP = Platform.OS === 'web' ? ({ overflow: 'clip' } as unknown as ViewStyle) : null;
 const NO_RING = Platform.OS === 'web' ? ({ outlineWidth: 0, outlineStyle: 'none' } as unknown as ViewStyle) : null;
-/** Exits mounted each side of the one in the light. */
-const RADIUS = 2;
-/** How long the name of a tapped piece stays on the stage, and when its card opens. */
-const NAME_MS = 1500;
-const OPEN_AFTER_MS = 420;
+/** Exits mounted each side of the one in the light (only a swipe shows the next one: nothing peeks at the edges). */
+const RADIUS = 1;
 export const PAGER_HEIGHT = 28;
 
 /** One exit of the line-up: a look (its pieces), the light still searching, or the empty place after the last. */
 export type LineupExit =
-  | { key: string; kind: 'look'; number: number; label: string; items: WardrobeItem[]; name: string }
+  | { key: string; kind: 'look'; number: number; label: string; items: WardrobeItem[]; name: string; named?: string | null }
   | { key: string; kind: 'search'; number: number; label: string; note: string }
   | { key: string; kind: 'end'; number: number; label: string };
 
@@ -39,7 +36,7 @@ type Props = {
   index: number;
   /** Another exit came into the light (a swipe, a tap on a neighbour or a number). */
   onFocus: (key: string) => void;
-  /** The exit in the light tapped: its card; with a piece when a piece of the figure was tapped. */
+  /** The exit in the light tapped: its card; with a piece when a cell of its board was tapped. */
   onOpen: (key: string, item?: WardrobeItem) => void;
   /** Said under the stage: «2 из 3». */
   caption: string;
@@ -48,10 +45,10 @@ type Props = {
 };
 
 /**
- * Today's line-up: the exit in the light composed as a standing figure on the floor, its neighbours smaller, further back
- * and dimmed at both edges; a horizontal swipe moves along the line-up and snaps (native driver; a cross-fade under
- * reduced motion). Under it the exit numbers «01 02 03» slide with the stage as its pager, the current one bright with
- * the red dot and its label. Tapping a piece of the figure names it on the stage and opens the exit's card.
+ * Today's line-up: the exit in the light as its board («Разворот»: every piece in its own equal cell, the piece the
+ * stylist names with the red dot), filling the stage; a horizontal swipe brings the next board in and snaps (native
+ * driver; a cross-fade under reduced motion). Under it, in plain words, where we are («2 из 3»). A tapped cell opens the
+ * exit's card on that piece; the stage around the cells opens the card.
  *
  * The stage's position is one number on the native side: the list index of the exit in the light. Only a new exit
  * coming nearest re-renders anything.
@@ -65,12 +62,12 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
   const geometry = useMemo(() => lineupGeometry(stage?.width ?? windowWidth, stage?.height ?? 0), [stage, windowWidth]);
   const count = exits.length;
 
-  // The light's floor meets the figure's floor line.
+  // The light's floor meets the board's foot.
   const stageRef = useRef<ViewInstance>(null);
   const [floorShare, setFloorShare] = useState<number | undefined>(undefined);
   useStageScene({ light: 'spot', floor: floorShare });
   const measureFloor = () => stageRef.current?.measureInWindow((_x: number, y: number, _w: number, h: number) => {
-    if (h > 0 && windowHeight > 0) setFloorShare(Math.min(0.95, (y + lineupGeometry(windowWidth, h).floorY) / windowHeight));
+    if (h > 0 && windowHeight > 0) setFloorShare(Math.min(0.95, (y + h) / windowHeight));
   });
 
   const position = useRef(new Animated.Value(index)).current;
@@ -200,18 +197,10 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
     return () => target.removeEventListener('keydown', onKey);
   }, [paused]);
 
-  // A piece tapped: its name on the stage at once, its card a moment later.
-  const [named, setNamed] = useState<{ key: string; id: string } | null>(null);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  // A cell tapped: the exit's card, on that piece (never the end of a drag).
   const pressPiece = useCallback((key: string, item: WardrobeItem) => {
     if (justDragged()) return;
-    timers.current.forEach(clearTimeout);
-    setNamed({ key, id: item.id });
-    timers.current = [
-      setTimeout(() => live.onOpen(key, item), OPEN_AFTER_MS),
-      setTimeout(() => setNamed(current => (current?.id === item.id ? null : current)), NAME_MS)
-    ];
+    live.onOpen(key, item);
   }, []);
 
   const exit = exits[index];
@@ -235,17 +224,15 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
           else if (name === 'decrement') moveTo(live.target - 1);
           else if (exit) onOpen(exit.key);
         }}>
-        {/* Taps: the exit in the light and its neighbours, each a band of its own, under the figure's own pieces. */}
-        {stage ? lineupBands(stage.width, geometry.figureWidth, index > 0, index < count - 1).map(band => (
-          <AppPressable key={`band${band.d}`} accessibilityRole="button" focusable={false} feedback={false}
-            accessibilityLabel={band.d === 0 ? stageLabel : exits[index + band.d]?.label}
-            onPress={() => { if (justDragged()) return; if (band.d !== 0) moveTo(live.target + band.d); else if (exit) onOpen(exit.key); }}
-            style={[{ position: 'absolute', top: geometry.figureTop, height: geometry.figureHeight, left: band.left, width: band.right - band.left }, NO_RING]}>{null}</AppPressable>
-        )) : null}
+        {/* A tap on the stage around the cells: the card of the exit in the light. */}
+        {stage && exit?.kind === 'look' ? (
+          <AppPressable accessibilityRole="button" focusable={false} feedback={false} accessibilityLabel={stageLabel}
+            onPress={() => { if (justDragged()) return; onOpen(exit.key); }}
+            style={[StyleSheet.absoluteFill, NO_RING]}>{null}</AppPressable>
+        ) : null}
         {stage ? places.map(at => (
           <Place key={`${exits[at].key}:${reduced}`} at={at} exit={exits[at]} geometry={geometry} position={position} dim={c.neighbour}
-            reduced={reduced} focused={at === index} named={named && named.key === exits[at].key ? named.id : null}
-            onPiece={pressPiece} />
+            reduced={reduced} focused={at === index} onPiece={pressPiece} />
         )) : null}
       </View>
       <Caption text={caption} />
@@ -254,34 +241,27 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
 }
 
 /** One exit on the stage, all its motion an interpolation of the stage's position on the native side. */
-const Place = memo(function Place({ at, exit, geometry, position, dim, reduced, focused, named, onPiece }: {
+const Place = memo(function Place({ at, exit, geometry, position, dim, reduced, focused, onPiece }: {
   at: number; exit: LineupExit; geometry: Geometry; position: Animated.Value; dim: number; reduced: boolean; focused: boolean;
-  named: string | null; onPiece: (key: string, item: WardrobeItem) => void;
+  onPiece: (key: string, item: WardrobeItem) => void;
 }) {
-  const frames = useMemo(() => lineupKeyframes(at, geometry.pitch, dim, geometry.lift, geometry.neighbourScale, reduced), [at, geometry.pitch, dim, geometry.lift, geometry.neighbourScale, reduced]);
+  const frames = useMemo(() => lineupKeyframes(at, geometry.pitch, dim, reduced), [at, geometry.pitch, dim, reduced]);
   const motion = useMemo(() => ({
     translateX: position.interpolate({ ...frames.translateX, extrapolate: 'clamp' }),
-    opacity: position.interpolate({ ...frames.opacity, extrapolate: 'clamp' }),
-    translateY: frames.translateY ? position.interpolate({ ...frames.translateY, extrapolate: 'clamp' }) : null,
-    scale: frames.scale ? position.interpolate({ ...frames.scale, extrapolate: 'clamp' }) : null
+    opacity: position.interpolate({ ...frames.opacity, extrapolate: 'clamp' })
   }), [frames, position]);
-  const { figureLeft, figureTop, figureWidth, figureHeight, height } = geometry;
-  // Scaled about the floor line: a neighbour stays standing on the floor, further back.
-  const pivot = figureHeight / 2;
-  const transform = motion.scale && motion.translateY
-    ? [{ translateX: motion.translateX }, { translateY: motion.translateY }, { translateY: pivot }, { scale: motion.scale }, { translateY: -pivot }]
-    : [{ translateX: motion.translateX }];
+  const { boardLeft, boardTop, boardWidth, boardHeight, height } = geometry;
   const piece = useCallback((item: WardrobeItem) => onPiece(exit.key, item), [exit.key, onPiece]);
   return (
     <View pointerEvents="box-none" style={[styles.plane, WEB_CLIP, { height, zIndex: focused ? 10 : 5 - Math.abs(at) }]}>
       <Animated.View pointerEvents={focused ? 'box-none' : 'none'}
-        style={{ position: 'absolute', left: figureLeft, top: figureTop, width: figureWidth, height: figureHeight, opacity: motion.opacity, transform }}>
+        style={{ position: 'absolute', left: boardLeft, top: boardTop, width: boardWidth, height: boardHeight, opacity: motion.opacity, transform: [{ translateX: motion.translateX }] }}>
         {exit.kind === 'look' ? (
-          <Figure items={exit.items} width={figureWidth} height={figureHeight} lit reflect={focused} onPiece={focused ? piece : undefined} named={named} />
+          <Board items={exit.items} width={boardWidth} height={boardHeight} onPiece={focused ? piece : undefined} named={exit.named} />
         ) : exit.kind === 'search' ? (
-          <SearchLight width={figureWidth} height={figureHeight} />
+          <SearchLight width={boardWidth} height={boardHeight} />
         ) : (
-          <EmptyExit width={figureWidth} height={figureHeight} />
+          <EmptyExit width={boardWidth} height={boardHeight} />
         )}
       </Animated.View>
     </View>

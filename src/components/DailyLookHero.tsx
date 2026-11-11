@@ -10,7 +10,7 @@ import { GeneratedLook } from '../types/looks';
 import { Gender } from '../types/profile';
 import { LookTaste, LookVote, lookExact } from '../domain/lookTaste';
 import { VoteHandler } from './LookVote';
-import { figurePieces } from './lineup/figure';
+import { boardPieces } from './lineup/board';
 import { useFavoriteColors } from './useFavoriteColors';
 
 const HERO_STYLE = DAILY_STYLE;
@@ -99,7 +99,7 @@ export function useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dis
   const saved = () => { if (info) { info.told('favorite'); onVote(info.selection, 'like'); } };
 
   // What the stage shows: the look while any of its pieces can be drawn, else nothing.
-  const shown = selection && look && figurePieces(selection).length ? selection : null;
+  const shown = selection && look && boardPieces(selection).length ? selection : null;
 
   const state: 'none' | 'waiting' | 'exhausted' | 'ready' =
     !items.length && !current ? 'none'
