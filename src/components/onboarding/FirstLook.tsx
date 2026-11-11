@@ -273,6 +273,7 @@ function GarmentStep({ hasPhoto, garment, onAddItem, onNext, onSkip }: {
       section: getSectionByCategory(category), tags: Array.from(new Set(palette)).slice(0, 5),
       imageUri: result.bgRemovedBase64 || photo, sourceImageUri: photo, size: '', store: '', material: '',
       traits: result.traits ? decodeTraits(result.traits) : undefined, needsReview: unsure || undefined,
+      cutoutMeta: result.bgRemovedBase64 ? result.cutoutMeta : undefined,
     };
     // Only a confident reading counts as confirmed; an unsure one waits for the person's check on the card.
     if (result.analysisId && !unsure) sendCategoryFeedback(result.analysisId, category);

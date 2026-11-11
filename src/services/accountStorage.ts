@@ -4,6 +4,7 @@ import { Gender, isGender } from '../types/profile';
 import { GeneratedLook, SavedLook, TryOnHistoryItem } from '../types/looks';
 import { WardrobeItem } from '../data/mock';
 import { decodeGarmentProfile, decodeStyleVec, decodeTraits } from '../domain/garmentTraits';
+import { decodeCutoutMeta } from '../domain/cutoutMeta';
 export { decodeTraits } from '../domain/garmentTraits';
 import { loadRaw, loadValidated, saveJson } from './storage';
 import { mergeSavedLooks, settleTryOnLinks } from '../domain/favorites';
@@ -76,7 +77,7 @@ export function decodeWardrobe(value: unknown): WardrobeItem[] {
       color: string(item.color, 'Не определено'), season: string(item.season, 'Круглый год'), pattern: string(item.pattern, 'Не определено'),
       tags: item.tags === undefined ? [] : strings(item.tags), imageUri: reanchorPhoto(optionalString(item.imageUri)), sourceImageUri: reanchorPhoto(optionalString(item.sourceImageUri)), cutoutUri: reanchorPhoto(optionalString(item.cutoutUri)),
       size: optionalString(item.size), store: optionalString(item.store), material: optionalString(item.material), traits: decodeTraits(item.traits),
-      profile: decodeGarmentProfile(item.profile), styleVec: decodeStyleVec(item.styleVec) };
+      profile: decodeGarmentProfile(item.profile), styleVec: decodeStyleVec(item.styleVec), cutoutMeta: decodeCutoutMeta(item.cutoutMeta) };
   });
 }
 const number = (value: unknown) => {

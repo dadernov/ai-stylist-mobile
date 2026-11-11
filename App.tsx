@@ -54,6 +54,7 @@ import { FavoritesProvider } from './src/components/SaveLook';
 import { editFavorite, removeFavorite } from './src/domain/favorites';
 import { OverlayProvider } from './src/components/OverlayHost';
 import { useClosetSync } from './src/components/useClosetSync';
+import { useTidyQueue } from './src/services/tidyQueue';
 import { AppDialogProvider } from './src/components/AppDialog';
 import { FirstLook, useFirstLookGate } from './src/components/onboarding/FirstLook';
 import { hasLocalHistory } from './src/components/onboarding/firstLookLogic';
@@ -504,6 +505,9 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
     })();
     return () => { cancelled = true; };
   }, [isReady, items]);
+
+  // The cut-outs tidied again by the server, one at a time in the background (services/tidyQueue).
+  useTidyQueue({ login: session.login, ready: isReady, items, setItems });
 
   // The wardrobe and the try-on photo also live on the server, so they survive
   // the phone and appear on another device (services/closetSync.ts).

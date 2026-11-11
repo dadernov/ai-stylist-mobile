@@ -9,6 +9,7 @@ import { fetchJson } from './http';
 import { decodeGarmentProfile, decodeStyleVec } from '../domain/garmentTraits';
 import { translate } from '../constants/i18n';
 import { readFlatResponse } from '../domain/flatReading';
+import { CutoutMeta, decodeCutoutMeta } from '../domain/cutoutMeta';
 
 export type AiResult = {
   /** Names this analysis when the item is saved, so the category chosen teaches the model (sendCategoryFeedback). */
@@ -30,6 +31,8 @@ export type AiResult = {
   backgroundRemoved?: boolean;
   /** Sleeves, length, front opening and bulk read from the photo, for tops and outerwear. */
   traits?: GarmentTraits;
+  /** What the server measured of the tidied cut-out in bgRemovedBase64 (absent from an older server). */
+  cutoutMeta?: CutoutMeta;
   error?: string;
 };
 
@@ -222,12 +225,12 @@ export async function analyzeImage(uri: string, sectionHint?: string): Promise<A
   await appendPhoto(form, 'file', uri);
   if (sectionHint) form.append('section_hint', sectionHint);
 
-  return fetchJson(AI_BASE_URL + '/analyze', {
+  const result: AiResult = await fetchJson(AI_BASE_URL + '/analyze', {
     method: 'POST',
     headers: await authHeaders(),
     body: form
   }, 90000);
-
+  return { ...result, cutoutMeta: decodeCutoutMeta(result?.cutoutMeta) };
 }
 
 /** What the flat picture and the photo show together: the same fields /analyze reads, from both views. */
@@ -243,6 +246,8 @@ export type FlatGarment = {
   checked: boolean;
   /** Sent with onlyFor: the photo's category is in none of those sections, so no flat was made (nor paid for). */
   skipped?: boolean;
+  /** What the server measured of the tidied flat picture (absent from an older server). */
+  cutoutMeta?: CutoutMeta;
 };
 
 /** A smoothed, laid-flat picture of a garment for its card; the try-on keeps the item's own photo.
@@ -256,6 +261,18 @@ export async function flattenGarment(uri: string, sectionHint?: string, onlyFor?
   // of these sections, and answers { skipped: true } otherwise.
   if (onlyFor?.length) form.append('only_for', onlyFor.join(','));
   return readFlatResponse(await fetchJson(AI_BASE_URL + '/garment-flat', { method: 'POST', headers: await authHeaders(), body: form, signal }, 150000));
+}
+
+/** A garment's cut-out tidied again by the server (free, no models): trimmed to the garment, stood straight when it leans,
+ *  its edge cleaned; with what was measured. 404/503 from a server without /garment-tidy: the caller stops asking. */
+export async function tidyGarment(uri: string, category: string, signal?: AbortSignal): Promise<{ image: string; cutoutMeta: CutoutMeta }> {
+  const form = new FormData();
+  await appendPhoto(form, 'file', uri);
+  form.append('category', category);
+  const result = await fetchJson(AI_BASE_URL + '/garment-tidy', { method: 'POST', headers: await authHeaders(), body: form, signal }, 45000);
+  const cutoutMeta = decodeCutoutMeta(result?.cutoutMeta);
+  if (typeof result?.image !== 'string' || !/^data:image\/png/i.test(result.image) || !cutoutMeta) throw Object.assign(new Error('no tidied image'), { status: 422 });
+  return { image: result.image, cutoutMeta };
 }
 
 /** The traits of an item added before /analyze returned them: read once, then kept with the item. */
