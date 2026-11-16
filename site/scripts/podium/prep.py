@@ -1,10 +1,10 @@
 """Image sources for the «Подиум» site (local work only, no fal calls).
 
-/root/.cache/stylist-work/venv/bin/python prep.py [hero how frames lineup finale stage404]   (all when no argument)
+<python with Pillow, NumPy> prep.py [hero how frames lineup finale stage404]   (all when no argument)
 
 Writes into site/src/assets/podium/. Uses the spike's relighting tools (studio.py) on the approved AI-made looks and
-garment cut-outs, and grades the two runway photographs generated for the site (raw/site-hero-*.jpg) after a local
-chroma repair of one eye (eyes.py).
+garment cut-outs, and crops and grades the two runway photographs generated for the site on 2026-11-16
+(podium-assets/raw2/hero-B-*-nbp*.jpg; no eye repair needed). eyes.py stays for the older photographs.
 """
 import sys
 from pathlib import Path
@@ -17,7 +17,8 @@ from studio import load, clean_alpha, relight, stage, place, finish, radial, fig
 import eyes
 
 RAW = Path('/root/ai-stylist-keep/podium-assets/raw')
-OUT = Path('/root/ai-stylist-mobile/.claude/worktrees/room-site/site/src/assets/podium')
+RAW2 = Path('/root/ai-stylist-keep/podium-assets/raw2')
+OUT = Path(__file__).resolve().parents[2] / 'src/assets/podium'
 LANCZOS = Image.Resampling.LANCZOS
 RNG = np.random.default_rng(11)
 
@@ -52,13 +53,23 @@ def grade(im, warm=0.04, grain=0.012):
 
 # ---------------------------------------------------------------- 1. the opening: the two runway photographs
 
+def neutral_shadows(im, k=0.85):
+    """Pull the colour cast out of the near-blacks (the runway's purple haze) and leave the lit figure alone."""
+    a = np.asarray(im.convert('RGB'), np.float32) / 255
+    lum = a.mean(-1)
+    dark = lum < 0.12
+    cast = a[dark].mean(0) - a[dark].mean()
+    w = np.clip(1 - lum / 0.25, 0, 1)[..., None] * k
+    return Image.fromarray((np.clip(a - cast * w, 0, 1) * 255).astype(np.uint8))
+
+
 def hero():
-    L = Image.open(RAW / 'site-hero-l-a.jpg').convert('RGB')
-    L = eyes.fix_eye(L, (1709, 154), (1663, 155), 14, 9, extra=[(1696, 160, 1718, 178)])
-    save_jpg(grade(L.resize((2400, 1350), LANCZOS)), 'hero/hero-l.jpg', 86)
-    P = Image.open(RAW / 'site-hero-p-b.jpg').convert('RGB')
-    P = eyes.fix_eye(P, (763, 318), (673, 320), 26, 15)
-    save_jpg(grade(P.resize((1350, 2400), LANCZOS)), 'hero/hero-p.jpg', 86)
+    # wide: the whole 5504x3072 frame, head to knee; she stands at about 69 % of the width, right of the headline
+    L = Image.open(RAW2 / 'hero-B-l-nbp.jpg').convert('RGB')
+    save_jpg(grade(neutral_shadows(L).resize((2880, 1620), LANCZOS), 0.03, 0.009), 'hero/hero-l.jpg', 86)
+    # tall: 2000x3556 around her from the 3072x5504 frame (head to below the knee)
+    P = Image.open(RAW2 / 'hero-B-p-nbp2.jpg').convert('RGB').crop((597, 0, 2597, 3556))
+    save_jpg(grade(neutral_shadows(P).resize((1620, 2880), LANCZOS), 0.03, 0.009), 'hero/hero-p.jpg', 86)
 
 
 # ---------------------------------------------------------------- 2. how it works: a runway in perspective + three exits
@@ -164,10 +175,17 @@ def frames():
 
 # ---------------------------------------------------------------- 4. today's line-up: outfits standing in their own light
 
+# (piece, top, height, x shift, all as shares of the column height); drawn back to front
 OUTFITS = {
-    'office': [('jeans-blue', 0.30, 0.64, 0.0), ('heels-black', 0.905, 0.095, 0.02), ('blazer-butter', 0.0, 0.42, 0.0)],
-    'meeting': [('skirt-white', 0.32, 0.46, 0.0), ('sandals-gold', 0.905, 0.095, 0.0), ('blouse-cobalt', 0.0, 0.40, 0.0)],
-    'evening': [('skirt-white', 0.33, 0.45, 0.0), ('heels-black', 0.905, 0.095, 0.02), ('jacket-leather', 0.0, 0.37, 0.0)],
+    # 01: a printed silk blouse under a pinstripe waistcoat, a cobalt pleated skirt, black heels, the burgundy bag
+    'meeting': [('skirt-cobalt', 0.35, 0.47, 0.0), ('blouse-print', 0.0, 0.40, 0.0), ('vest-pinstripe', 0.075, 0.30, 0.0),
+                ('heels-black', 0.875, 0.095, 0.02), ('bag-burgundy', 0.55, 0.17, 0.2)],
+    # 02: a camel overcoat open over a red cable knit and charcoal wide trousers, chunky boots, the tartan scarf
+    'office': [('coat-camel', 0.0, 0.74, 0.0), ('trousers-wide', 0.255, 0.61, 0.0), ('knit-red', 0.075, 0.245, 0.0),
+               ('boots-chunky', 0.855, 0.13, 0.0), ('scarf-check', 0.40, 0.2, -0.2)],
+    # 03: a black leather trench with the red midi dress, the gold-buckle belt and black heels at its feet
+    'evening': [('trench-black', 0.0, 0.76, -0.085), ('dress-red', 0.05, 0.72, 0.075), ('belt-gold', 0.81, 0.055, -0.13),
+                ('heels-black', 0.875, 0.095, 0.1)],
 }
 
 
@@ -179,7 +197,7 @@ def outfit_sprite(name, Hc=900, refl=0.22, refl_len=0.16):
         h = int(Hc * hr)
         g = g.resize((max(1, int(g.width * h / g.height)), h), LANCZOS)
         parts.append((g, int(Hc * top), xs))
-    Wc = int(max(p[0].width for p in parts) * 1.9)
+    Wc = int(Hc * 0.66)  # one width for every outfit: the three stand at the same scale
     col = Image.new('RGBA', (Wc, Hc), (0, 0, 0, 0))
     for g, top, xs in parts:
         col.alpha_composite(g, (int((Wc - g.width) / 2 + xs * Hc), top))
@@ -228,8 +246,8 @@ def finale_image(W, H, order, fig_h_rel=0.78, floor_rel=0.86, spread=None):
 
 def finale():
     W, H = 2400, 1200
-    order = ['blazer', 'red', 'emerald', 'cobalt', 'base']
-    save_jpg(finale_image(W, H, order, spread=[W * x for x in (0.18, 0.34, 0.5, 0.66, 0.82)]), 'finale/finale-l.jpg', 86)
+    order = ['red', 'emerald', 'cobalt']
+    save_jpg(finale_image(W, H, order, fig_h_rel=0.84, spread=[W * x for x in (0.31, 0.5, 0.69)]), 'finale/finale-l.jpg', 86)
     W, H = 1080, 1350
     save_jpg(finale_image(W, H, ['red', 'emerald', 'cobalt'], fig_h_rel=0.72, spread=[W * x for x in (0.2, 0.5, 0.8)]), 'finale/finale-p.jpg', 86)
 
