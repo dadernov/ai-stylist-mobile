@@ -10,9 +10,9 @@ import office from '../../assets/podium/lineup/office.png';
 import evening from '../../assets/podium/lineup/evening.png';
 
 const LOOKS = [
-  { src: meeting, n: '01', tag: 'Встреча', alt: 'Синяя шёлковая блуза, белая плиссированная юбка и золотые босоножки' },
-  { src: office, n: '02', tag: 'Офис', alt: 'Жёлтый пиджак, синие джинсы и чёрные лодочки', on: true },
-  { src: evening, n: '03', tag: 'Вечер', alt: 'Чёрная кожаная куртка, белая плиссированная юбка и чёрные лодочки' },
+  { src: meeting, n: '01', tag: 'Встреча', alt: 'Шёлковая блуза с абстрактным принтом и бантом, жилет в тонкую полоску, синяя плиссированная юбка миди, чёрные лодочки и бордовая сумка' },
+  { src: office, n: '02', tag: 'Офис', alt: 'Верблюжье пальто нараспашку, красный свитер крупной вязки, серые широкие брюки, грубые ботинки и клетчатый шарф', on: true },
+  { src: evening, n: '03', tag: 'Вечер', alt: 'Чёрный кожаный тренч, красное атласное платье миди, ремень с золотой пряжкой и чёрные лодочки' },
 ];
 const SIZES = '(min-width: 900px) 15vw, 30vw';
 const looks = await Promise.all(
@@ -30,7 +30,7 @@ const looks = await Promise.all(
       <p class="note mono"><span class="tally">Пример</span><span>Сегодня</span><span>+12°, облачно, к&nbsp;вечеру +8°</span></p>
       <h2 id="today-title" class="disp title"><span>3 выхода</span><span>на сегодня</span></h2>
       <p class="lede">TryLook смотрит прогноз и&nbsp;собирает образы из&nbsp;вещей, которые уже есть в&nbsp;твоём гардеробе. Понравился выход&nbsp;— примерь его на&nbsp;себе.</p>
-      <p class="line">Прохладно, но&nbsp;не&nbsp;холодно: пиджак вместо пальто.</p>
+      <p class="line">Прохладно и&nbsp;облачно: пальто нараспашку, свитер потеплее.</p>
       <p class="permit">Погода&nbsp;— только с&nbsp;твоего разрешения: координаты уходят напрямую в&nbsp;сервис прогноза, на&nbsp;наш сервер не&nbsp;попадают.</p>
       <p class="ai-note">Пример: одежда создана ИИ</p>
     </div>

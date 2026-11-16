@@ -16,8 +16,11 @@ OUT.mkdir(parents=True, exist_ok=True)
 RNG = np.random.default_rng(7)
 
 
+GARM2 = Path('/root/ai-stylist-keep/podium-assets/garments2')  # the site2 pass's garments (2026-11-16)
+
+
 def load(src):
-    p = LOOKS / f'{src}.png' if (LOOKS / f'{src}.png').exists() else GARM / f'{src}.png'
+    p = next(d / f'{src}.png' for d in (LOOKS, GARM2, GARM) if (d / f'{src}.png').exists())
     im = Image.open(p).convert('RGBA')
     return im.crop(im.split()[-1].getbbox())
 
