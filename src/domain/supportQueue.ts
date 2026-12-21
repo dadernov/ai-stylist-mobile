@@ -10,7 +10,9 @@ const SCREEN_MAX = 200;
 export type SupportContext = { screen: string; error?: string };
 
 /** A message written on this phone, kept until the server has it. Images are local files (data URLs on the web). */
-export type SupportDraft = { id: string; text: string; images: string[]; screen: string; createdAt: number; attempts: number };
+export type SupportDraft = { id: string; text: string; images: string[]; screen: string; createdAt: number; attempts: number;
+  /** What the message asks for besides words (`more_tryons`: «Запросить ещё примерки»); absent for an ordinary one. */
+  kind?: string };
 
 /** A message as «Твои сообщения» lists it: the server's, or one still waiting on this phone (`waiting`). */
 export type SupportMessage = { id: string; text: string; createdAt: number; status: string; images?: number; waiting?: boolean };
@@ -35,7 +37,8 @@ export function decodeSupportQueue(value: unknown): SupportDraft[] {
     if (typeof raw.id !== 'string' || typeof raw.text !== 'string' || typeof raw.createdAt !== 'number') return [];
     const images = Array.isArray(raw.images) ? raw.images.filter((uri): uri is string => typeof uri === 'string').slice(0, SUPPORT_MAX_IMAGES) : [];
     return [{ id: raw.id, text: raw.text.slice(0, SUPPORT_MAX_TEXT), images, screen: typeof raw.screen === 'string' ? raw.screen : 'unknown',
-      createdAt: raw.createdAt, attempts: typeof raw.attempts === 'number' ? raw.attempts : 0 }];
+      createdAt: raw.createdAt, attempts: typeof raw.attempts === 'number' ? raw.attempts : 0,
+      ...(typeof raw.kind === 'string' && raw.kind ? { kind: raw.kind } : {}) }];
   });
 }
 

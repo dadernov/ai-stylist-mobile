@@ -93,7 +93,7 @@ const forgetImages = (images: string[]) => {
 };
 
 const fieldsOf = (draft: SupportDraft) => ({ text: draft.text, images: draft.images, screen: draft.screen, appVersion: appVersion(),
-  platform: `${Platform.OS} ${String(Platform.Version ?? '')}`.trim(), language: getActiveLang() });
+  platform: `${Platform.OS} ${String(Platform.Version ?? '')}`.trim(), language: getActiveLang(), ...(draft.kind ? { kind: draft.kind } : {}) });
 
 export type SubmitResult = { outcome: 'sent' | 'queued' | 'limited' } | { outcome: 'refused'; message: string };
 
@@ -101,10 +101,10 @@ export type SubmitResult = { outcome: 'sent' | 'queued' | 'limited' } | { outcom
  * Sends a message now; when it cannot leave, keeps it for later ('queued': no network or the server not ready;
  * 'limited': too many this hour). 'refused': the server turned this message down (its message says why).
  */
-export async function submitSupport(session: Session, message: { text: string; images: string[]; context: SupportContext }): Promise<SubmitResult> {
+export async function submitSupport(session: Session, message: { text: string; images: string[]; context: SupportContext; kind?: string }): Promise<SubmitResult> {
   const images = await Promise.all(message.images.slice(0, SUPPORT_MAX_IMAGES).map(uri => keepImage(uri, session.login)));
   const draft: SupportDraft = { id: newSupportId(), text: message.text.trim().slice(0, SUPPORT_MAX_TEXT), images,
-    screen: screenField(message.context), createdAt: Date.now(), attempts: 1 };
+    screen: screenField(message.context), createdAt: Date.now(), attempts: 1, ...(message.kind ? { kind: message.kind } : {}) };
   try {
     await sendSupport(fieldsOf(draft), session);
     forgetImages(images);

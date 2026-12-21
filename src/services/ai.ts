@@ -496,7 +496,7 @@ export async function fetchAccountState(owner?: Session): Promise<AccountState> 
   };
 }
 
-export type SupportFields = { text: string; images: string[]; screen: string; appVersion: string; platform: string; language: string };
+export type SupportFields = { text: string; images: string[]; screen: string; appVersion: string; platform: string; language: string; kind?: string };
 
 /** POST /support (multipart): the words, up to 4 screenshots as repeated `images` parts, where the user was. → { id, createdAt } */
 export async function sendSupport(fields: SupportFields, owner?: Session): Promise<{ id: string; createdAt?: number }> {
@@ -506,6 +506,8 @@ export async function sendSupport(fields: SupportFields, owner?: Session): Promi
   form.append('appVersion', fields.appVersion);
   form.append('platform', fields.platform);
   form.append('language', fields.language);
+  // Optional: `more_tryons` marks «Запросить ещё примерки» (an older server ignores the field).
+  if (fields.kind) form.append('kind', fields.kind);
   // One after another: the same field name, in the order they were picked. Each at most 2048 px (≤ 5 MB on the server).
   for (const uri of fields.images.slice(0, 4)) await appendPhoto(form, 'images', uri, true);
   const result = await fetchJson(AI_BASE_URL + '/support', { method: 'POST', headers: await authHeaders(owner), body: form }, 60000);

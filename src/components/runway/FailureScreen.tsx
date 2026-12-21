@@ -10,6 +10,7 @@ import { useImageAspect } from '../studio/useImageAspect';
 import { display, font, isCJK } from '../studio/studio';
 import { StageButton } from '../stage/StageButton';
 import { stageColors, useStageColors } from '../stage/tokens';
+import { MoreTryonsAction, useMoreTryons } from '../beta/MoreTryons';
 
 /**
  * The one extra line under a failure, in the interface's language: the refused photo's problems (from the server's 422
@@ -52,6 +53,8 @@ export type FailureScreenProps = {
   active?: boolean;
   /** Force a light (the try-on's runway in the show); by default the theme's. */
   light?: 'show' | 'studio';
+  /** Where it is shown, sent with «Запросить ещё примерки» (the limit in the beta). */
+  screen?: string;
 };
 
 /**
@@ -63,7 +66,7 @@ export type FailureScreenProps = {
  * - limit: «На этот месяц примерки закончились», «0 из 25» large, the renewal date; no retry.
  * - photo: «Это фото не подходит», the refused photo in a frame of tally light, «Заменить фото».
  */
-export function FailureScreen({ kind, jobKey, photoUri, plan, reason, onRetry, retrying, onReplacePhoto, onSupport, active = true, light }: FailureScreenProps) {
+export function FailureScreen({ kind, jobKey, photoUri, plan, reason, onRetry, retrying, onReplacePhoto, onSupport, active = true, light, screen = 'tryon-limit' }: FailureScreenProps) {
   const t = useT();
   const { lang } = useLanguage();
   const theme = useStageColors();
@@ -97,6 +100,9 @@ export function FailureScreen({ kind, jobKey, photoUri, plan, reason, onRetry, r
   const retryNow = () => { autoAttempts.set(jobKey, attempt + 1); fired.current = true; onRetry?.(); };
 
   const beta = plan?.kind === 'beta';
+  // The beta's limit: «Запросить ещё примерки» is the one button, the support window a link under it.
+  const more = useMoreTryons(kind === 'limit' ? plan : null, screen);
+  const asking = more.status !== 'none';
   const renews = plan?.renewsAt ? new Date(plan.renewsAt).toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'long' }) : '';
   const words = (() => {
     switch (kind) {
@@ -110,7 +116,7 @@ export function FailureScreen({ kind, jobKey, photoUri, plan, reason, onRetry, r
           : beta ? t('На этот месяц примерки закончились') : t('На сегодня примерки закончились'),
         line: [plan && plan.remaining > 0 ? t('Образ со слоями стоит две примерки. Убери один слой или дождись новых.') : '',
           renews ? t('Новые будут {date}', { date: renews }) : '', !plan && reason ? reason : '',
-          beta && onSupport ? t('Напиши в поддержку, если нужно больше') : ''].filter(Boolean).join('\n'),
+          beta && onSupport && !asking ? t('Напиши в поддержку, если нужно больше') : ''].filter(Boolean).join('\n'),
       };
       case 'busy': return {
         title: t('Сейчас много желающих'),
@@ -146,8 +152,9 @@ export function FailureScreen({ kind, jobKey, photoUri, plan, reason, onRetry, r
         {kind === 'offline' && onRetry ? <StageButton light={light} label={retrying ? t('Повторяем…') : t('Повторить сейчас')} busy={retrying} onPress={retryNow} /> : null}
         {(kind === 'server' || kind === 'busy') && onRetry ? <StageButton light={light} label={t('Повторить')} busy={retrying} onPress={onRetry} /> : null}
         {kind === 'photo' && onReplacePhoto ? <StageButton light={light} label={t('Заменить фото')} onPress={onReplacePhoto} /> : null}
-        {kind === 'limit' && onSupport ? <StageButton light={light} label={t('Написать в поддержку')} onPress={onSupport} /> : null}
-        {kind !== 'limit' && onSupport ? <StageButton light={light} variant="link" label={t('Написать в поддержку')} onPress={onSupport} style={styles.link} /> : null}
+        {asking ? <MoreTryonsAction more={more} light={light} /> : null}
+        {kind === 'limit' && onSupport && !asking ? <StageButton light={light} label={t('Написать в поддержку')} onPress={onSupport} /> : null}
+        {(kind !== 'limit' || asking) && onSupport ? <StageButton light={light} variant="link" label={t('Написать в поддержку')} onPress={onSupport} style={styles.link} /> : null}
       </View>
     </View>
   );

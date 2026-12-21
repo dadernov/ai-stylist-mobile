@@ -1962,7 +1962,8 @@ async def _blocking_photo_problems(content):
 async def support_send(request: Request, background: BackgroundTasks, device: str = Depends(access.require_account)):
     """«Написать в поддержку»: text, up to four screenshots and where the person was (support.py).
 
-    Multipart fields: text, screen, appVersion, platform, language; the pictures
+    Multipart fields: text, screen, appVersion, platform, language, kind (optional:
+    `more_tryons` = «Запросить ещё примерки»); the pictures
     as file parts (`images`, repeated; any file part counts). Stored first, then
     forwarded to Telegram after the answer.
     """
@@ -1981,7 +1982,7 @@ async def support_send(request: Request, background: BackgroundTasks, device: st
     finally:
         await form.close()
     record = await asyncio.to_thread(support.submit, device, field('text'), field('screen'), field('appVersion'),
-                                     field('platform'), field('language'), images)
+                                     field('platform'), field('language'), images, None, field('kind'))
     background.add_task(support.forward, record['id'])
     return {'id': record['id'], 'createdAt': support.iso(record['created_at'])}
 

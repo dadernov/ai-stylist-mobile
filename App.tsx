@@ -63,6 +63,7 @@ import { useOverlay } from './src/components/OverlayHost';
 import { PlanProvider, usePlan } from './src/components/beta/PlanContext';
 import { SupportProvider, useSupport, useSupportScreen } from './src/components/beta/Support';
 import { BetaWelcome, useBetaWelcome } from './src/components/beta/BetaWelcome';
+import { HelpPill, HelpProvider } from './src/components/beta/HelpPill';
 // The closed beta's support window, for every screen: `useSupport()` gives onSupport({ screen, error? }) (see Support.tsx).
 export type { OnSupport, SupportContext } from './src/components/beta/Support';
 
@@ -586,8 +587,9 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
   });
 
   // Drawn over whatever is on top (the first minute included), never in place of it: the screens under it keep running.
+  // Every cold launch: the full three steps the first time, then the short reminder («Это бета»).
   const welcome = useBetaWelcome({ login: session.login, plan, ready: isReady && firstLook !== 'checking' });
-  useOverlay('beta-welcome', welcome.open ? <BetaWelcome visible plan={plan} onDone={welcome.dismiss} /> : null);
+  useOverlay('beta-welcome', welcome.open ? <BetaWelcome visible plan={plan} variant={welcome.variant} onDone={welcome.dismiss} /> : null);
 
   const favoritesApi = useMemo(() => ({ favorites: favoriteLooks, setFavorites: setFavoriteLooks, login: session.login, notify: showToast }), [favoriteLooks, session.login]);
 
@@ -680,14 +682,16 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
     return <SafeAreaView style={styles.container} edges={['left', 'right']}><LoadingScreen /></SafeAreaView>;
   }
   if (firstLook === 'show') {
-    return <FavoritesProvider value={favoritesApi}><FirstLook login={session.login} items={items} modelUri={modelUri || avatarUri} onProfilePhoto={changeAvatar}
+    return <HelpProvider><FavoritesProvider value={favoritesApi}><FirstLook login={session.login} items={items} modelUri={modelUri || avatarUri} onProfilePhoto={changeAvatar}
       onAddItem={item => handleItemsChange(current => [item, ...current])}
       onPreference={(field, value) => {
         if (field === 'gender') { if (isGender(value)) setGender(value); }
         else setLastContext(current => ({ ...current, [field]: value }));
       }}
       onLateJob={setFirstLookJob} onSupport={onSupport}
-      onDone={(exit, jobId) => { setActiveTab(exit); if (jobId) setFirstLookJob(jobId); onFirstLookDone(); }} />{lightsUp ? <HouseLights key={lightsUp} /> : null}</FavoritesProvider>;
+      onDone={(exit, jobId) => { setActiveTab(exit); if (jobId) setFirstLookJob(jobId); onFirstLookDone(); }} />
+      <HelpPill top={insets.top + 12} onPress={() => onSupport({ screen: 'first-look' })} />
+      {lightsUp ? <HouseLights key={lightsUp} /> : null}</FavoritesProvider></HelpProvider>;
   }
 
   // Screens leave this much room at the bottom so the strip never covers their last row.
@@ -696,6 +700,7 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
 
   return (
     <StudioBackdrop>
+    <HelpProvider>
     <SafeAreaView style={[styles.container, { paddingTop: insets.top }]} edges={['left', 'right']}>
       {/* Try-ons run above every screen; the folded window sits over the fitting room's own button. */}
       <FavoritesProvider value={favoritesApi}>
@@ -711,6 +716,10 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
       <TabBar active={activeTab} bottom={tabBottom}
         onSelect={key => { setLooksPart('favorites'); setLooksItemId(undefined); setWardrobeDetailId(undefined); setActiveTab(key); }} />
 
+      {/* «Помощь»: the support window from every tab, always at the top right, level with the screen's title (the
+          screens keep their title rows clear of it: useHelpRoom). Sheets and windows are drawn over it. */}
+      <HelpPill top={insets.top + 12} onPress={() => onSupport({ screen: activeTab })} />
+
       {toastMessage ? (
         // The lane spans the screen 24 pt in from each edge and centres the slip: on a phone it fills the lane, on a wide screen it stops at 480 in the middle.
         <View pointerEvents="none" style={[styles.toastLane, { bottom: tabBarSpace + 12 }]}>
@@ -722,6 +731,7 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
       <StatusBar style={isDark ? 'light' : 'dark'} />
       {lightsUp ? <HouseLights key={lightsUp} /> : null}
     </SafeAreaView>
+    </HelpProvider>
     </StudioBackdrop>
   );
 }

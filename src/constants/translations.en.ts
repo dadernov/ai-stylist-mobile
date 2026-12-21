@@ -1280,4 +1280,16 @@ export const en: Record<string, string> = {
   'Это фото не подойдёт': 'This photo won’t do',
   'Это фото не подходит': 'This photo won’t work',
   'Это фото не подходит для примерки': 'This photo won’t work for a try-on',
+
+  // Beta 2: «Помощь» on every screen, the reminder at every launch, «Запросить ещё примерки».
+  'Помощь': 'Help',
+  'Это бета': 'This is a beta',
+  'Что-то не так — жми «Помощь» в углу': 'Something wrong? Tap “Help” in the corner',
+  'Кнопка «Помощь» — в правом верхнем углу любого экрана.': 'The “Help” button is in the top right corner of every screen.',
+  'Запросить ещё примерки': 'Request more try-ons',
+  'Запрос отправлен': 'Request sent',
+  'Запрос сохранён': 'Request saved',
+  'Обычно отвечаем в течение дня': 'We usually reply within a day',
+  'Отправим сами, когда появится сеть': 'We’ll send it once you’re back online',
+  'Прошу ещё примерок': 'Please give me more try-ons',
 };

@@ -20,6 +20,7 @@ import { useStageColors } from '../stage/tokens';
 import { categoryWords, collectionBands, collectionBounds, collectionGeometry, collectionKeyframes, collectionOrder, collectionWindow, factsLine, GUTTER, sectionRuns } from './collection';
 import { plural } from '../../domain/plural';
 import { AllItemsSheet } from './AllItemsSheet';
+import { useHelpRoom } from '../beta/HelpPill';
 
 const NATIVE = Platform.OS !== 'web';
 const TICK_GAP_MS = 40;
@@ -348,6 +349,9 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const stageLabel = item ? t('Открыть {name}', { name: item.name }) : t('Добавить вещь');
   const placeText = item ? t('{n} из {count}', { n: index + 1, count: list.length }) : '';
   const words = useMemo(() => categoryWords(collection, sections), [collection, sections]);
+  // The «Помощь» tag takes the title row's right end: ＋ stays beside the title, «Все вещи» moves under it, after the count.
+  const helpRoom = useHelpRoom();
+  const allItems = !empty ? <StageButton variant="link" label={t('Все вещи')} onPress={() => setLineupOpen(true)} /> : null;
 
   // The ruler: the list on screen (a section, or the whole collection with its sections' starts as taller ticks); its
   // mark rides the stage's live position, so it follows a swipe on the native side.
@@ -366,9 +370,9 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   return (
     <View style={styles.screen}>
       {/* The title and how many; at the right «Все вещи» and ＋. The giant number starts under them, never against them. */}
-      <StageTitle title={t('Гардероб')} subtitle={empty ? undefined : countText} right={(
+      <StageTitle title={t('Гардероб')} subtitle={empty ? undefined : countText} aside={helpRoom ? allItems : undefined} style={{ paddingRight: helpRoom }} right={(
         <View style={styles.headerRight}>
-          {!empty ? <StageButton variant="link" label={t('Все вещи')} onPress={() => setLineupOpen(true)} /> : null}
+          {helpRoom ? null : allItems}
           <StageIconButton icon={Plus} size={40} label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} />
         </View>
       )} />

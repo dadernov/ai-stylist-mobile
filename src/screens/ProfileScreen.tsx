@@ -23,7 +23,8 @@ import { font } from '../components/studio/studio';
 import { StageButton } from '../components/stage/StageButton';
 import { ConsentSheet } from '../components/profile/ConsentSheet';
 import { usePlan } from '../components/beta/PlanContext';
-import { planLines } from '../domain/plan';
+import { planExhausted, planLines } from '../domain/plan';
+import { MoreTryonsAction, useMoreTryons } from '../components/beta/MoreTryons';
 import { localeFor } from '../constants/i18n';
 import { MessageCircle } from 'lucide-react-native';
 
@@ -95,6 +96,9 @@ export function ProfileScreen({
   const { plan, refresh } = usePlan();
   useEffect(() => { refresh(); }, [refresh]);
   const allowance = useMemo(() => (plan ? planLines(plan, t, localeFor(lang)) : null), [plan, t, lang]);
+  // Nothing left in the beta: «Запросить ещё примерки» is the screen's one filled button, the support window under it.
+  const more = useMoreTryons(planExhausted(plan) ? plan : null, 'profile');
+  const asking = more.status !== 'none';
   const { pickPhoto, cropModal } = usePhotoPicker();
   // The pass hangs in the cone of light; the list stands in the dark under it.
   useStageScene({ light: 'spot', floor: 0.6 });
@@ -141,8 +145,11 @@ export function ProfileScreen({
         </View>
 
         <View style={styles.page}>
-          {/* The closed beta: the one filled button of the screen, right under the pass. */}
-          <StageButton icon={MessageCircle} label={t('Написать в поддержку')} onPress={onSupport} />
+          {/* The closed beta: the one filled button of the screen, right under the pass (the request for more try-ons
+              takes its place once they ran out). */}
+          {asking ? <MoreTryonsAction more={more} /> : null}
+          <StageButton icon={MessageCircle} variant={asking ? 'secondary' : 'primary'} label={t('Написать в поддержку')} onPress={onSupport}
+            style={asking ? styles.afterRequest : undefined} />
 
           <SettingsPanel>
             <SettingsRow title={t('Фото для примерки')} value={t(modelUri ? 'Заменить' : 'Добавить')} onPress={() => setSourceOpen(true)}
@@ -196,6 +203,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingBottom: 28 },
   page: { paddingHorizontal: 20, paddingTop: 28, gap: 26 },
+  // Under «Запросить ещё примерки»: the two buttons read as one group.
+  afterRequest: { marginTop: -14 },
   section: { gap: 10 },
   note: { fontSize: 13, lineHeight: 19 },
   guide: { paddingVertical: 6 },
