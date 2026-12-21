@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { FittingRoom } from '../components/FittingRoom';
 import { WardrobeItem } from '../data/mock';
+import { OnSupport } from '../components/runway/support';
 
 type Props = {
   items: WardrobeItem[];
@@ -12,6 +13,8 @@ type Props = {
   initialItemIds?: string[];
   /** «Все примерки» in «Недавние примерки»: every try-on, in «Образы», filtered by a garment when one is given. */
   onOpenHistory?: (itemId?: string) => void;
+  /** «Написать в поддержку» in the try-on's error states (beta-app wires it in App.tsx). */
+  onSupport?: OnSupport;
 };
 
 /**
@@ -19,11 +22,11 @@ type Props = {
  * that sends them out as the next exit; a try-on takes the stage while it runs and when it lands. Every try-on is kept in
  * «Образы».
  */
-export function FittingScreen({ items, modelUri, onProfile, onModelChange, onWardrobe, initialItemId, initialItemIds, onOpenHistory }: Props) {
+export function FittingScreen({ items, modelUri, onProfile, onModelChange, onWardrobe, initialItemId, initialItemIds, onOpenHistory, onSupport }: Props) {
   return (
     <View style={styles.container}>
       <FittingRoom items={items} modelUri={modelUri} initialItemId={initialItemId} initialItemIds={initialItemIds} onProfile={onProfile}
-        onModelChange={onModelChange} onWardrobe={onWardrobe} onOpenHistory={onOpenHistory ? () => onOpenHistory() : undefined} />
+        onModelChange={onModelChange} onWardrobe={onWardrobe} onOpenHistory={onOpenHistory ? () => onOpenHistory() : undefined} onSupport={onSupport} />
     </View>
   );
 }

@@ -598,12 +598,12 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
         onOpenHistory={item => openLooksHistory(item.id)}
         onStyleWith={item => { setIdeasAnchor({ id: item.id, at: Date.now() }); setActiveTab('recommendations'); }} />;
     }
-    // beta-tryon: the try-on's error screens open the support window with onSupport({ screen: 'tryon-error', error })
-    // (pass `onSupport={onSupport}` down here, or call useSupport() inside: both are the same function).
+    // The try-on's error screens open the support window prefilled: onSupport({ screen: 'tryon-runway', error }).
     if (activeTab === 'fitting')
       return (
         <FittingScreen
           items={items}
+          onSupport={onSupport}
           modelUri={tryOnModelUri}
           onOpenHistory={openLooksHistory}
           onProfile={() => setActiveTab('profile')}
@@ -686,7 +686,7 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
         if (field === 'gender') { if (isGender(value)) setGender(value); }
         else setLastContext(current => ({ ...current, [field]: value }));
       }}
-      onLateJob={setFirstLookJob}
+      onLateJob={setFirstLookJob} onSupport={onSupport}
       onDone={(exit, jobId) => { setActiveTab(exit); if (jobId) setFirstLookJob(jobId); onFirstLookDone(); }} />{lightsUp ? <HouseLights key={lightsUp} /> : null}</FavoritesProvider>;
   }
 
@@ -699,7 +699,9 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
     <SafeAreaView style={[styles.container, { paddingTop: insets.top }]} edges={['left', 'right']}>
       {/* Try-ons run above every screen; the folded window sits over the fitting room's own button. */}
       <FavoritesProvider value={favoritesApi}>
-      <GenerationDockProvider items={items} modelUri={modelUri || avatarUri} bottom={tabBarSpace + 76} initialDocked={firstLookJob}>
+      <GenerationDockProvider items={items} modelUri={modelUri || avatarUri} bottom={tabBarSpace + 76} initialDocked={firstLookJob}
+        onModelChange={uri => { setModelUri(uri); storeProfilePhoto(uri, stored => setModelUri(current => (current === uri ? stored : current))); }}
+        onSupport={onSupport}>
       {accountError ? <View style={styles.accountError}>
         <Text accessibilityRole="alert" style={[font('regular'), { color: colors.danger, flexShrink: 1, fontSize: 14, lineHeight: 20 }]}>{accountError}</Text>
         <StageButton variant="link" label={t('Написать в поддержку')} onPress={() => onSupport({ screen: activeTab, error: accountError })} />

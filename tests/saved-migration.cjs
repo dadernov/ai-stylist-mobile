@@ -156,7 +156,7 @@ const test = async (name, body) => { await body(); console.log(`PASS: ${name}`);
     assert.equal((dock.match(/await send\(/g) || []).length, 2, 'send is reached from generate and from begin only');
     assert.match(dock.split('const generate = async')[1], /await send\(setup\)/);
     assert.match(dock.split('const begin = ')[1].split('\n  };')[0],
-      /if \(!wearChoices\(look\.items\)\.length && !warningsOf\(look\)\.length && canSend\(look\) && await send\(look\)\) return;\s*setSetup\(look\);/);
+      /if \(!wearChoices\(look\.items\)\.length && !warningsOf\(look\)\.length && canSend\(look\) && startsByItself\(photoRef\.current\) && await send\(look\)\) return;\s*setSetup\(look\);/);
     const prepareBody = dock.split('const prepare = useCallback')[1].split('const viewed')[0];
     assert.ok(!/store\.start|generate\(\)|send\(/.test(prepareBody), 'prepare itself sends nothing: it goes through begin');
     // A second tap while the first is still on its way is dropped; the journal answers a later one with the running try-on.

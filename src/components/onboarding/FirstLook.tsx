@@ -22,8 +22,13 @@ import { useAiConsent } from '../AiConsentContext';
 import { useTryOnJobs } from '../TryOnJobsContext';
 import { usePhotoPicker } from '../usePhotoPicker';
 import { PhotoGuide } from '../PhotoGuide';
-import { PhotoAdvice } from '../PhotoAdvice';
-import { tryOnStatusLabel } from '../tryOnStatus';
+import { checkPhoto, PhotoAdvice, usePhotoCheckState, usePhotoWords } from '../PhotoAdvice';
+import { tryOnLine } from '../runway/statusLine';
+import { FailureScreen, useFailureReason } from '../runway/FailureScreen';
+import { OnSupport, useSupport } from '../runway/support';
+import { usePlan } from '../beta/PlanContext';
+import { photoVerdict, PhotoVerdict } from '../../domain/photoFitness';
+import { failureKind } from '../../domain/tryOnFailure';
 import { GroundProvider } from '../studio/PaperBackdrop';
 import { usePieceAspect } from '../studio/Garment';
 import { GenerationView } from '../studio/GenerationView';
@@ -84,7 +89,7 @@ export function useFirstLookGate({ pending, ready, local, unreadable, session, o
  * your first garment, then the first try-on (a flash when it is ready). Each step: «Шаг 1 из 3», a one-line title, one
  * line of text and one main button. The steps, their conditions and what they save are firstLookLogic's and unchanged.
  */
-export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, onPreference, onDone, onLateJob }: {
+export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, onPreference, onDone, onLateJob, onSupport }: {
   login: string;
   items: WardrobeItem[];
   modelUri?: string;
@@ -95,6 +100,8 @@ export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, o
   onDone: (exit: FirstLookExit, jobId?: string) => void;
   /** «Wait in the app» was tapped before the try-on had its id: here it is. */
   onLateJob: (jobId: string) => void;
+  /** «Написать в поддержку» on a failed first try-on; without it the app's own (beta/Support's useSupport). */
+  onSupport?: OnSupport;
 }) {
   const t = useT();
   const [step, setStep] = useState<FirstLookStep>('you');
@@ -117,7 +124,7 @@ export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, o
             {step === 'you' ? <YouStep modelUri={modelUri} onPhoto={onProfilePhoto} onNext={() => go('you', false)} /> : null}
             {step === 'garment' ? <GarmentStep hasPhoto={Boolean(modelUri)} garment={garment}
               onAddItem={item => { onAddItem(item); setGarment(item); }} onNext={() => go('garment', true)} onSkip={() => onDone('wardrobe')} /> : null}
-            {step === 'magic' && garment && modelUri ? <MagicStep login={login} modelUri={modelUri}
+            {step === 'magic' && garment && modelUri ? <MagicStep login={login} modelUri={modelUri} onPhoto={onProfilePhoto} onSupport={onSupport}
               garment={items.find(item => item.id === garment.id) || garment} onPreference={onPreference} onDone={onDone} onLateJob={onLateJob}
               onReveal={() => setFlash(value => value + 1)} /> : null}
           </ScrollView>
@@ -235,12 +242,24 @@ function YouStep({ modelUri, onPhoto, onNext }: { modelUri?: string; onPhoto: (u
       setAdviceAllowed(granted);
     } finally { askingNow.current = false; setAsking(false); }
   };
+  // The photo check decides the way on: a photo the try-on cannot use does not go further («Снять другое фото», the
+  // reason said above it); while it is checked, «Дальше» waits a moment. Declined consent: no check, the way stays open.
+  const { verdict } = usePhotoCheckState(modelUri);
+  const blocked = Boolean(modelUri) && verdict.tier === 'blocking';
+  const checking = Boolean(modelUri) && adviceAllowed && verdict.tier === 'checking';
   return <Page>
-    <Heading title={t('Начнём с тебя')} text={t('Нужно фото в полный рост: на нём ты будешь примерять вещи. Подойдёт и снимок из галереи.')} />
+    <Heading title={blocked ? t('Это фото не подойдёт') : t('Начнём с тебя')}
+      text={blocked ? t('Примерка на нём не получится. Нужно фото в полный рост: в кадре только ты, видно лицо и стопы.')
+        : t('Нужно фото в полный рост: на нём ты будешь примерять вещи. Подойдёт и снимок из галереи.')} />
     <YouInLight uri={modelUri} />
-    {adviceAllowed ? <PhotoAdvice uri={modelUri} /> : null}
-    {modelUri ? <StageButton label={t('Дальше')} onPress={onNext} /> : null}
-    <SourceButtons onPick={source => void pick(source)} disabled={isPicking || asking} secondary={Boolean(modelUri)} />
+    {adviceAllowed || blocked ? <PhotoAdvice uri={modelUri} /> : null}
+    {blocked ? <>
+      <StageButton icon={Camera} label={t('Снять другое фото')} disabled={isPicking || asking} onPress={() => void pick('camera')} />
+      <StageButton variant="secondary" icon={ImagePlus} label={t('Из галереи')} disabled={isPicking || asking} onPress={() => void pick('gallery')} />
+    </> : <>
+      {modelUri ? <StageButton label={t('Дальше')} busy={checking} accessibilityHint={checking ? t('Проверяем фото…') : undefined} onPress={onNext} /> : null}
+      <SourceButtons onPick={source => void pick(source)} disabled={isPicking || asking} secondary={Boolean(modelUri)} />
+    </>}
     {!modelUri ? <TextAction label={t('Пропустить')} onPress={onNext} /> : null}
     {cropModal}
   </Page>;
@@ -321,8 +340,9 @@ function GarmentStep({ hasPhoto, garment, onAddItem, onNext, onSkip }: {
   </Page>;
 }
 
-function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob, onReveal }: {
-  login: string; modelUri: string; garment: WardrobeItem; onPreference: (field: FirstLookPreference, value: string) => void;
+function MagicStep({ login, modelUri, garment, onPhoto, onSupport, onPreference, onDone, onLateJob, onReveal }: {
+  login: string; modelUri: string; garment: WardrobeItem; onPhoto: (uri: string) => void; onSupport?: OnSupport;
+  onPreference: (field: FirstLookPreference, value: string) => void;
   onDone: (exit: FirstLookExit, jobId?: string) => void; onLateJob: (jobId: string) => void; onReveal: () => void;
 }) {
   const t = useT();
@@ -343,6 +363,16 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob, 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   // Fixed at the first send: photos move to their folder meanwhile, and a retry must find the same job, not pay for a second.
   const inputs = useRef({ modelUri, garment });
+  // The photo is checked before the first try-on: it never starts by itself on a photo the try-on cannot use (blocked), nor
+  // on one the check could not see (unchecked: it waits for a tap that knows it). A warning does not hold it back.
+  const [gate, setGate] = useState<{ state: 'checking' | 'blocked' | 'unchecked'; verdict?: PhotoVerdict } | null>(null);
+  const confirmed = useRef(false);
+  const support = useSupport(onSupport);
+  const plan = usePlan().plan ?? undefined;
+  const words = usePhotoWords();
+  const reasonOf = useFailureReason();
+  const { pickPhoto, cropModal, isPicking } = usePhotoPicker();
+  const { height: windowHeight } = useWindowDimensions();
 
   const start = async () => {
     if (busy.current) return;
@@ -350,6 +380,15 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob, 
     setStarting(true); setStartError(''); setDeclined(false);
     try {
       if (!(await aiConsent.ensure())) { if (alive.current) setDeclined(true); return; }
+      if (!jobId) {
+        if (alive.current) setGate({ state: 'checking' });
+        const found = await checkPhoto(inputs.current.modelUri);
+        if (!alive.current) return;
+        const verdict = photoVerdict(found ? 'done' : 'failed', found);
+        if (verdict.tier === 'blocking') { setGate({ state: 'blocked', verdict }); return; }
+        if (verdict.tier === 'unchecked' && !confirmed.current) { setGate({ state: 'unchecked', verdict }); return; }
+        setGate(null);
+      }
       void askReadyNotificationPermission(t('Готовые образы'));
       const { modelUri: model, garment: item } = inputs.current;
       const context = await tryOnContext(model, [item]);
@@ -362,6 +401,21 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob, 
     }
   };
   useEffect(() => { void start(); }, []);
+  // A new photo chosen here (the old one could not be tried on): checked, and the first try-on goes on with it.
+  const replacing = useRef(false);
+  useEffect(() => {
+    if (!replacing.current || modelUri === inputs.current.modelUri) return;
+    replacing.current = false;
+    inputs.current = { modelUri, garment: inputs.current.garment };
+    confirmed.current = false;
+    void start();
+  }, [modelUri]);
+  const replacePhoto = async (source: Source) => {
+    const uri = await pickPhoto(source);
+    if (!uri) return;
+    replacing.current = true;
+    onPhoto(uri);
+  };
 
   const job = jobs.find(candidate => candidate.id === jobId);
   const view = declined ? 'declined' : magicView(job, Boolean(startError));
@@ -382,17 +436,46 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob, 
     setAsked(index => index + 1);
   };
 
+  if (!job && gate?.state === 'blocked') return <Page>
+    <Heading title={t('Это фото не подойдёт')} text={words.advice(gate.verdict?.issue) || t('Примерка на нём не получится. Нужно фото в полный рост: в кадре только ты, видно лицо и стопы.')} />
+    <YouInLight uri={modelUri} />
+    <StageButton icon={Camera} label={t('Снять другое фото')} disabled={isPicking} onPress={() => void replacePhoto('camera')} />
+    <StageButton variant="secondary" icon={ImagePlus} label={t('Из галереи')} disabled={isPicking} onPress={() => void replacePhoto('gallery')} />
+    <TextAction label={t('В приложение')} onPress={() => onDone('wardrobe')} />
+    {cropModal}
+  </Page>;
+  if (!job && gate?.state === 'unchecked') return <Page>
+    <Heading title={t('Фото не проверено')} text={t('Сейчас не получилось проверить фото. Примерить можно, но если на нём не видно лица или стоп, результат выйдет хуже.')} />
+    <YouInLight uri={modelUri} />
+    <StageButton label={t('Примерить')} busy={starting} onPress={() => { confirmed.current = true; void start(); }} />
+    <StageButton variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
+  </Page>;
+  if (!job && gate?.state === 'checking') return <Page>
+    <Heading title={t('Примеряем на тебя')} text={t('Сначала проверим фото: это пара секунд.')} />
+    <YouInLight uri={modelUri} />
+    <StageButton variant="secondary" busy label={t('Проверяем фото…')} />
+  </Page>;
   if (view === 'declined') return <Page>
     <Heading title={t('Нужно твоё согласие')} text={t('Для примерки фото уходят в нейросеть, поэтому без согласия мы их не отправим. Вещь уже в гардеробе.')} />
     <StageButton label={t('Спросить ещё раз')} disabled={starting} onPress={() => void start()} />
     <StageButton variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
   </Page>;
-  if (view === 'failed') return <Page>
-    <Heading title={t('Примерка не получилась')} text={t('Так бывает, и дело не в тебе. Вещь и фото уже сохранены, можно попробовать ещё раз или вернуться к этому позже.')} />
-    {job?.error || startError ? <Note>{job?.error ? t(String(job.error)) : startError}</Note> : null}
-    <StageButton label={t('Попробовать ещё раз')} busy={starting} onPress={() => void start()} />
-    <StageButton variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
-  </Page>;
+  if (view === 'failed') {
+    // The first try-on did not finish: the same screens as in the app (runway/FailureScreen), and the way into the app.
+    const error = job?.error ? t(String(job.error)) : startError;
+    const kind = failureKind({ status: job?.status || 'retry', error, plan });
+    const reason = reasonOf(kind, error, modelUri, plan);
+    return <View style={[styles.page, styles.failedPage, { paddingBottom: 24 + insets.bottom }]}>
+      <View style={{ height: Math.max(340, Math.min(540, windowHeight - insets.top - insets.bottom - 120)) }}>
+        <FailureScreen kind={kind} jobKey={jobId || 'first-look'} photoUri={modelUri} plan={plan} reason={reason} retrying={starting}
+          onRetry={kind === 'server' || kind === 'busy' || kind === 'offline' ? () => void start() : undefined}
+          onReplacePhoto={kind === 'photo' ? () => { setJobId(undefined); setStartError(''); setGate({ state: 'blocked' }); } : undefined}
+          onSupport={support ? () => support({ screen: 'first-look', error }) : undefined} />
+      </View>
+      <StageButton variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
+      {cropModal}
+    </View>;
+  }
   const ready = view === 'ready';
   // The first exit: the try-on develops in a print standing in the light (the generation's own view, untouched); the
   // questions wait under it while it runs, and the ways on come once it is revealed.
@@ -402,7 +485,7 @@ function MagicStep({ login, modelUri, garment, onPreference, onDone, onLateJob, 
       <View style={styles.print} accessible accessibilityLabel={ready ? t('Готовая примерка') : t('Примерка готовится')}>
         <Image source={c.show ? STAGE_IMAGES.floorPool.source : STAGE_IMAGES.contactShadow.source} resizeMode="stretch" fadeDuration={0}
           style={c.show ? styles.printPool : styles.printShadow} />
-        <GenerationView jobKey={jobId} busy={!ready} label={tryOnStatusLabel(job?.progress, t)} stage={job?.progress?.stage} startedAt={job?.createdAt} sourceUri={modelUri}
+        <GenerationView jobKey={jobId} busy={!ready} label={tryOnLine(jobId, job?.progress, t)} stage={job?.progress?.stage} startedAt={job?.createdAt} sourceUri={modelUri}
           photoUri={modelUri} resultUri={resultUri} garments={[garment.imageUri]} radius={RADII.print} frameStyle={styles.frame}
           renderResult={fit => <Image source={{ uri: resultUri! }} resizeMode={fit} style={StyleSheet.absoluteFill} />} />
       </View>
@@ -431,6 +514,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   page: { flexGrow: 1, justifyContent: 'center', gap: 16, paddingHorizontal: 24, paddingTop: 20, width: '100%', maxWidth: 480, alignSelf: 'center' },
   magic: { justifyContent: 'flex-start' },
+  failedPage: { justifyContent: 'flex-start' },
   heading: { gap: 6, marginBottom: 4 },
   counter: { fontSize: 14, lineHeight: 19 },
   title: { fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },

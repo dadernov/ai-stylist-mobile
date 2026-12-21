@@ -6,13 +6,13 @@ import { selectionHaptic, successHaptic } from '../../services/haptics';
 import { FittedFrame } from '../ui/FittedFrame';
 import { Flash } from '../stage/Flash';
 import { DevelopingImage } from './DevelopingImage';
-import { font, glassEdge, inkSoft, useReducedMotion } from './studio';
+import { font, glassEdge, INK, INK_ON_DARK, inkSoft, useReducedMotion } from './studio';
 import { elapsedParts } from './generationProgress';
 import { useFrameAspect } from './useImageAspect';
 import { RESULT_RADIUS } from './resultLayout';
 
 type StatusProps = {
-  /** What the try-on is doing, in words (tryOnStatusLabel). */
+  /** What the try-on is doing, in words (runway/statusLine: one line, forward only). */
   label: string;
   /** The running try-on's stage: a new one is felt as well as read. */
   stage?: string | null;
@@ -21,7 +21,10 @@ type StatusProps = {
   active?: boolean;
 };
 
-/** Over the picture in every window: how long it has been working, a hairline, and what it is doing. Nothing else. */
+/**
+ * Over the picture in every window: one line, what it is doing (runway/statusLine: forward only, plain words) with the
+ * time it has been working at its end, and a hairline under it. Nothing else: the stylist's remarks stay in the picture.
+ */
 export function GenerationStatus({ label, stage, startedAt, active = true }: StatusProps) {
   const t = useT();
   const { isDark } = useTheme();
@@ -57,14 +60,18 @@ export function GenerationStatus({ label, stage, startedAt, active = true }: Sta
     return () => clearInterval(timer);
   }, [active]);
   const { minutes, seconds, total } = elapsedParts(began.current, now);
+  const ink = isDark ? INK_ON_DARK : INK;
 
   return (
     <View style={styles.status}>
-      <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.caption, { color: soft }]}>
-        {total < 60 ? t('Работает уже {n} с', { n: total }) : t('Работает уже {m} мин {s} с', { m: minutes, s: seconds })}
-      </Text>
+      <View style={styles.statusRow}>
+        <Animated.Text accessibilityLiveRegion="polite" numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.statusText, { color: ink, opacity: fade }]}>{shown}</Animated.Text>
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.clock, { color: soft }]}
+          accessibilityLabel={total < 60 ? t('Работает уже {n} с', { n: total }) : t('Работает уже {m} мин {s} с', { m: minutes, s: seconds })}>
+          {`${minutes}:${String(seconds).padStart(2, '0')}`}
+        </Text>
+      </View>
       <View style={[styles.hairline, { backgroundColor: glassEdge(isDark) }]} />
-      <Animated.Text accessibilityLiveRegion="polite" numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.statusText, { color: soft, opacity: fade }]}>{shown}</Animated.Text>
     </View>
   );
 }
@@ -147,8 +154,9 @@ function useNoteTime(wanted: boolean) {
 
 const styles = StyleSheet.create({
   status: { paddingBottom: 14 },
-  caption: { ...font('regular'), fontSize: 14, lineHeight: 20, paddingBottom: 10 },
+  statusRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingBottom: 10 },
+  clock: { ...font('regular'), fontSize: 14, lineHeight: 20, fontVariant: ['tabular-nums'] },
   hairline: { height: StyleSheet.hairlineWidth * 2 },
-  statusText: { ...font('regular'), fontSize: 15, lineHeight: 20, paddingTop: 14 },
+  statusText: { ...font('medium'), fontSize: 15, lineHeight: 20, flex: 1, minWidth: 0 },
   note: { ...font('regular'), fontSize: 12, lineHeight: 16, paddingTop: 10, textAlign: 'center' },
 });

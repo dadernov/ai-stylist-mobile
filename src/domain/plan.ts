@@ -67,3 +67,23 @@ export function planLines(plan: Plan, t: T, locale: string, now = Date.now()): {
     detail: plan.kind === 'free' ? t('на сегодня') : date ? t('до {date}', { date }) : t('на месяц'),
   };
 }
+
+// The try-on's reading of the same plan (beta-tryon): one module, one type, one decoder.
+
+/** A time from the server in ms (decodeTime under the name the try-on's code uses). */
+export const planTime = decodeTime;
+
+/**
+ * The plan of an `/auth/me` answer, or the plan itself (a 429 body carries it as `plan`); undefined when there is none.
+ * The same decoder as the pass (decodePlan).
+ */
+export function readPlan(me: unknown): Plan | undefined {
+  const source = me && typeof me === 'object' && 'plan' in (me as object) ? (me as { plan: unknown }).plan : me;
+  return decodePlan(source) ?? undefined;
+}
+
+/** Nothing left in this period: the try-on button stands disabled and says so. Unknown (null/undefined) holds nothing back. */
+export const planExhausted = (plan?: Plan | null) => Boolean(plan && plan.remaining <= 0);
+
+/** One try-on spent locally, until the server's next answer. */
+export const planAfterStart = (plan: Plan): Plan => ({ ...plan, used: plan.used + 1, remaining: Math.max(0, plan.remaining - 1) });
