@@ -55,8 +55,12 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   // The decline button (a StageButton since the stage's restyle: its words are its label).
   assert.match(context, /label=\{t\('Не сейчас'\)\}/);
   assert.match(context, /setTimeout\(\(\) => settle\(false\), CONSENT_SHOW_PATIENCE\)/);
-  // The profile row opens the dialog when there is nothing to withdraw, so accepting does not wait for an AI action.
-  assert.match(read('App.tsx'), /aiConsent\.allowed\(\)\.then\(given => \{ if \(!given\) \{ void aiConsent\.ensure\(\); return; \}/);
+  // The profile row opens the conditions themselves; with nothing to withdraw they can be accepted there, so accepting
+  // does not wait for an AI action.
+  const sheet = read('src/components/profile/ConsentSheet.tsx');
+  assert.match(sheet, /consentPoints\(t\)/);
+  assert.match(sheet, /saveAiConsent\(login, true\)/);
+  assert.match(sheet, /label=\{t\('Отозвать согласие'\)\}/);
 
   // FASHN is gone from what the user agrees to and from the policy.
   for (const file of ['src/components/AiConsentContext.tsx', 'ai-server/deploy/privacy.html', 'ai-server/deploy/privacy-en.html', 'ai-server/deploy/privacy-zh.html']) assert.ok(!/FASHN/i.test(read(file)), file);

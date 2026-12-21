@@ -424,6 +424,8 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
             'AI_ACCOUNTS_DB': self.temp.name + '/accounts.sqlite3',
             'AI_DAILY_CREDITS': '200', 'AI_GLOBAL_DAILY_CREDITS': '1000', 'AI_MAX_ACTIVE_TRYONS': '10',
             'FAL_KEY': 'key-123',
+            # The photo gate has its own tests (test_beta): these photos are stand-ins.
+            'AI_TRYON_PHOTO_GATE': 'false',
         })
         self.env.start()
         access.reset_state_for_tests()

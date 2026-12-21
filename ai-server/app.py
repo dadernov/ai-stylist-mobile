@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 import httpx
 import numpy as np
-from fastapi import Depends, FastAPI, File, Form, Header, Request, UploadFile, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, Request, UploadFile, HTTPException
 from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
@@ -44,6 +44,7 @@ import style_space
 import photo_check
 import closet
 import jobs
+import support
 from request_guard import RequestGuard, BoundedFormRoute
 
 try:
@@ -92,6 +93,12 @@ async def lifespan(_app):
 app = FastAPI(lifespan=lifespan)
 app.router.route_class = BoundedFormRoute
 app.add_middleware(RequestGuard)
+
+
+@app.exception_handler(jobs.LimitReached)
+async def _limit_reached(_request, exc):
+    # The account's own budget is spent: the plan tells the app how much and until when.
+    return JSONResponse({'detail': exc.detail, 'plan': exc.plan}, status_code=429)
 
 # Мобильный клиент не браузер и Origin не присылает, поэтому по умолчанию не
 # открываем API ни одному сайту. Нужен веб-клиент — перечисли его в
@@ -1291,6 +1298,7 @@ async def auth_delete_account(login: str = Depends(access.require_account)):
     await asyncio.to_thread(closet.purge_owner, login)
     _forget_identity_sources(login)
     await asyncio.to_thread(feedback.purge_owner, login)
+    await asyncio.to_thread(support.purge_owner, login)
     existed = await asyncio.to_thread(accounts.delete_account, login)
     return {"deleted": bool(existed), "login": login}
 
@@ -1300,7 +1308,9 @@ def auth_me(login: str = Depends(access.require_account)):
     """Приложение спрашивает это при запуске, чтобы понять, жива ли сессия."""
     return {**(accounts.profile(login) or {"login": login, "displayName": ""}),
             # In the daily budget's units (TRYON_FAL_UNITS per call).
-            "spentToday": access.spent_today(login), "dailyQuota": access.daily_credits()}
+            "spentToday": access.spent_today(login), "dailyQuota": access.daily_credits(),
+            # What the account may still spend: a beta grant per period or the daily default (jobs.plan).
+            "plan": jobs.plan(login)}
 
 
 FLAT_PROMPT = ('Product photo of exactly this garment alone, neatly laid out flat and smoothed, front side up, the whole garment '
@@ -1919,10 +1929,67 @@ def tryon_photo_check(file: UploadFile = File(...), device: str = Depends(access
     if not content or len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "Нужно фото размером не больше 15 МБ.")
     try:
-        image = _working_image(content, max_side=photo_check.MAX_SIDE)
+        found = _photo_issues(content)
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
         raise HTTPException(422, "Не удалось открыть фото. Выбери JPEG, PNG или WebP до 25 мегапикселей.")
-    return {"issues": photo_check.issues(image)}
+    # `blocking`: the issues a try-on of this photo is refused for (photo_check.BLOCKING).
+    return {"issues": found, "blocking": photo_check.blocking(found)}
+
+
+def _photo_issues(content):
+    """photo_check.issues of these bytes, remembered by their hash for the try-on start."""
+    key = hashlib.sha256(content).hexdigest()
+    found = photo_check.recall(key)
+    if found is None:
+        found = photo_check.issues(_working_image(content, max_side=photo_check.MAX_SIDE))
+        photo_check.remember(key, found)
+    return found
+
+
+async def _blocking_photo_problems(content):
+    """The blocking issues of the try-on photo; none when it cannot be checked (the try-on then goes on)."""
+    if not _env_bool('AI_TRYON_PHOTO_GATE', True):
+        return []
+    try:
+        found = await asyncio.to_thread(_photo_issues, content)
+    except Exception as exc:
+        print(f'Try-on photo gate unavailable: {type(exc).__name__}', flush=True)
+        return []
+    return photo_check.blocking(found)
+
+
+@app.post("/support")
+async def support_send(request: Request, background: BackgroundTasks, device: str = Depends(access.require_account)):
+    """«Написать в поддержку»: text, up to four screenshots and where the person was (support.py).
+
+    Multipart fields: text, screen, appVersion, platform, language; the pictures
+    as file parts (`images`, repeated; any file part counts). Stored first, then
+    forwarded to Telegram after the answer.
+    """
+    form = await request.form()
+    try:
+        field = lambda name: form.get(name) if isinstance(form.get(name), str) else ''
+        uploads = [value for _, value in form.multi_items() if isinstance(value, StarletteUploadFile)]
+        if len(uploads) > support.MAX_IMAGES:
+            raise HTTPException(422, f'Можно прикрепить не больше {support.MAX_IMAGES} скриншотов.')
+        images = []
+        for upload in uploads:
+            content = await upload.read(support.MAX_IMAGE_BYTES + 1)
+            if len(content) > support.MAX_IMAGE_BYTES:
+                raise HTTPException(413, 'Каждый скриншот — не больше 5 МБ.')
+            images.append(content)
+    finally:
+        await form.close()
+    record = await asyncio.to_thread(support.submit, device, field('text'), field('screen'), field('appVersion'),
+                                     field('platform'), field('language'), images)
+    background.add_task(support.forward, record['id'])
+    return {'id': record['id'], 'createdAt': support.iso(record['created_at'])}
+
+
+@app.get("/support/mine")
+def support_mine(device: str = Depends(access.require_account)):
+    """The person's own messages, newest first, for «Отправлено» under the form."""
+    return {'messages': support.mine(device)}
 
 
 @app.post("/tryon-model")
@@ -2386,6 +2453,13 @@ async def tryon_generate_look(
             _TRYON_LOOK_INFLIGHT.pop(task_key, None)
             return result
 
+        # A photo no try-on can come out right on is refused before anything is
+        # reserved (photo_check.BLOCKING); a repeat of a known job is answered as before.
+        if await asyncio.to_thread(jobs.get, device, job_id) is None:
+            problems = await _blocking_photo_problems(person_content)
+            if problems:
+                print(f'Try-on refused: photo {",".join(problems)}', flush=True)
+                return JSONResponse({'detail': photo_check.refusal(problems), 'photoProblems': problems}, status_code=422)
         access.throttle(device, 'tryon', _env_int('AI_TRYON_PER_MINUTE', 6))
         async with _TRYON_LOOK_LOCK:
             created, job = await asyncio.to_thread(jobs.start, device, job_id, cache_key, cost)

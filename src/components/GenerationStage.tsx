@@ -1,6 +1,6 @@
 import type { ScrollViewInstance } from 'react-native';
 import { forwardRef, ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, LayoutChangeEvent, Modal, NativeScrollEvent, NativeSyntheticEvent, ScrollView, ScrollViewProps,
+import { ActivityIndicator, Animated, LayoutChangeEvent, Modal, NativeScrollEvent, NativeSyntheticEvent, ScrollView, ScrollViewProps,
   StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
@@ -22,6 +22,12 @@ import { FormScrollView } from './ui/FormScrollView';
 import { SheetGestureContext, useSheetDrag, useSheetScrollLock } from './studio/SheetHandle';
 import { Pill } from './studio/Glass';
 import { backdropDim, font, glassEdge, INK, INK_ON_DARK, inkSoft, sheetFill, useReducedMotion, handleTint } from './studio/studio';
+import { PhotoVerdict } from '../domain/photoFitness';
+import { Plan, planExhausted } from '../domain/plan';
+import { usePhotoWords } from './PhotoAdvice';
+import { StageButton } from './stage/StageButton';
+import { useStageColors } from './stage/tokens';
+import { FailureScreen, FailureScreenProps } from './runway/FailureScreen';
 
 /** Before the try-on: how each garment is worn, and the button that starts it. */
 export type StageSetup = {
@@ -39,6 +45,14 @@ export type StageSetup = {
   /** What keeps the look from being tried on, or from being tried on whole. */
   warnings: string[];
   canGenerate: boolean;
+  /** The photo check's verdict for the photo in use (domain/photoFitness): a blocking photo cannot be tried on. */
+  photo?: PhotoVerdict;
+  /** The account's budget: «Осталось N», and the button stands disabled when nothing is left. */
+  plan?: Plan;
+  /** «Заменить фото»: the window steps aside for the photo picker and comes back with the new photo. */
+  onReplacePhoto?: () => void;
+  /** «Написать в поддержку» under a spent limit; without it the link is not shown. */
+  onSupport?: () => void;
 };
 
 /** One try-on in the window: running, finished or failed. */
@@ -66,6 +80,8 @@ export type StagePage = {
   onRegenerate: () => void;
   /** The result may be ready on the server after all: asks again, for free. */
   onCheck?: () => void;
+  /** Set on a try-on that did not finish: its own screen (offline, server, limit, photo) in place of the picture. */
+  failure?: Omit<FailureScreenProps, 'jobKey'>;
 };
 
 type Props = {
@@ -174,9 +190,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
                   {setup.warnings.map(warning => <Text key={warning} style={[styles.note, { color: inkSoft(isDark) }]}>{warning}</Text>)}
                   {setup.error ? <Text style={[styles.note, { color: danger }]}>{setup.error}</Text> : null}
                 </FormScrollView>
-                <View style={styles.setupActions}>
-                  <Pill style={{ flex: 1 }} variant="primary" title={t('Примерить')} icon={PersonStanding} loading={setup.starting} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
-                </View>
+                <SetupGate setup={setup} />
               </> : (
                 <View style={{ flex: 1 }} onLayout={measure}>
                   {size.width ? (
@@ -209,6 +223,67 @@ const Pager = forwardRef<ScrollViewInstance, ScrollViewProps>(function Pager(pro
 
 /** One try-on: the look developing out of a soft blur, then the look, its status and actions. */
 function PageView({ page, width, active, onDone }: { page: StagePage; width: number; active: boolean; onDone: () => void }) {
+  if (page.failure && !page.busy && !page.resultUri) return <View style={styles.failure}><FailureScreen jobKey={page.key} active={active} {...page.failure} /></View>;
+  return <PageBody page={page} width={width} active={active} onDone={onDone} />;
+}
+
+/**
+ * Before a try-on can start: what the photo check found (a blocking photo, a warning, still checking, not checked), how many
+ * try-ons are left, and the one button. A photo the try-on cannot use turns the button into «Заменить фото»; a photo with a
+ * warning keeps «Всё равно примерить» under it; a spent limit leaves the button dim and says so.
+ */
+function SetupGate({ setup }: { setup: StageSetup }) {
+  const t = useT();
+  const c = useStageColors();
+  const words = usePhotoWords();
+  const { photo, plan, starting } = setup;
+  const tier = photo?.tier || 'ok';
+  const spent = planExhausted(plan);
+  const beta = plan?.kind === 'beta';
+  const replace = setup.onReplacePhoto;
+  // The one plain line over the button: the photo first (it decides the button), else what is left.
+  const photoLine = spent ? '' : tier === 'blocking' ? words.advice(photo?.issue) || words.reason(photo?.issue)
+    : tier === 'warning' ? words.advice(photo?.issue) : tier === 'checking' ? t('Проверяем фото…') : tier === 'unchecked' ? t('Фото не проверено') : '';
+  return (
+    <View style={styles.gate}>
+      {spent ? (
+        <View style={styles.gateText}>
+          <Text style={[font('semibold'), styles.gateTitle, { color: c.ink }]}>{beta ? t('На этот месяц примерки закончились') : t('На сегодня примерки закончились')}</Text>
+          {beta ? <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('Напиши в поддержку, если нужно больше')}</Text> : null}
+        </View>
+      ) : tier === 'blocking' ? (
+        <View style={styles.gateText} accessibilityRole="alert">
+          <View style={styles.gateHead}>
+            <View style={[styles.tally, { backgroundColor: c.tally, shadowColor: c.tally }]} />
+            <Text style={[font('semibold'), styles.gateTitle, { color: c.ink }]}>{t('Это фото не подходит')}</Text>
+          </View>
+          <Text style={[font('regular'), styles.gateLine, { color: c.soft }]} numberOfLines={4}>{photoLine}</Text>
+        </View>
+      ) : photoLine ? (
+        <View style={styles.gateHead}>
+          {tier === 'checking' ? <ActivityIndicator size="small" color={c.soft} style={styles.spinner} /> : null}
+          <Text style={[font('regular'), styles.gateLine, styles.shrink, { color: tier === 'warning' ? c.ink : c.soft }]} numberOfLines={3}>{photoLine}</Text>
+        </View>
+      ) : null}
+      {plan && !spent ? <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('Осталось {left} из {total}', { left: plan.remaining, total: plan.credits })}</Text> : null}
+      <View style={styles.setupActions}>
+        {spent ? <>
+          <StageButton label={beta ? t('Лимит на месяц исчерпан') : t('Лимит на сегодня исчерпан')} disabled />
+          {beta && setup.onSupport ? <StageButton variant="link" label={t('Написать в поддержку')} onPress={setup.onSupport} style={styles.gateLink} /> : null}
+        </> : tier === 'blocking' ? (
+          replace ? <StageButton label={t('Заменить фото')} onPress={replace} /> : null
+        ) : tier === 'warning' && replace ? <>
+          <StageButton label={t('Заменить фото')} onPress={replace} disabled={starting} />
+          <StageButton variant="secondary" label={t('Всё равно примерить')} busy={starting} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
+        </> : (
+          <StageButton label={t('Примерить')} icon={PersonStanding} busy={starting || tier === 'checking'} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+function PageBody({ page, width, active, onDone }: { page: StagePage; width: number; active: boolean; onDone: () => void }) {
   const t = useT();
   const { colors: { danger }, isDark } = useTheme();
   const { key, busy, busyLabel, stage, items, sourceUri, photoUri, resultUri, error, warning, onShare, onRegenerate, onCheck } = page;
@@ -284,6 +359,16 @@ const styles = StyleSheet.create({
   note: { ...font('regular'), fontSize: 13, lineHeight: 18 },
   actions: { gap: 10, paddingTop: 12, paddingBottom: 8 },
   setup: { flexGrow: 1, gap: 10, paddingBottom: 4 },
-  setupActions: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingTop: 10, paddingBottom: 8 },
+  setupActions: { gap: 8, paddingTop: 4, paddingBottom: 8 },
+  gate: { gap: 8, paddingTop: 10 },
+  gateText: { gap: 4 },
+  gateHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  gateTitle: { fontSize: 17, lineHeight: 22, flexShrink: 1 },
+  gateLine: { fontSize: 14, lineHeight: 19 },
+  gateLink: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  shrink: { flexShrink: 1 },
+  spinner: { transform: [{ scale: 0.8 }] },
+  tally: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+  failure: { flex: 1, paddingBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

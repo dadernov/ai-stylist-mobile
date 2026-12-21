@@ -25,7 +25,17 @@ import { useOverlay, useOverlayPlace } from './OverlayHost';
 import { DevelopingImage } from './studio/DevelopingImage';
 import { revealLedger } from './studio/generationReveal';
 import { font, glassEdge, glassFill, useReducedMotion, SHEET_CLOSE_MS } from './studio/studio';
-import { tryOnStatusLabel } from './tryOnStatus';
+import { tryOnLine } from './runway/statusLine';
+import { usePhotoCheckState } from './PhotoAdvice';
+import { useFailureReason } from './runway/FailureScreen';
+import { PhotoSource, PhotoSourcePicker } from './PhotoSourcePicker';
+import { usePhotoPicker } from './usePhotoPicker';
+import { usePlan } from './beta/PlanContext';
+import { resendTryOn } from './runway/resend';
+import { OnSupport, useSupport } from './runway/support';
+import { canStartOn, startsByItself } from '../domain/photoFitness';
+import { planExhausted } from '../domain/plan';
+import { failureKind } from '../domain/tryOnFailure';
 
 /** A look about to be tried on: the window asks how to wear each garment, when there is something to choose. */
 /** `missing`: asked for as a saved look some of whose pieces are gone; said on the step, and never started on the tap. */
@@ -71,15 +81,26 @@ const titleOf = (job: TryOnJob) => job.name || garmentsName(job.garments || []);
  * window and in the big one alike, the first look first. The moment a look
  * is ready a green banner says so, wherever the user is.
  */
-export function GenerationDockProvider({ items, modelUri, bottom, initialDocked, children }: {
+export function GenerationDockProvider({ items, modelUri, bottom, initialDocked, onModelChange, onSupport, children }: {
   items: WardrobeItem[]; modelUri?: string; bottom: number;
   /** The try-on of the first minute the user went on waiting for in the app. If it finished meanwhile it still shows here, ready to open. */
   initialDocked?: string;
+  /** «Заменить фото» in the try-on window: the new person's photo, kept as the profile's (App). Without it the window cannot offer it. */
+  onModelChange?: (uri: string) => void;
+  /** «Написать в поддержку» in the window's error states; without it the app's own (beta/Support's useSupport). */
+  onSupport?: OnSupport;
   children: ReactNode;
 }) {
   const t = useT();
   const { jobs, store, login, ready: jobsReady, readOnly, error: journalError } = useTryOnJobs();
   const aiConsent = useAiConsent();
+  const support = useSupport(onSupport);
+  const failureReason = useFailureReason();
+  // The photo check of the photo in use and the account's budget: a try-on never starts on a photo the try-on cannot use,
+  // nor past the limit; a clean photo with nothing to choose starts on the tap, anything else opens the step to say why.
+  const photo = usePhotoCheckState(modelUri).verdict;
+  const photoRef = useRef(photo);
+  photoRef.current = photo;
   // Try-ons in the dock, the first started first; a finished one stays until it is seen.
   const [docked, setDocked] = useState<string[]>(() => initialDocked ? [initialDocked] : []);
   // The big window: leafing through the docked try-ons, on `initialPage` when it opens.
@@ -93,6 +114,13 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   const [starting, setStarting] = useState(false);
   // One window for setup and try-ons: the key changes only when a new window opens.
   const [windowKey, setWindowKey] = useState(0);
+  const planApi = usePlan();
+  const plan = planApi.plan ?? undefined;
+  const refreshPlan = planApi.refresh;
+  // Each new window asks the server again what is left.
+  useEffect(() => { if (windowKey) refreshPlan(); }, [windowKey, refreshPlan]);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const [ready, setReady] = useState<{ id: string; title: string; uri: string | null; at: number } | null>(null);
   // When this app session first saw each try-on running, for the progress bar and the timer.
   const startedAt = useRef<Record<string, number>>({});
@@ -191,6 +219,8 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     for (const job of jobs) {
       const before = lastStatus.current.get(job.id);
       lastStatus.current.set(job.id, job.status);
+      // A try-on started, finished or was refused: the server's count of what is left has moved.
+      if (before && before !== job.status) refreshPlan();
       const uri = resultOf(job);
       if (before !== 'pending' || job.status !== 'succeeded' || !uri) continue;
       void notifyLookReady(t('Образ готов'), t('Загляни посмотреть, как получилось.'));
@@ -226,7 +256,8 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     look.items.some(item => !item.imageUri) ? t('Вещи без фото не участвуют в примерке.') : null,
     look.items.some(item => item.imageUri && !fits(item)) ? t('Эту вещь пока нельзя примерить.') : null
   ].filter(Boolean) as string[];
-  const canSend = (look: TryOnSetup) => Boolean(modelUri && look.context && jobsReady && !readOnly && look.items.some(fits));
+  const canSend = (look: TryOnSetup) => Boolean(modelUri && look.context && jobsReady && !readOnly && look.items.some(fits)
+    && canStartOn(photoRef.current) && !planExhausted(planRef.current));
 
   // Sends the look; the window turns into its try-on the moment the job exists. Settles then, or with false when it could
   // not be sent (the error is set): the rest of the upload goes on in the journal, which keeps its own errors.
@@ -246,7 +277,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   // Nothing to choose and nothing in the way: the tap that asked for the try-on starts it, and the window opens on it.
   // Otherwise the setup step opens, also to say what went wrong.
   const begin = async (look: TryOnSetup) => {
-    if (!wearChoices(look.items).length && !warningsOf(look).length && canSend(look) && await send(look)) return;
+    if (!wearChoices(look.items).length && !warningsOf(look).length && canSend(look) && startsByItself(photoRef.current) && await send(look)) return;
     setSetup(look);
   };
   beginRef.current = begin;
@@ -275,7 +306,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   };
 
   const generate = async () => {
-    if (!setup || !setup.context || !modelUri || starting) return;
+    if (!setup || !setup.context || !modelUri || starting || !canSend(setup)) return;
     // Withdrawn since the step opened: the consent window can't show beside this one, so it steps aside and comes back after the answer.
     if (!(await hasAiConsent(login))) {
       const { items: garments, options, name, missing } = setup;
@@ -309,6 +340,55 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     });
   };
 
+  // «Заменить фото»: the window steps aside, the photo picker opens, and with the new photo the same look comes back to its
+  // step, checked again. Cancelled, nothing comes back.
+  const { pickPhoto, cropModal } = usePhotoPicker();
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const afterPhoto = useRef<{ items: WardrobeItem[]; preset: TryOnPreset } | null>(null);
+  const replacePhoto = (garments: WardrobeItem[], preset: TryOnPreset = {}) => {
+    afterPhoto.current = { items: garments, preset };
+    close();
+    setTimeout(() => setSourceOpen(true), SHEET_CLOSE_MS);
+  };
+  const picking = useRef(false);
+  const pickModel = async (source: PhotoSource) => {
+    picking.current = true;
+    try {
+      const uri = await pickPhoto(source);
+      if (uri && onModelChange) onModelChange(uri); else afterPhoto.current = null;
+    } finally { picking.current = false; }
+  };
+  // The source sheet closed without a choice (its choice arrives after it closes, on iOS once it has faded): nothing comes back.
+  const closeSource = () => {
+    setSourceOpen(false);
+    setTimeout(() => { if (!picking.current) afterPhoto.current = null; }, 1500);
+  };
+  useEffect(() => {
+    const next = afterPhoto.current;
+    if (!next || !modelUri) return;
+    afterPhoto.current = null;
+    setTimeout(() => prepare(next.items, next.preset), SHEET_CLOSE_MS);
+  }, [modelUri]);
+
+  // «Повторить» and the automatic retry once the network is back: the same look sent again as it was, in the same window.
+  const [retrying, setRetrying] = useState<string[]>([]);
+  const retry = async (job: TryOnJob) => {
+    if (retrying.includes(job.id)) return;
+    setRetrying(previous => [...previous, job.id]);
+    setActionError(null);
+    try {
+      const sent = await resendTryOn({ store, job, items, modelUri, login, onJob: id => {
+        if (id === job.id) return;
+        setDocked(previous => [...previous.filter(one => one !== job.id && one !== id), id]);
+        setVisibleId(id);
+      } });
+      // Garments gone or the consent withdrawn: the step says what is in the way.
+      if (!sent) void again(job);
+    } finally {
+      setRetrying(previous => previous.filter(id => id !== job.id));
+    }
+  };
+
   const sharing = useShareChoice(login);
   // The root outlet draws the window above the favourites' provider: they are handed on to it.
   const favorites = useFavorites();
@@ -321,7 +401,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
       key: job.id,
       title: titleOf(job),
       busy: job.status === 'pending',
-      busyLabel: tryOnStatusLabel(job.progress, t),
+      busyLabel: tryOnLine(job.id, job.progress, t),
       stage: job.progress?.stage,
       items: job.itemIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[],
       sourceUri: job.sourceUri || null,
@@ -334,6 +414,19 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
       onCheck: job.status === 'retry' ? () => { void store.poll(job); } : undefined,
       onShare: () => { const uri = resultOf(job); if (uri) sharing.offer({ uri, title: titleOf(job), items: job.itemIds.flatMap(id => items.filter(item => item.id === id)) }); },
       onRegenerate: () => { void again(job); },
+      failure: failed ? failureOf(job) : undefined,
+    };
+  };
+  // A try-on that did not finish, as its own screen: what happened (domain/tryOnFailure) and the one thing to do.
+  const failureOf = (job: TryOnJob) => {
+    const kind = failureKind({ status: job.status, error: job.error, plan });
+    const garments = job.itemIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
+    const reason = failureReason(kind, job.error, job.sourceUri || modelUri, plan);
+    return {
+      kind, reason, plan, photoUri: job.sourceUri || modelUri || null, retrying: retrying.includes(job.id),
+      onRetry: kind === 'server' || kind === 'busy' || kind === 'offline' ? () => { void retry(job); } : undefined,
+      onReplacePhoto: kind === 'photo' && onModelChange && garments.length ? () => replacePhoto(garments, { options: job.options, itemIds: job.itemIds }) : undefined,
+      onSupport: support ? () => support({ screen: 'tryon-window', error: job.error }) : undefined,
     };
   };
   const banner = ready ? (
@@ -352,6 +445,9 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
         // What stands in the way is said here: the button below stays dim until it is solved.
         warnings: warningsOf(setup),
         canGenerate: canSend(setup),
+        photo, plan,
+        onReplacePhoto: onModelChange ? () => replacePhoto(setup.items, { options: setup.options, name: setup.name || undefined, missing: setup.missing }) : undefined,
+        onSupport: support ? () => support({ screen: 'tryon-sheet', error: 'limit' }) : undefined,
         onOptions: options => setSetup(current => current && { ...current, options }), onGenerate: () => { void generate(); },
         onRemove: removeFromSetup }}
     /></FavoritesProvider>
@@ -384,6 +480,8 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
       {miniInline ? mini : null}
       {inline ? stage : null}
       {toastInline ? toast : null}
+      <PhotoSourcePicker visible={sourceOpen} onClose={closeSource} onSelect={source => { void pickModel(source); }} />
+      {cropModal}
     </DockContext.Provider>
   );
 }

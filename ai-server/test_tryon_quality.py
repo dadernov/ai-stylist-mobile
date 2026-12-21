@@ -347,7 +347,8 @@ class ApiFlow(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.env = patch.dict(os.environ, {'AI_QUOTA_DB': self.temp.name + '/quota.sqlite3',
-                                           })
+                                           # The photo gate has its own tests (test_beta): these photos are stand-ins.
+                                           'AI_TRYON_PHOTO_GATE': 'false'})
         self.env.start()
         app.access.reset_state_for_tests()
         # Provider URLs here are fake: fetching a layer frame fails, as it would

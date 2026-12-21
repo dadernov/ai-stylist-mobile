@@ -23,31 +23,34 @@ assert.equal(g.runwayPhase('composite'), 'finishing');
 assert.equal(g.runwayPhase(null, g.NO_STAGE_DRESSING_AT), 'dressing');
 assert.ok(g.VEIL.reading > g.VEIL.dressing && g.VEIL.dressing > g.VEIL.finishing, 'the light comes up stage by stage');
 
-// The lines: 15 to 25 different ones, short, in every language, «ты» not «вы».
-const all = [...new Set([...Object.values(g.STAGE_LINES).flat(), ...g.STYLIST_LINES])];
-assert.ok(all.length >= 15 && all.length <= 25, `${all.length} lines`);
+// The picture's line: the stylist's remarks only (what is happening is the one status line over the picture), short, in
+// every language, «ты» not «вы»; never a step of the status.
+assert.equal(g.STAGE_LINES, undefined, 'no stage lines in the picture: one status line, over it');
+const all = [...new Set(g.STYLIST_LINES)];
+assert.ok(all.length >= 10 && all.length <= 25, `${all.length} lines`);
 for (const line of all) {
   assert.ok(line.length <= 40, `«${line}» is short`);
   assert.ok(en[line] && zh[line], `«${line}» in EN and ZH`);
   assert.ok(!/(^|[^а-яё])(вы|вас|ваш[а-я]*)([^а-яё]|$)/i.test(line), `«${line}» says «ты»`);
+  assert.ok(!/^(Отправляем фото|Примеряем|Последние штрихи)$/.test(line), `«${line}» is not a status`);
 }
-for (const line of g.STYLIST_LINES) assert.ok(!Object.values(g.STAGE_LINES).flat().includes(line), 'remarks and stage lines apart');
-// Never the same twice in a row, in any stage, through stage changes too; every third one says what is happening.
-const groups = Object.keys(g.STAGE_LINES);
+// Never the same twice in a row, in any stage, through stage changes too; every line is a remark.
+const groups = ['start', 'upload', 'queue', 'outfit', 'layers', 'composite'];
 for (const seed of [0, 5, 4242]) for (const group of groups) {
   let last = '';
   for (let step = 0; step < 60; step++) {
     const line = g.lineAt(step, group, seed);
     assert.notEqual(line, last, `${group} ${step}`);
-    if (g.isStageStep(step)) assert.ok(g.STAGE_LINES[group].includes(line));
+    assert.ok(g.STYLIST_LINES.includes(line));
+    assert.equal(g.isStageStep(step), false);
     last = line;
   }
 }
 for (let step = 0; step < 20; step++) for (const from of groups) for (const to of groups) {
   if (from === to) continue;
   const next = g.nextStageStep(step);
-  assert.ok(next > step && g.isStageStep(next));
-  assert.notEqual(g.lineAt(step, from), g.lineAt(next, to), 'a new stage is said at once, never the line just shown');
+  assert.ok(next > step);
+  assert.notEqual(g.lineAt(step, from), g.lineAt(next, to), 'a new stage moves the remark on at once');
 }
 assert.ok(g.LINE_MS >= 4000 && g.LINE_MS <= 5000);
 assert.equal(g.lineSeed('job-1'), g.lineSeed('job-1'));

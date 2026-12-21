@@ -107,7 +107,8 @@ def _issue_session(login: str):
     return token
 
 
-def register(login: str, password: str, display_name: str = ""):
+def create(login: str, password: str, display_name: str = ""):
+    """A new account without a session: the owner hands its login and password to a tester (manage.py)."""
     login = normalise_login(login)
     validate_credentials(login, password)
     with _LOCK:
@@ -118,6 +119,11 @@ def register(login: str, password: str, display_name: str = ""):
         database.execute("INSERT INTO users (login, password, display_name, created_at) VALUES (?, ?, ?, ?)",
                          (login, hash_password(password), (display_name or "").strip()[:64], time.time()))
         database.commit()
+    return login
+
+
+def register(login: str, password: str, display_name: str = ""):
+    login = create(login, password, display_name)
     return {"token": _issue_session(login), "login": login, "displayName": (display_name or "").strip()[:64]}
 
 

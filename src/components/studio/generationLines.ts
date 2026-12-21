@@ -1,6 +1,7 @@
 /**
- * The runway while a try-on is made: which part of the show the real server stage is, and the one line under the
- * picture that changes every few seconds. Stage lines say only what is happening; the stylist's remarks claim nothing.
+ * The runway while a try-on is made: which part of the show the real server stage is, and the line under the picture
+ * that changes every few seconds. What is happening is said once, over the picture (runway/statusLine: «Примеряем»);
+ * the line in the picture is the stylist's remarks only, which claim nothing, so two status lines never stand together.
  */
 
 /** How long a line stays before the next one. */
@@ -27,15 +28,6 @@ export function runwayPhase(stage: string | null | undefined, percent = 0): Runw
   return 'reading';
 }
 
-/** What is happening now, in the show's words (RU keys; ≤ 40 characters). */
-export const STAGE_LINES: Record<LineGroup, string[]> = {
-  start: ['Свет на тебя. Начинаем', 'Разглядываем вещи: крой и цвет'],
-  upload: ['Фото уже едет за кулисы', 'Разглядываем вещи: крой и цвет'],
-  queue: ['Ждём твой выход за кулисами', 'За кулисами: скоро твой выход'],
-  outfit: ['Примеряем образ целиком', 'Вещи садятся по фигуре'],
-  layers: ['Сверху ложится второй слой', 'Вещи садятся по фигуре'],
-  composite: ['Проявляем снимок: лицо и фон', 'Последний свет, и твой выход'],
-};
 
 /** The stylist's remarks: true whenever they are read (RU keys; ≤ 40 characters). Some are the older tips, shortened. */
 export const STYLIST_LINES = [
@@ -53,21 +45,17 @@ export const STYLIST_LINES = [
   'Подиум любит тех, кто не спешит',
 ];
 
-/** Every third line says what is happening; the two between are remarks, each a new one. */
-export const isStageStep = (step: number) => step % 3 === 0;
+/** No line in the picture says what is happening any more (the status over it does): every step is a remark. */
+export const isStageStep = (_step: number) => false;
 
-/** The line at a step: never the same twice in a row, whatever the stage does. */
-export function lineAt(step: number, group: LineGroup, seed = 0): string {
-  if (isStageStep(step)) {
-    const lines = STAGE_LINES[group];
-    return lines[Math.floor(step / 3) % lines.length];
-  }
-  const remark = step - Math.floor(step / 3) - 1;
-  return STYLIST_LINES[(seed + remark) % STYLIST_LINES.length];
+/** The remark at a step: never the same twice in a row, whatever the stage does; `group` no longer changes the words. */
+export function lineAt(step: number, _group: LineGroup, seed = 0): string {
+  const at = (seed + Math.max(0, step)) % STYLIST_LINES.length;
+  return STYLIST_LINES[at];
 }
 
-/** A new stage is said at once: the next step that is a stage line. */
-export const nextStageStep = (step: number) => (Math.floor(step / 3) + 1) * 3;
+/** A new stage moves the remarks on by one at once, so the picture answers the change too. */
+export const nextStageStep = (step: number) => step + 1;
 
 /** The runway's light by phase: how much of the photo the dark (or the studio's white) still hides. */
 export const VEIL = { reading: 0.9, dressing: 0.72, finishing: 0.5 } as const;

@@ -2,7 +2,7 @@ import { usePhotoPicker } from './usePhotoPicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Download, RefreshCw, Share2, X } from 'lucide-react-native';
+import { Check, Download, Share2, X } from 'lucide-react-native';
 import { SegmentSwitch } from './SettingsRows';
 import { WardrobeItem } from '../data/mock';
 import { STAGE } from '../constants/theme';
@@ -13,7 +13,14 @@ import { font, useReducedMotion, SHEET_CLOSE_MS } from './studio/studio';
 import { useTryOnJobs } from './TryOnJobsContext';
 import { useGenerationDock } from './GenerationDock';
 import { formatLookDate } from '../domain/lookDate';
-import { tryOnStatusLabel } from './tryOnStatus';
+import { tryOnLine } from './runway/statusLine';
+import { FailureScreen, useFailureReason } from './runway/FailureScreen';
+import { resendTryOn } from './runway/resend';
+import { OnSupport, useSupport } from './runway/support';
+import { usePlan } from './beta/PlanContext';
+import { usePhotoCheckState, usePhotoWords } from './PhotoAdvice';
+import { Plan, planExhausted } from '../domain/plan';
+import { failureKind } from '../domain/tryOnFailure';
 import { DevelopingImage } from './studio/DevelopingImage';
 import { GenerationStatus } from './studio/GenerationView';
 import { useFrameAspect } from './studio/useImageAspect';
@@ -57,6 +64,11 @@ type Props = {
   initialItemIds?: string[];
   /** The tab holding this room is on screen: hidden, its generation sweep pauses and a finished look's reveal waits. */
   visible?: boolean;
+  /**
+   * «Написать в поддержку» in a try-on's error states: the support window (beta-app). Without it, the app's own
+   * (beta/Support's useSupport) opens it.
+   */
+  onSupport?: OnSupport;
 };
 
 /** The app's content inset (App: content paddingHorizontal): the stage and the numbers run past it to the screen's edges. */
@@ -70,12 +82,6 @@ const LAYERS: Record<string, number> = { 'Верх': 4, 'Верхняя одеж
 const UPPER = ['Верх', 'Верхняя одежда'];
 const MAX_UPPER = 4;
 
-/** A colour of the stage («#rrggbb») with its alpha. */
-const withAlpha = (color: string, alpha: number) => {
-  const rgb = [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16));
-  return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
-};
-
 /**
  * «Примерка», kept plain. Before a try-on it is the garment chooser: the title with «Сменить фото» and «История», the
  * whole wardrobe as squares to tap (no photo of the person here: it is in Профиль), and the bar over the tab bar:
@@ -83,7 +89,7 @@ const withAlpha = (color: string, alpha: number) => {
  * generation view plays in the photo's place; when it lands, a flash, and the result stands on flash-grey with its exit
  * number huge at its lower corner, its name, one line, «Сохранить в образы» and two labelled buttons.
  */
-export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardrobe, onOpenHistory, initialItemId, initialItemIds, visible = true }: Props) {
+export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardrobe, onOpenHistory, initialItemId, initialItemIds, visible = true, onSupport }: Props) {
   // Фото для примерки выбирается прямо здесь, без перехода в профиль: с камеры или из галереи.
   const { pickPhoto, cropModal } = usePhotoPicker();
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -107,7 +113,14 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
   useEffect(() => dock.onSetupRemove(id => setSelectedIds(previous => previous.filter(one => one !== id))), [dock.onSetupRemove]);
 
   // The try-on in the stage (an exit), or none: the runway. A newly started try-on takes the stage, so its generation shows.
-  const { jobs, ready, error } = useTryOnJobs();
+  const { jobs, ready, error, store, login } = useTryOnJobs();
+  const support = useSupport(onSupport);
+  // What is left of the account's try-ons, asked again each time the room comes on screen.
+  const planApi = usePlan();
+  const plan = planApi.plan ?? undefined;
+  useEffect(() => { if (visible) planApi.refresh(); }, [visible, planApi.refresh]);
+  // The photo in use, checked: a photo the try-on cannot use turns the bar's button into «Заменить фото».
+  const photo = usePhotoCheckState(modelUri).verdict;
   const newestJob = jobs[0];
   const opening = () => openingExit(jobs, Date.now(), id => revealLedger.owes(id, 'full'));
   const [stageId, setStageId] = useState<string | null>(() => (ready ? opening() : null));
@@ -179,7 +192,19 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
     <View style={styles.room}>
       {current ? (
         <ExitStage key={current.id} job={current} jobs={jobs} items={items} modelUri={modelUri} visible={visible} onLooked={() => show(current)}
-          onBack={() => setStageId(null)}
+          onBack={() => setStageId(null)} plan={plan}
+          onSupport={support ? (where, failure) => support({ screen: where, error: failure }) : undefined}
+          // «Повторить» and the retry once the network is back: the same look sent again; a new try-on takes the stage.
+          onRetry={job => resendTryOn({ store, job, items, modelUri, login, onJob: id => setStageId(id) }).then(sent => {
+            if (!sent) { const present = job.itemIds.flatMap(id => items.filter(item => item.id === id)); if (present.length) setSelectedIds(present.map(item => item.id)); setStageId(null); }
+          })}
+          // The photo was refused: back at the chooser with the look's pieces chosen, the photo picker open.
+          onReplacePhoto={job => {
+            const present = job.itemIds.flatMap(id => items.filter(item => item.id === id));
+            if (present.length) setSelectedIds(present.map(item => item.id));
+            setStageId(null);
+            askModel();
+          }}
           // «Ещё вещь»: back at the chooser with this look's pieces chosen, to add one.
           onMore={() => {
             const present = current.itemIds.flatMap(id => items.filter(item => item.id === id));
@@ -196,6 +221,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
           }} />
       ) : (
         <Runway items={items} modelUri={modelUri} entries={pickEntries} selectedIds={selectedIds} tryOnLabel={tryOnLabel} layersHint={layersHint} hasHistory={jobs.length > 0}
+          plan={plan} photoBlocked={photo.tier === 'blocking' ? photo.issue || 'person' : undefined}
           error={error ? t(error) : ''} onToggle={toggle} onClear={() => setSelectedIds([])} onChangePhoto={askModel} onAddPhoto={askModel} onTryOn={tryOn}
           onWardrobe={onWardrobe} onHistory={() => setExitsOpen(true)} />
       )}
@@ -214,8 +240,12 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
  * bar fixed over the tab bar: one plain line, «Очистить» and the one button. No photo: the button adds it (the grid can be
  * used meanwhile); nothing chosen: «Примерить» waits, dim, with the line saying what to choose.
  */
-function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint, hasHistory, error, onToggle, onClear, onChangePhoto, onAddPhoto, onTryOn, onWardrobe, onHistory }: {
+function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint, hasHistory, error, plan, photoBlocked, onToggle, onClear, onChangePhoto, onAddPhoto, onTryOn, onWardrobe, onHistory }: {
   items: WardrobeItem[]; modelUri?: string; entries: PickItem[]; selectedIds: string[]; tryOnLabel: string; layersHint: boolean; hasHistory: boolean; error: string;
+  /** The account's budget: «Осталось N» before spending, and the button dim once nothing is left. */
+  plan?: Plan;
+  /** The photo check's main problem when the photo cannot be tried on: the button becomes «Заменить фото». */
+  photoBlocked?: string;
   onToggle: (item: WardrobeItem) => void; onClear: () => void; onChangePhoto: () => void; onAddPhoto: () => void; onTryOn: () => void;
   onWardrobe: () => void; onHistory: () => void;
 }) {
@@ -227,12 +257,20 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   useStageScene({ light: dock.windowUp ? 'none' : 'spot', floor: 0.32 });
 
   const count = selectedIds.length;
+  const words = usePhotoWords();
+  const spent = planExhausted(plan);
+  const beta = plan?.kind === 'beta';
+  // «Осталось 23 из 25» before anything is spent: on the line over the button, with the time a try-on takes.
+  const left = plan ? t('Осталось {left} из {total}', { left: plan.remaining, total: plan.credits }) : '';
   // The one button, and the one plain line over it.
   const action = !modelUri ? { label: t('Добавить фото'), onPress: onAddPhoto, hint: t('Нужно фото в полный рост'), disabled: false }
+    : photoBlocked ? { label: t('Заменить фото'), onPress: onChangePhoto, hint: noteJoin(t('Это фото не подходит'), words.reason(photoBlocked)), disabled: false }
     : !items.length ? { label: t('Добавить вещи'), onPress: onWardrobe, hint: t('Гардероб пока пуст'), disabled: false }
-      : !count ? { label: t('Примерить'), onPress: onTryOn, hint: t('Выбери верх, низ, обувь или сумку'), disabled: true }
+    : spent ? { label: beta ? t('Лимит на месяц исчерпан') : t('Лимит на сегодня исчерпан'), onPress: onTryOn,
+      hint: beta ? t('Напиши в поддержку, если нужно больше') : t('Новые примерки будут завтра'), disabled: true }
+      : !count ? { label: t('Примерить'), onPress: onTryOn, hint: noteJoin(t('Выбери верх, низ, обувь или сумку'), windowHeight < 700 ? '' : left), disabled: true }
         // On a short phone the grid keeps the room the time would take; what to do is always said.
-        : { label: tryOnLabel, onPress: onTryOn, hint: layersHint ? t('До четырёх слоёв верха, в естественном порядке') : windowHeight < 700 ? '' : t('≈ 1 минута'), disabled: false };
+        : { label: tryOnLabel, onPress: onTryOn, hint: noteJoin(layersHint ? t('До четырёх слоёв верха, в естественном порядке') : windowHeight < 700 ? '' : t('≈ 1 минута'), left), disabled: false };
   // On a narrow phone two links go under the title, so neither is squeezed; one keeps to the title's line.
   const narrow = windowWidth < 360;
   const linksBelow = narrow && Boolean(modelUri) && hasHistory;
@@ -268,11 +306,13 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
  * A try-on on the runway, an exit. Running (and while its reveal plays) the lights are down: the generation status and
  * the one generation picture, its number in outline under it. Finished, a flash, and it stands on flash-grey: the result
  * large, its exit number huge rising over the photo's lower edge beside the caption, then what can be done with it.
- * Failed, it says so and offers it again.
+ * Not finished, it gives the stage to its own screen (runway/FailureScreen): no internet, the server, the limit, the photo.
  */
-function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo, onLooked }: {
-  job: TryOnJob; jobs: TryOnJob[]; items: WardrobeItem[]; modelUri?: string; visible: boolean;
+function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, onRedo, onLooked, onRetry, onReplacePhoto, onSupport }: {
+  job: TryOnJob; jobs: TryOnJob[]; items: WardrobeItem[]; modelUri?: string; visible: boolean; plan?: Plan;
   onBack: () => void; onMore: () => void; onRedo: (job: TryOnJob) => void; onLooked: () => void;
+  onRetry: (job: TryOnJob) => Promise<void>; onReplacePhoto: (job: TryOnJob) => void;
+  onSupport?: (screen: string, error?: string) => void;
 }) {
   const t = useT();
   const { lang } = useLanguage();
@@ -281,11 +321,9 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const { store, error, login } = useTryOnJobs();
+  const { error, login } = useTryOnJobs();
   const dock = useGenerationDock();
   const current = job;
-  // The try-on whose result is being checked: its button spins until the poll answers.
-  const [checking, setChecking] = useState(false);
   const result = current.result;
   const busy = current.status === 'pending';
   const [after, setAfter] = useState(true);
@@ -347,6 +385,12 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
   // «Примерить снова» is a new try-on: it asks first.
   const confirm = useConfirmTryOn();
   const redo = () => confirm.ask(pieces.map(item => item.name), () => onRedo(current));
+  // A try-on that did not finish: its own screen (runway/FailureScreen), nothing of the run left on it.
+  const reasonOf = useFailureReason();
+  const [retrying, setRetrying] = useState(false);
+  const kind = phase === 'failed' ? failureKind({ status: current.status, error: current.error, plan }) : null;
+  const failureReason = kind ? reasonOf(kind, current.error, current.sourceUri || modelUri, plan) : '';
+  const retry = () => { if (retrying) return; setRetrying(true); void onRetry(current).finally(() => setRetrying(false)); };
 
   return (
     <View style={styles.room} onLayout={event => { const next = Math.round(event.nativeEvent.layout.height); setRootHeight(value => (value === next ? value : next)); }}>
@@ -372,7 +416,14 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
       </View>
 
       {/* The one generation status, over the picture while it runs and while its reveal plays, so the frame stays still. */}
-      {phase === 'busy' ? <GenerationStatus label={tryOnStatusLabel(current.progress, t)} stage={current.progress?.stage} startedAt={current.createdAt} active={visible && !dock.windowUp} /> : null}
+      {phase === 'busy' ? <GenerationStatus label={tryOnLine(current.id, current.progress, t)} stage={current.progress?.stage} startedAt={current.createdAt} active={visible && !dock.windowUp} /> : null}
+
+      {kind ? <View style={styles.failure}>
+        <FailureScreen kind={kind} jobKey={current.id} photoUri={current.sourceUri || modelUri} plan={plan} reason={failureReason} active={visible && !dock.windowUp}
+          retrying={retrying} onRetry={kind === 'server' || kind === 'busy' || kind === 'offline' ? retry : undefined}
+          onReplacePhoto={kind === 'photo' ? () => onReplacePhoto(current) : undefined}
+          onSupport={onSupport ? () => onSupport('tryon-runway', current.error) : undefined} />
+      </View> : <>
 
       <View style={styles.stage} onLayout={event => {
         const { width, height } = event.nativeEvent.layout;
@@ -406,7 +457,6 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
             {/* The shade the number's top stands on where it rises over the photo's lower-left corner. */}
             {showNumber && place.rise > 0 ? <Image pointerEvents="none" source={STAGE_IMAGES.shadeCornerBottomLeftDark.source} resizeMode="stretch" fadeDuration={0}
               style={[styles.layer, { left: -photo.x, top: photo.height - Math.round(place.rise * 3.4), width: Math.round(place.width * 1.55), height: Math.round(place.rise * 3.4) }]} /> : null}
-            {phase === 'failed' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(theme.ground, 0.45) }]} /> : null}
           </View>
         ) : null}
       </View>
@@ -418,12 +468,7 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
           color={c.ink} style={{ position: 'absolute', left: place.left - EDGE, top: place.top }} /> : null}
         <View style={[styles.captionText, { marginLeft: captionLeft }]}>
           <Text style={[font('semibold'), styles.title, narrow && styles.titleNarrow, { color: c.ink }]} numberOfLines={2}>{title}</Text>
-          {phase === 'failed' ? (
-            <View style={styles.failLine}>
-              <View style={[styles.dot, { backgroundColor: c.tally }]} />
-              <Text style={[font('regular'), styles.failText, { color: c.ink }]} numberOfLines={3}>{current.error ? t(current.error) : t('Примерка не завершена')}</Text>
-            </View>
-          ) : note ? <Text style={[font('regular'), styles.note, { color: c.soft }]} numberOfLines={1}>{note}</Text> : null}
+          {note ? <Text style={[font('regular'), styles.note, { color: c.soft }]} numberOfLines={1}>{note}</Text> : null}
         </View>
       </View>
 
@@ -437,17 +482,12 @@ function ExitStage({ job, jobs, items, modelUri, visible, onBack, onMore, onRedo
               <StageButton light="show" variant="secondary" label={t('Примерить снова')} disabled={!pieces.length} onPress={redo} compact={narrow} style={styles.even} />
             </View>
           </View>
-        ) : (
-          <View style={styles.actions}>
-            <StageButton label={t('Попробовать снова')} icon={RefreshCw} disabled={!pieces.length} compact={narrow} style={styles.even} onPress={redo} />
-            {current.status === 'retry' ? <StageButton variant="secondary" label={t('Проверить результат')} busy={checking} compact={narrow} style={styles.even}
-              onPress={() => { setChecking(true); void store.poll(current).finally(() => setChecking(false)); }} /> : null}
-          </View>
-        )}
+        ) : null}
+      </>}
       {lit && (message || gallery.note) ? (
         <Text accessibilityLiveRegion="polite" style={[font('regular'), styles.message, { color: message ? c.ink : c.soft }]} numberOfLines={2}>{message || gallery.note}</Text>
       ) : null}
-      {error ? <Text style={[font('regular'), styles.message, { color: c.ink }]} numberOfLines={2}>{t(error)}</Text> : null}
+      {error && !kind ? <Text style={[font('regular'), styles.message, { color: c.ink }]} numberOfLines={2}>{t(error)}</Text> : null}
 
       <PhotoViewer uri={viewer && result ? result.imageUri : null} onClose={() => setViewer(false)} />
       {sharing.sheet}
@@ -484,12 +524,11 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, lineHeight: 25, letterSpacing: -0.3, flexShrink: 1 },
   titleNarrow: { fontSize: 18, lineHeight: 23 },
   note: { fontSize: 14, lineHeight: 19 },
-  failLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  failText: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
   action: { marginTop: 12 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
   resultActions: { gap: 8, marginTop: 12 },
   pair: { flexDirection: 'row', gap: 8 },
   even: { flex: 1 },
-  message: { fontSize: 12, lineHeight: 16, marginTop: 6 }
+  message: { fontSize: 12, lineHeight: 16, marginTop: 6 },
+  failure: { flex: 1, marginTop: 8 },
 });
