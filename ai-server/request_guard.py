@@ -22,7 +22,7 @@ class RequestGuard:
         if scope['type'] != 'http' or scope['method'] == 'OPTIONS':
             return await self.app(scope, receive, send)
         path = scope['path']
-        protected = path == '/analyze' or path.startswith('/tryon-') or path == '/auth/me'
+        protected = path == '/analyze' or path.startswith('/tryon-') or path == '/auth/me' or path == '/support' or path.startswith('/support/')
         auth = path.startswith('/auth/')
         if not protected and not auth:
             return await self.app(scope, receive, send)

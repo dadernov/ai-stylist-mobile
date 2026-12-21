@@ -3,3 +3,5 @@ __pycache__/
 .venv/
 # Local databases created by running the server from the repo.
 *.sqlite3
+# Beta support screenshots stored by a local run (support.py).
+/support/

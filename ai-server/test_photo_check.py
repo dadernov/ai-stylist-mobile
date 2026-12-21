@@ -116,10 +116,14 @@ def upload(image=True):
 
 
 class Endpoint(unittest.TestCase):
+    def setUp(self):
+        photo_check.forget_all()
+
     def test_the_endpoint_returns_the_issues_and_keeps_nothing(self):
         with patch.object(app.access, 'throttle') as throttle, \
                 patch.object(app.photo_check, 'issues', return_value=['arms']) as issues:
-            self.assertEqual(app.tryon_photo_check(upload(), device='masha'), {'issues': ['arms']})
+            # `blocking` (additive): the issues a try-on is refused for; a raised arm is only advice.
+            self.assertEqual(app.tryon_photo_check(upload(), device='masha'), {'issues': ['arms'], 'blocking': []})
         throttle.assert_called_once_with('masha', 'photo-check', 10)
         self.assertLessEqual(max(issues.call_args.args[0].size), photo_check.MAX_SIDE)
 

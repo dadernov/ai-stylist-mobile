@@ -2,15 +2,68 @@
 
 Budgets are counted in credits: a provider call takes TRYON_FAL_UNITS of them.
 """
+import calendar
+import datetime
 import json
 import os
 import time
+import zoneinfo
 
 from fastapi import HTTPException
 
 import access
+import grants
 
 _schema_connection = None
+
+
+class LimitReached(HTTPException):
+    """The account's own budget is spent: 429 with the plan, so the app can say until when."""
+
+    def __init__(self, detail, plan):
+        super().__init__(429, detail)
+        self.plan = plan
+
+
+def _local_date(seconds):
+    """A date as the people of the beta read it (Moscow), for the server's own messages."""
+    try:
+        return datetime.datetime.fromtimestamp(seconds, zoneinfo.ZoneInfo('Europe/Moscow')).strftime('%d.%m.%Y')
+    except Exception:
+        return time.strftime('%d.%m.%Y', time.gmtime(seconds))
+
+
+def _iso(seconds):
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(seconds))
+
+
+def _plan(db, owner, now=None):
+    """The account's budget: a beta grant per period (grants.py) or the daily default.
+
+    Credits are the budget's units: a look takes TRYON_FAL_UNITS of them (1 today),
+    a layered look twice that. A grant's period counts the account's try-on jobs
+    started in it: a running job its reservation, a finished one what it cost.
+    `credits` and `remaining` are None when the daily default is unlimited.
+    """
+    now = time.time() if now is None else now
+    grant = grants.active(db, owner)
+    if grant is not None:
+        start, end = grants.period(grant, now)
+        used = db.execute("SELECT COALESCE(SUM(CASE WHEN status='running' THEN reserved ELSE attempted END),0) "
+                          "FROM tryon_jobs WHERE owner=? AND created>=? AND created<?", (owner, start, end)).fetchone()[0]
+        return {'kind': 'beta', 'credits': grant['credits'], 'used': used, 'remaining': max(0, grant['credits'] - used),
+                'renewsAt': _iso(end), 'periodDays': grant['period_days']}
+    limit = access.daily_credits()
+    row = db.execute('SELECT spent FROM usage WHERE device=? AND day=?', (owner, access._today())).fetchone()
+    spent = row[0] if row else 0
+    midnight = (int(now) // 86400 + 1) * 86400
+    return {'kind': 'free', 'credits': limit if limit >= 0 else None, 'used': spent,
+            'remaining': max(0, limit - spent) if limit >= 0 else None, 'renewsAt': _iso(midnight), 'periodDays': 1}
+
+
+def plan(owner, now=None):
+    with access._DB_LOCK:
+        return _plan(_database(), owner, now)
 
 
 def _database():
@@ -24,6 +77,7 @@ def _database():
             PRIMARY KEY(owner, id))""")
         # Pose retries the service paid for itself, per day (app._retry_if_drifted).
         db.execute("CREATE TABLE IF NOT EXISTS drift_retries (day TEXT PRIMARY KEY, count INTEGER NOT NULL)")
+        grants.ensure(db)
         db.commit()
         _schema_connection = db
     return db
@@ -64,10 +118,16 @@ def start(owner, job_id, fingerprint, cost):
                 db.commit()
                 return False, existing
             day = access._today()
-            spent = db.execute('SELECT spent FROM usage WHERE device=? AND day=?', (owner, day)).fetchone()
-            limit = access.daily_credits()
-            if limit >= 0 and (spent[0] if spent else 0) + cost > limit:
-                raise HTTPException(429, f'Для этой примерки недостаточно дневного лимита ({limit}). Попробуй завтра.')
+            # A beta grant replaces the daily default; the service-wide ceiling below applies to everyone.
+            budget = _plan(db, owner)
+            if budget['kind'] == 'beta':
+                if budget['used'] + cost > budget['credits']:
+                    renews = _local_date(calendar.timegm(time.strptime(budget['renewsAt'], '%Y-%m-%dT%H:%M:%SZ')))
+                    raise LimitReached(f'Примерки на этот период закончились ({budget["used"]} из {budget["credits"]}). '
+                                       f'Новые появятся {renews}.', budget)
+            elif budget['credits'] is not None and budget['used'] + cost > budget['credits']:
+                limit = budget['credits']
+                raise LimitReached(f'Для этой примерки недостаточно дневного лимита ({limit}). Попробуй завтра.', budget)
             global_limit = access.global_daily_credits()
             total = db.execute('SELECT COALESCE(SUM(spent),0) FROM usage WHERE day=?', (day,)).fetchone()[0]
             if total + cost > global_limit:
@@ -193,6 +253,7 @@ def purge_owner(owner):
         with db:
             db.execute("DELETE FROM tryon_jobs WHERE owner=?", (owner,))
             db.execute("DELETE FROM usage WHERE device=?", (owner,))
+            db.execute("DELETE FROM grants WHERE login=?", (owner,))
 
 
 def recover_interrupted():

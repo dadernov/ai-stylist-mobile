@@ -2,12 +2,18 @@
 
 Runs on the server with the local models the identity lock already uses (the
 clothes parser and the face detector); the photo goes nowhere and is not kept.
-Every issue is advice, never a refusal: the photo stays usable.
+Most issues are advice: the photo stays usable. The BLOCKING ones are not
+(closed beta, 2026-12): a try-on of such a photo is refused before anything is
+reserved (app.tryon_generate_look answers 422 with `photoProblems`), and the app
+mirrors the same tier (src/domain/photoFitness.ts) to ask for another photo.
 
 Measured on stock photos, 8 generations: the background barely mattered, a
 hand raised to the hair spoiled the jacket in every run, and cut-off feet
 leave nowhere to put shoes.
 """
+import threading
+from collections import OrderedDict
+
 import numpy as np
 from PIL import Image
 
@@ -35,6 +41,66 @@ MIN_HANDS = .005
 # coat, at most 0.34 on other photos (parser noise on bare legs and dresses).
 MAX_COAT = .45
 UPPER_CLOTHES, SKIRT, DRESS = 4, 5, 7
+
+# The tiers of issues(): the app mirrors these lists (src/domain/photoFitness.ts).
+# Blocking: no try-on can come out right, so none is started and nothing is charged.
+# person: nobody; face: no face (turned away, head cut off, clothes alone);
+# people: more than one face; head: the head touches the top edge; feet: the
+# figure is cut at the bottom edge without shoes in sight; small: the figure is
+# under MIN_HEIGHT of the frame's height.
+BLOCKING = ('person', 'face', 'people', 'head', 'feet', 'small')
+# Warning: the look may suffer; the person may still go on.
+# arms: a hand raised above the chin; hands: hands hidden in sleeves; coat: a long coat over the thighs.
+WARNING = ('arms', 'hands', 'coat')
+# The server's own words for a refused photo (the app shows its translations).
+BLOCKING_REASONS = {
+    'person': 'на фото не видно человека',
+    'face': 'не видно лица',
+    'people': 'на фото несколько человек',
+    'head': 'голова обрезана сверху',
+    'feet': 'не видно стоп',
+    'small': 'человек слишком далеко',
+}
+
+
+def blocking(found):
+    """The blocking issues among `found`, in BLOCKING's order."""
+    return [code for code in BLOCKING if code in (found or ())]
+
+
+def refusal(problems):
+    """The 422 detail for a refused photo."""
+    reasons = ', '.join(BLOCKING_REASONS[code] for code in problems if code in BLOCKING_REASONS)
+    return f'Это фото не подходит: {reasons}. Выбери другое фото — лимит не списан.'
+
+
+# The verdict on a photo is kept by the hash of its bytes: the app checks the
+# photo when it is picked and sends the same bytes to try it on, so the try-on
+# start reuses the check instead of reading the photo again.
+CACHE_SIZE = 512
+_cache = OrderedDict()
+_cache_lock = threading.Lock()
+
+
+def recall(key):
+    with _cache_lock:
+        found = _cache.get(key)
+        if found is not None:
+            _cache.move_to_end(key)
+        return None if found is None else list(found)
+
+
+def remember(key, found):
+    with _cache_lock:
+        _cache[key] = tuple(found)
+        _cache.move_to_end(key)
+        while len(_cache) > CACHE_SIZE:
+            _cache.popitem(last=False)
+
+
+def forget_all():
+    with _cache_lock:
+        _cache.clear()
 
 
 def issues(image: Image.Image):

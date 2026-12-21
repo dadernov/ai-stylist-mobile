@@ -109,7 +109,9 @@ class JobApi(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.env = patch.dict(os.environ, {'AI_QUOTA_DB': self.temp.name + '/quota.sqlite3', 'FAL_KEY': 'test',
-            'AI_DAILY_CREDITS': '40', 'TRYON_FAL_UNITS': '1'})
+            'AI_DAILY_CREDITS': '40', 'TRYON_FAL_UNITS': '1',
+            # The photo gate has its own tests (test_beta): these photos are stand-ins.
+            'AI_TRYON_PHOTO_GATE': 'false'})
         self.env.start(); access.reset_state_for_tests()
         app._TRYON_LOOK_INFLIGHT.clear()
         # Each test has its own event loop; a lock contended in an earlier one would refuse this one.
