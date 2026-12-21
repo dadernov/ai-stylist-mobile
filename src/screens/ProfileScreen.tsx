@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +20,12 @@ import { exitCount } from '../components/stage/exits';
 import { useStageScene } from '../components/stage/StageBackdrop';
 import { useStageColors } from '../components/stage/tokens';
 import { font } from '../components/studio/studio';
-import { AppPressable } from '../components/AppPressable';
+import { StageButton } from '../components/stage/StageButton';
+import { ConsentSheet } from '../components/profile/ConsentSheet';
+import { usePlan } from '../components/beta/PlanContext';
+import { planLines } from '../domain/plan';
+import { localeFor } from '../constants/i18n';
+import { MessageCircle } from 'lucide-react-native';
 
 type ProfileScreenProps = {
   displayName: string;
@@ -34,7 +39,10 @@ type ProfileScreenProps = {
   onLogout: () => void;
   onDeleteAccount: () => void;
   onOpenPrivacy: () => void;
-  onRevokeAiConsent: () => void;
+  /** The beta's support window (App: onSupport with this screen). */
+  onSupport: () => void;
+  /** The beta welcome again («О бете»). */
+  onAboutBeta: () => void;
   gender: Gender;
   beautyAdvice: boolean;
   onGenderChange: (gender: Gender) => void;
@@ -52,7 +60,7 @@ const STRAP_SHOWN = 34;
 /**
  * «Профиль» = the backstage pass, kept calm. The pass hangs on its lanyard from the top of the screen (BackstagePass): the
  * try-on photo as its portrait, the name, how many try-ons in words. Under it a plain list on hairlines: the photo, the
- * light («Показ / Студия»), the language, the style settings, the help and the data; signing out and deleting the account
+ * theme («Тёмная / Светлая»), the language, the style settings, the help and the data; signing out and deleting the account
  * at the very bottom as labelled rows (deleting with the tally dot and App's confirmation).
  */
 export function ProfileScreen({
@@ -65,7 +73,8 @@ export function ProfileScreen({
   onLogout,
   onDeleteAccount,
   onOpenPrivacy,
-  onRevokeAiConsent,
+  onSupport,
+  onAboutBeta,
   gender,
   beautyAdvice,
   onGenderChange,
@@ -81,6 +90,11 @@ export function ProfileScreen({
   const [languageOpen, setLanguageOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
+  const [consentOpen, setConsentOpen] = useState(false);
+  // The try-ons left: asked again each time Profile opens, so the pass is never a try-on behind.
+  const { plan, refresh } = usePlan();
+  useEffect(() => { refresh(); }, [refresh]);
+  const allowance = useMemo(() => (plan ? planLines(plan, t, localeFor(lang)) : null), [plan, t, lang]);
   const { pickPhoto, cropModal } = usePhotoPicker();
   // The pass hangs in the cone of light; the list stands in the dark under it.
   useStageScene({ light: 'spot', floor: 0.6 });
@@ -115,6 +129,7 @@ export function ProfileScreen({
       {helpOpen ? <ProductHelp onClose={() => setHelpOpen(false)} /> : null}
       <PhotoSourcePicker visible={sourceOpen} onClose={() => setSourceOpen(false)} onSelect={source => void handlePickModel(source)} />
       {cropModal}
+      <ConsentSheet visible={consentOpen} login={contact} onClose={() => setConsentOpen(false)} />
 
       <Animated.ScrollView style={{ marginTop: -pull, marginHorizontal: -SCREEN_SIDE }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}
         scrollEventThrottle={16} onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: NATIVE })}>
@@ -122,17 +137,20 @@ export function ProfileScreen({
         <View style={{ paddingTop: insets.top + STRAP_SHOWN }} onLayout={event => setPassBottom(event.nativeEvent.layout.height)}>
           {/* The portrait is only a picture (a tap does nothing): the photo is changed in «Фото для примерки» below. */}
           <BackstagePass name={name} portraitUri={portrait}
-            tryOns={exits} topInset={insets.top + STRAP_SHOWN} screenWidth={width} show={isDark} />
+            tryOns={exits} topInset={insets.top + STRAP_SHOWN} screenWidth={width} show={isDark} allowance={allowance} />
         </View>
 
         <View style={styles.page}>
+          {/* The closed beta: the one filled button of the screen, right under the pass. */}
+          <StageButton icon={MessageCircle} label={t('Написать в поддержку')} onPress={onSupport} />
+
           <SettingsPanel>
             <SettingsRow title={t('Фото для примерки')} value={t(modelUri ? 'Заменить' : 'Добавить')} onPress={() => setSourceOpen(true)}
               accessibilityLabel={t(modelUri ? 'Заменить фото' : 'Добавить фото')} />
             {modelUri ? <PhotoAdvice uri={modelUri} /> : null}
-            <SettingsRow title={t('Свет')} right={
-              <SegmentSwitch accessibilityLabel={t('Свет')} value={mode} onChange={setMode}
-                options={[{ value: 'dark', label: t('Показ') }, { value: 'light', label: t('Студия') }]} />
+            <SettingsRow title={t('Тема')} right={
+              <SegmentSwitch accessibilityLabel={t('Тема')} value={mode} onChange={setMode}
+                options={[{ value: 'dark', label: t('Тёмная') }, { value: 'light', label: t('Светлая') }]} />
             } />
             <SettingsRow title={t('Язык')} value={LANGUAGES.find(item => item.code === lang)?.label} onPress={() => setLanguageOpen(true)} />
           </SettingsPanel>
@@ -154,9 +172,10 @@ export function ProfileScreen({
           </View>
 
           <SettingsPanel title={t('Справка и данные')}>
+            <SettingsRow title={t('О бете')} hint={t('Что это и как нам помочь')} onPress={onAboutBeta} />
             <SettingsRow title={t('Как это работает')} onPress={() => setHelpOpen(true)} />
             <SettingsRow title={t('Политика конфиденциальности')} hint={t('Какие данные обрабатываются и где')} onPress={onOpenPrivacy} />
-            <SettingsRow title={t('Согласие на обработку фото ИИ')} hint={t('Посмотреть условия или отозвать разрешение')} onPress={onRevokeAiConsent} />
+            <SettingsRow title={t('Согласие на обработку фото ИИ')} hint={t('Посмотреть условия или отозвать разрешение')} onPress={() => setConsentOpen(true)} />
           </SettingsPanel>
 
           {/* At the very bottom, labelled rows. «Выход» alone would read as an exit onto the runway: the row says what it does. */}

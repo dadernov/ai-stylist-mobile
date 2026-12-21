@@ -10,6 +10,8 @@ import { decodeGarmentProfile, decodeStyleVec } from '../domain/garmentTraits';
 import { translate } from '../constants/i18n';
 import { readFlatResponse } from '../domain/flatReading';
 import { CutoutMeta, decodeCutoutMeta } from '../domain/cutoutMeta';
+import { decodePlan, Plan } from '../domain/plan';
+import { decodeSupportList, SupportMessage } from '../domain/supportQueue';
 
 export type AiResult = {
   /** Names this analysis when the item is saved, so the category chosen teaches the model (sendCategoryFeedback). */
@@ -477,4 +479,40 @@ export async function analyzeTryOnGenerateLook(
 
 export async function getTryOnJob(id: string, owner: Session): Promise<TryOnGenerateResult> {
   return fetchJson(AI_BASE_URL + '/tryon-jobs/' + encodeURIComponent(id), { headers: await authHeaders(owner) }, 15000);
+}
+
+// The closed beta (2026-12): the account's try-on budget from /auth/me, and the support window's two calls.
+
+export type AccountState = { displayName?: string; plan: Plan | null; dailyQuota?: number; spentToday?: number };
+
+/** /auth/me read for its plan (`plan` is null from a server without grants). Throws as fetchJson does (ApiError). */
+export async function fetchAccountState(owner?: Session): Promise<AccountState> {
+  const data = await fetchJson(AI_BASE_URL + '/auth/me', { headers: await authHeaders(owner) }, 10000);
+  return {
+    displayName: typeof data?.displayName === 'string' ? data.displayName : undefined,
+    plan: decodePlan(data?.plan),
+    dailyQuota: typeof data?.dailyQuota === 'number' ? data.dailyQuota : undefined,
+    spentToday: typeof data?.spentToday === 'number' ? data.spentToday : undefined,
+  };
+}
+
+export type SupportFields = { text: string; images: string[]; screen: string; appVersion: string; platform: string; language: string };
+
+/** POST /support (multipart): the words, up to 4 screenshots as repeated `images` parts, where the user was. → { id, createdAt } */
+export async function sendSupport(fields: SupportFields, owner?: Session): Promise<{ id: string; createdAt?: number }> {
+  const form = new FormData();
+  form.append('text', fields.text);
+  form.append('screen', fields.screen);
+  form.append('appVersion', fields.appVersion);
+  form.append('platform', fields.platform);
+  form.append('language', fields.language);
+  // One after another: the same field name, in the order they were picked. Each at most 2048 px (≤ 5 MB on the server).
+  for (const uri of fields.images.slice(0, 4)) await appendPhoto(form, 'images', uri, true);
+  const result = await fetchJson(AI_BASE_URL + '/support', { method: 'POST', headers: await authHeaders(owner), body: form }, 60000);
+  return { id: String(result?.id ?? ''), createdAt: typeof result?.createdAt === 'number' ? result.createdAt : undefined };
+}
+
+/** GET /support/mine: the user's own messages, as the server has them. */
+export async function listSupport(owner?: Session): Promise<SupportMessage[]> {
+  return decodeSupportList(await fetchJson(AI_BASE_URL + '/support/mine', { headers: await authHeaders(owner) }, 15000));
 }

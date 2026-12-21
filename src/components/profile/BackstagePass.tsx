@@ -34,6 +34,8 @@ export type BackstagePassProps = {
   topInset: number;
   screenWidth: number;
   show: boolean;
+  /** The try-ons left (domain/plan planLines): «Осталось 23 из 25» over «примерок до 12 января». Shown instead of the count. */
+  allowance?: { headline: string; detail: string } | null;
 };
 
 /**
@@ -41,7 +43,7 @@ export type BackstagePassProps = {
  * on it only the portrait (the try-on photo), the name and one fact in plain words («6 примерок», «Первая примерка
  * впереди»). It swings once and settles when the screen opens (not under reduced motion).
  */
-export const BackstagePass = memo(function BackstagePass({ name, portraitUri, tryOns, topInset, screenWidth, show }: BackstagePassProps) {
+export const BackstagePass = memo(function BackstagePass({ name, portraitUri, tryOns, topInset, screenWidth, show, allowance }: BackstagePassProps) {
   const t = useT();
   const { lang } = useLanguage();
   const reduced = useReducedMotion();
@@ -90,7 +92,12 @@ export const BackstagePass = memo(function BackstagePass({ name, portraitUri, tr
                 <Text accessibilityRole="header" allowFontScaling={false}
                   style={[display(800, name), styles.name, { fontSize: fit.fontSize, lineHeight: Math.round(fit.fontSize * (isCJK(name) ? 1.25 : 1.12)), color: c.ink }]}
                   {...fitLines(name, 2, 0.6)}>{name}</Text>
-                {fact ? <Text style={[font('regular'), styles.fact, { color: c.soft }]} numberOfLines={2}>{fact}</Text> : null}
+                {allowance ? (
+                  <View accessible accessibilityLabel={`${allowance.headline}, ${allowance.detail}`} style={styles.allowance}>
+                    <Text style={[font('semibold'), styles.allowanceHead, { color: c.ink }]}>{allowance.headline}</Text>
+                    <Text style={[font('regular'), styles.allowanceDetail, { color: c.soft }]} numberOfLines={2}>{allowance.detail}</Text>
+                  </View>
+                ) : fact ? <Text style={[font('regular'), styles.fact, { color: c.soft }]} numberOfLines={2}>{fact}</Text> : null}
               </View>
             </View>
           </View>
@@ -232,6 +239,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   column: { justifyContent: 'center', gap: 6 },
   fact: { fontSize: 15, lineHeight: 20 },
+  allowance: { gap: 2 },
+  allowanceHead: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
+  allowanceDetail: { fontSize: 13, lineHeight: 17, flexShrink: 1 },
   portrait: { borderWidth: 1, padding: 2, borderRadius: 1 },
   silhouette: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   name: { alignSelf: 'stretch', letterSpacing: -0.3 }

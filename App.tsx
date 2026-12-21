@@ -58,7 +58,13 @@ import { useTidyQueue } from './src/services/tidyQueue';
 import { AppDialogProvider } from './src/components/AppDialog';
 import { FirstLook, useFirstLookGate } from './src/components/onboarding/FirstLook';
 import { hasLocalHistory } from './src/components/onboarding/firstLookLogic';
-import { AiConsentProvider, useAiConsent } from './src/components/AiConsentContext';
+import { AiConsentProvider } from './src/components/AiConsentContext';
+import { useOverlay } from './src/components/OverlayHost';
+import { PlanProvider, usePlan } from './src/components/beta/PlanContext';
+import { SupportProvider, useSupport, useSupportScreen } from './src/components/beta/Support';
+import { BetaWelcome, useBetaWelcome } from './src/components/beta/BetaWelcome';
+// The closed beta's support window, for every screen: `useSupport()` gives onSupport({ screen, error? }) (see Support.tsx).
+export type { OnSupport, SupportContext } from './src/components/beta/Support';
 
 type TabKey = 'wardrobe' | 'fitting' | 'recommendations' | 'favorites' | 'profile';
 
@@ -217,7 +223,7 @@ function SessionGate() {
     if (session) void AsyncStorage.setItem(accountKey(session.login, ONBOARDING_SEEN), 'true').catch(() => {});
   };
   // App-wide windows (consent, generation) are drawn in the topmost sheet: see OverlayHost.
-  if (session) return <TryOnJobsProvider key={session.login} session={session}><OverlayProvider><AiConsentProvider login={session.login}><AppContent session={session} lightsUp={signedInAt} firstLookPending={onboarding} onFirstLookDone={finishFirstLook} onLogout={() => void logout()} onDeleteAccount={() => void removeAccount()} accountError={error} /></AiConsentProvider></OverlayProvider></TryOnJobsProvider>;
+  if (session) return <TryOnJobsProvider key={session.login} session={session}><OverlayProvider><AiConsentProvider login={session.login}><PlanProvider session={session}><SupportProvider session={session}><AppContent session={session} lightsUp={signedInAt} firstLookPending={onboarding} onFirstLookDone={finishFirstLook} onLogout={() => void logout()} onDeleteAccount={() => void removeAccount()} accountError={error} /></SupportProvider></PlanProvider></AiConsentProvider></OverlayProvider></TryOnJobsProvider>;
   // The studio fills the whole screen; only the content keeps inside the safe area.
   return <StudioBackdrop><SafeAreaView style={{ flex: 1 }}>
     <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -237,12 +243,16 @@ function SessionGate() {
 const ONBOARDING_SEEN = 'onboardingSeen';
 
 function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, onLogout, onDeleteAccount, accountError }: { session: Session; lightsUp?: number; firstLookPending: boolean; onFirstLookDone: () => void; onLogout: () => void; onDeleteAccount: () => void; accountError: string }) {
-  const aiConsent = useAiConsent();
   const insets = useSafeAreaInsets();
   const { isDark, colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const t = useT();
   const [activeTab, setActiveTab] = useState<TabKey>('wardrobe');
+  // The closed beta: the support window (opened with where the user is and the error they saw), the try-ons left, the
+  // welcome once per account and version. Error screens anywhere below call `useSupport()` for the same onSupport.
+  const onSupport = useSupport();
+  useSupportScreen(activeTab);
+  const { plan } = usePlan();
   // The first try-on the user chose to wait for in the app: the small window takes it over.
   const [firstLookJob, setFirstLookJob] = useState<string | undefined>();
   // A garment card asks the ideas to be built around that garment.
@@ -575,6 +585,10 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
     local: hasLocalHistory({ items: items.length, photo: Boolean(modelUri || avatarUri), jobs: jobsStore.getSnapshot().jobs.length, looks: favoriteLooks.length + savedWaiting }),
   });
 
+  // Drawn over whatever is on top (the first minute included), never in place of it: the screens under it keep running.
+  const welcome = useBetaWelcome({ login: session.login, plan, ready: isReady && firstLook !== 'checking' });
+  useOverlay('beta-welcome', welcome.open ? <BetaWelcome visible plan={plan} onDone={welcome.dismiss} /> : null);
+
   const favoritesApi = useMemo(() => ({ favorites: favoriteLooks, setFavorites: setFavoriteLooks, login: session.login, notify: showToast }), [favoriteLooks, session.login]);
 
   const screen = (() => {
@@ -584,6 +598,8 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
         onOpenHistory={item => openLooksHistory(item.id)}
         onStyleWith={item => { setIdeasAnchor({ id: item.id, at: Date.now() }); setActiveTab('recommendations'); }} />;
     }
+    // beta-tryon: the try-on's error screens open the support window with onSupport({ screen: 'tryon-error', error })
+    // (pass `onSupport={onSupport}` down here, or call useSupport() inside: both are the same function).
     if (activeTab === 'fitting')
       return (
         <FittingScreen
@@ -639,11 +655,8 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
         }}
         onLogout={onLogout}
         onOpenPrivacy={() => { void Linking.openURL(privacyUrl()).catch(() => {}); }}
-        // Not given, or given to older terms: this is where to read and accept them without starting anything.
-        onRevokeAiConsent={() => { void aiConsent.allowed().then(given => { if (!given) { void aiConsent.ensure(); return; } Alert.alert(t('Отозвать согласие?'), t('ИИ-анализ вещей и примерка будут снова спрашивать разрешение перед отправкой фото.'), [
-          { text: t('Отмена'), style: 'cancel' },
-          { text: t('Отозвать'), style: 'destructive', onPress: () => { void aiConsent.revoke(); } }
-        ]); }); }}
+        onSupport={() => onSupport({ screen: 'profile' })}
+        onAboutBeta={welcome.reopen}
         onDeleteAccount={() => Alert.alert(t('Удалить аккаунт?'), t('Аккаунт, история примерок на сервере и все данные приложения на этом устройстве будут удалены. Это действие нельзя отменить.'), [
           { text: t('Отмена'), style: 'cancel' },
           { text: t('Удалить'), style: 'destructive', onPress: onDeleteAccount }
@@ -687,7 +700,10 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
       {/* Try-ons run above every screen; the folded window sits over the fitting room's own button. */}
       <FavoritesProvider value={favoritesApi}>
       <GenerationDockProvider items={items} modelUri={modelUri || avatarUri} bottom={tabBarSpace + 76} initialDocked={firstLookJob}>
-      {accountError ? <Text accessibilityRole="alert" style={{ color: colors.danger, padding: 12 }}>{accountError}</Text> : null}
+      {accountError ? <View style={styles.accountError}>
+        <Text accessibilityRole="alert" style={[font('regular'), { color: colors.danger, flexShrink: 1, fontSize: 14, lineHeight: 20 }]}>{accountError}</Text>
+        <StageButton variant="link" label={t('Написать в поддержку')} onPress={() => onSupport({ screen: activeTab, error: accountError })} />
+      </View> : null}
       <View style={[styles.content, { paddingBottom: tabBarSpace }]}>{screen}</View>
 
       <TabBar active={activeTab} bottom={tabBottom}
@@ -797,6 +813,7 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 32
   },
+  accountError: { paddingHorizontal: 16, paddingVertical: 10, gap: 6, alignItems: 'flex-start' },
   // --- Тост: a slip over the tab bar (StageToast) ---
   toastLane: {
     position: 'absolute',
