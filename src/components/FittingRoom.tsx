@@ -18,6 +18,8 @@ import { FailureScreen, useFailureReason } from './runway/FailureScreen';
 import { resendTryOn } from './runway/resend';
 import { OnSupport, useSupport } from './runway/support';
 import { usePlan } from './beta/PlanContext';
+import { useMoreTryons, useMoreTryonsNote } from './beta/MoreTryons';
+import { useHelpRoom, useHideHelp } from './beta/HelpPill';
 import { usePhotoCheckState, usePhotoWords } from './PhotoAdvice';
 import { Plan, planExhausted } from '../domain/plan';
 import { failureKind } from '../domain/tryOnFailure';
@@ -260,20 +262,28 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   const words = usePhotoWords();
   const spent = planExhausted(plan);
   const beta = plan?.kind === 'beta';
+  // The beta's limit: the button asks for more try-ons (once a plan period), never stands dead.
+  const more = useMoreTryons(spent ? plan : null, 'fitting');
+  const moreNote = useMoreTryonsNote(more);
+  const asked = more.status === 'sent' || more.status === 'queued';
   // «Осталось 23 из 25» before anything is spent: on the line over the button, with the time a try-on takes.
   const left = plan ? t('Осталось {left} из {total}', { left: plan.remaining, total: plan.credits }) : '';
   // The one button, and the one plain line over it.
-  const action = !modelUri ? { label: t('Добавить фото'), onPress: onAddPhoto, hint: t('Нужно фото в полный рост'), disabled: false }
+  const action: { label: string; onPress: () => void; hint: string; disabled: boolean; busy?: boolean; icon?: typeof Check } = !modelUri ? { label: t('Добавить фото'), onPress: onAddPhoto, hint: t('Нужно фото в полный рост'), disabled: false }
     : photoBlocked ? { label: t('Заменить фото'), onPress: onChangePhoto, hint: noteJoin(t('Это фото не подходит'), words.reason(photoBlocked)), disabled: false }
     : !items.length ? { label: t('Добавить вещи'), onPress: onWardrobe, hint: t('Гардероб пока пуст'), disabled: false }
+    : spent && more.status !== 'none' ? { label: asked ? (more.status === 'sent' ? t('Запрос отправлен') : t('Запрос сохранён')) : t('Запросить ещё примерки'),
+      onPress: more.request, hint: asked ? moreNote : moreNote || t('На этот месяц примерки закончились'), disabled: asked, busy: more.status === 'sending', icon: asked ? Check : undefined }
     : spent ? { label: beta ? t('Лимит на месяц исчерпан') : t('Лимит на сегодня исчерпан'), onPress: onTryOn,
       hint: beta ? t('Напиши в поддержку, если нужно больше') : t('Новые примерки будут завтра'), disabled: true }
       : !count ? { label: t('Примерить'), onPress: onTryOn, hint: noteJoin(t('Выбери верх, низ, обувь или сумку'), windowHeight < 700 ? '' : left), disabled: true }
         // On a short phone the grid keeps the room the time would take; what to do is always said.
         : { label: tryOnLabel, onPress: onTryOn, hint: noteJoin(layersHint ? t('До четырёх слоёв верха, в естественном порядке') : windowHeight < 700 ? '' : t('≈ 1 минута'), left), disabled: false };
-  // On a narrow phone two links go under the title, so neither is squeezed; one keeps to the title's line.
+  // On a narrow phone two links go under the title, so neither is squeezed; one keeps to the title's line. The «Помощь»
+  // tag takes the row's right end: the links always go under the title then (as «Все вещи» in the wardrobe).
   const narrow = windowWidth < 360;
-  const linksBelow = narrow && Boolean(modelUri) && hasHistory;
+  const room = useHelpRoom();
+  const linksBelow = room ? Boolean(modelUri) || hasHistory : narrow && Boolean(modelUri) && hasHistory;
   const links = (
     <View style={styles.links}>
       {modelUri ? <StageButton variant="link" label={t('Сменить фото')} accessibilityLabel={t('Заменить фото')} onPress={onChangePhoto} /> : null}
@@ -283,7 +293,7 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   return (
     <View style={[styles.room, styles.gutter]}>
       {/* A moderate one-line title (26 pt): the two links beside it keep their room on a 390 pt phone. */}
-      <StageTitle title={t('Примерка')} size={26} right={linksBelow ? undefined : links} />
+      <StageTitle title={t('Примерка')} size={26} right={linksBelow ? undefined : links} style={{ paddingRight: room }} />
       {linksBelow ? <View style={styles.linksBelow}>{links}</View> : null}
 
       <Chooser entries={entries} selectedIds={selectedIds} onToggle={onToggle} empty={t('Гардероб пока пуст')} />
@@ -293,8 +303,10 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
         {error ? <View style={styles.errorLine}><View style={[styles.dot, { backgroundColor: c.tally }]} /><Text style={[font('regular'), styles.errorText, { color: c.ink }]} numberOfLines={2}>{error}</Text></View> : null}
         {action.hint ? <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={2}>{action.hint}</Text> : null}
         <View style={styles.barRow}>
-          {items.length ? <StageButton variant="secondary" label={t('Очистить')} disabled={!count} onPress={onClear} compact={narrow} style={styles.clear} /> : null}
-          <StageButton label={action.label} onPress={action.onPress} disabled={action.disabled} compact={narrow} style={styles.even}
+          {items.length && !(spent && more.status !== 'none') ? <StageButton variant="secondary" label={t('Очистить')} disabled={!count} onPress={onClear} compact={narrow} style={styles.clear} /> : null}
+          <StageButton label={action.label} onPress={action.onPress} disabled={action.disabled} busy={action.busy} icon={action.icon} compact={narrow}
+            // Asked for more: a state, not a dimmed button (as on the pass and the try-on's limit screen).
+            variant={asked && action.icon ? 'secondary' : 'primary'} style={[styles.even, asked && action.icon ? styles.askedButton : null]}
             accessibilityHint={action.disabled ? action.hint : undefined} />
         </View>
       </View>
@@ -353,6 +365,8 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
   const [flashShot, setFlashShot] = useState(0);
   const phase: 'busy' | 'result' | 'failed' = busy || fieldOwed ? 'busy' : result ? 'result' : 'failed';
   const lit = phase === 'result';
+  // A finished look fills the top right with its own controls (before/after, share, save): «Помощь» steps aside.
+  useHideHelp(visible && lit && Boolean(result));
   // The house lights: down while it runs and reveals; then the flash leaves flash-grey (the show's whole backdrop; in the
   // studio a grey seamless over this screen, so the studio's tab bar keeps its light).
   useStageScene({ light: lit && theme.show && !dock.windowUp ? 'flash' : 'none' });
@@ -529,6 +543,7 @@ const styles = StyleSheet.create({
   resultActions: { gap: 8, marginTop: 12 },
   pair: { flexDirection: 'row', gap: 8 },
   even: { flex: 1 },
+  askedButton: { opacity: 1 },
   message: { fontSize: 12, lineHeight: 16, marginTop: 6 },
   failure: { flex: 1, marginTop: 8 },
 });

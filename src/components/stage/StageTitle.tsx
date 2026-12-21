@@ -14,6 +14,8 @@ export type StageTitleProps = {
   tally?: boolean;
   /** Something at the right of the title row (a labelled text button, a ＋). */
   right?: ReactNode;
+  /** A link after the subtitle, on its line («6 вещей   Все вещи»): for a way somewhere the title row has no room for. */
+  aside?: ReactNode;
   /** The title's size (default 28, 26 under 360 pt). */
   size?: number;
   color?: string;
@@ -25,26 +27,30 @@ export type StageTitleProps = {
  * A title too long for its line shrinks a little on that one line (never wraps, never cut). The text box keeps room above
  * and below the line so Й, Ё and the descenders are never cut on iOS.
  */
-export function StageTitle({ title, subtitle, eyebrow, tally, right, size, color, style }: StageTitleProps) {
+export function StageTitle({ title, subtitle, eyebrow, tally, right, aside, size, color, style }: StageTitleProps) {
   const c = useStageColors();
   const narrow = useWindowDimensions().width < 360;
   const F = size ?? (narrow ? 26 : 28);
   const line = subtitle ?? eyebrow;
+  const sub = line ? (
+    <View style={styles.subRow}>
+      {tally ? <View style={[styles.tally, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
+      <Text style={[font('regular'), styles.subtitle, { color: c.soft }]} numberOfLines={1}>{line}</Text>
+      {aside ? <View style={styles.aside}>{aside}</View> : null}
+    </View>
+  ) : null;
   return (
     <View style={[styles.wrap, style]}>
       <View style={styles.row}>
         <View style={styles.text}>
           <Text accessibilityRole="header" style={[display(800, title), calmBox(F, isCJK(title)), { color: color || c.ink }]}
             numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
-          {line ? (
-            <View style={styles.subRow}>
-              {tally ? <View style={[styles.tally, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
-              <Text style={[font('regular'), styles.subtitle, { color: c.soft }]} numberOfLines={1}>{line}</Text>
-            </View>
-          ) : null}
+          {aside ? null : sub}
         </View>
         {right ? <View style={styles.right}>{right}</View> : null}
       </View>
+      {/* With a link after it, the line under the title takes the whole width (the right actions keep to the title's line). */}
+      {aside ? sub : null}
     </View>
   );
 }
@@ -70,5 +76,6 @@ const styles = StyleSheet.create({
   subRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 1 },
   tally: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   subtitle: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
+  aside: { flexShrink: 0, marginLeft: 10 },
   right: { flexShrink: 0 }
 });

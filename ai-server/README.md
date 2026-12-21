@@ -286,8 +286,11 @@ python -m unittest discover -v
 (429). Каждая картинка декодируется и сохраняется заново (PNG остаётся PNG, остальное — JPEG; до 3200 px), без EXIF и
 прочих метаданных, в `AI_SUPPORT_DIR/<id>/1.png…`; запись — в SQLite `AI_SUPPORT_DB`, таблица `support_messages`.
 Удаление аккаунта удаляет его сообщения (копии в Telegram остаются в чате).
+Необязательное поле `kind`: `more_tryons` — кнопка «Запросить ещё примерки» на экранах лимита (текст «Прошу ещё
+примерок»); подпись в Telegram начинается с «ЗАПРОС ПРИМЕРОК · manage.py grant <логин>», `support list` и `show`
+помечают такие сообщения. Другие значения не хранятся. Столбец `kind` добавляется в старую таблицу сам при запуске.
 
-`GET /support/mine` → `{"messages": [{"id", "text", "createdAt", "status", "screen", "images"}]}` — свои, новые
+`GET /support/mine` → `{"messages": [{"id", "text", "createdAt", "status", "screen", "images", "kind"}]}` — свои, новые
 сверху, до 50. `status` пока всегда `received`.
 
 После ответа сообщение пересылается в Telegram, если заданы `SUPPORT_TELEGRAM_BOT_TOKEN` и `SUPPORT_TELEGRAM_CHAT_ID`:

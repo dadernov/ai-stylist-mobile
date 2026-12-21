@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useT } from '../../constants/i18n';
+import { localeFor, useLanguage, useT } from '../../constants/i18n';
 import { useTheme } from '../../constants/ThemeContext';
 import { accountKey } from '../../services/accountStorage';
 import storage from '../../services/keyValueStorage';
 import { appVersion } from '../../services/support';
-import { Plan } from '../../domain/plan';
+import { Plan, planLines } from '../../domain/plan';
+import { reminderKind } from '../../domain/moreTryons';
 import { StageBackdrop } from '../stage/StageBackdrop';
 import { StageButton } from '../stage/StageButton';
 import { titleBox } from '../stage/StageTitle';
@@ -15,21 +16,27 @@ import { useStageColors } from '../stage/tokens';
 import { Wordmark } from '../studio/Wordmark';
 import { display, font, isCJK, useReducedMotion } from '../studio/studio';
 
-/** Bumped when the welcome says something new: everyone sees it once more. Stored per account with the app's version. */
-const EDITION = 'beta-1';
+/** Bumped when the welcome says something new: everyone sees the full one once more. Stored per account with the app's version. */
+const EDITION = 'beta-2';
 const welcomeKey = (login: string) => accountKey(login, 'betaWelcome');
 /** How long after the app is ready the first welcome may still appear; later it waits for the next launch. */
 const PATIENCE_MS = 4000;
+/** The accounts reminded since the app started: once per cold launch, not each time it comes back to the front. */
+const remindedThisLaunch = new Set<string>();
+
+export type WelcomeVariant = 'full' | 'short';
 
 /**
- * Whether the beta welcome is up: once per account and app version, as soon as the server has said this account has a
- * plan (a server without plans has no beta either: no welcome, no promise of a support window it cannot take). `reopen`
- * shows it again from Profile («О бете»).
+ * Whether the beta welcome is up: at every cold launch with a session, as soon as the server (or the plan kept from the
+ * last answer) says this account has a plan (a server without plans has no beta either: no welcome, no promise of a
+ * support window it cannot take). The first time for this account and app version the full three steps, after that the
+ * short reminder. `reopen` shows the full one again from Profile («О бете»).
  */
 export function useBetaWelcome({ login, plan, ready }: { login: string; plan: Plan | null; ready: boolean }) {
   const edition = `${EDITION}@${appVersion()}`;
   const [seen, setSeen] = useState<string | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
+  const [variant, setVariant] = useState<WelcomeVariant>('full');
   const [late, setLate] = useState(false);
   const shown = useRef(false);
   useEffect(() => {
@@ -43,17 +50,19 @@ export function useBetaWelcome({ login, plan, ready }: { login: string; plan: Pl
     return () => clearTimeout(timer);
   }, [ready]);
   useEffect(() => {
-    if (shown.current || !ready || seen === undefined || seen === edition || !plan || late) return;
+    if (shown.current || remindedThisLaunch.has(login) || !ready || seen === undefined || !plan || late) return;
     shown.current = true;
+    remindedThisLaunch.add(login);
+    setVariant(reminderKind(seen, edition));
     setOpen(true);
-  }, [ready, seen, edition, plan, late]);
+  }, [ready, seen, edition, plan, late, login]);
   const dismiss = useCallback(() => {
     setOpen(false);
     setSeen(edition);
     void storage.setItem(welcomeKey(login), edition).catch(() => {});
   }, [login, edition]);
-  const reopen = useCallback(() => setOpen(true), []);
-  return { open, dismiss, reopen };
+  const reopen = useCallback(() => { setVariant('full'); setOpen(true); }, []);
+  return { open, variant, dismiss, reopen };
 }
 
 /**
@@ -61,12 +70,50 @@ export function useBetaWelcome({ login, plan, ready }: { login: string; plan: Pl
  * trusted to test it), what to do (use it as usual; send anything odd through «Написать в поддержку»; where the button
  * is), the try-ons you have, and one big «Понятно».
  */
-export function BetaWelcome({ visible, plan, onDone }: { visible: boolean; plan: Plan | null; onDone: () => void }) {
+export function BetaWelcome({ visible, plan, variant = 'full', onDone }: { visible: boolean; plan: Plan | null; variant?: WelcomeVariant; onDone: () => void }) {
   const reduced = useReducedMotion();
   return (
     <Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onDone} statusBarTranslucent>
-      {visible ? <SafeAreaProvider><WelcomeBody plan={plan} onDone={onDone} /></SafeAreaProvider> : null}
+      {visible ? <SafeAreaProvider>{variant === 'short' ? <Reminder plan={plan} onDone={onDone} /> : <WelcomeBody plan={plan} onDone={onDone} />}</SafeAreaProvider> : null}
     </Modal>
+  );
+}
+
+/**
+ * The reminder at every later launch: the app stays in view under a dimmed stage (the «Помощь» tag in its corner, the
+ * one the line points to), and a short card at the bottom: «Это бета», where to write, how many try-ons are left, and
+ * «Понятно». A tap outside closes it too.
+ */
+function Reminder({ plan, onDone }: { plan: Plan | null; onDone: () => void }) {
+  const t = useT();
+  const { lang } = useLanguage();
+  const c = useStageColors();
+  const { width } = useWindowDimensions();
+  const narrow = width < 360;
+  const title = t('Это бета');
+  const lines = plan ? planLines(plan, t, localeFor(lang)) : null;
+  const size = narrow ? 30 : 34;
+  return (
+    <View style={styles.fill}>
+      <Pressable style={[StyleSheet.absoluteFill, styles.dim]} onPress={onDone} accessibilityRole="button" accessibilityLabel={t('Закрыть')} />
+      <SafeAreaView style={styles.reminderPlace} edges={['bottom', 'left', 'right']} pointerEvents="box-none">
+        <View style={[styles.card, narrow && styles.cardNarrow, { backgroundColor: c.surface, borderColor: c.line }]} accessibilityViewIsModal>
+          <View style={styles.eyebrow}>
+            <View style={[styles.dot, { backgroundColor: c.tally, shadowColor: c.tally }]} />
+            <Text style={[font('medium'), styles.eyebrowText, { color: c.soft }]}>{t('Закрытая бета')}</Text>
+          </View>
+          <Text accessibilityRole="header" style={[display(800, title), titleBox(size, isCJK(title)), { color: c.ink }]}>{title}</Text>
+          <Text style={[font('regular'), styles.reminderLine, { color: c.ink }]}>{t('Что-то не так — жми «Помощь» в углу')}</Text>
+          {lines ? (
+            <View style={[styles.reminderPlan, { borderColor: c.line }]}>
+              <Text style={[font('semibold'), styles.allowanceText, { color: c.ink }]}>{lines.headline}</Text>
+              <Text style={[font('regular'), styles.allowanceNote, { color: c.soft }]}>{lines.detail}</Text>
+            </View>
+          ) : null}
+          <StageButton label={t('Понятно')} onPress={onDone} style={styles.reminderButton} />
+        </View>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -84,7 +131,7 @@ function WelcomeBody({ plan, onDone }: { plan: Plan | null; onDone: () => void }
   const steps = [
     t('Пользуйся как обычно: гардероб, идеи, примерки.'),
     t('Что-то сломалось, непонятно или есть идея — напиши нам. Скриншоты очень помогают.'),
-    t('Кнопка «Написать в поддержку» — в Профиле, сразу под пропуском.'),
+    t('Кнопка «Помощь» — в правом верхнем углу любого экрана.'),
   ];
   return (
     <StageBackdrop light="spot" floor={0.7}>
@@ -145,4 +192,12 @@ const styles = StyleSheet.create({
   allowanceNote: { fontSize: 13, lineHeight: 18, marginTop: 3 },
   footer: { paddingHorizontal: 28, paddingTop: 8, paddingBottom: 12, maxWidth: 520, width: '100%', alignSelf: 'center' },
   footerNarrow: { paddingHorizontal: 20 },
+  dim: { backgroundColor: 'rgba(0,0,0,0.55)' },
+  reminderPlace: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: 12, paddingBottom: 12 },
+  card: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 16, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth,
+    maxWidth: 520, width: '100%', alignSelf: 'center' },
+  cardNarrow: { paddingHorizontal: 18 },
+  reminderLine: { fontSize: 16, lineHeight: 23, marginTop: 8, flexShrink: 1 },
+  reminderPlan: { marginTop: 16, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  reminderButton: { marginTop: 18 },
 });

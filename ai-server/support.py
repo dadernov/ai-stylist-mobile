@@ -32,6 +32,8 @@ MAX_SIDE = 3200
 MAX_TEXT = 2000
 PER_HOUR = 10
 MINE_LIMIT = 50
+# What a message asks for besides words: `more_tryons` = «Запросить ещё примерки» from the app's limit screens.
+KINDS = {'more_tryons': 'ЗАПРОС ПРИМЕРОК'}
 ID = re.compile(r'^[a-f0-9]{16}$')
 # Telegram: a caption holds 1024 characters, a message 4096.
 CAPTION_LIMIT = 1024
@@ -61,6 +63,10 @@ def _database():
             images TEXT NOT NULL DEFAULT '[]', created_at REAL NOT NULL, status TEXT NOT NULL DEFAULT 'received',
             forwarded TEXT NOT NULL DEFAULT 'pending', forward_error TEXT NOT NULL DEFAULT '', forwarded_at REAL)""")
         _connection.execute('CREATE INDEX IF NOT EXISTS support_by_login ON support_messages(login, created_at)')
+        # Added after the first beta deploy: a table made then gets the column now.
+        columns = {row[1] for row in _connection.execute('PRAGMA table_info(support_messages)')}
+        if 'kind' not in columns:
+            _connection.execute("ALTER TABLE support_messages ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
         _connection.commit()
     return _connection
 
@@ -125,9 +131,16 @@ def _folder(message_id):
     return _root() / message_id
 
 
-def submit(login, text='', screen='', app_version='', platform='', language='', images=(), now=None):
-    """Store one message. `images` are the uploaded bytes. Returns the stored row."""
+def clean_kind(value):
+    """A known kind (KINDS) or '' for an ordinary message: anything else is not stored."""
+    value = value.strip() if isinstance(value, str) else ''
+    return value if value in KINDS else ''
+
+
+def submit(login, text='', screen='', app_version='', platform='', language='', images=(), now=None, kind=''):
+    """Store one message. `images` are the uploaded bytes; `kind` one of KINDS or ''. Returns the stored row."""
     now = time.time() if now is None else now
+    kind = clean_kind(kind)
     text = _clean_text(text)
     images = [content for content in images if content is not None]
     if len(images) > MAX_IMAGES:
@@ -152,7 +165,7 @@ def submit(login, text='', screen='', app_version='', platform='', language='', 
                 (folder / name).write_bytes(data)
                 names.append(name)
         row = (message_id, login, text, _clean(screen, 120), _clean(app_version, 40), _clean(platform, 20),
-               _clean(language, 12), json.dumps(names), now)
+               _clean(language, 12), json.dumps(names), now, kind)
         with _lock:
             db = _database()
             with db:
@@ -160,15 +173,15 @@ def submit(login, text='', screen='', app_version='', platform='', language='', 
                 if db.execute('SELECT COUNT(*) FROM support_messages WHERE login=? AND created_at>?',
                               (login, now - 3600)).fetchone()[0] >= PER_HOUR:
                     raise HTTPException(429, 'Слишком много сообщений за час. Напиши чуть позже — всё прежнее уже у нас.')
-                db.execute('INSERT INTO support_messages (id, login, text, screen, app_version, platform, language, images, created_at) '
-                           'VALUES (?,?,?,?,?,?,?,?,?)', row)
+                db.execute('INSERT INTO support_messages (id, login, text, screen, app_version, platform, language, images, created_at, kind) '
+                           'VALUES (?,?,?,?,?,?,?,?,?,?)', row)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
     return get(message_id)
 
 
-_FIELDS = 'id, login, text, screen, app_version, platform, language, images, created_at, status, forwarded, forward_error, forwarded_at'
+_FIELDS = 'id, login, text, screen, app_version, platform, language, images, created_at, status, forwarded, forward_error, forwarded_at, kind'
 
 
 def _row(row):
@@ -195,7 +208,7 @@ def mine(login, limit=MINE_LIMIT):
         rows = _database().execute(f'SELECT {_FIELDS} FROM support_messages WHERE login=? ORDER BY created_at DESC LIMIT ?',
                                    (login, limit)).fetchall()
     return [{'id': record['id'], 'text': record['text'], 'createdAt': iso(record['created_at']), 'status': record['status'],
-             'screen': record['screen'], 'images': len(record['images'])} for record in map(_row, rows)]
+             'screen': record['screen'], 'images': len(record['images']), 'kind': record['kind']} for record in map(_row, rows)]
 
 
 def listing(login=None, limit=20, forwarded=None):
@@ -238,6 +251,9 @@ def telegram_settings():
 def _header(record):
     device = ' '.join(part for part in (record['platform'], record['app_version']) if part)
     lines = [f'TryLook бета · {record["login"]}', f'Экран: {record["screen"] or "—"}']
+    if record.get('kind') in KINDS:
+        # First, so it shows in the chat list: the person is out of try-ons and asks for more (manage.py grant).
+        lines.insert(0, f'{KINDS[record["kind"]]} · manage.py grant {record["login"]}')
     if device or record['language']:
         lines.append(' · '.join(part for part in (device, record['language']) if part))
     lines.append(f'#{record["id"]}')

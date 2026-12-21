@@ -8,6 +8,7 @@ import { StageSheet } from '../stage/StageSheet';
 import { useStageColors } from '../stage/tokens';
 import { display, font, SHEET_CLOSE_MS } from '../studio/studio';
 import { SheetFlatList } from '../ui/FormScrollView';
+import { useHelpRoom } from '../beta/HelpPill';
 
 /** The two parts of «Образы». */
 export type Roll = 'favorites' | 'history';
@@ -23,9 +24,11 @@ export function LooksHeader({ roll, onRoll, onFilter, active, onReset }: {
   const t = useT();
   const c = useStageColors();
   const title = t('Образы');
+  // The «Помощь» tag takes the title row's right end: the filter stands left of it.
+  const helpRoom = useHelpRoom();
   return (
     <View style={styles.head}>
-      <View style={styles.titleRow}>
+      <View style={[styles.titleRow, { paddingRight: helpRoom }]}>
         <Text accessibilityRole="header" allowFontScaling={false} style={[display(800, title), styles.title, { color: c.ink }]} numberOfLines={1}>{title}</Text>
         {onFilter ? (
           <View>

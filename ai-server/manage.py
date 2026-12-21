@@ -157,7 +157,8 @@ def cmd_support(args):
             return 0
         for record in rows:
             pictures = f' · скриншотов: {len(record["images"])}' if record['images'] else ''
-            print(f'{record["id"]}  {when(record["created_at"])}  {record["login"]}  [{record["screen"] or "—"}]{pictures}'
+            kind = f'  {support.KINDS[record["kind"]]}' if record.get('kind') in support.KINDS else ''
+            print(f'{record["id"]}  {when(record["created_at"])}  {record["login"]}{kind}  [{record["screen"] or "—"}]{pictures}'
                   f'  ({FORWARDED.get(record["forwarded"], record["forwarded"])})')
             print(f'    {_short(record["text"]) or "(без текста)"}')
         return 0
@@ -170,6 +171,8 @@ def cmd_support(args):
             print('Такого сообщения нет.')
             return 1
         print(f'Сообщение {record["id"]} от {record["login"]}, {when(record["created_at"])}')
+        if record.get('kind') in support.KINDS:
+            print(f'Тип: {support.KINDS[record["kind"]]} ({record["kind"]})')
         print(f'Экран: {record["screen"] or "—"}; приложение: {record["platform"] or "—"} {record["app_version"] or ""}; язык: {record["language"] or "—"}')
         status = FORWARDED.get(record['forwarded'], record['forwarded'])
         print(f'Telegram: {status}' + (f' ({record["forward_error"]})' if record['forward_error'] else ''))

@@ -14,6 +14,7 @@ import { StageButton, StageEmpty, useStageColors, useStageScene } from '../compo
 import { Board } from '../components/lineup/Board';
 import { LineUp, LineupExit } from '../components/lineup/LineUp';
 import { SquareButton } from '../components/stage/SquareButton';
+import { useHelpRoom } from '../components/beta/HelpPill';
 import { boardRole } from '../components/lineup/board';
 import { namedPiece } from '../domain/namedPiece';
 import { useLanguage, useT } from '../constants/i18n';
@@ -109,6 +110,9 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const c = useStageColors();
   const { width: windowWidth } = useWindowDimensions();
   const narrow = windowWidth < 360;
+  // The «Помощь» tag takes the title row's right end: the title steps down to 26 pt, and on a narrow phone to «Идеи».
+  const helpRoom = useHelpRoom();
+  const ideasTitle = narrow && helpRoom ? t('Идеи') : t('Идеи на сегодня');
   const { height: windowHeight } = useWindowDimensions();
   // The card's figure: large, yet the name and Примерить still show under it on a small phone.
   const cardFigure = Math.round(Math.max(220, Math.min(360, windowHeight * 0.4)));
@@ -353,10 +357,10 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
 
   return <View style={styles.screen}>
     {/* One calm title, the weather in plain words under it (or the way to turn it on); the settings at the right. */}
-    <View style={styles.head}>
+    <View style={[styles.head, { paddingRight: helpRoom }]}>
       <View style={styles.headText}>
-        <Text accessibilityRole="header" allowFontScaling={false} style={[display(800, t('Идеи на сегодня')), styles.title, narrow && styles.titleNarrow, { color: c.ink }]}
-          numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t('Идеи на сегодня')}</Text>
+        <Text accessibilityRole="header" allowFontScaling={false} style={[display(800, ideasTitle), styles.title, (narrow || helpRoom > 0) && styles.titleNarrow, { color: c.ink }]}
+          numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{ideasTitle}</Text>
         {weatherLine ? (
           <AppPressable accessibilityRole="button" accessibilityLabel={`${t('Погода и основа образа')}: ${weatherLine}`} hitSlop={10} onPress={openTuning} style={styles.subPress}>
             <Text style={[font('regular'), styles.sub, { color: c.soft }]} numberOfLines={1}>{weatherLine}</Text>

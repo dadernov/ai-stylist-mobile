@@ -228,6 +228,18 @@ class Http(Store):
         # An hour later the window is open again.
         self.assertEqual(support.submit('masha', 'позже', now=time.time() + 3601)['text'], 'позже')
 
+    def test_a_request_for_more_tryons_is_marked_by_its_kind(self):
+        response = self.client.post('/support', headers=self.headers,
+                                    files={'text': (None, 'Прошу ещё примерок'), 'screen': (None, 'tryon-sheet'), 'kind': (None, 'more_tryons')})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(support.get(response.json()['id'])['kind'], 'more_tryons')
+        self.assertEqual(self.client.get('/support/mine', headers=self.headers).json()['messages'][0]['kind'], 'more_tryons')
+        # An unknown kind is an ordinary message; no kind at all too.
+        odd = self.client.post('/support', headers=self.headers, files={'text': (None, 'hi'), 'kind': (None, 'drop table')}).json()
+        self.assertEqual(support.get(odd['id'])['kind'], '')
+        plain = self.client.post('/support', headers=self.headers, files={'text': (None, 'просто так')}).json()
+        self.assertEqual(support.get(plain['id'])['kind'], '')
+
     def test_support_needs_a_signed_in_account(self):
         self.assertEqual(self.client.post('/support', headers={'Authorization': 'Bearer test'}, files={'text': (None, 'x')}).status_code, 401)
         self.assertEqual(self.client.get('/support/mine', headers={'Authorization': 'Bearer test'}).status_code, 401)
@@ -275,6 +287,13 @@ class Telegram(Store):
         self.assertIn('Фото не грузится', media[0]['caption'])
         self.assertNotIn('caption', media[1])
         self.assertEqual(support.get(record['id'])['forwarded'], 'sent')
+
+    def test_a_request_for_more_tryons_says_so_first_in_the_chat(self):
+        record = support.submit('masha', 'Прошу ещё примерок', screen='tryon-sheet', kind='more_tryons')
+        self.assertEqual(support.forward(record['id'], client=self.client()), 'sent')
+        text = urllib.parse.parse_qs(self.calls[0][2])['text'][0]
+        self.assertTrue(text.startswith('ЗАПРОС ПРИМЕРОК'), text)
+        self.assertIn('manage.py grant masha', text)
 
     def test_one_picture_is_a_photo_and_text_alone_a_message(self):
         one = support.submit('masha', 'одна картинка', images=[png()])
@@ -362,6 +381,32 @@ class Cli(Store):
         self.assertIn('fitting-room', out)
         self.assertIn(os.path.join(self.temp.name, 'support', record['id'], '1.png'), out)
         self.assertEqual(self.run_cli('support', 'show', '0000000000000000')[0], 1)
+
+    def test_support_list_shows_a_request_for_more_tryons(self):
+        record = support.submit('masha', 'Прошу ещё примерок', screen='profile', kind='more_tryons')
+        support.submit('masha', 'обычное')
+        code, out = self.run_cli('support', 'list')
+        line = next(row for row in out.splitlines() if record['id'] in row)
+        self.assertIn('ЗАПРОС ПРИМЕРОК', line)
+        self.assertEqual(out.count('ЗАПРОС ПРИМЕРОК'), 1)
+        self.assertIn('ЗАПРОС ПРИМЕРОК', self.run_cli('support', 'show', record['id'])[1])
+
+    def test_a_table_from_before_kind_gets_the_column(self):
+        support.reset_state_for_tests()
+        path = os.environ['AI_SUPPORT_DB']
+        if os.path.exists(path):
+            os.remove(path)
+        import sqlite3
+        old = sqlite3.connect(path)
+        old.execute("""CREATE TABLE support_messages (
+            id TEXT PRIMARY KEY, login TEXT NOT NULL, text TEXT NOT NULL, screen TEXT NOT NULL DEFAULT '',
+            app_version TEXT NOT NULL DEFAULT '', platform TEXT NOT NULL DEFAULT '', language TEXT NOT NULL DEFAULT '',
+            images TEXT NOT NULL DEFAULT '[]', created_at REAL NOT NULL, status TEXT NOT NULL DEFAULT 'received',
+            forwarded TEXT NOT NULL DEFAULT 'pending', forward_error TEXT NOT NULL DEFAULT '', forwarded_at REAL)""")
+        old.execute("INSERT INTO support_messages (id, login, text, created_at) VALUES ('0123456789abcdef', 'masha', 'старое', 1)")
+        old.commit(); old.close()
+        self.assertEqual(support.get('0123456789abcdef')['kind'], '')
+        self.assertEqual(support.submit('masha', 'ещё', kind='more_tryons')['kind'], 'more_tryons')
 
     def test_env_file_is_read_without_overriding(self):
         path = os.path.join(self.temp.name, 'env')

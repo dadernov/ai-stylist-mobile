@@ -75,4 +75,38 @@ assert.ok(appSource.includes('useSupportScreen(activeTab)'), 'the support window
 const ai = read('src/services/ai.ts');
 for (const name of ['fetchAccountState', 'sendSupport', 'listSupport']) assert.ok(ai.includes(`export async function ${name}(`), name);
 
+// --- «Запросить ещё примерки» and the reminder ---
+const more = require('../src/domain/moreTryons.ts');
+const zero = { ...beta, used: 25, remaining: 0 };
+assert.equal(more.canAskForMore(zero), true);
+assert.equal(more.canAskForMore({ ...free, remaining: 0 }), false, 'the free plan keeps its own words, no request');
+assert.equal(more.canAskForMore(null), false);
+const asked = { period: more.planPeriod(zero), at: now };
+assert.equal(more.askedThisPeriod(asked, zero, now), true, 'asked in this period: «Запрос отправлен»');
+assert.equal(more.askedThisPeriod(asked, { ...zero, renewsAt: zero.renewsAt + 30 * 86_400_000 }, now), false, 'a new period: ask again');
+assert.equal(more.askedThisPeriod(asked, { ...zero, credits: 40, used: 40 }, now), false, 'more granted and spent again: ask again');
+assert.equal(more.askedThisPeriod(null, zero, now), false);
+const undated = { ...zero, renewsAt: undefined };
+const askedUndated = { period: more.planPeriod(undated), at: now };
+assert.equal(more.askedThisPeriod(askedUndated, undated, now + 86_400_000), true);
+assert.equal(more.askedThisPeriod(askedUndated, undated, now + 31 * 86_400_000), false, 'without a date it is forgotten after a month');
+assert.deepEqual(more.decodeAsked({ period: 'x', at: 5 }), { period: 'x', at: 5 });
+assert.equal(more.decodeAsked({ period: 'x' }), null);
+assert.equal(more.reminderKind(null, 'beta-2@1.0.0'), 'full', 'the first launch: the full welcome');
+assert.equal(more.reminderKind('beta-1@1.0.0', 'beta-2@1.0.0'), 'full', 'the welcome says something new: full once more');
+assert.equal(more.reminderKind('beta-2@1.0.0', 'beta-2@1.0.0'), 'short', 'every later launch: the short reminder');
+const kept = q.decodeSupportQueue([{ id: 'k', text: more.MORE_TRYONS_TEXT, images: [], screen: 'profile', createdAt: 5, kind: 'more_tryons' }]);
+assert.equal(kept[0].kind, 'more_tryons', 'a queued request keeps its kind');
+assert.ok(ai.includes("form.append('kind', fields.kind)"), 'the kind field is sent');
+const welcome = read('src/components/beta/BetaWelcome.tsx');
+assert.ok(welcome.includes('remindedThisLaunch') && !/AppState/.test(welcome), 'once per cold launch, not on every foreground');
+assert.ok(!welcome.includes('Больше не напоминать'), 'no opt-out until the owner asks');
+for (const file of ['src/components/FittingRoom.tsx', 'src/components/GenerationStage.tsx', 'src/components/runway/FailureScreen.tsx', 'src/screens/ProfileScreen.tsx'])
+  assert.ok(read(file).includes('useMoreTryons('), `${file}: the limit asks for more try-ons`);
+assert.ok(appSource.includes('<HelpPill top={insets.top + 12} onPress={() => onSupport({ screen: activeTab })} />'), '«Помощь» on every tab, same place');
+assert.ok(appSource.includes("onSupport({ screen: 'first-look' })"), '«Помощь» on the first run too');
+for (const file of ['src/components/wardrobe/Collection.tsx', 'src/components/FittingRoom.tsx', 'src/screens/RecommendationsScreen.tsx', 'src/components/contact/RollFilter.tsx'])
+  assert.ok(read(file).includes('useHelpRoom()'), `${file}: the title row keeps clear of «Помощь»`);
+assert.ok(profile.includes("t('Написать в поддержку')"), 'the big support button stays in Profile');
+
 console.log('PASS: beta plan, support queue, names and wiring');

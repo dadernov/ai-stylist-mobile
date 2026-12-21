@@ -15,6 +15,8 @@ import { titleBox } from '../stage/StageTitle';
 import { useStageColors } from '../stage/tokens';
 import { StudioSheet } from '../studio/StudioSheet';
 import { display, font, isCJK } from '../studio/studio';
+import { MORE_TRYONS_TEXT } from '../../domain/moreTryons';
+import { useMoreTryonsSender } from './MoreTryons';
 
 /**
  * The support window of the closed beta. `onSupport({ screen, error? })` opens it from anywhere under the provider:
@@ -54,6 +56,8 @@ export function SupportProvider({ session, children }: { session: Session; child
   const [error, setError] = useState('');
   const [history, setHistory] = useState<{ messages: SupportMessage[]; offline: boolean } | null>(null);
   const screen = useRef('wardrobe');
+  // «Запросить ещё примерки» on the limit screens sends through this account too (MoreTryons).
+  useMoreTryonsSender(session);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
@@ -205,7 +209,7 @@ export function SupportSheet({ phase, context, text, images, error, history, onT
               const meta = [formatLookDate(message.createdAt, localeFor(lang)), shots].filter(Boolean).join(' · ');
               return (
                 <View key={message.id} style={[styles.message, { borderTopColor: c.line }]}>
-                  <Text style={[font('regular'), styles.messageText, { color: c.ink }]} numberOfLines={3}>{message.text || t('Только скриншоты')}</Text>
+                  <Text style={[font('regular'), styles.messageText, { color: c.ink }]} numberOfLines={3}>{message.text === MORE_TRYONS_TEXT ? t(MORE_TRYONS_TEXT) : message.text || t('Только скриншоты')}</Text>
                   <View style={styles.messageMeta}>
                     <Text style={[font('regular'), styles.note, { color: c.soft, flexShrink: 1 }]} numberOfLines={1}>{meta}</Text>
                     <View style={styles.status}>

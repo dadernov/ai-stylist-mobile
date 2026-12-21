@@ -28,6 +28,7 @@ import { usePhotoWords } from './PhotoAdvice';
 import { StageButton } from './stage/StageButton';
 import { useStageColors } from './stage/tokens';
 import { FailureScreen, FailureScreenProps } from './runway/FailureScreen';
+import { MoreTryonsAction, useMoreTryons } from './beta/MoreTryons';
 
 /** Before the try-on: how each garment is worn, and the button that starts it. */
 export type StageSetup = {
@@ -240,6 +241,9 @@ function SetupGate({ setup }: { setup: StageSetup }) {
   const tier = photo?.tier || 'ok';
   const spent = planExhausted(plan);
   const beta = plan?.kind === 'beta';
+  // The beta's limit: «Запросить ещё примерки» instead of a dead button.
+  const more = useMoreTryons(spent ? plan : null, 'tryon-sheet');
+  const asking = more.status !== 'none';
   const replace = setup.onReplacePhoto;
   // The one plain line over the button: the photo first (it decides the button), else what is left.
   const photoLine = spent ? '' : tier === 'blocking' ? words.advice(photo?.issue) || words.reason(photo?.issue)
@@ -249,7 +253,7 @@ function SetupGate({ setup }: { setup: StageSetup }) {
       {spent ? (
         <View style={styles.gateText}>
           <Text style={[font('semibold'), styles.gateTitle, { color: c.ink }]}>{beta ? t('На этот месяц примерки закончились') : t('На сегодня примерки закончились')}</Text>
-          {beta ? <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('Напиши в поддержку, если нужно больше')}</Text> : null}
+          {beta && !asking ? <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('Напиши в поддержку, если нужно больше')}</Text> : null}
         </View>
       ) : tier === 'blocking' ? (
         <View style={styles.gateText} accessibilityRole="alert">
@@ -268,7 +272,7 @@ function SetupGate({ setup }: { setup: StageSetup }) {
       {plan && !spent ? <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('Осталось {left} из {total}', { left: plan.remaining, total: plan.credits })}</Text> : null}
       <View style={styles.setupActions}>
         {spent ? <>
-          <StageButton label={beta ? t('Лимит на месяц исчерпан') : t('Лимит на сегодня исчерпан')} disabled />
+          {asking ? <MoreTryonsAction more={more} /> : <StageButton label={beta ? t('Лимит на месяц исчерпан') : t('Лимит на сегодня исчерпан')} disabled />}
           {beta && setup.onSupport ? <StageButton variant="link" label={t('Написать в поддержку')} onPress={setup.onSupport} style={styles.gateLink} /> : null}
         </> : tier === 'blocking' ? (
           replace ? <StageButton label={t('Заменить фото')} onPress={replace} /> : null
