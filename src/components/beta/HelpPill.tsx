@@ -52,7 +52,7 @@ export function HelpPill({ top, right = 16, onPress }: { top: number; right?: nu
   const c = useStageColors();
   const { hidden, setWidth } = useContext(HelpContext);
   if (hidden) return null;
-  const label = t('Помощь');
+  const label = t('Поддержка');
   return (
     <View pointerEvents="box-none" style={[styles.place, { top, right }]} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
       <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={label} accessibilityHint={t('Написать в поддержку')}

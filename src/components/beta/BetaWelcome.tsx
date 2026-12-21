@@ -103,7 +103,7 @@ function Reminder({ plan, onDone }: { plan: Plan | null; onDone: () => void }) {
             <Text style={[font('medium'), styles.eyebrowText, { color: c.soft }]}>{t('Закрытая бета')}</Text>
           </View>
           <Text accessibilityRole="header" style={[display(800, title), titleBox(size, isCJK(title)), { color: c.ink }]}>{title}</Text>
-          <Text style={[font('regular'), styles.reminderLine, { color: c.ink }]}>{t('Что-то не так — жми «Помощь» в углу')}</Text>
+          <Text style={[font('regular'), styles.reminderLine, { color: c.ink }]}>{t('Что-то не так — жми «Поддержка» в углу')}</Text>
           {lines ? (
             <View style={[styles.reminderPlan, { borderColor: c.line }]}>
               <Text style={[font('semibold'), styles.allowanceText, { color: c.ink }]}>{lines.headline}</Text>
@@ -131,7 +131,7 @@ function WelcomeBody({ plan, onDone }: { plan: Plan | null; onDone: () => void }
   const steps = [
     t('Пользуйся как обычно: гардероб, идеи, примерки.'),
     t('Что-то сломалось, непонятно или есть идея — напиши нам. Скриншоты очень помогают.'),
-    t('Кнопка «Помощь» — в правом верхнем углу любого экрана.'),
+    t('Кнопка «Поддержка» — в правом верхнем углу любого экрана.'),
   ];
   return (
     <StageBackdrop light="spot" floor={0.7}>
