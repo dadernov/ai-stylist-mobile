@@ -26,8 +26,9 @@ for (const [name, height, top, tabs] of [['SE 2', 667, 20, 100], ['14', 844, 47,
 assert.equal(L.resultPhotoHeight({ available: 100 }), L.MIN_PHOTO, 'never less than a picture');
 assert.ok(L.resultPhotoHeight({ available: 500, pieces: false }) > L.resultPhotoHeight({ available: 500 }), 'no pieces, more photo');
 
-// The longest labels at the narrowest phone, inside a look's card (the narrowest place): screen 16 + card 12 on each side.
-const cell = L.actionCellWidth(320 - 16 * 2 - 12 * 2) - L.ACTION_INSET * 2 - L.ACTION_ICON_ROOM;
+// The longest labels at the narrowest phone, in the try-on window (its 20 pt gutters): the stage's 52 pt buttons, compact
+// and without their icons under 360 pt (ResultKit ResultActions, the runway's result).
+const cell = L.actionCellWidth(320 - 20 * 2) - L.ACTION_INSET * 2;
 for (const label of L.RESULT_ACTION_LABELS) {
   assert.ok(L.labelWidth(label) <= cell, `ru «${label}» in ${cell}`);
   for (const [lang, dictionary] of [['en', en], ['zh', zh]]) {

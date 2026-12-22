@@ -1380,4 +1380,19 @@ export const en: Record<string, string> = {
   // «Образ дня» home (home-daily, 2026-12-22): the hero and its try-on in place.
   'Их можно вернуть.': 'You can bring them back.',
   'Не получилось. Лимит не списан.': 'It didn’t work. Nothing was taken from your limit.',
+
+  // home-harmony: Образы in two columns, the wardrobe's choice and «На тебе», «Советы стилиста»
+  'Стилист': 'Stylist',
+  'Выбрать для примерки: {name}': 'Choose for a try-on: {name}',
+  'Убрать из выбора': 'Remove from the choice',
+  'Выбрать для примерки': 'Choose for a try-on',
+  'На тебе': 'On you',
+  'Все примерки с этой вещью': 'Every try-on with this piece',
+  'Все · {count}': 'All · {count}',
+  'Открыть образ от {date}': 'Open the look from {date}',
+  '{count} образ': '{count} look',
+  '{count} образа': '{count} looks',
+  '{count} образов': '{count} looks',
+  'Советы стилиста': 'Stylist\'s tips',
+  'Одна короткая фраза к образу: по погоде, вещам и оценке': 'One short line on a look: from the weather, the pieces and its verdict',
 };

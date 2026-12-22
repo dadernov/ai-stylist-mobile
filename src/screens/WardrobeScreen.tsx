@@ -58,6 +58,8 @@ import { useTryOnJobs } from '../components/TryOnJobsContext';
 import { useGenerationDock } from '../components/GenerationDock';
 import { canTryOn as canTryOnFirst } from '../components/onboarding/firstLookLogic';
 import { tryOnPiece } from '../domain/accessories';
+import { toggleChoice } from '../components/runway/choice';
+import { OnYouStrip, tryOnsWith } from '../components/wardrobe/OnYouStrip';
 
 type WardrobeScreenProps = {
   addQueue: AddQueueControl;
@@ -65,6 +67,11 @@ type WardrobeScreenProps = {
   items: WardrobeItem[];
   onItemsChange: (change: (current: WardrobeItem[]) => WardrobeItem[]) => void;
   onOpenHistory: (item: WardrobeItem) => void;
+  /**
+   * One finished try-on opened in «Образы» → «Примерки» (the card's «На тебе» strip). App.tsx: `onOpenLook={(jobId, item) =>
+   * openLooksHistory(item.id, jobId)}` with FavoritesScreen's `openJobId`. Without it the strip opens the garment's try-ons.
+   */
+  onOpenLook?: (jobId: string, item: WardrobeItem) => void;
   // Opens the ideas built around this garment.
   onStyleWith?: (item: WardrobeItem) => void;
   initialDetailId?: string;
@@ -283,7 +290,7 @@ export const FLAT_SECTIONS = ['Верх', 'Низ', 'Верхняя одежда
 // What the photo source card was opened for: a new piece (into the queue), the draft's photo, or a piece in the wardrobe.
 type PhotoFor = { kind: 'add' } | { kind: 'draft' } | { kind: 'existing'; id: string };
 
-export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWith, initialDetailId, addQueue, login }: WardrobeScreenProps) {
+export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook, onStyleWith, initialDetailId, addQueue, login }: WardrobeScreenProps) {
   const Alert = useAppDialog();
   const aiConsent = useAiConsent();
   const styles = useThemedStyles(makeStyles);
@@ -299,6 +306,30 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   const { jobs } = useTryOnJobs();
   const historyCount = jobs.filter(job => job.itemIds.includes(detailId || '')).length;
   const detail = items.find(item => item.id === detailId);
+  // «На тебе»: the finished try-ons with the garment of the card (the journal, read-only).
+  const onYou = useMemo(() => (detailId ? tryOnsWith(jobs, detailId) : []), [jobs, detailId]);
+  // The choice for one try-on (B): garments chosen on the stage or in «Все вещи», sent together by «Примерить · N вещи»
+  // through the same try-on window as «Примерка» (dock.prepare). The rules of what goes together: runway/choice.
+  const [chosenIds, setChosenIds] = useState<string[]>([]);
+  const chosen = useMemo(() => chosenIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[], [chosenIds, items]);
+  const choose = useCallback((item: WardrobeItem) => setChosenIds(previous => toggleChoice(previous, item, items)), [items]);
+  // A garment taken out on the try-on's setup step leaves the choice; a deleted one too.
+  useEffect(() => dock.onSetupRemove(id => setChosenIds(previous => previous.filter(one => one !== id))), [dock.onSetupRemove]);
+  useEffect(() => { setChosenIds(previous => (previous.every(id => items.some(item => item.id === id)) ? previous : previous.filter(id => items.some(item => item.id === id)))); }, [items]);
+  // The try-on of exactly this choice has started: the choice is done, the stage gets its buttons back.
+  const sentChoice = useRef<{ after: string | undefined } | null>(null);
+  const newest = jobs[0];
+  useEffect(() => {
+    const sent = sentChoice.current;
+    if (!sent || !newest || newest.id === sent.after || newest.status !== 'pending') return;
+    sentChoice.current = null;
+    if (newest.itemIds.every(id => chosenIds.includes(id))) setChosenIds([]);
+  }, [newest?.id, newest?.status]);
+  const tryOnChoice = () => {
+    if (!chosen.length) return;
+    sentChoice.current = { after: newest?.id };
+    dock.prepare(chosen);
+  };
   const { width, height } = useWindowDimensions();
 
   const [draftPhoto, setDraftPhoto] = useState<string | null>(null);
@@ -846,7 +877,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
   const knownFact = (value?: string) => (value && value !== 'Не определено' && !value.startsWith('#') ? t(value) : '');
   const detailFacts = detail ? factsLine([knownFact(detail.category), knownFact(detail.color), knownFact(detail.season)]) : '';
   // The card's name as the stage's: the sheet is at most 600 wide, its content inset by 20 a side.
-  const detailNameSize = Math.min(26, stageNameSize(detail?.name ?? '', Math.min(width, 600) - 40) - 4);
+  // One size for every name of a garment or a look (22 pt, 20 under 360), smaller only where a long one needs it.
+  const detailNameSize = Math.min(width < 360 ? 20 : 22, stageNameSize(detail?.name ?? '', Math.min(width, 600) - 40) - 4);
   const closeDetail = () => { setDetailId(null); };
   // From the card: the window opens once the card has slid away (iOS drops a window opened meanwhile).
   const fromCard = (action: () => void) => { closeDetail(); setTimeout(action, SHEET_CLOSE_MS); };
@@ -867,14 +899,15 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
         onOpen={id => { if (items.some(item => item.id === id)) setDetailId(id); }} review={landedReview} />
       {/* The wardrobe as the collection on the stage; empty, an empty spot of light and the way to the first piece. */}
       <Collection items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
-        addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId} />
+        addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId}
+        chosenIds={chosenIds} onChoose={choose} onClearChoice={() => setChosenIds([])} onTryOnChoice={tryOnChoice} />
 
       {/* The item's card, a stage sheet: the piece in the light with its exit number, its name, what can be done with it, its label. */}
       <StudioSheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
         {detail ? <>
           <StageCover item={detail} light={detailLight} closeLabel={t('Закрыть')} onClose={closeDetail} />
           <View style={styles.detailHead}>
-            <Text style={[font('semibold'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 5, color: ink }]}>{detail.name}</Text>
+            <Text style={[font('semibold'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 6, color: ink }]}>{detail.name}</Text>
             {detailFacts ? <Text style={[font('regular'), styles.detailLine, { color: soft }]}>{detailFacts}</Text> : null}
           </View>
           {detail.needsReview ? (
@@ -886,6 +919,9 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
               </View>
             </View>
           ) : null}
+          {/* «На тебе»: the looks this garment was tried on in; a tap opens that look. */}
+          <OnYouStrip jobs={onYou} onAll={() => { setDetailId(null); onOpenHistory(detail); }}
+            onOpen={job => { setDetailId(null); if (onOpenLook) onOpenLook(job.id, detail); else onOpenHistory(detail); }} />
           {/* The try-on window opens over the wardrobe; only for what the try-on can dress. */}
           {canTryOn(detail) || onStyleWith ? (
             <View style={styles.detailMain}>
@@ -1181,8 +1217,8 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
 
   // The item's card
   detailHead: { gap: 4, marginTop: 2 },
-  detailTitle: { fontSize: 24, lineHeight: 29, letterSpacing: -0.4 },
-  detailLine: { fontSize: 15, lineHeight: 21 },
+  detailTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
+  detailLine: { fontSize: 15, lineHeight: 20 },
   deleteButton: { marginTop: 8 },
   detailMain: { flexDirection: 'row', gap: 10 },
   detailEven: { flex: 1 },

@@ -10,6 +10,7 @@ import { WardrobeItem } from '../data/mock';
 import { reanchorTryOnUri } from '../services/tryOnPhotos';
 import { bareTwin, journalTryOn, piecesChanged } from '../domain/favorites';
 import { lookTitleOf } from '../domain/lookName';
+import { plural } from '../domain/plural';
 import { LookEditor } from '../components/LookEditor';
 import { StudioSheet } from '../components/studio/StudioSheet';
 import { PhotoViewer, useGallerySave } from '../components/ResultKit';
@@ -50,6 +51,8 @@ type FavoritesScreenProps = {
   request?: number;
   /** A garment of a try-on opened in the wardrobe. */
   onOpenItem?: (id: string) => void;
+  /** With `request`: this try-on of the journal opens at once in «Примерки» (a garment card's «На тебе»). */
+  openJobId?: string;
 };
 
 type Filter = 'all' | 'tried';
@@ -69,7 +72,7 @@ const lookTitle = (look: GeneratedLook, pieces: WardrobeItem[], t: (key: string)
  * large with its exit number, one primary action, share, the heart and «Ещё» with every other action. The try-ons are
  * GenerationHistory, the same grid and the same opened view.
  */
-export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, onEdit, onGoToBuilder, onGoToIdeas, beautyAdvice, initialPart = 'favorites', historyItemId, request, onOpenItem }: FavoritesScreenProps) {
+export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, onEdit, onGoToBuilder, onGoToIdeas, beautyAdvice, initialPart = 'favorites', historyItemId, request, onOpenItem, openJobId }: FavoritesScreenProps) {
   const Alert = useAppDialog();
   const t = useT();
   const { lang } = useLanguage();
@@ -78,6 +81,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
   useStageScene({ light: 'none' });
   const [part, setPart] = useState<FavoritesPart>(initialPart);
   const [historyFilter, setHistoryFilter] = useState(historyItemId);
+  const [openJob, setOpenJob] = useState(openJobId);
   // A link followed again while the screen is on: its part and its garment. The first value is the initial state itself.
   const lastRequest = useRef(request);
   useEffect(() => {
@@ -85,7 +89,8 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
     lastRequest.current = request;
     setPart(initialPart);
     setHistoryFilter(historyItemId);
-  }, [request, initialPart, historyItemId]);
+    setOpenJob(openJobId);
+  }, [request, initialPart, historyItemId, openJobId]);
   const [filter, setFilter] = useState<Filter>('all');
   const [filterOpen, setFilterOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -208,7 +213,8 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
   return (
     <View style={styles.container}>
       {part === 'history' ? (
-        <GenerationHistory items={items} itemId={historyFilter} onFilter={setHistoryFilter} onOpenItem={onOpenItem} onTryOn={tryOn} roll={part} onRoll={setPart} />
+        <GenerationHistory items={items} itemId={historyFilter} onFilter={setHistoryFilter} onOpenItem={onOpenItem} onTryOn={tryOn} roll={part} onRoll={setPart}
+          openId={openJob} onOpened={() => setOpenJob(undefined)} />
       ) : <>
         <LooksHeader roll={part} onRoll={(value: Roll) => setPart(value)} onFilter={looks.length ? () => setFilterOpen(true) : undefined}
           active={filter === 'tried' ? t('Только с примеркой') : null} onReset={() => setFilter('all')} />
@@ -219,7 +225,8 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
               : <StageEmpty title={t('Пока ничего не примерено')} actionLabel={t('Показать все')} onAction={() => setFilter('all')} />}
           </View>
         ) : (
-          <View style={styles.grid}><LooksGrid data={grid} width={width20} onOpen={setOpenId} /></View>
+          <View style={styles.grid}><LooksGrid data={grid} width={width20} onOpen={setOpenId}
+            count={t(plural(grid.length, lang, { one: '{count} образ', few: '{count} образа', many: '{count} образов' }), { count: grid.length })} /></View>
         )}
         <ChoiceSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title={t('Фильтр')} value={filter}
           options={[['all', t('Все образы')], ['tried', t('Только с примеркой')]]} onChange={value => setFilter(value as Filter)} />

@@ -1,11 +1,9 @@
 import { usePhotoPicker } from './usePhotoPicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Image, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Download, Heart, Share2, X } from 'lucide-react-native';
-import { SegmentSwitch } from './SettingsRows';
 import { WardrobeItem } from '../data/mock';
-import { STAGE } from '../constants/theme';
 import { useTheme } from '../constants/ThemeContext';
 import { localeFor, useLanguage, useT } from '../constants/i18n';
 import { AppPressable } from './AppPressable';
@@ -31,14 +29,14 @@ import { revealLedger } from './studio/generationReveal';
 import { successHaptic } from '../services/haptics';
 import { useShareChoice } from './SharePoster';
 import { PhotoSource, PhotoSourcePicker } from './PhotoSourcePicker';
-import { coverLines, PhotoViewer, useGallerySave } from './ResultKit';
+import { coverLines, PhotoButton, PhotoCompare, PhotoViewer, useGallerySave } from './ResultKit';
 import { TryOnJob } from '../services/tryOnJobs';
 import { lookFromJob } from '../domain/favorites';
 import { useSaveLook } from './SaveLook';
-import { isLegwear } from '../domain/legwear';
-import { accessorySlot, tryOnSection } from '../domain/accessories';
-import { coverRect, STAGE_IMAGES } from './stage/images';
-import { ExitNumber } from './stage/ExitNumber';
+import { tryOnSection } from '../domain/accessories';
+import { toggleChoice, UPPER } from './runway/choice';
+import { PhotoShade } from './stage/PhotoShade';
+import { StylistLine, useResultStylist } from './stage/StylistLine';
 import { exitText, jobNumber } from './stage/exits';
 import { useConfirmTryOn } from './stage/ConfirmTryOn';
 import { Flash } from './stage/Flash';
@@ -46,10 +44,10 @@ import { noteJoin } from './stage/ShowNote';
 import { useStageScene } from './stage/StageBackdrop';
 import { StageButton, StageIconButton } from './stage/StageButton';
 import { StageTitle } from './stage/StageTitle';
-import { stageColors, StageColors, useStageColors } from './stage/tokens';
+import { StageColors, useStageColors } from './stage/tokens';
 import { COLLECTION_SECTIONS, collectionOrder } from './wardrobe/collection';
 import { plural } from '../domain/plural';
-import { exitPlacement, noteLine, openingExit } from './runway/runway';
+import { noteLine, openingExit, piecesLine } from './runway/runway';
 import { Chooser, PickItem } from './runway/Chooser';
 import { ExitRow, ExitsSheet } from './runway/ExitsSheet';
 
@@ -75,20 +73,21 @@ type Props = {
 
 /** The app's content inset (App: content paddingHorizontal): the stage and the numbers run past it to the screen's edges. */
 const EDGE = 16;
-const onePiece = new Set(['Платье', 'Сарафан', 'Комбинезон']);
-
-// How many garments of a section one look can layer, and how many the upper
-// body takes in all: a T-shirt, a long-sleeve, a hoodie and a jacket.
-const LAYERS: Record<string, number> = { 'Верх': 4, 'Верхняя одежда': 2 };
-const UPPER = ['Верх', 'Верхняя одежда'];
-const MAX_UPPER = 4;
+/** The app's content top padding under the safe area (App: content paddingTop): a full-bleed result reaches past it. */
+const SCREEN_TOP = 12;
+/** The links' row under a full-bleed result's buttons: the photo may run under the buttons, shaded, never under the links. */
+const LINK_ROW = 44;
+/** How far above its caption a full-bleed result's shade starts. */
+const SHADE_RISE = 90;
+const NATIVE = Platform.OS !== 'web';
 
 /**
  * «Примерка», kept plain. Before a try-on it is the garment chooser: the title with «Сменить фото» and «История», the
  * whole wardrobe as squares to tap (no photo of the person here: it is in Профиль), and the bar over the tab bar:
- * «Очистить» and «Примерить · 3 вещи». A try-on in the stage: while it runs the lights go down and the one
- * generation view plays in the photo's place; when it lands, a flash, and the result stands on flash-grey with its exit
- * number huge at its lower corner, its name, one line, «Сохранить в образы» and two labelled buttons.
+ * «Сбросить» and «Примерить · 3 вещи». A try-on in the stage: while it runs the lights go down and the one
+ * generation view plays in the photo's place; when it lands, a flash, and the result stands full-bleed: the photo edge to
+ * edge from the top of the screen, its name and one line on a soft shade at its foot, «В избранное» and «Скачать», and
+ * the links «Ещё вещь» · «Примерить снова». No frame and no number.
  */
 export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardrobe, onOpenHistory, initialItemId, initialItemIds, visible = true, onSupport }: Props) {
   // Фото для примерки выбирается прямо здесь, без перехода в профиль: с камеры или из галереи.
@@ -143,32 +142,8 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
   const inlineId = visible && current ? current.id : null;
   useEffect(() => { dock.showingInline(inlineId); return () => dock.showingInline(null); }, [inlineId, dock.showingInline]);
 
-  // Stable while the wardrobe is unchanged, so a row redraws only when its own state does.
-  const toggle = useCallback((item: WardrobeItem) => {
-    setSelectedIds(previous => {
-      if (previous.includes(item.id)) return previous.filter(id => id !== item.id);
-      // Upper layers can be combined; the server puts them on in their natural order.
-      // One more of a full section, or of a full upper body, replaces the oldest of it.
-      const sectionOf = (id: string) => items.find(candidate => candidate.id === id)?.section || '';
-      // Tights pair with a skirt or a dress instead of replacing them.
-      // One of each accessory: a second hat replaces the first, a scarf goes with it.
-      const groupOf = (candidate?: WardrobeItem) => candidate ? isLegwear(candidate) ? 'legwear' : accessorySlot(candidate) || candidate.section : '';
-      const layers = LAYERS[item.section] || 1;
-      const sameSection = previous.filter(id => groupOf(items.find(candidate => candidate.id === id)) === groupOf(item));
-      const dropped = new Set(sameSection.slice(0, Math.max(0, sameSection.length - layers + 1)));
-      if (UPPER.includes(item.section)) {
-        const upper = previous.filter(id => UPPER.includes(sectionOf(id)) && !dropped.has(id));
-        upper.slice(0, Math.max(0, upper.length - MAX_UPPER + 1)).forEach(id => dropped.add(id));
-      }
-      return [...previous.filter(id => {
-        const current = items.find(candidate => candidate.id === id);
-        if (!current || dropped.has(id)) return false;
-        if (onePiece.has(item.category) && ['Верх', 'Низ'].includes(current.section) && !isLegwear(current) && current.id !== item.id) return false;
-        if (onePiece.has(current.category) && ['Верх', 'Низ'].includes(item.section) && !isLegwear(item)) return false;
-        return true;
-      }), item.id];
-    });
-  }, [items]);
+  // Stable while the wardrobe is unchanged, so a row redraws only when its own state does. The rules: runway/choice.
+  const toggle = useCallback((item: WardrobeItem) => { setSelectedIds(previous => toggleChoice(previous, item, items)); }, [items]);
 
   // The wardrobe in the collection's order (its sections as the wardrobe shows them), each with what the try-on can do.
   const collection = useMemo(() => collectionOrder(items, COLLECTION_SECTIONS), [items]);
@@ -239,7 +214,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
 
 /**
  * «Примерка» before a try-on: the title and its two links, the whole wardrobe as squares to choose from (Chooser), and the
- * bar fixed over the tab bar: one plain line, «Очистить» and the one button. No photo: the button adds it (the grid can be
+ * bar fixed over the tab bar: one plain line, «Сбросить» and the one button. No photo: the button adds it (the grid can be
  * used meanwhile); nothing chosen: «Примерить» waits, dim, with the line saying what to choose.
  */
 function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint, hasHistory, error, plan, photoBlocked, onToggle, onClear, onChangePhoto, onAddPhoto, onTryOn, onWardrobe, onHistory }: {
@@ -294,19 +269,19 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   );
   return (
     <View style={[styles.room, styles.gutter]}>
-      {/* A moderate one-line title (26 pt): the two links beside it keep their room on a 390 pt phone. */}
-      <StageTitle title={t('Примерка')} size={26} right={linksBelow ? undefined : links} style={{ paddingRight: room }} />
+      {/* The one title of every tab (28 pt, 26 under 360): the links go under it when the row has no room. */}
+      <StageTitle title={t('Примерка')} right={linksBelow ? undefined : links} style={{ paddingRight: room }} />
       {linksBelow ? <View style={styles.linksBelow}>{links}</View> : null}
 
       <Chooser entries={entries} selectedIds={selectedIds} onToggle={onToggle} empty={t('Гардероб пока пуст')}
         emptyAction={{ label: t('Добавить вещь'), onPress: onWardrobe }} />
 
-      {/* The bar over the tab bar: what to do, then «Очистить» and the one button. */}
+      {/* The bar over the tab bar: what to do, then «Сбросить» and the one button. */}
       <View style={[styles.bar, { borderTopColor: c.line }]}>
         {error ? <View style={styles.errorLine}><View style={[styles.dot, { backgroundColor: c.tally }]} /><Text style={[font('regular'), styles.errorText, { color: c.ink }]} numberOfLines={2}>{error}</Text></View> : null}
         {action.hint ? <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={2}>{action.hint}</Text> : null}
         <View style={styles.barRow}>
-          {items.length && !(spent && more.status !== 'none') ? <StageButton variant="secondary" label={t('Очистить')} disabled={!count} onPress={onClear} compact={narrow} style={styles.clear} /> : null}
+          {items.length && !(spent && more.status !== 'none') ? <StageButton variant="secondary" label={t('Сбросить')} disabled={!count} onPress={onClear} compact={narrow} style={styles.clear} /> : null}
           <StageButton label={action.label} onPress={action.onPress} disabled={action.disabled} busy={action.busy} icon={action.icon} compact={narrow}
             // Asked for more: a state, not a dimmed button (as on the pass and the try-on's limit screen).
             variant={asked && action.icon ? 'secondary' : 'primary'} style={[styles.even, asked && action.icon ? styles.askedButton : null]}
@@ -318,9 +293,9 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
 }
 
 /**
- * A try-on on the runway, an exit. Running (and while its reveal plays) the lights are down: the generation status and
- * the one generation picture, its number in outline under it. Finished, a flash, and it stands on flash-grey: the result
- * large, its exit number huge rising over the photo's lower edge beside the caption, then what can be done with it.
+ * A try-on on the runway. Running (and while its reveal plays) the lights are down: the generation status and the one
+ * generation picture, its name under it. Finished, a flash, and it stands full-bleed (no frame, no number): the photo
+ * edge to edge, the caption on a soft shade at its foot, then what can be done with it.
  * Not finished, it gives the stage to its own screen (runway/FailureScreen): no internet, the server, the limit, the photo.
  */
 function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, onRedo, onLooked, onRetry, onReplacePhoto, onSupport }: {
@@ -372,32 +347,25 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
   const lit = phase === 'result';
   // A finished look fills the top right with its own controls (before/after, share, save): «Помощь» steps aside.
   useHideHelp(visible && lit && Boolean(result));
-  // The house lights: down while it runs and reveals; then the flash leaves flash-grey (the show's whole backdrop; in the
-  // studio a grey seamless over this screen, so the studio's tab bar keeps its light).
-  useStageScene({ light: lit && theme.show && !dock.windowUp ? 'flash' : 'none' });
-  const c: StageColors = lit ? stageColors(true) : theme;
+  // The house lights: down while it runs and reveals; a finished look stands full-bleed on its own ground (no flash-grey frame).
+  useStageScene({ light: 'none' });
+  const c: StageColors = theme;
   const frame = useFrameAspect(modelUri, result?.imageUri, busy);
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   const [rootHeight, setRootHeight] = useState(0);
   const photo = box && frame.aspect !== undefined ? fitRect(frame.aspect, box.width, box.height) : null;
   const photoTop = photo && box ? box.height - photo.height : 0;
 
-  // Its exit number (stage/exits): a finished one's own, a running one the number it will take; a failed one has none.
+  // Its exit number (stage/exits) is said, never drawn: the result is the photo, no frame and no number on it.
   const exitNumber = jobNumber(jobs, current.id);
   const numberText = exitText(exitNumber, jobs);
   const numbered = exitNumber > 0;
-  const maxDigits = Math.min(96, Math.round(windowWidth * 0.24));
-  // The giant number is the result's signature: only on a finished look, over the photo's lower corner.
-  const showNumber = numbered && lit;
-  const place = exitPlacement(numberText, windowWidth, maxDigits, 0.3);
-  // Without the number the caption stands at the content's edge.
-  const captionLeft = showNumber ? place.captionLeft - EDGE : 0;
   const title = coverLines(current.name, pieces, t('и'), current.garments).title;
   const count = pieces.length || current.itemIds.length;
   const things = t(plural(count, lang, { one: '{count} вещь', few: '{count} вещи', many: '{count} вещей' }), { count });
-  // One plain line under the name: how many pieces, and the day.
+  // One plain line under the name: what it is made of, and the day («Рубашка, джинсы · 22 декабря»).
   const day = result ? new Date(result.updatedAt).toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'long' }) : '';
-  const note = phase === 'result' ? noteLine(things, day) : '';
+  const note = phase === 'result' ? noteLine(pieces.length ? piecesLine(pieces.map(item => t(item.category || item.name))) : things, day) : '';
   const narrow = windowWidth < 360;
   const message = gallery.message || (favorite.failed ? t('Не удалось сохранить образ. Проверь интернет и место на устройстве.') : null);
   const exitWords = numbered ? t('Образ {n}', { n: numberText }) : '';
@@ -411,27 +379,84 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
   const failureReason = kind ? reasonOf(kind, current.error, current.sourceUri || modelUri, plan) : '';
   const retry = () => { if (retrying) return; setRetrying(true); void onRetry(current).finally(() => setRetrying(false)); };
 
+  // --- A finished look, full-bleed: the photo edge to edge from the top of the screen, a soft shade at its foot with the
+  // name, one line (and the stylist's line when «Советы стилиста» is on), then «В избранное» and «Скачать», and the two
+  // links «Ещё вещь» · «Примерить снова». Over the photo's top: ✕, «До | После», share. No frame, no number.
+  const bleed = phase === 'result' && Boolean(result);
+  const layerTop = insets.top + SCREEN_TOP;
+  const layerHeight = rootHeight + layerTop;
+  const [chrome, setChrome] = useState(0);
+  const rect = bleed && rootHeight && frame.aspect !== undefined ? fitRect(frame.aspect, windowWidth, Math.max(220, layerHeight - LINK_ROW)) : null;
+  const photoBottom = rect ? rect.height : 0;
+  // The shade rises from the photo's foot to well above the caption; a short photo still fades into the ground.
+  const shadeTop = rect ? Math.max(0, Math.min(photoBottom - 140, layerHeight - chrome - SHADE_RISE)) : 0;
+  // The stylist's line: only from what the app knows about this look (its pieces, the weather already on the phone).
+  const stylistFacts = useResultStylist(pieces, bleed);
+  // A look that has just played its reveal here comes up softly to its full size; one opened later simply stands.
+  const bloom = useRef(new Animated.Value(1)).current;
+  const bloomed = useRef(false);
+  useEffect(() => {
+    if (!bleed || bloomed.current) return;
+    bloomed.current = true;
+    if (reduced || revealPlayed !== current.id) { bloom.setValue(1); return; }
+    bloom.setValue(0);
+    Animated.timing(bloom, { toValue: 1, duration: 360, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+  }, [bleed]);
+
   return (
     <View style={styles.room} onLayout={event => { const next = Math.round(event.nativeEvent.layout.height); setRootHeight(value => (value === next ? value : next)); }}>
-      {lit && !theme.show && rootHeight ? (
-        <View pointerEvents="none" style={[styles.panel, { backgroundColor: STAGE.flashGrey }]}>
-          <Image source={STAGE_IMAGES.flashGrey.source} resizeMode="stretch" fadeDuration={0}
-            style={{ position: 'absolute', ...coverRect(STAGE_IMAGES.flashGrey, windowWidth, rootHeight + 12) }} />
-        </View>
-      ) : null}
+      {bleed && result ? (
+        <Animated.View style={[styles.bleed, { top: -layerTop, left: -EDGE, right: -EDGE, backgroundColor: c.ground, opacity: bloom }]}>
+          {rect ? (
+            <View style={{ position: 'absolute', left: rect.x, top: 0, width: rect.width, height: rect.height }}>
+              {beforeUri ? <Animated.Image source={{ uri: beforeUri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')}
+                style={{ position: 'absolute', left: 0, top: 0, width: rect.width, height: rect.height, opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }} /> : null}
+              <Animated.View pointerEvents={showResult ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: fade }]}>
+                <AppPressable feedback={false} accessibilityRole="imagebutton" accessibilityLabel={t('Открыть во весь экран')} onPress={zoom} style={StyleSheet.absoluteFill}>
+                  <Image source={{ uri: result.imageUri }} resizeMode="contain" style={{ width: rect.width, height: rect.height }} />
+                </AppPressable>
+              </Animated.View>
+            </View>
+          ) : null}
+          {/* The status bar reads over a light photo; the caption stands on the shade at the photo's foot. */}
+          <PhotoShade edge="top" style={{ top: 0, height: layerTop + 64 }} />
+          {rect ? <PhotoShade edge="bottom" style={{ top: shadeTop, height: Math.max(60, photoBottom - shadeTop) }} /> : null}
+
+          <View pointerEvents="box-none" style={[styles.bleedHead, { top: layerTop }]}>
+            <PhotoButton icon={X} a11y={t('К примерке')} onPress={onBack} />
+            <View style={styles.headRight}>
+              {beforeUri ? <PhotoCompare before={!after} onChange={before => compare(!before)} /> : null}
+              <PhotoButton icon={Share2} a11y={t('Поделиться')} onPress={() => sharing.offer({ uri: result.imageUri, items: pieces, title: current.name })} />
+            </View>
+          </View>
+
+          <View style={styles.bleedFoot} onLayout={event => { const next = Math.round(event.nativeEvent.layout.height); setChrome(value => (value === next ? value : next)); }}>
+            <View style={styles.bleedCaption} accessible accessibilityLabel={noteJoin(exitWords, title, note)}>
+              <Text style={[font('semibold'), styles.bleedTitle, narrow && styles.bleedTitleNarrow, { color: c.ink }]} numberOfLines={2}>{title}</Text>
+              {message || gallery.note ? (
+                <Text accessibilityLiveRegion="polite" style={[font('regular'), styles.bleedLine, { color: message ? c.ink : c.soft }]} numberOfLines={2}>{message || gallery.note}</Text>
+              ) : note ? <Text style={[font('regular'), styles.bleedLine, { color: c.soft }]} numberOfLines={1}>{note}</Text> : null}
+            </View>
+            <StylistLine facts={stylistFacts} style={styles.bleedStylist} />
+            <View style={styles.pair}>
+              <StageButton label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={narrow ? undefined : Heart} busy={favorite.busy}
+                variant={favorite.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.even}
+                accessibilityLabel={t(favorite.saved ? 'В избранном' : 'В избранное')} onPress={() => { void favorite.toggle(); }} />
+              <StageButton variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download}
+                busy={gallery.status === 'saving'} compact={narrow} style={styles.even}
+                accessibilityLabel={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} onPress={() => { void gallery.save(); }} />
+            </View>
+            <View style={styles.bleedLinks}>
+              <StageButton variant="link" label={t('Ещё вещь')} onPress={onMore} />
+              <View style={[styles.linkDot, { backgroundColor: c.faint }]} />
+              <StageButton variant="link" label={t('Примерить снова')} disabled={!pieces.length} onPress={redo} />
+            </View>
+          </View>
+        </Animated.View>
+      ) : <>
 
       <View style={styles.exitHead}>
-        <StageIconButton icon={X} label={t('К примерке')} onPress={onBack} light={lit ? 'show' : undefined} />
-        {lit && result ? (
-          <View style={styles.headRight}>
-            {beforeUri ? <SegmentSwitch light="show" accessibilityLabel={t('До и после')} value={after ? 'after' : 'before'}
-              onChange={value => compare(value === 'after')} options={[{ value: 'before', label: t('До') }, { value: 'after', label: t('После') }]} /> : null}
-            <StageIconButton icon={Share2} light="show" label={t('Поделиться')} onPress={() => sharing.offer({ uri: result.imageUri, items: pieces, title: current.name })} />
-            {gallery.status === 'saving' ? <View style={styles.iconSlot}><ActivityIndicator size="small" color={c.ink} /></View>
-              : <StageIconButton icon={gallery.status === 'saved' ? Check : Download} light="show" onPress={() => { void gallery.save(); }}
-                label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} />}
-          </View>
-        ) : null}
+        <StageIconButton icon={X} label={t('К примерке')} onPress={onBack} />
       </View>
 
       {/* The one generation status, over the picture while it runs and while its reveal plays, so the frame stays still. */}
@@ -450,15 +475,8 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
       }}>
         {photo ? (
           <View style={{ position: 'absolute', left: photo.x, top: photoTop, width: photo.width, height: photo.height, overflow: 'hidden' }}>
-            {modelUri || beforeUri ? <Animated.Image source={{ uri: beforeUri || modelUri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')}
-              style={{ position: 'absolute', left: 0, top: 0, width: photo.width, height: photo.height, opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-                transform: [{ scale: reduced ? 1 : fade.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }) }] }} /> : null}
-            {result ? <Animated.View pointerEvents={showResult ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: fade,
-              transform: [{ scale: reduced ? 1 : fade.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1] }) }] }]}>
-              <AppPressable feedback={false} accessibilityRole="imagebutton" accessibilityLabel={t('Открыть во весь экран')} onPress={zoom} style={StyleSheet.absoluteFill}>
-                <Image source={{ uri: result.imageUri }} resizeMode="contain" style={{ width: photo.width, height: photo.height }} />
-              </AppPressable>
-            </Animated.View> : null}
+            {modelUri ? <Image source={{ uri: modelUri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')}
+              style={{ position: 'absolute', left: 0, top: 0, width: photo.width, height: photo.height }} /> : null}
             {/* The one generation picture, while it runs and until its reveal has played; then the frame's own layers, identical under it. */}
             {current && (busy || fieldOwed) ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               <DevelopingImage key={current.id} revealKey={current.id} photoUri={current.progress?.previewUrl || modelUri || null} resultUri={result?.imageUri || null} developing={busy} isDark={isDark} startedAt={current.createdAt} stage={current.progress?.stage}
@@ -472,41 +490,19 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
                 {result ? <Image source={{ uri: result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} /> : null}
               </DevelopingImage>
             </View> : null}
-            {/* The shade the number's top stands on where it rises over the photo's lower-left corner. */}
-            {showNumber && place.rise > 0 ? <Image pointerEvents="none" source={STAGE_IMAGES.shadeCornerBottomLeftDark.source} resizeMode="stretch" fadeDuration={0}
-              style={[styles.layer, { left: -photo.x, top: photo.height - Math.round(place.rise * 3.4), width: Math.round(place.width * 1.55), height: Math.round(place.rise * 3.4) }]} /> : null}
           </View>
         ) : null}
       </View>
 
-      {/* The caption: on a finished look the exit number huge at the left, rising over the photo's edge, the look's name and
-          one plain line beside it; while it runs, only the name. */}
-      <View style={[styles.caption, { minHeight: showNumber ? place.below + 6 : 0 }]} accessible accessibilityLabel={noteJoin(exitWords, title, note)}>
-        {showNumber ? <ExitNumber value={numberText} height={maxDigits} maxWidth={windowWidth * 0.38} roll={false}
-          color={c.ink} style={{ position: 'absolute', left: place.left - EDGE, top: place.top }} /> : null}
-        <View style={[styles.captionText, { marginLeft: captionLeft }]}>
-          <Text style={[font('semibold'), styles.title, narrow && styles.titleNarrow, { color: c.ink }]} numberOfLines={2}>{title}</Text>
-          {note ? <Text style={[font('regular'), styles.note, { color: c.soft }]} numberOfLines={1}>{note}</Text> : null}
-        </View>
+      {/* While it runs: only the look's name. */}
+      <View style={styles.caption} accessible accessibilityLabel={noteJoin(exitWords, title)}>
+        <Text style={[font('semibold'), styles.title, narrow && styles.titleNarrow, { color: c.ink }]} numberOfLines={2}>{title}</Text>
       </View>
 
-      {phase === 'busy' ? <StageButton variant="secondary" label={t('Открыть примерку')} onPress={() => dock.open(current.id)} style={styles.action} />
-        : phase === 'result' && result ? (
-          <View style={styles.resultActions}>
-            <StageButton light="show" label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={Heart} busy={favorite.busy}
-              variant={favorite.saved ? 'secondary' : 'primary'}
-              accessibilityLabel={t(favorite.saved ? 'В избранном' : 'В избранное')} onPress={() => { void favorite.toggle(); }} />
-            <View style={styles.pair}>
-              <StageButton light="show" variant="secondary" label={t('Ещё вещь')} compact={narrow} style={styles.even} onPress={onMore} />
-              <StageButton light="show" variant="secondary" label={t('Примерить снова')} disabled={!pieces.length} onPress={redo} compact={narrow} style={styles.even} />
-            </View>
-          </View>
-        ) : null}
+      {phase === 'busy' ? <StageButton variant="secondary" label={t('Открыть примерку')} onPress={() => dock.open(current.id)} style={styles.action} /> : null}
       </>}
-      {lit && (message || gallery.note) ? (
-        <Text accessibilityLiveRegion="polite" style={[font('regular'), styles.message, { color: message ? c.ink : c.soft }]} numberOfLines={2}>{message || gallery.note}</Text>
-      ) : null}
       {error && !kind ? <Text style={[font('regular'), styles.message, { color: c.ink }]} numberOfLines={2}>{t(error)}</Text> : null}
+      </>}
 
       <PhotoViewer uri={viewer && result ? result.imageUri : null} onClose={() => setViewer(false)} />
       {sharing.sheet}
@@ -526,29 +522,35 @@ const styles = StyleSheet.create({
   // The stage runs edge to edge; it has a height because it is the one flexible child of a screen of fixed height.
   stage: { flex: 1, minHeight: 170, marginHorizontal: -EDGE, marginTop: 8 },
   layer: { position: 'absolute', left: 0, top: 0 },
-  // The bar over the tab bar: a hairline, one line, «Очистить» and the one button.
+  // The bar over the tab bar: a hairline, one line, «Сбросить» and the one button.
   bar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, paddingBottom: 4 },
   barRow: { flexDirection: 'row', gap: 10 },
   clear: { flex: 0.62 },
-  hint: { fontSize: 14, lineHeight: 19, marginBottom: 10 },
+  hint: { fontSize: 13, lineHeight: 18, marginBottom: 10 },
   errorLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   errorText: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 7 },
-  panel: { position: 'absolute', top: -12, left: -EDGE, right: -EDGE, bottom: 0, overflow: 'hidden' },
   exitHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
-  headRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  iconSlot: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  headRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   caption: { flexDirection: 'row', marginTop: 0 },
-  captionText: { flex: 1, minWidth: 0, gap: 4, paddingTop: 8 },
-  title: { fontSize: 20, lineHeight: 25, letterSpacing: -0.3, flexShrink: 1 },
+  title: { fontSize: 20, lineHeight: 25, letterSpacing: -0.3, flexShrink: 1, paddingTop: 8 },
   titleNarrow: { fontSize: 18, lineHeight: 23 },
-  note: { fontSize: 14, lineHeight: 19 },
   action: { marginTop: 12 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  resultActions: { gap: 8, marginTop: 12 },
-  pair: { flexDirection: 'row', gap: 8 },
+  pair: { flexDirection: 'row', gap: 10 },
   even: { flex: 1 },
   askedButton: { opacity: 1 },
   message: { fontSize: 12, lineHeight: 16, marginTop: 6 },
+  // The full-bleed result: past the content's insets to the screen's edges and top, down to the tab bar.
+  bleed: { position: 'absolute', bottom: 0, overflow: 'hidden' },
+  bleedHead: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
+  bleedFoot: { position: 'absolute', left: 20, right: 20, bottom: 0 },
+  bleedCaption: { gap: 4, marginBottom: 14 },
+  bleedTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
+  bleedTitleNarrow: { fontSize: 20, lineHeight: 25 },
+  bleedLine: { fontSize: 15, lineHeight: 20 },
+  bleedStylist: { marginTop: -6, marginBottom: 14 },
+  bleedLinks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, minHeight: LINK_ROW },
+  linkDot: { width: 3, height: 3, borderRadius: 2 },
   failure: { flex: 1, marginTop: 8 },
 });

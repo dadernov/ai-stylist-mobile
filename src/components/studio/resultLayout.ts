@@ -3,10 +3,10 @@
 export const RESULT_RADIUS = 2;
 // A piece in the row under the cover: its little square, its name beside it.
 export const PIECE_SIZE = 40;
-// The two buttons («В избранное», «Скачать»); «Примерить снова» is a link under them.
-export const ACTIONS_HEIGHT = 44;
+// The two buttons («В избранное», «Скачать»), the stage's own 52 pt buttons; «Примерить снова» is a link under them.
+export const ACTIONS_HEIGHT = 52;
 export const AGAIN_HEIGHT = 40;
-export const ACTION_GAP = 8;
+export const ACTION_GAP = 10;
 export const RESULT_GAP = 10;
 export const MIN_PHOTO = 130;
 
@@ -20,7 +20,8 @@ export const estimatedViewport = (windowHeight: number, top: number, tabBarSpace
 
 /** One of the two buttons in a row across `width`. */
 export const actionCellWidth = (width: number) => (width - ACTION_GAP) / 2;
-export const ACTION_FONT = 13;
+/** A button's label on a narrow phone (StageButton compact): 15 pt, 8 pt in from each side, no icon. */
+export const ACTION_FONT = 15;
 /** What a button keeps on each side of its icon and label. */
 export const ACTION_INSET = 8;
 /** The icon before the words (heart, download) and the gap after it. */

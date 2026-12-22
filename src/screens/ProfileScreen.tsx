@@ -21,6 +21,7 @@ import { useStageScene } from '../components/stage/StageBackdrop';
 import { useStageColors } from '../components/stage/tokens';
 import { font } from '../components/studio/studio';
 import { StageButton } from '../components/stage/StageButton';
+import { useStylistTips } from '../components/stage/StylistLine';
 import { ConsentSheet } from '../components/profile/ConsentSheet';
 import { usePlan } from '../components/beta/PlanContext';
 import { planExhausted, planLines } from '../domain/plan';
@@ -100,6 +101,7 @@ export function ProfileScreen({
   const more = useMoreTryons(planExhausted(plan) ? plan : null, 'profile');
   const asking = more.status !== 'none';
   const { pickPhoto, cropModal } = usePhotoPicker();
+  const stylistTips = useStylistTips();
   // The pass hangs in the cone of light; the list stands in the dark under it.
   useStageScene({ light: 'spot', floor: 0.6 });
 
@@ -165,6 +167,10 @@ export function ProfileScreen({
           {/* What the ideas take into account (Пол, the beauty tips, the morning look): named for what it does. */}
           <SettingsPanel title={t('Идеи под тебя')}>
             <StylePreferencesFields gender={gender} beautyAdvice={beautyAdvice} onGenderChange={onGenderChange} onBeautyChange={onBeautyChange} />
+            {/* The stylist's one short line on «Образ дня» and the result: off until turned on, kept per account. */}
+            <SettingsRow title={t('Советы стилиста')} hint={t('Одна короткая фраза к образу: по погоде, вещам и оценке')} right={
+              <SettingSwitch accessibilityLabel={t('Советы стилиста')} value={stylistTips.enabled} onValueChange={stylistTips.setEnabled} />
+            } />
             <MorningLookSettings morning={morning} />
           </SettingsPanel>
 
@@ -207,7 +213,7 @@ const styles = StyleSheet.create({
   // Under «Запросить ещё примерки»: the two buttons read as one group.
   afterRequest: { marginTop: -14 },
   section: { gap: 10 },
-  note: { fontSize: 13, lineHeight: 19 },
+  note: { fontSize: 13, lineHeight: 18 },
   guide: { paddingVertical: 6 },
   scrim: { position: 'absolute' }
 });

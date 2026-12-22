@@ -13,7 +13,10 @@ import { TryOnOptions } from './TryOnOptions';
 import { WardrobeItem } from '../data/mock';
 import { GeneratedLook } from '../types/looks';
 import { useSaveLook } from './SaveLook';
-import { coverLines, DoubleTapArea, HeartBurst, ResultActions, ResultPhotoControls, ResultPieces, useGallerySave } from './ResultKit';
+import { coverLines, DoubleTapArea, HeartBurst, ResultActions, ResultPhotoControls, useGallerySave } from './ResultKit';
+import { PhotoShade } from './stage/PhotoShade';
+import { piecesLine } from './runway/runway';
+import { StylistLine, useResultStylist } from './stage/StylistLine';
 import { RESULT_GAP } from './studio/resultLayout';
 import { tapHaptic } from '../services/haptics';
 import { GarmentOptions } from '../domain/garmentOptions';
@@ -196,7 +199,8 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
                 </FormScrollView>
                 <SetupGate setup={setup} />
               </> : (
-                <View style={{ flex: 1 }} onLayout={measure}>
+                // The pages run to the sheet's edges: a finished look is full-bleed; each page keeps the gutters for its words.
+                <View style={styles.pages} onLayout={measure}>
                   {size.width ? (
                     <Pager ref={pager} pagingEnabled showsHorizontalScrollIndicator={false} bounces={pages.length > 1}
                       onScroll={onScroll} scrollEventThrottle={32} contentOffset={{ x: page * size.width, y: 0 }}>
@@ -227,7 +231,7 @@ const Pager = forwardRef<ScrollViewInstance, ScrollViewProps>(function Pager(pro
 
 /** One try-on: the look developing out of a soft blur, then the look, its status and actions. */
 function PageView({ page, width, active, onDone }: { page: StagePage; width: number; active: boolean; onDone: () => void }) {
-  if (page.failure && !page.busy && !page.resultUri) return <View style={styles.failure}><FailureScreen jobKey={page.key} active={active} {...page.failure} /></View>;
+  if (page.failure && !page.busy && !page.resultUri) return <View style={[styles.failure, styles.gutters]}><FailureScreen jobKey={page.key} active={active} {...page.failure} /></View>;
   return <PageBody page={page} width={width} active={active} onDone={onDone} />;
 }
 
@@ -325,16 +329,28 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
     void save.save().then(added => { if (added) bloom(); });
   };
 
-  // The measured pager page (the sheet inside its padding), not the window: the frame never overflows its page.
-  const frameWidth = Math.min(width, 480);
+  // The measured pager page, edge to edge of the sheet: the look full-bleed, no frame, no rounded corners, no number.
+  const frameWidth = Math.min(width, 600);
+  const c = useStageColors();
+  const fill = isDark ? '20,20,22' : '255,255,255';
+  // One plain line under the name: what it is made of («Рубашка, джинсы, туфли»).
+  const line = piecesLine(items.map(item => t(item.category || item.name)));
+  const stylist = useResultStylist(items, done);
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={[{ flex: 1 }, styles.gutters]}>
       <GenerationView jobKey={key} busy={busy} label={busyLabel} stage={stage} startedAt={page.startedAt} sourceUri={sourceUri} photoUri={photoUri} resultUri={resultUri} active={active}
-        garments={items.map(item => item.imageUri)} flash showBefore={showBefore} onRevealEnd={() => setStanding(true)} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около полминуты. Можно свернуть окно: примерка не остановится.')}
+        garments={items.map(item => item.imageUri)} flash showBefore={showBefore} onRevealEnd={() => setStanding(true)} radius={0} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около полминуты. Можно свернуть окно: примерка не остановится.')}
         renderResult={fit => <DoubleTapArea enabled={done} onDoubleTap={doubleTap}><ZoomableImage uri={resultUri!} resizeMode={fit} accessibilityLabel={t('Результат')} /></DoubleTapArea>}
         overlay={standing ? <>
           <HeartBurst shot={burst} />
+          {/* The name and one line on a soft shade at the photo's foot, as on the runway. */}
+          <PhotoShade edge="bottom" rgb={fill} style={styles.shade} />
+          <View pointerEvents="none" style={styles.caption}>
+            <Text style={[font('semibold'), styles.captionTitle, { color: c.ink }]} numberOfLines={2}>{page.title ? coverLines(page.title, items, t('и')).title : ''}</Text>
+            {line ? <Text style={[font('regular'), styles.captionLine, { color: c.soft }]} numberOfLines={1}>{line}</Text> : null}
+            <StylistLine facts={stylist} style={styles.captionStylist} />
+          </View>
           <ResultPhotoControls onShare={onShare} compare={sourceUri ? { before: showBefore, onChange: setShowBefore } : undefined} />
         </> : null} />
 
@@ -349,7 +365,6 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
         // Laid out from the moment it is done (the frame does not jump at the reveal), shown once the look stands.
         <View style={[styles.result, !standing && styles.waiting]} pointerEvents={standing ? 'auto' : 'none'}
           accessibilityElementsHidden={!standing} importantForAccessibility={standing ? 'auto' : 'no-hide-descendants'}>
-          <ResultPieces items={items.map(item => ({ id: item.id, name: item.name, imageUri: item.imageUri }))} />
           <ResultActions gallery={gallery} save={save} onAgain={onRegenerate} />
         </View>
       ) : !busy ? (
@@ -367,7 +382,7 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { height: '94%', width: '100%', maxWidth: 600, alignSelf: 'center', borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 20, overflow: 'hidden' },
+  sheet: { height: '94%', width: '100%', maxWidth: 600, alignSelf: 'center', borderTopLeftRadius: 10, borderTopRightRadius: 10, paddingHorizontal: 20, overflow: 'hidden' },
   grab: { alignSelf: 'stretch', paddingTop: 10, paddingBottom: 14 },
   handle: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
@@ -376,7 +391,15 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: -4, marginBottom: 10 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   dotActive: { width: 16 },
-  frame: { flex: 1, minHeight: 150, alignSelf: 'center' },
+  // The frame runs past the page's gutters to the sheet's edges.
+  frame: { flex: 1, minHeight: 150, alignSelf: 'center', marginHorizontal: -20 },
+  pages: { flex: 1, marginHorizontal: -20 },
+  gutters: { paddingHorizontal: 20 },
+  shade: { bottom: 0, height: '42%' },
+  caption: { position: 'absolute', left: 20, right: 20, bottom: 14, gap: 2 },
+  captionTitle: { fontSize: 20, lineHeight: 25, letterSpacing: -0.3 },
+  captionLine: { fontSize: 14, lineHeight: 19 },
+  captionStylist: { marginTop: 6 },
   status: { paddingTop: 8, gap: 4 },
   result: { gap: RESULT_GAP, paddingTop: RESULT_GAP, paddingBottom: 4 },
   waiting: { opacity: 0 },

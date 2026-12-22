@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Image, Modal, StyleSheet, Text, View } from 'react-native';
-import { Download, Heart, LucideIcon, Share2, Shirt } from 'lucide-react-native';
+import { ActivityIndicator, Animated, Image, Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Check, Download, Heart, LucideIcon, Share2, Shirt } from 'lucide-react-native';
 import { useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
 import { WardrobeItem } from '../data/mock';
@@ -10,7 +10,7 @@ import { AppPressable } from './AppPressable';
 import { useFavorites, useSaveLook } from './SaveLook';
 import { createDoubleTap } from './studio/doubleTap';
 import { stageColors } from './stage/tokens';
-import { ACTION_FONT, ACTION_GAP, ACTION_ICON, ACTION_INSET, ACTIONS_HEIGHT, PIECE_SIZE, RESULT_RADIUS } from './studio/resultLayout';
+import { ACTION_GAP, PIECE_SIZE, RESULT_RADIUS } from './studio/resultLayout';
 import { StageButton } from './stage/StageButton';
 import { pictureFit } from './studio/imageFit';
 import { useImageAspect } from './studio/useImageAspect';
@@ -53,30 +53,6 @@ export function coverLines(name: string, pieces: WardrobeItem[], and: string, ga
   return lookTitleOf(name, pieces, and, garments);
 }
 
-/** One of the two buttons under a result: an icon and the words, squared, outlined in the page's ink; a saved look's is filled with it. */
-function ActionPill({ label, a11y, icon: Icon, filledIcon, onPress, disabled, loading, chosen }: {
-  label: string; a11y: string; icon?: LucideIcon; filledIcon?: boolean; onPress: () => void; disabled?: boolean; loading?: boolean; chosen?: boolean;
-}) {
-  const { isDark } = useTheme();
-  // The kit stands on the page, a sheet or a window, never on a paper: the theme's ink, whatever the screen behind shows.
-  const ink = isDark ? INK_ON_DARK : INK;
-  const words = chosen ? (isDark ? INK : '#FFFFFF') : ink;
-  return (
-    <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={a11y}
-      accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading), selected: chosen }}
-      disabled={disabled || loading} onPress={onPress} style={[styles.cell, disabled && styles.off]}>
-      <View style={[styles.pill, { borderColor: ink, backgroundColor: chosen ? ink : 'transparent' }]}>
-        <View style={[styles.pillBody, { opacity: loading ? 0 : 1 }]}>
-          {Icon ? <View><Icon size={ACTION_ICON} strokeWidth={1.8} color={words} fill={filledIcon ? words : 'none'} /></View> : null}
-          <Text style={[font('medium'), styles.cellLabel, { color: words }]} numberOfLines={1}
-            adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1}>{label}</Text>
-        </View>
-        {loading ? <View pointerEvents="none" style={styles.spinner}><ActivityIndicator size="small" color={words} /></View> : null}
-      </View>
-    </AppPressable>
-  );
-}
-
 /**
  * What can be done with every finished try-on, the same words everywhere (the dictionary): «В избранное» ↔ «В избранном»
  * with the heart, «Скачать» to the gallery, two equal buttons; «Примерить снова» (a new try-on, it asks first) a plain
@@ -88,14 +64,18 @@ export function ResultActions({ gallery, save, onAgain, againDisabled, onUnsave 
 }) {
   const t = useT();
   const { colors } = useTheme();
+  // The same two buttons as the runway's result (52 pt, the primary filled); a narrow phone drops their icons so every word stays whole.
+  const narrow = useWindowDimensions().width < 360;
   const message = gallery.message || (save.failed ? t('Не удалось сохранить образ. Проверь интернет и место на устройстве.') : null);
   return (
     <View style={styles.actions}>
       <View style={styles.row}>
-        <ActionPill chosen={save.saved} loading={save.busy} icon={Heart} filledIcon={save.saved} label={t(save.saved ? 'В избранном' : 'В избранное')}
-          a11y={t(save.saved ? 'В избранном' : 'В избранное')} onPress={() => { if (save.saved && onUnsave) onUnsave(); else void save.toggle(); }} />
-        <ActionPill loading={gallery.status === 'saving'} icon={Download} label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')}
-          a11y={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} onPress={() => { void gallery.save(); }} />
+        <StageButton label={t(save.saved ? 'В избранном' : 'В избранное')} accessibilityLabel={t(save.saved ? 'В избранном' : 'В избранное')}
+          icon={narrow ? undefined : Heart} busy={save.busy} variant={save.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.cell}
+          onPress={() => { if (save.saved && onUnsave) onUnsave(); else void save.toggle(); }} />
+        <StageButton variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} accessibilityLabel={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')}
+          icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download} busy={gallery.status === 'saving'} compact={narrow} style={styles.cell}
+          onPress={() => { void gallery.save(); }} />
       </View>
       <StageButton variant="link" label={t('Примерить снова')} disabled={againDisabled} onPress={onAgain} style={styles.again} />
       {message ? <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: colors.danger }]} numberOfLines={2}>{message}</Text>
@@ -276,11 +256,7 @@ const styles = StyleSheet.create({
   picture: { flex: 1, minHeight: 150 },
   actions: { gap: 6 },
   row: { flexDirection: 'row', gap: ACTION_GAP },
-  cell: { flex: 1, minWidth: 0, borderRadius: 2 },
-  off: { opacity: 0.4 },
-  pill: { height: ACTIONS_HEIGHT, borderRadius: 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: ACTION_INSET },
-  pillBody: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, maxWidth: '100%' },
-  cellLabel: { fontSize: ACTION_FONT, lineHeight: 18, textAlign: 'center', flexShrink: 1 },
+  cell: { flex: 1, minWidth: 0 },
   again: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 },
   compare: { flexDirection: 'row', height: 38, borderRadius: 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, padding: 3, gap: 2 },
   compareSegment: { minWidth: 52, borderRadius: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },

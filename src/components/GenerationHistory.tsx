@@ -5,6 +5,7 @@ import { TRYON_SECTIONS } from '../domain/accessories';
 import { WardrobeItem } from '../data/mock';
 import { formatLookDate } from '../domain/lookDate';
 import { lookFromJob } from '../domain/favorites';
+import { plural } from '../domain/plural';
 import { useSaveLook } from './SaveLook';
 import { coverLines, PhotoViewer, useGallerySave } from './ResultKit';
 import { useShareChoice } from './SharePoster';
@@ -33,6 +34,9 @@ type Props = {
   /** The two parts of «Образы»: this one is «Примерки». */
   roll: Roll;
   onRoll: (roll: Roll) => void;
+  /** A try-on to open at once (a garment card's «На тебе»), once the journal has it; `onOpened` clears it. */
+  openId?: string;
+  onOpened?: () => void;
 };
 
 /**
@@ -40,7 +44,7 @@ type Props = {
  * garment behind the filter button. A try-on opens full screen with its exit number (stage/exits): «Примерить снова»,
  * share, keep it, and «Ещё» (download, before / after, its pieces and warnings, check again a result that waits).
  */
-export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn, roll, onRoll }: Props) {
+export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn, roll, onRoll, openId, onOpened }: Props) {
   const { jobs, ready, error, store, login } = useTryOnJobs();
   const t = useT();
   const { lang } = useLanguage();
@@ -72,6 +76,11 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
   if (current) lastOpen.current = current;
   const selected = current || lastOpen.current;
   useEffect(() => { setBefore(false); }, [selectedId]);
+  useEffect(() => {
+    if (!openId || !ready) return;
+    if (jobs.some(job => job.id === openId)) setSelectedId(openId);
+    onOpened?.();
+  }, [openId, ready]);
 
   const when = (job: TryOnJob) => job.createdAt > 0 ? formatLookDate(job.createdAt, localeFor(lang)) : t('Ранее');
   const status = (job: TryOnJob) => t(job.status === 'succeeded' ? 'Готово' : job.status === 'pending' ? 'Собираем образ…'
@@ -135,7 +144,8 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
     <LooksHeader roll={roll} onRoll={onRoll} onFilter={jobs.length ? () => setFilterOpen(true) : undefined} active={filterName} onReset={() => onFilter(undefined)} />
     {error ? <View style={styles.alert}><RollMessage error={t(error)} /></View> : null}
     {filtered.length ? (
-      <View style={styles.grid}><LooksGrid data={grid} width={width - 40} onOpen={setSelectedId} /></View>
+      <View style={styles.grid}><LooksGrid data={grid} width={width - 40} onOpen={setSelectedId}
+        count={t(plural(grid.length, lang, { one: '{count} примерка', few: '{count} примерки', many: '{count} примерок' }), { count: grid.length })} /></View>
     ) : (
       <View style={styles.empty}>
         {ready ? <StageEmpty title={t(itemId ? 'С этой вещью пока нет примерок' : 'Пока нет примерок')}
