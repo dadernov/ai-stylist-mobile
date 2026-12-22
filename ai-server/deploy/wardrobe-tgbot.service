@@ -1,0 +1,25 @@
+[Unit]
+Description=TryLook beta admin bot in Telegram (tgbot.py)
+# Shares the server's databases and environment; it works without the server too (alerts say it is down).
+After=network-online.target wardrobe-ai.service
+Wants=network-online.target
+
+[Service]
+User=wardrobe
+Group=wardrobe
+WorkingDirectory=/opt/wardrobe/ai-server
+EnvironmentFile=/etc/wardrobe-ai.env
+Environment="PATH=/opt/wardrobe/ai-server/.venv/bin:/usr/bin:/bin"
+ExecStart=/opt/wardrobe/ai-server/.venv/bin/python tgbot.py
+Restart=always
+RestartSec=10
+
+NoNewPrivileges=true
+UMask=0077
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/wardrobe/ai-server
+
+[Install]
+WantedBy=multi-user.target
