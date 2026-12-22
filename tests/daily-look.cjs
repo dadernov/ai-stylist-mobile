@@ -71,7 +71,7 @@ for (const bad of [null, 3, {}, { day, lookId: 1, itemIds: [], skipped: [] }, { 
 const hero = fs.readFileSync(path.join(__dirname, '../src/components/DailyLookHero.tsx'), 'utf8');
 assert.ok(!/useTryOnJobs|useGenerationDock|store\.start|tryOnJobs/.test(hero), 'the hero must not touch the try-on machinery');
 assert.equal([...hero.matchAll(/\bonTryOn\(/g)].length, 1, 'one call of onTryOn');
-assert.match(hero, /return \{ state, now, settled, look, info, selection: shown, tryOn, saved, skip \}/, 'the hook hands its one way to the try-on to the screen');
+assert.match(hero, /return \{ state, now, settled, look, info, selection: shown, tryOn, saved, skip, fix, fixAdds, restore \}/, 'the hook hands its one way to the try-on to the screen');
 assert.match(fs.readFileSync(path.join(__dirname, '../src/screens/RecommendationsScreen.tsx'), 'utf8'), /daily\.tryOn\(\)/, 'and the screen\'s «Примерить выход 01» uses it');
 console.log('daily-look ok');
 

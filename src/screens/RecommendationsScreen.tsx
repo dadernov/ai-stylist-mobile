@@ -21,7 +21,7 @@ import { useLanguage, useT } from '../constants/i18n';
 import { GeneratedLook } from '../types/looks';
 import { WardrobeItem } from '../data/mock';
 import { Gender } from '../types/profile';
-import { buildLooks, evaluateLook, EVENTS, getOutfitAdvice, getOutfitSwaps, lookCore, lookHoldsTogether, OutfitContext, Precipitation, STYLES, wardrobeGaps } from '../domain/outfits';
+import { assessLook, buildLooks, closestFix, EVENTS, getOutfitSwaps, lookCore, lookHoldsTogether, OutfitContext, Precipitation, STYLES, VERDICT_TEXT, wardrobeCanDress, wardrobeFix, wardrobeGaps } from '../domain/outfits';
 import { MatchSummary } from '../components/MatchSummary';
 import { useWeather } from '../components/useWeather';
 import { describeWeatherCode } from '../services/weather';
@@ -60,6 +60,10 @@ const onePiece = (item: WardrobeItem) => ['Платье', 'Сарафан', 'К�
 const DAILY = 'daily';
 const SEARCH = 'search';
 const END = 'end';
+/** An idea scored below this is not shown at all: a summer dress in the snow is no idea for today, whoever proposed it. */
+const MIN_IDEA_PERCENT = 45;
+/** The styles as the Russian screen names them (the keys stay as the server and the saved choices know them). */
+const RU_STYLE_NAMES: Record<string, string> = { 'Old money': 'Олд мани', 'Смарт-кэжуал': 'Смарт кэжуал' };
 
 /** The pieces of a look as it stands now (after any swap), and its name: cheap enough for every exit. */
 function lookOf(look: GeneratedLook, ids: string[], index: number, items: WardrobeItem[], t: T) {
@@ -75,8 +79,9 @@ function lookOf(look: GeneratedLook, ids: string[], index: number, items: Wardro
 function describeLook(look: GeneratedLook, ids: string[], index: number, items: WardrobeItem[], anchorId: string | undefined, precipitation: Precipitation, t: T) {
   const { selection, asComposed, title } = lookOf(look, ids, index, items, t);
   const context: OutfitContext = { style: look.style, event: look.event, temperature: look.temperature ?? null, precipitation };
-  const advice = getOutfitAdvice(selection, context, t);
-  const match = evaluateLook(selection, context, t);
+  // One judgement: the score, the verdict and the red dots come from it together (domain/outfits assessLook).
+  const match = assessLook(selection, context, t);
+  const advice = { reasons: match.reasons, tips: match.tips, warnings: match.problems, tuckMode: match.tuckMode };
   const swaps = getOutfitSwaps(selection, items, context, anchorId, t);
   const savedId = `${look.id}:${ids.join(',')}`;
   const palette = [...new Set(selection.map(item => item.color))].filter(color => color && color !== 'Не определено');
@@ -112,7 +117,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const narrow = windowWidth < 360;
   // The «Помощь» tag takes the title row's right end: the title steps down to 26 pt, and on a narrow phone to «Идеи».
   const helpRoom = useHelpRoom();
-  const ideasTitle = narrow && helpRoom ? t('Идеи') : t('Идеи на сегодня');
+  const ideasTitle = helpRoom && windowWidth < 430 ? t('Идеи') : t('Идеи на сегодня');
   const { height: windowHeight } = useWindowDimensions();
   // The card's figure: large, yet the name and Примерить still show under it on a small phone.
   const cardFigure = Math.round(Math.max(220, Math.min(360, windowHeight * 0.4)));
@@ -165,27 +170,32 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     const known = new Map(items.map(item => [item.id, item]));
     const dismissedCores = new Set(dismissedAtStart);
     const fromStylist: GeneratedLook[] = [];
+    const context: OutfitContext = { style, event, temperature, precipitation };
     for (const look of stylist.looks) {
       const selection = look.itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[];
       const core = lookCore(selection);
       if (!core || dismissedCores.has(core) || fromStylist.some(other => other.id === `ai:${core}`)) continue;
       // What the server's check would refuse (a deploy behind): never a second piece of the anchor's kind.
       if (!lookHoldsTogether(selection, anchor?.id)) continue;
+      // Judged as the rule-made ideas are: a look off the weather or the occasion is not offered, whoever put it together.
+      if (assessLook(selection, context).percent < MIN_IDEA_PERCENT) continue;
       fromStylist.push({ id: `ai:${core}`, title: look.title, why: look.why, stylingTips: look.tips, source: 'stylist', itemIds: selection.map(item => item.id),
         weather: temperature === null ? '' : `${temperature}°C`, temperature, style, event, makeup: ruleLooks[0]?.makeup || '', hair: ruleLooks[0]?.hair || '' });
     }
     const taken = new Set(fromStylist.map(look => look.id.slice(3)));
-    const rest = ruleLooks.filter(look => !taken.has(lookCore(look.itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[])));
+    const rest = ruleLooks.filter(look => (look.matchPercent ?? 0) >= MIN_IDEA_PERCENT && !taken.has(lookCore(look.itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[])));
     return [...fromStylist, ...rest].slice(0, Math.max(ruleLooks.length, fromStylist.length));
-  }, [stylist.looks, ruleLooks, items, dismissedAtStart, anchor?.id]);
+  }, [stylist.looks, ruleLooks, items, dismissedAtStart, anchor?.id, style, event, temperature, precipitation]);
   const thinking = stylist.status === 'loading';
+  // The stylist failed (an error, the server busy, no answer in time): the rule-based ideas stand in, said in one quiet line.
+  const stylistDown = stylist.status === 'failed';
   const dislikedNow = useMemo(() => new Set(votes.filter(entry => entry.vote === 'dislike').map(entry => entry.exact)), [votes]);
   const piecesOf = (other: GeneratedLook) => (swapped[other.id] || other.itemIds).map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
   const exactOf = (other: GeneratedLook) => lookExact(piecesOf(other));
 
-  // The look of the day is exit 01: its own look, with the same saved form and the same teaching as the ideas; only the
-  // live weather decides it.
-  const heroPrecipitation: Precipitation = live?.precipitation ?? null;
+  // The look of the day: the best of these same ideas for this occasion and today's weather (never below 60%), with the
+  // same saved form and the same teaching as the ideas.
+  const heroPrecipitation: Precipitation = precipitation;
   const dailyAbout = useCallback((daily: GeneratedLook) => {
     const { selection, advice, savedId, tips, title } = describeLook(daily, daily.itemIds, 0, items, undefined, heroPrecipitation, t);
     const tell = (action: LookAction) => { if (login) void hasAiConsent(login).then(ok => { if (ok) sendLookFeedback(action, daily, selection, 0, heroPrecipitation); }); };
@@ -198,20 +208,27 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     setHidden(previous => [...previous, ...same]);
     onDismiss?.(core);
   };
-  const daily = useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dismissed: dismissedAtStart, login,
-    weather: live, weatherSettled: Boolean((live && !weatherLoading) || weatherError), precipitation: heroPrecipitation, about: dailyAbout,
+  const daily = useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dismissed: dismissedAtStart, login, event, style, temperature, t,
+    precipitation, wind: manualTemperature === null ? live?.wind ?? null : null,
+    weatherSettled: Boolean((live && !weatherLoading) || weatherError || manualTemperature !== null), about: dailyAbout,
     onTryOn: heroIds => tryOn(heroIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[]), taste, votes, onVote: onVote || (() => {}), onSkip: skipDaily });
   const heroExact = daily.selection ? lookExact(daily.selection) : '';
-  // Kept stable between renders: the line-up redraws its exits only when they change.
-  const ideas = useMemo(() => thinking ? [] : looks.filter(look => !hidden.includes(look.id) && !dislikedNow.has(exactOf(look)))
-    .filter(look => !heroExact || exactOf(look) !== heroExact), [thinking, looks, hidden, dislikedNow, heroExact, swapped, items]);
+  // Kept stable between renders: the line-up redraws its exits only when they change. The look of the day is the best of
+  // these ideas and has its own window: the line-up shows the others, or it too when it is the only one.
+  const visible = useMemo(() => thinking ? [] : looks.filter(look => !hidden.includes(look.id) && !dislikedNow.has(exactOf(look))), [thinking, looks, hidden, dislikedNow, swapped, items]);
+  const ideas = useMemo(() => {
+    const others = visible.filter(look => !heroExact || exactOf(look) !== heroExact);
+    return others.length ? others : visible;
+  }, [visible, heroExact, swapped, items]);
 
   // --- The line-up: the ideas for the chosen occasion, the light still searching, the place after. The look of the day
   // has its own small window above it. ---
   const dailyReady = daily.state === 'ready' && daily.selection && daily.info;
   const lookCount = ideas.length;
   const searching = thinking;
-  const endKind: 'gaps' | 'hidden' | null = !items.length ? null : gaps.length ? 'gaps' : hidden.length ? 'hidden' : null;
+  // The looks put aside here that are still among this occasion's ideas.
+  const hiddenHere = looks.filter(look => hidden.includes(look.id)).length;
+  const endKind: 'gaps' | 'hidden' | null = !items.length ? null : gaps.length ? 'gaps' : hiddenHere ? 'hidden' : null;
   const exits: LineupExit[] = useMemo(() => {
     const out: LineupExit[] = [];
     let n = 0;
@@ -302,12 +319,12 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     tell('favorite', focusedIdea, focusedAbout.selection, focusedIdeaIndex);
     onVote?.(focusedAbout.selection, 'like');
   };
-  const skipFocused = () => {
-    if (focused?.key === DAILY) { daily.skip(); return; }
-    if (!focusedIdea || !focusedAbout) return;
-    tell('dismiss', focusedIdea, focusedAbout.selection, focusedIdeaIndex);
-    setHidden(previous => [...previous, focusedIdea.id]);
-    onDismiss?.(lookCore(focusedAbout.selection));
+  // «Следующий»: the next idea comes into the light, nothing is hidden; after the last, the first again.
+  const showNext = () => {
+    const stops = exits.filter(exit => exit.kind !== 'search');
+    if (stops.length < 2) return;
+    const at = stops.findIndex(exit => exit.key === focused?.key);
+    setFocusKey(stops[(at + 1) % stops.length].key);
   };
   const openExit = (key: string, item?: WardrobeItem) => {
     if (key === SEARCH || key === END) return;
@@ -342,18 +359,25 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   // The occasion named in the caption: the ideas are for it.
   const caption = !focused ? ''
     : focused.kind === 'search' ? t('Подбираем образы…')
-    : focused.kind === 'end' ? t(endKind === 'gaps' ? 'Не хватает вещей' : 'Все варианты просмотрены')
+    : focused.kind === 'end' ? t(endKind === 'gaps' ? 'Не хватает вещей' : 'Скрытые образы')
     : `${anchor ? t('Вокруг: {name}', { name: anchor.name }) : t(event)} · ${t('{n} из {count}', { n: focusedLook, count: lookExits.length })}`;
   const focusedLine = !focused ? ''
     : focused.kind === 'search' ? focused.note
     : focused.kind === 'end' ? (endKind === 'gaps' ? t('Для точного подбора под «{event}» не хватает: {items}.', { event: t(event).toLocaleLowerCase(), items: gaps.slice(0, 4).join(', ') })
-      : t('Верни отложенные варианты или выбери другой повод.'))
+      : t('Скрыто образов: {n}. Их можно вернуть.', { n: hiddenHere }))
     : focused.key === DAILY && daily.info ? stylistLine(daily.info.title, !live && daily.settled ? t('Погоду пока не вижу, так что образ на любой день') : focusedAbout?.tips[0] || '')
     : focusedAbout ? stylistLine(focusedAbout.title, (focusedIdea?.source === 'stylist' && focusedIdea.why ? focusedIdea.why : focusedAbout.tips[0]) || '') : '';
   const lineTitle = focused?.kind === 'look' ? focused.name : '';
   const emptyWardrobe = !items.length;
   const nothing = !emptyWardrobe && !lookCount && !searching;
-  const gapsLine = gaps.length ? t('Для точного подбора под «{event}» не хватает: {items}.', { event: t(event).toLocaleLowerCase(), items: gaps.slice(0, 4).join(', ') }) : '';
+  // Why the stage is empty, honestly: clothes missing (a top, a bottom), every look put aside, or nothing fit for today.
+  const canDress = wardrobeCanDress(items);
+  const allHidden = hidden.length > 0 && looks.some(look => hidden.includes(look.id));
+  // What one piece would give an idea at all here (only asked when the stage is empty: it scores the ideas piece by piece).
+  const fix = useMemo(() => nothing && canDress && !allHidden ? closestFix(items, { style, event, temperature, precipitation }, MIN_IDEA_PERCENT, gender, t)
+    || wardrobeFix(items, { style, event, temperature, precipitation }, t) : null, [nothing, canDress, allHidden, items, style, event, temperature, precipitation, gender, t]);
+  const occasionWord = t(event).toLocaleLowerCase();
+  const styleName = (value: string) => lang === 'ru' ? RU_STYLE_NAMES[value] ?? value : t(value);
 
   return <View style={styles.screen}>
     {/* One calm title, the weather in plain words under it (or the way to turn it on); the settings at the right. */}
@@ -362,7 +386,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
         <Text accessibilityRole="header" allowFontScaling={false} style={[display(800, ideasTitle), styles.title, (narrow || helpRoom > 0) && styles.titleNarrow, { color: c.ink }]}
           numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{ideasTitle}</Text>
         {weatherLine ? (
-          <AppPressable accessibilityRole="button" accessibilityLabel={`${t('Погода и основа образа')}: ${weatherLine}`} hitSlop={10} onPress={openTuning} style={styles.subPress}>
+          <AppPressable accessibilityRole="button" accessibilityLabel={`${t('Погода и стиль')}: ${weatherLine}`} hitSlop={10} onPress={openTuning} style={styles.subPress}>
             <Text style={[font('regular'), styles.sub, { color: c.soft }]} numberOfLines={1}>{weatherLine}</Text>
           </AppPressable>
         ) : weatherLoading ? (
@@ -373,7 +397,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
           </AppPressable>
         )}
       </View>
-      {!emptyWardrobe ? <SquareButton icon={SlidersHorizontal} size={44} label={t('Погода и основа образа')} onPress={openTuning} /> : null}
+      {!emptyWardrobe ? <SquareButton icon={SlidersHorizontal} size={44} label={t('Погода и стиль')} onPress={openTuning} /> : null}
     </View>
 
     {emptyWardrobe ? (
@@ -400,17 +424,37 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
       </ScrollView>
 
       {/* The look of the day, in a small window: its card opens from here. */}
+      {/* The stylist could not answer: the ideas below are the app's own, said in one quiet line, with a way to ask again. */}
+      {stylistDown ? (
+        <View style={styles.note}>
+          <Text style={[font('regular'), styles.noteText, { color: c.soft }]}>
+            {`${t('Стилист сейчас недоступен — это подбор по правилам')}  `}
+            <Text accessibilityRole="button" suppressHighlighting onPress={stylist.retry} style={[font('medium'), styles.link, { color: c.ink }]}>{t('Повторить')}</Text>
+          </Text>
+        </View>
+      ) : null}
       {daily.state === 'ready' || daily.state === 'waiting' ? (
         <View style={styles.daily}>
           <DailyCard items={dailyReady ? daily.selection! : null} title={daily.info?.title || ''} waiting={!dailyReady}
             onOpen={() => openExit(DAILY)} onTryOn={() => daily.tryOn()} />
         </View>
+      ) : (daily.state === 'miss' || daily.state === 'exhausted') && !nothing ? (
+        // (With no idea at all the stage below says why itself: one reason on the screen, not two.)
+        <View style={styles.daily}>
+          {/* No look fits well enough today: why, in one line, and the closest fix. */}
+          <DailyCard items={null} title="" onOpen={() => {}} onTryOn={() => {}}
+            miss={daily.state === 'miss' ? { label: t('Сегодня без образа дня'), line: daily.fix, actionLabel: daily.fixAdds ? t('Добавить') : undefined, onAction: onWardrobe }
+              : { label: t('Образ дня'), line: t('Все образы дня скрыты'), actionLabel: t('Вернуть'), onAction: daily.restore }} />
+        </View>
       ) : null}
       {nothing ? (
         <View style={styles.emptyWrap}>
           <EmptyLight />
-          <StageEmpty title={hidden.length ? t('Все варианты просмотрены') : gapsLine || t('Добавь вещи или выбери другой повод и стиль.')}
-            actionLabel={t(hidden.length ? 'Вернуть варианты' : gapsLine ? 'Добавить вещи' : 'К гардеробу')} onAction={hidden.length ? () => { setHidden([]); setOpenId(null); } : onWardrobe} />
+          {!canDress ? <StageEmpty title={t('Чтобы собрать образ, добавь верх и низ — или платье.')} actionLabel={t('К гардеробу')} onAction={onWardrobe} />
+            : allHidden ? <StageEmpty title={t('Все варианты просмотрены')} hint={t('Все образы для повода «{event}» скрыты.', { event: occasionWord })}
+              actionLabel={t('Вернуть скрытые')} onAction={() => { setHidden([]); setOpenId(null); setFocusKey(null); }} />
+            : <StageEmpty title={t('Для повода «{event}» сегодня ничего не подходит', { event: occasionWord })} hint={fix || t('Выбери другой повод или стиль')}
+              actionLabel={fix ? t('К гардеробу') : t('Погода и стиль')} onAction={fix ? onWardrobe : openTuning} />}
         </View>
       ) : <>
         <LineUp exits={exits} index={focusIndex} caption={caption} paused={tuning || cardOpen}
@@ -427,13 +471,13 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
         {/* Try it on, keep it, or another one; at the end, what the wardrobe needs. */}
         <View style={styles.actions}>
           {focused?.kind === 'look' && focusedSave ? (
-            <LookActionRow look={focusedSave} onAdded={saveFocused} skipLabel={t('Другой')} skipHint={t(focused.key === DAILY ? 'Не сегодня' : 'Не сейчас')} onSkip={skipFocused}>
-              <StageButton label={t('Примерить')} onPress={tryFocused} />
+            <LookActionRow look={focusedSave} onAdded={saveFocused} skipLabel={exits.length > 1 ? t('Следующий') : undefined} skipHint={t('Показать следующий образ')} onSkip={showNext}>
+              <StageButton label={t('Примерить')} onPress={tryFocused} compact={narrow} />
             </LookActionRow>
           ) : focused?.kind === 'end' ? (
             <View style={styles.endActions}>
               {endKind === 'gaps' ? <StageButton label={t('Добавить вещи')} onPress={onWardrobe} style={styles.grow} compact={narrow} /> : null}
-              {hidden.length ? <StageButton variant={endKind === 'gaps' ? 'secondary' : 'primary'} label={t('Вернуть варианты')} compact={narrow}
+              {hiddenHere ? <StageButton variant={endKind === 'gaps' ? 'secondary' : 'primary'} label={t('Вернуть скрытые')} compact={narrow}
                 onPress={() => { setHidden([]); setOpenId(null); setFocusKey(null); }} style={styles.grow} /> : null}
             </View>
           ) : <View style={styles.actionsPlaceholder} />}
@@ -442,7 +486,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     </>}
 
     {/* Weather, precipitation, the style and the piece to build around, from the settings button. */}
-    <StudioSheet visible={tuning} title={t('Погода и основа образа')} onClose={() => { Keyboard.dismiss(); setTuning(false); }}>
+    <StudioSheet visible={tuning} title={t('Погода и стиль')} onClose={() => { Keyboard.dismiss(); setTuning(false); }}>
       <View style={styles.group}>
         <Heading>{t('Погода рядом с тобой')}</Heading>
         <View style={styles.liveRow}>
@@ -461,7 +505,8 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
               style={[font('semibold'), styles.fieldInput, { color: c.ink }]} />
             <Text style={[font('regular'), styles.unit, { color: c.soft }]}>°C</Text>
           </View>
-          <Text style={[font('regular'), styles.muted, { color: c.soft, flex: 1, alignSelf: 'center' }]}>{t(weather.trim() ? 'Своя температура вместо текущей' : 'Температура подставлена автоматически; можно ввести свою')}</Text>
+          <Text style={[font('regular'), styles.muted, { color: c.soft, flex: 1, alignSelf: 'center' }]}>{weather.trim() ? t('Своя температура вместо текущей')
+            : live ? t('По погоде рядом сейчас {temp}. Можно ввести свою.', { temp: formatDegrees(Math.round(live.temperature)) }) : t('Введи температуру, и образы учтут погоду')}</Text>
         </View>
         {weather.trim() && temperature === null ? <View style={styles.errorRow}><View style={[styles.errorDot, { backgroundColor: c.tally }]} />
           <Text style={[font('regular'), styles.muted, { color: c.ink }]}>{t('Температура от −60 до +60 °C')}</Text></View> : null}
@@ -474,13 +519,15 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
       </View>
       <View style={styles.group}>
         <Heading>{t('Стиль')}</Heading>
-        <Words value={style} onChange={value => { setStyle(value); fresh(); }} options={STYLES.map(value => [value, t(value)])} />
+        <Words value={style} onChange={value => { setStyle(value); fresh(); }} options={STYLES.map(value => [value, styleName(value)])} />
       </View>
       <View style={styles.group}>
         <Heading>{t('Вокруг какой вещи')}</Heading>
         <OptionPicker options={['any', ...items.map(item => item.id)]} value={anchor?.id || 'any'} labels={Object.fromEntries([['any', t('Без привязки к вещи')], ...items.map(item => [item.id, item.name])])}
           onChange={value => { setAnchorId(value); fresh(); }} label={t('Основа образа')} />
       </View>
+      {/* Every choice applies at once; the button says so and closes the sheet. */}
+      <StageButton label={t('Применить')} onPress={() => { Keyboard.dismiss(); setTuning(false); }} style={styles.apply} />
     </StudioSheet>
 
     {/* The card of a look, opened from the stage or the look of the day's window: the figure large on the stage, its
@@ -494,9 +541,13 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
           <Text accessibilityRole="header" style={[font('semibold'), styles.cardTitle, { color: c.ink }]} {...fitLines(about.title, 2)}>{about.title}</Text>
           {why ? <Text style={[font('regular'), styles.cardWhy, { color: c.soft }]} numberOfLines={expanded ? undefined : 3}>{why}</Text> : null}
         </View>
-        <LookActionRow look={toSave} onAdded={saved} skipLabel={t('Другой')} skipHint={t(cardDaily ? 'Не сегодня' : 'Не сейчас')} onSkip={hide}>
+        <LookActionRow look={toSave} onAdded={saved}>
           <StageButton label={t('Примерить')} onPress={tryOnIdea} />
         </LookActionRow>
+        {/* Hides this look for good (it sinks in the ideas from now on); «Следующий» on the stage only moves on. */}
+        <AppPressable haptics="selection" accessibilityRole="button" accessibilityHint={t('Этот образ больше не будет в идеях')} hitSlop={12} onPress={hide} style={styles.never}>
+          <Text style={[font('medium'), styles.neverText, styles.link, { color: c.soft }]}>{t('Не предлагать')}</Text>
+        </AppPressable>
         {/* The pieces; tapping one offers what could replace it (the anchor piece, and the look of the day, stay as they are). */}
         <View style={styles.section}>
           <Heading>{t('Вещи в образе')}</Heading>
@@ -527,12 +578,13 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
         <View style={[styles.matchRow, { borderTopColor: c.line }]}>
           <Text style={[font('regular'), styles.body, { color: c.soft }]} numberOfLines={2}>
             <Text style={[font('semibold'), { color: c.ink }]}>{`${about.match.percent}%`}</Text>
-            {`  ${t(verdictOf(about.match.percent))}${about.palette.length ? ` · ${about.palette.slice(0, 3).map(color => t(color).toLocaleLowerCase()).join(', ')}` : ''}`}
+            {`  ${t(VERDICT_TEXT[about.match.verdict])}${about.palette.length ? ` · ${about.palette.slice(0, 3).map(color => t(color).toLocaleLowerCase()).join(', ')}` : ''}`}
           </Text>
-          {about.advice.warnings.slice(0, 1).map(warning => <View key={warning} style={styles.warning}>
+          {about.match.problems.slice(0, 1).map(warning => <View key={warning} style={styles.warning}>
             <View style={[styles.errorDot, { backgroundColor: c.tally }]} />
             <Text style={[font('regular'), styles.body, { color: c.ink }]}>{warning}</Text>
           </View>)}
+          {about.match.notices.map(notice => <Text key={notice} style={[font('regular'), styles.muted, { color: c.soft }]}>{notice}</Text>)}
         </View>
         {/* «Советы», folded: the checks one by one, swaps worth making, the stylist's other tips, makeup and hair. */}
         <AppPressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={[styles.details, { borderTopColor: c.line }]}>
@@ -541,7 +593,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
         </AppPressable>
         {expanded ? <View style={styles.tips}>
           <MatchSummary percent={about.match.percent} criteria={about.match.criteria} detailed />
-          {about.advice.warnings.slice(1).map(warning => <View key={warning} style={styles.warning}>
+          {about.match.problems.slice(1).map(warning => <View key={warning} style={styles.warning}>
             <View style={[styles.errorDot, { backgroundColor: c.tally }]} />
             <Text style={[font('regular'), styles.body, { color: c.ink }]}>{warning}</Text>
           </View>)}
@@ -583,8 +635,6 @@ function CardBoard({ items, height, named, onPiece }: { items: WardrobeItem[]; h
   );
 }
 
-/** The verdict for a match, in the same words as MatchSummary. */
-const verdictOf = (percent: number) => percent >= 85 ? 'Отлично подходит' : percent >= 70 ? 'Хорошо подходит' : percent >= 55 ? 'Подходит с оговорками' : 'Слабое совпадение';
 
 /** A piece's tile in the card: a square, the garment whole on the raised ground (a photograph as a print), its frame red when chosen. */
 function Tile({ item, selected }: { item: WardrobeItem; selected?: boolean }) {
@@ -621,7 +671,7 @@ const styles = StyleSheet.create({
   headText: { flex: 1, minWidth: 0 },
   title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
   titleNarrow: { fontSize: 26, lineHeight: 32 },
-  subPress: { alignSelf: 'flex-start', minHeight: 24, justifyContent: 'center' },
+  subPress: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 24, justifyContent: 'center' },
   sub: { fontSize: 15, lineHeight: 21 },
   link: { textDecorationLine: 'underline' },
   occasions: { flexGrow: 0, marginHorizontal: -20, marginTop: 14 },
@@ -639,6 +689,11 @@ const styles = StyleSheet.create({
   endActions: { flexDirection: 'row', gap: 8 },
   grow: { flex: 1 },
   emptyWrap: { flex: 1, justifyContent: 'center' },
+  note: { marginTop: 8 },
+  noteText: { fontSize: 13, lineHeight: 18, flexShrink: 1 },
+  never: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', marginTop: -6 },
+  neverText: { fontSize: 14, lineHeight: 20 },
+  apply: { marginTop: 8 },
   group: { gap: 10 },
   section: { gap: 10, marginTop: 6 },
   heading: { fontSize: 16, lineHeight: 21 },

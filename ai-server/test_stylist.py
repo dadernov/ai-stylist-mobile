@@ -37,6 +37,53 @@ class CheckTest(unittest.TestCase):
         self.assertTrue(stylist.check(['tee', 'jeans', 'sneakers', 'leather'], WARDROBE, 17, 'rain'))
 
 
+class WeatherAndOccasionTest(unittest.TestCase):
+    """The stylist obeys the weather and the occasion as the app judges them (2026-12-22: a satin dress in the snow, a hoodie at an interview)."""
+
+    def test_no_bare_legs_in_the_cold(self):
+        self.assertIsNone(stylist.check(['dress', 'heels', 'puffer'], WARDROBE, -3))
+        self.assertIsNone(stylist.check(['tee', 'skirt', 'heels', 'leather'], WARDROBE, 3))
+        self.assertTrue(stylist.check(['dress', 'tights', 'heels', 'puffer'], WARDROBE, -3), 'tights cover the legs')
+        self.assertTrue(stylist.check(['tee', 'skirt', 'heels', 'leather'], WARDROBE, 8), 'an ordinary skirt still does at 8°C')
+        self.assertIsNone(stylist.check(['tee', 'shorts', 'heels'], WARDROBE, 14), 'shorts are summery: not below 12°C')
+        self.assertEqual(stylist.cold_legs([item('maxi', 'Низ', 'Макси-юбка')], 2), [], 'a long skirt keeps the legs warmer')
+
+    def test_boots_in_the_snow_when_there_are_boots(self):
+        wardrobe = WARDROBE + [item('boots', 'Обувь', 'Ботинки'), item('sandals', 'Обувь', 'Сандалии')]
+        self.assertIsNone(stylist.check(['sweater', 'jeans', 'sneakers', 'puffer'], wardrobe, -2, 'snow'))
+        self.assertTrue(stylist.check(['sweater', 'jeans', 'boots', 'puffer'], wardrobe, -2, 'snow'))
+        self.assertTrue(stylist.check(['sweater', 'jeans', 'sneakers', 'puffer'], WARDROBE, -2, 'snow'), 'no boots to choose: trainers do')
+        self.assertIsNone(stylist.check(['sweater', 'jeans', 'sandals', 'puffer'], wardrobe + [], -2))
+
+    def test_the_occasion_rules_out_what_the_app_rules_out(self):
+        wardrobe = WARDROBE + [item('hoodie', 'Верх', 'Худи'), item('trousers', 'Низ', 'Брюки'), item('loafers', 'Обувь', 'Лоферы')]
+        self.assertIsNone(stylist.check(['hoodie', 'trousers', 'loafers'], wardrobe, 18, event='Собеседование'))
+        self.assertTrue(stylist.check(['hoodie', 'trousers', 'loafers'], wardrobe, 18, event='Прогулка'))
+        self.assertIsNone(stylist.check(['tee', 'jeans', 'sneakers'], wardrobe, 18, event='Театр'))
+        sporty = [dict(entry, profile={'formality': 1}) if entry['id'] == 'tee' else entry for entry in wardrobe]
+        self.assertIsNone(stylist.check(['tee', 'trousers', 'loafers'], sporty, 18, event='Совещание'))
+        self.assertTrue(stylist.check(['tee', 'trousers', 'loafers'], sporty, 18, event='Работа'))
+
+    def test_compose_passes_the_occasion_to_the_check(self):
+        answer = json.dumps({'looks': [
+            {'ids': ['tee', 'jeans', 'sneakers'], 'title': 'Tee and jeans'},
+            {'ids': ['dress', 'tights', 'heels'], 'title': 'Dress'}]})
+        with mock.patch.object(stylist, '_call', return_value=answer), mock.patch.object(stylist.style_space, 'harmony', return_value=None):
+            looks = stylist.compose(WARDROBE, {'temperature': 18, 'event': 'Театр'}, 4)
+        self.assertEqual([look['itemIds'] for look in looks], [['dress', 'tights', 'heels']])
+
+    def test_a_dress_of_the_old_section_is_offered(self):
+        wardrobe = [dict(entry, section='Платья') if entry['id'] == 'dress' else entry for entry in WARDROBE]
+        answer = json.dumps({'looks': [{'ids': ['dress', 'heels', 'bag'], 'title': 'Dress'}]})
+        with mock.patch.object(stylist, '_call', return_value=answer), mock.patch.object(stylist.style_space, 'harmony', return_value=None):
+            looks = stylist.compose(wardrobe, {'temperature': 22, 'event': 'Свидание'}, 4)
+        self.assertEqual([look['itemIds'] for look in looks], [['dress', 'heels', 'bag']])
+
+    def test_the_prompt_names_the_weather_rules(self):
+        self.assertIn('Legs freeze first', stylist.COMPOSE_PROMPT)
+        self.assertIn('closed warm shoes', stylist.COMPOSE_PROMPT)
+
+
 LAYERS = WARDROBE + [item('tee2', 'Верх', 'Футболка'), item('longsleeve', 'Верх', 'Лонгслив'), item('shirt', 'Верх', 'Рубашка'),
                      item('cardigan', 'Верх', 'Кардиган'), item('trench', 'Верхняя одежда', 'Тренч', 3)]
 

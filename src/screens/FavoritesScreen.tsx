@@ -9,6 +9,7 @@ import { GeneratedLook } from '../types/looks';
 import { WardrobeItem } from '../data/mock';
 import { reanchorTryOnUri } from '../services/tryOnPhotos';
 import { bareTwin, journalTryOn, piecesChanged } from '../domain/favorites';
+import { lookTitleOf } from '../domain/lookName';
 import { LookEditor } from '../components/LookEditor';
 import { StudioSheet } from '../components/studio/StudioSheet';
 import { PhotoViewer, useGallerySave } from '../components/ResultKit';
@@ -37,8 +38,10 @@ type FavoritesScreenProps = {
   modelUri?: string;
   onRemove: (id: string) => void;
   onEdit: (id: string, change: { title: string; itemIds: string[]; newId: string }) => void;
-  /** To the fitting room, to pick garments: the empty roll's button. */
+  /** To the fitting room, to pick garments: a look with none of its pieces left. */
   onGoToBuilder?: () => void;
+  /** To the ideas: the empty favourites' button («Собрать образ»), as its words say. */
+  onGoToIdeas?: () => void;
   /** The part the screen opens on; the favourites by default. */
   initialPart?: FavoritesPart;
   /** «Все примерки» shows only the try-ons with this garment. */
@@ -51,7 +54,14 @@ type FavoritesScreenProps = {
 
 type Filter = 'all' | 'tried';
 
-const lookTitle = (look: GeneratedLook, t: (key: string) => string) => look.title.split(' + ').map(part => t(part)).join(' + ');
+/**
+ * A look's name, the same as its try-on's in «Примерки» (domain/lookName lookTitleOf): a name of its pieces reads as a
+ * phrase; a name of its own stays, its parts translated (an old idea's «Рубашка + Джинсы» are categories).
+ */
+const lookTitle = (look: GeneratedLook, pieces: WardrobeItem[], t: (key: string) => string) => {
+  const named = lookTitleOf(look.title, pieces, t('и')).title;
+  return named === look.title ? look.title.split(' + ').map(part => t(part)).join(' + ') : named;
+};
 
 /**
  * «Образы»: the title, the switch «Избранное | Примерки», and a plain grid of looks (a try-on's photograph, or the look's
@@ -59,7 +69,7 @@ const lookTitle = (look: GeneratedLook, t: (key: string) => string) => look.titl
  * large with its exit number, one primary action, share, the heart and «Ещё» with every other action. The try-ons are
  * GenerationHistory, the same grid and the same opened view.
  */
-export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, onEdit, onGoToBuilder, beautyAdvice, initialPart = 'favorites', historyItemId, request, onOpenItem }: FavoritesScreenProps) {
+export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, onEdit, onGoToBuilder, onGoToIdeas, beautyAdvice, initialPart = 'favorites', historyItemId, request, onOpenItem }: FavoritesScreenProps) {
   const Alert = useAppDialog();
   const t = useT();
   const { lang } = useLanguage();
@@ -115,7 +125,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
     (id: string) => {
       // A try-on that joined a look saved bare takes only itself away.
       const joined = looks.some(look => look.id === id && look.joined);
-      Alert.alert(t(joined ? 'Убрать примерку?' : 'Удалить образ?'), t(joined ? 'Образ останется в избранном без примерки.' : 'Вернуть её не получится.'), [
+      Alert.alert(t(joined ? 'Убрать примерку?' : 'Удалить образ?'), t(joined ? 'Образ останется в избранном без примерки.' : 'Вернуть его не получится.'), [
         { text: t('Отмена'), style: 'cancel' },
         { text: t('Удалить'), style: 'destructive', onPress: () => { setEditing(false); setDetails(false); if (!joined) setOpenId(null); onRemove(id); } }
       ]);
@@ -148,7 +158,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
       setEditing(false);
     };
     // The picture shows the old pieces: it stays in the history, and leaves this look only when asked.
-    if (changed && look.tryOnImageUri) Alert.alert(t('Изменить состав?'), t('Примерка показывает прежние вещи: она уйдёт из образа, но останется в «Истории».'), [
+    if (changed && look.tryOnImageUri) Alert.alert(t('Изменить состав?'), t('Примерка показывает прежние вещи: она уйдёт из образа, но останется в «Примерках».'), [
       { text: t('Отмена'), style: 'cancel' },
       { text: t('Изменить'), onPress: apply }
     ]);
@@ -180,13 +190,13 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
   const grid: GridLook[] = useMemo(() => shown.map(look => {
     const picture = pictureOf(look);
     const pieces = look.itemIds.map(id => itemsById[id]).filter(Boolean) as WardrobeItem[];
-    return { key: look.id, uri: picture?.uri, items: pieces, name: lookTitle(look, t),
+    return { key: look.id, uri: picture?.uri, items: pieces, name: lookTitle(look, pieces, t),
       note: picture ? (picture.at ? lookDay(picture.at, localeFor(lang)) : t('Примерка')) : t('Без примерки') };
   }), [shown, shapes, journal, itemsById, t, lang]);
 
   const pictureUri = before && beforeUri ? beforeUri : openTryOn;
   const more: MoreAction[] = open ? [
-    ...(openTryOn ? [{ key: 'download', icon: Download, label: t(gallery.status === 'saved' ? 'Сохранено в галерею' : 'Скачать'), disabled: gallery.status === 'saving', onPress: () => { void gallery.save(); } }] : []),
+    ...(openTryOn ? [{ key: 'download', icon: Download, label: t(gallery.status === 'saved' ? 'Скачано' : 'Скачать'), disabled: gallery.status === 'saving', onPress: () => { void gallery.save(); } }] : []),
     { key: 'edit', icon: Pencil, label: t('Изменить'), onPress: () => setEditing(true) },
     { key: 'details', icon: Shirt, label: t('Вещи и советы'), onPress: () => setDetails(true) },
     ...(beforeUri && openTryOn ? [{ key: 'compare', icon: ArrowLeftRight, label: t(before ? 'Показать примерку' : 'Показать фото до'), onPress: () => setBefore(value => !value) }] : []),
@@ -204,8 +214,8 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
           active={filter === 'tried' ? t('Только с примеркой') : null} onReset={() => setFilter('all')} />
         {empty ? (
           <View style={styles.empty}>
-            {!looks.length ? <StageEmpty title={t('Нажми на сердце у образа в «Идеях» или у готовой примерки, и он останется здесь.')}
-              actionLabel={onGoToBuilder ? t('Собрать образ') : undefined} onAction={onGoToBuilder} />
+            {!looks.length ? <StageEmpty title={t('Здесь будут образы, которые тебе понравились')} hint={t('Нажми на сердце у образа в «Идеях» или у готовой примерки.')}
+              actionLabel={onGoToIdeas ? t('Собрать образ') : undefined} onAction={onGoToIdeas} />
               : <StageEmpty title={t('Пока ничего не примерено')} actionLabel={t('Показать все')} onAction={() => setFilter('all')} />}
           </View>
         ) : (
@@ -217,9 +227,9 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
 
       {/* The opened look, full screen; its sheets and viewers are drawn inside it. */}
       <LookView visible={Boolean(current)} onClose={close}
-        picture={open ? { key: `${open.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: before ? undefined : pictureUri ? shapes(pictureUri) : null, items: openItems, label: lookTitle(open, t) } : null}
+        picture={open ? { key: `${open.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: before ? undefined : pictureUri ? shapes(pictureUri) : null, items: openItems, label: lookTitle(open, openItems, t) } : null}
         number={exit ? exitText(exit, jobs) : null}
-        name={open ? lookTitle(open, t) : ''}
+        name={open ? lookTitle(open, openItems, t) : ''}
         line={open ? (openTryOn && openAt ? t('Примерка от {date}', { date: formatLookDate(openAt, localeFor(lang)) }) : openTryOn ? '' : `${t('Без примерки')} · ${t('Вещей: {count}', { count: openItems.length })}`) : ''}
         primary={open && openTryable ? { label: t(openTryOn ? 'Примерить снова' : 'Примерить'), onPress: () => confirm.ask(openItems.map(item => item.name), () => tryOnLook(open), !openTryOn) } : null}
         share={open && openTryOn ? () => sharing.offer({ uri: openTryOn, items: openItems, title: open.title }) : null}
@@ -231,12 +241,12 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
         {/* The look's name and pieces, changed in its own sheet. */}
         <StudioSheet visible={editing && Boolean(current)} title={t('Редактировать образ')} onClose={() => setEditing(false)} height="88%">
           {open && editing ? (
-            <LookEditor key={open.id} title={lookTitle(open, t)} itemIds={open.itemIds} items={items} onCancel={() => setEditing(false)}
-              onSave={(title, itemIds) => saveEdit(open, title === lookTitle(open, t) ? open.title : title, itemIds)} />
+            <LookEditor key={open.id} title={lookTitle(open, openItems, t)} itemIds={open.itemIds} items={items} onCancel={() => setEditing(false)}
+              onSave={(title, itemIds) => saveEdit(open, title === lookTitle(open, openItems, t) ? open.title : title, itemIds)} />
           ) : null}
         </StudioSheet>
         {/* What the look holds: its facts, its pieces, the try-on's warnings, the makeup and hair advice. */}
-        <StudioSheet visible={details && Boolean(current)} title={open ? lookTitle(open, t) : ''} onClose={() => setDetails(false)}>
+        <StudioSheet visible={details && Boolean(current)} title={open ? lookTitle(open, openItems, t) : ''} onClose={() => setDetails(false)}>
           {open ? <FrameDetails facts={meta.join(', ')} pieces={open.itemIds.map(id => ({ id, item: itemsById[id], name: itemsById[id]?.name || t('Удалённая вещь') }))}
             onOpenItem={onOpenItem ? id => { setDetails(false); setOpenId(null); setTimeout(() => onOpenItem(id), SHEET_CLOSE_MS); } : undefined}
             warnings={warnings} beauty={beautyAdvice ? { makeup: open.makeup, hair: open.hair } : null} /> : null}

@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { WardrobeItem } from '../data/mock';
-import { DAILY_EVENT, DAILY_STYLE, DailyLookRecord, decodeDailyLook, localDay, pickDailyLook, skipDailyLook } from '../domain/dailyLook';
-import { buildLooks, lookCore, Precipitation } from '../domain/outfits';
+import { DAILY_MIN_PERCENT, DailyLookRecord, decodeDailyLook, localDay, pickDailyLook, qualifyingLooks, restoreDailyLooks, scopeOf, skipDailyLook } from '../domain/dailyLook';
+import { assessLook, buildLooks, closestFix, lookCore, Precipitation, wardrobeCanDress, wardrobeFix } from '../domain/outfits';
 import { accountKey } from '../services/accountStorage';
 import { loadValidated, saveJson } from '../services/storage';
-import { Weather } from '../services/weather';
 import { GeneratedLook } from '../types/looks';
 import { Gender } from '../types/profile';
 import { LookTaste, LookVote, lookExact } from '../domain/lookTaste';
@@ -13,8 +12,6 @@ import { VoteHandler } from './LookVote';
 import { boardPieces } from './lineup/board';
 import { useFavoriteColors } from './useFavoriteColors';
 
-const HERO_STYLE = DAILY_STYLE;
-const HERO_EVENT = DAILY_EVENT;
 // Location can wait on an unanswered permission prompt; the look of the day does not wait for ever.
 const WEATHER_PATIENCE = 8000;
 
@@ -24,7 +21,11 @@ export type DailyAbout = { selection: WardrobeItem[]; title: string; look: Gener
 type Options = {
   items: WardrobeItem[]; gender: Gender; beautyAdvice: boolean; favoriteItemIds: string[]; dismissed: string[];
   login?: string;
-  weather: Weather | null; weatherSettled: boolean; precipitation: Precipitation;
+  /** The occasion and style chosen on the Ideas screen: the look of the day is the best of their ideas for today. */
+  event: string; style: string;
+  /** Today's weather as the ideas use it (null: unknown); wind only from the live weather. */
+  temperature: number | null; precipitation: Precipitation; wind: number | null; weatherSettled: boolean;
+  t: (source: string, vars?: Record<string, string | number>) => string;
   about: (look: GeneratedLook) => DailyAbout;
   onTryOn: (ids: string[]) => void;
   /** `taste` as it was when the screen opened orders the picks; `votes` are live, and the heart adds a like to them. */
@@ -34,14 +35,18 @@ type Options = {
 };
 
 /**
- * The look of the day: exit 01 of today's line-up. Picked once a day (kept per account) when the weather is known or
- * given up on; «Не сегодня» puts it aside for today and the next pick takes its place. It never generates anything itself:
- * a try-on costs real money, so only its «Примерить» hands the look on (onTryOn).
+ * The look of the day: the best of today's ideas for the chosen occasion and style, under today's weather, picked from the
+ * same scored looks as the ideas (buildLooks, scored by assessLook) and never one scored below DAILY_MIN_PERCENT. Kept per
+ * account for the day (and the occasion): the same look all day while it still fits. «Не предлагать» puts it aside and the
+ * next pick takes its place. It never generates anything itself: a try-on costs real money, so only its «Примерить» hands
+ * the look on (onTryOn).
  *
- * `state`: 'none' (an empty wardrobe or nothing to offer), 'waiting' (reading the day's choice, or the weather),
- * 'exhausted' (every pick of the day put aside), 'ready' (the look, its words, and what its buttons do).
+ * `state`: 'none' (an empty wardrobe, or one with nothing to dress in: the ideas ask for clothes themselves), 'waiting'
+ * (reading the day's choice, or the weather), 'miss' (no look fits well enough today: `fix` says what would help),
+ * 'exhausted' (every fitting look of the day put aside: `restore` brings them back), 'ready' (the look, its words, and what
+ * its buttons do).
  */
-export function useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dismissed, login, weather, weatherSettled, precipitation, about, onTryOn, taste, votes, onVote, onSkip }: Options) {
+export function useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dismissed, login, event, style, temperature, precipitation, wind, weatherSettled, t, about, onTryOn, taste, votes, onVote, onSkip }: Options) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') setNow(new Date()); });
@@ -62,22 +67,27 @@ export function useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dis
   const [patient, setPatient] = useState(true);
   useEffect(() => { const timer = setTimeout(() => setPatient(false), WEATHER_PATIENCE); return () => clearTimeout(timer); }, []);
   const settled = weatherSettled || !patient;
-  const temperature = weather ? Math.round(weather.temperature) : null;
   const favoriteColors = useFavoriteColors(login);
-  const candidates = useMemo(() => buildLooks(items, HERO_STYLE, HERO_EVENT, temperature === null ? '' : `${temperature}°C`, temperature, gender, beautyAdvice, {
-    favoriteItemIds, precipitation, wind: weather?.wind ?? null, dismissed, favoriteColors, taste
-  }), [items, temperature, gender, beautyAdvice, favoriteItemIds, precipitation, weather?.wind, dismissed, favoriteColors, taste]);
+  const context = useMemo(() => ({ style, event, temperature, precipitation, wind }), [style, event, temperature, precipitation, wind]);
+  // The ideas' own looks for this occasion (no anchor), scored as the ideas score them; only those that fit well enough.
+  const ideas = useMemo(() => buildLooks(items, style, event, temperature === null ? '' : `${temperature}°C`, temperature, gender, beautyAdvice, {
+    favoriteItemIds, precipitation, wind, dismissed, favoriteColors, taste
+  }), [items, style, event, temperature, gender, beautyAdvice, favoriteItemIds, precipitation, wind, dismissed, favoriteColors, taste]);
+  const candidates = useMemo(() => qualifyingLooks(ideas), [ideas]);
+  const known = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
+  const fits = useMemo(() => (itemIds: string[]) => assessLook(itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[], context).percent >= DAILY_MIN_PERCENT, [known, context]);
   // Picked once the weather is known or given up on, so the day's look is not locked in on no weather.
   useEffect(() => {
     // The colour answer counts too: the day's look is not locked in before it is read.
     if (record === undefined || !settled || favoriteColors === undefined) return;
-    const next = pickDailyLook(candidates, items, record, day, dismissed);
+    const next = pickDailyLook(candidates, items, record, day, dismissed, { event, style, fits });
     if (next !== record) remember(next);
-  }, [record, settled, favoriteColors, candidates, items, day, dismissed]);
+  }, [record, settled, favoriteColors, candidates, items, day, dismissed, event, style, fits]);
 
-  const current = record?.day === day && record.lookId ? record : null;
-  const look: GeneratedLook | null = useMemo(() => current ? { id: current.lookId, title: '', itemIds: current.itemIds, weather: current.temperature === null ? '' : `${current.temperature}°C`,
-    temperature: current.temperature, style: HERO_STYLE, event: HERO_EVENT, makeup: '', hair: '' } : null, [current?.lookId, current?.itemIds.join(',')]);
+  // Today's look for this occasion: a record of another occasion (switched a moment ago) is not shown while the new one is picked.
+  const current = record?.day === day && record.lookId && scopeOf(record).event === event && scopeOf(record).style === style ? record : null;
+  const look: GeneratedLook | null = useMemo(() => current ? { id: current.lookId, title: '', itemIds: current.itemIds, weather: temperature === null ? '' : `${temperature}°C`,
+    temperature, style, event, makeup: '', hair: '' } : null, [current?.lookId, current?.itemIds.join(','), temperature, style, event]);
   const info = useMemo(() => (look ? about(look) : null), [look, about]);
   const selection = info?.selection;
 
@@ -101,10 +111,24 @@ export function useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dis
   // What the stage shows: the look while any of its pieces can be drawn, else nothing.
   const shown = selection && look && boardPieces(selection).length ? selection : null;
 
-  const state: 'none' | 'waiting' | 'exhausted' | 'ready' =
-    !items.length && !current ? 'none'
+  // Every look that fits put aside today, or none that fits at all.
+  const allSkipped = Boolean(candidates.length) && Boolean(record?.day === day && record.skipped.length)
+    && candidates.every(other => record!.skipped.includes(lookCore(other.itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[])));
+  const state: 'none' | 'waiting' | 'miss' | 'exhausted' | 'ready' =
+    !items.length || !wardrobeCanDress(items) ? 'none'
       : record === undefined || (!settled && !current) ? 'waiting'
       : look && info && shown ? 'ready'
-      : record?.skipped.length && record.day === day ? 'exhausted' : 'none';
-  return { state, now, settled, look, info, selection: shown, tryOn, saved, skip };
+      : allSkipped ? 'exhausted'
+      : !candidates.length ? 'miss'
+      // A pick on its way (the occasion just changed): the same row says so, nothing jumps.
+      : 'waiting';
+  // The one thing that would help most today, in plain words; else the occasion itself is the trouble.
+  // The one piece that would give a look of the day (tried piece by piece, scored as the ideas are); else what the rules say is missing.
+  const piece = useMemo(() => state === 'miss' ? closestFix(items, context, DAILY_MIN_PERCENT, gender, t) || wardrobeFix(items, context, t) : null,
+    [state, items, context, gender, t]);
+  const fix = state === 'miss' ? piece || t('Выбери другой повод или стиль') : '';
+  /** The fix is a piece to add (the card offers «Добавить»), not another occasion. */
+  const fixAdds = Boolean(piece);
+  const restore = () => { if (record) remember(restoreDailyLooks(record)); };
+  return { state, now, settled, look, info, selection: shown, tryOn, saved, skip, fix, fixAdds, restore };
 }

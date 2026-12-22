@@ -124,7 +124,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
   const pictureUri = before && selected?.sourceUri ? selected.sourceUri : readable;
   const warning = selected?.result?.warning;
   const more: MoreAction[] = selected ? [
-    ...(selected.result ? [{ key: 'download', icon: Download, label: t(gallery.status === 'saved' ? 'Сохранено в галерею' : 'Скачать'), disabled: gallery.status === 'saving', onPress: () => { void gallery.save(); } }] : []),
+    ...(selected.result ? [{ key: 'download', icon: Download, label: t(gallery.status === 'saved' ? 'Скачано' : 'Скачать'), disabled: gallery.status === 'saving', onPress: () => { void gallery.save(); } }] : []),
     { key: 'details', icon: Shirt, label: t('Вещи и советы'), onPress: () => setDetails(true) },
     ...(selected.result && selected.sourceUri ? [{ key: 'compare', icon: ArrowLeftRight, label: t(before ? 'Показать примерку' : 'Показать фото до'), onPress: () => setBefore(value => !value) }] : []),
     ...(selected.status === 'retry' ? [{ key: 'check', icon: RefreshCw, label: t('Проверить результат'), disabled: checkingId === selected.id, onPress: () => check(selected) }] : [])
@@ -140,7 +140,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
       <View style={styles.empty}>
         {ready ? <StageEmpty title={t(itemId ? 'С этой вещью пока нет примерок' : 'Пока нет примерок')}
           actionLabel={t(itemId && byId.has(itemId) ? 'Примерить вещь' : 'К примерке')} onAction={() => onTryOn(itemId && byId.has(itemId) ? [itemId] : [])} />
-          : <StageEmpty title={t('История ещё загружается.')} />}
+          : <StageEmpty title={t('Примерки ещё загружаются.')} />}
       </View>
     )}
     <ChoiceSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title={t('Вещь в образе')} value={itemId || ''}

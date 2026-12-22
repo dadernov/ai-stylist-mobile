@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useT } from '../constants/i18n';
 import { WardrobeItem } from '../data/mock';
-import { DAILY_EVENT, DAILY_STYLE, decodeDailyLook, greetingName, pickDailyLook } from '../domain/dailyLook';
+import { decodeDailyLook, greetingName, pickDailyLook, qualifyingLooks, scopeOf } from '../domain/dailyLook';
 import { LookVote, buildTaste } from '../domain/lookTaste';
 import { lookName } from '../domain/lookName';
 import { createSerial, DEFAULT_MORNING, decodeMorningSettings, MorningSettings, opensIdeas, planMorning, weatherIsFresh } from '../domain/morningLook';
@@ -63,10 +63,12 @@ export function useMorningLook(input: Input): MorningControl {
       const clock = new Date();
       const fresh = weatherIsFresh(record, clock);
       const known = new Map(now.items.map(item => [item.id, item]));
-      const candidates = buildLooks(now.items, DAILY_STYLE, DAILY_EVENT, '', record?.temperature ?? null, now.gender, now.beautyAdvice,
-        { favoriteItemIds: now.favoriteItemIds, dismissed: now.dismissed, favoriteColors: colors ?? undefined, taste: buildTaste(now.votes, Date.now()) });
+      // The occasion and style the look of the day was last chosen for on the Ideas screen; only looks that fit well enough.
+      const scope = scopeOf(record);
+      const candidates = qualifyingLooks(buildLooks(now.items, scope.style, scope.event, '', record?.temperature ?? null, now.gender, now.beautyAdvice,
+        { favoriteItemIds: now.favoriteItemIds, dismissed: now.dismissed, favoriteColors: colors ?? undefined, taste: buildTaste(now.votes, Date.now()) }));
       const lookFor = (day: string) => {
-        const chosen = pickDailyLook(candidates, now.items, record?.day === day ? record : null, day, now.dismissed);
+        const chosen = pickDailyLook(candidates, now.items, record?.day === day ? record : null, day, now.dismissed, scope);
         if (!fresh || !chosen.lookId) return null;
         return lookName(chosen.itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[], translate('и')) || null;
       };

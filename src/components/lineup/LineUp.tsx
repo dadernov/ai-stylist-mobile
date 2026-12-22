@@ -58,6 +58,7 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
   const c = useStageColors();
   const reduced = useReducedMotion();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const short = windowHeight < 640;
   const [stage, setStage] = useState<{ width: number; height: number } | null>(null);
   const geometry = useMemo(() => lineupGeometry(stage?.width ?? windowWidth, stage?.height ?? 0), [stage, windowWidth]);
   const count = exits.length;
@@ -212,7 +213,7 @@ export function LineUp({ exits, index, onFocus, onOpen, caption, paused }: Props
   const stageLabel = exit ? (exit.kind === 'look' ? `${exit.name}. ${caption}` : exit.kind === 'search' ? exit.note : exit.label) : '';
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, short && styles.wrapShort]}>
       <View ref={stageRef} style={[styles.stage, WEB_CLIP]} {...pan.panHandlers}
         onLayout={event => { const { width: w, height: h } = event.nativeEvent.layout; setStage(current => current && current.width === w && current.height === h ? current : { width: w, height: h }); measureFloor(); }}
         accessible focusable={Platform.OS === 'web'} accessibilityRole={count > 1 ? 'adjustable' : 'button'} accessibilityLabel={stageLabel}
@@ -318,8 +319,10 @@ function Caption({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, minHeight: 170 + PAGER_HEIGHT },
+  // A phone of 568 pt with a line over the stage (the stylist unavailable): the board gives way before the buttons do.
+  wrapShort: { minHeight: 130 + PAGER_HEIGHT },
   // The stage runs edge to edge; it is the one flexible child of a screen of fixed height.
-  stage: { flex: 1, minHeight: 170, marginHorizontal: -20, overflow: 'hidden' },
+  stage: { flex: 1, minHeight: 130, marginHorizontal: -20, overflow: 'hidden' },
   plane: { position: 'absolute', top: 0, left: 0, right: 0 },
   caption: { height: 28, justifyContent: 'center', alignItems: 'center' },
   captionText: { fontSize: 14, lineHeight: 19 }

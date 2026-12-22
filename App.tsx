@@ -636,6 +636,7 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
           onRemove={(id) => setFavoriteLooks((prev) => removeFavorite(prev, id))}
           onEdit={(id, change) => setFavoriteLooks((prev) => editFavorite(prev, id, change))}
           onGoToBuilder={() => setActiveTab('fitting')}
+          onGoToIdeas={() => setActiveTab('recommendations')}
           initialPart={looksPart}
           historyItemId={looksItemId}
           request={looksRequest}

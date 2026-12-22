@@ -4,8 +4,7 @@ import { Download, Heart, LucideIcon, Share2, Shirt } from 'lucide-react-native'
 import { useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
 import { WardrobeItem } from '../data/mock';
-import { isLegwear } from '../domain/legwear';
-import { lookName } from '../domain/lookName';
+import { lookTitleOf } from '../domain/lookName';
 import { saveTryOnToGallery } from '../services/tryOnExport';
 import { AppPressable } from './AppPressable';
 import { useFavorites, useSaveLook } from './SaveLook';
@@ -50,14 +49,8 @@ export function useGallerySave(uri: string | null | undefined, draft?: boolean) 
  * (a dress, a jacket), the rest following it.
  */
 export function coverLines(name: string, pieces: WardrobeItem[], and: string, garments?: { name: string }[]): { title: string; rest: WardrobeItem[] } {
-  const joined = (list: { name: string }[]) => list.map(piece => piece.name).join(' + ');
-  const own = Boolean(name) && name !== joined(pieces) && (!garments?.length || name !== joined(garments));
-  if (own || !pieces.length) return { title: name, rest: pieces };
-  const phrase = lookName(pieces, and);
-  if (phrase) return { title: phrase, rest: pieces.filter(piece => !(['Верх', 'Низ'].includes(piece.section) && !isLegwear(piece))) };
-  const lead = pieces.find(piece => piece.section === 'Верх' || piece.section === 'Платья')
-    ?? pieces.find(piece => piece.section === 'Верхняя одежда') ?? pieces[0];
-  return { title: lead.name, rest: pieces.filter(piece => piece !== lead) };
+  // One function names a try-on everywhere: here, in «Примерки» and in «Избранное» (domain/lookName).
+  return lookTitleOf(name, pieces, and, garments);
 }
 
 /** One of the two buttons under a result: an icon and the words, squared, outlined in the page's ink; a saved look's is filled with it. */

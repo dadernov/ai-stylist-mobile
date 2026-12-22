@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useT } from '../constants/i18n';
-import { Criterion, CRITERION_LABELS } from '../domain/outfits';
+import { Criterion, CRITERION_LABELS, VERDICT_TEXT, verdictOf } from '../domain/outfits';
 import { useStageColors } from './stage/tokens';
 import { font } from './studio/studio';
 
@@ -11,7 +11,8 @@ const MARK: Record<Criterion['status'], string> = { good: '✓', ok: '–', bad:
 export function MatchSummary({ percent, criteria, detailed = false }: { percent: number; criteria: Criterion[]; detailed?: boolean }) {
   const c = useStageColors();
   const t = useT();
-  const verdict = percent >= 85 ? 'Отлично подходит' : percent >= 70 ? 'Хорошо подходит' : percent >= 55 ? 'Подходит с оговорками' : 'Слабое совпадение';
+  // The same words as the card's headline: one scale (domain/outfits verdictOf).
+  const verdict = VERDICT_TEXT[verdictOf(percent)];
   const tone = (status: Criterion['status']) => (status === 'good' ? c.ink : c.soft);
   return (
     <View style={styles.wrap} accessibilityLabel={t('Совпадение {percent}%', { percent })}>
