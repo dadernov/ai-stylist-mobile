@@ -27,12 +27,16 @@ class RequestGuard:
         if not protected and not auth:
             return await self.app(scope, receive, send)
         headers = Headers(scope=scope)
+        # «Забыл пароль?» before signing in: a few small fields to /support, no pictures (app.py takes only that kind).
+        signed_out_support = path == '/support' and scope['method'] == 'POST' and not (headers.get('x-session-token') or '').strip()
         try:
-            if protected:
+            if signed_out_support:
+                access.require_app(headers.get('authorization'))
+            elif protected:
                 await asyncio.to_thread(access.require_account, headers.get('authorization'), headers.get('x-session-token'))
             else:
                 access.require_app(headers.get('authorization'))
-            limit = 8192 if auth else int(os.getenv('AI_MAX_REQUEST_BYTES', str(30 * 1024 * 1024)))
+            limit = 8192 if auth or signed_out_support else int(os.getenv('AI_MAX_REQUEST_BYTES', str(30 * 1024 * 1024)))
             length = headers.get('content-length')
             if length is not None:
                 try:

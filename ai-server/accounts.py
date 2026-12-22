@@ -225,6 +225,27 @@ def delete_account(login: str):
     return existed
 
 
+def set_password(login: str, password: str):
+    """A new password for an existing account (manage.py password): every session ends, the lockout is lifted.
+
+    Returns False when there is no such account. The old password stops working at once; the person signs in again with
+    the new one on each device.
+    """
+    login = normalise_login(login)
+    validate_credentials(login, password)
+    with _LOCK:
+        database = _database()
+        if database.execute("SELECT 1 FROM users WHERE login = ?", (login,)).fetchone() is None:
+            return False
+        database.execute("UPDATE users SET password = ?, failed_attempts = 0, locked_until = 0 WHERE login = ?",
+                         (hash_password(password), login))
+        database.execute("DELETE FROM sessions WHERE login = ?", (login,))
+        database.commit()
+        for key in [key for key in _address_misses if key[0] == login]:
+            del _address_misses[key]
+    return True
+
+
 def profile(login: str):
     with _LOCK:
         row = _database().execute("SELECT login, display_name FROM users WHERE login = ?", (login,)).fetchone()

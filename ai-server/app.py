@@ -1959,15 +1959,25 @@ async def _blocking_photo_problems(content):
 
 
 @app.post("/support")
-async def support_send(request: Request, background: BackgroundTasks, device: str = Depends(access.require_account)):
+async def support_send(request: Request, background: BackgroundTasks, device: str | None = Depends(access.app_session),
+                       x_real_ip: str | None = Header(default=None)):
     """«Написать в поддержку»: text, up to four screenshots and where the person was (support.py).
 
     Multipart fields: text, screen, appVersion, platform, language, kind (optional:
-    `more_tryons` = «Запросить ещё примерки»); the pictures
+    `more_tryons` = «Запросить ещё примерки», `password_reset` = «Забыл пароль?»); the pictures
     as file parts (`images`, repeated; any file part counts). Stored first, then
     forwarded to Telegram after the answer.
+
+    Signed out, only «Забыл пароль?» is taken (kind=password_reset with the `login` it is about, no pictures): nothing
+    is reset here, the owner runs manage.py password after checking who asks. The answer is the same whether the
+    login exists or not.
     """
     form = await request.form()
+    if device is None:
+        try:
+            return await _password_reset_request(form, background, (x_real_ip or '').strip()[:64])
+        finally:
+            await form.close()
     try:
         field = lambda name: form.get(name) if isinstance(form.get(name), str) else ''
         uploads = [value for _, value in form.multi_items() if isinstance(value, StarletteUploadFile)]
@@ -1983,6 +1993,28 @@ async def support_send(request: Request, background: BackgroundTasks, device: st
         await form.close()
     record = await asyncio.to_thread(support.submit, device, field('text'), field('screen'), field('appVersion'),
                                      field('platform'), field('language'), images, None, field('kind'))
+    background.add_task(support.forward, record['id'])
+    return {'id': record['id'], 'createdAt': support.iso(record['created_at'])}
+
+
+async def _password_reset_request(form, background: BackgroundTasks, address: str):
+    field = lambda name: form.get(name) if isinstance(form.get(name), str) else ''
+    if field('kind').strip() != 'password_reset':
+        raise HTTPException(401, "Нужно войти в аккаунт.")
+    if any(isinstance(value, StarletteUploadFile) for _, value in form.multi_items()):
+        raise HTTPException(422, 'Сюда скриншоты не нужны: только логин.')
+    login = accounts.normalise_login(field('login'))
+    if not accounts.LOGIN_PATTERN.match(login):
+        raise HTTPException(422, 'Логин: 3–32 символа, латиница, цифры, точка, дефис или подчёркивание.')
+    busy = 'Запрос уже у нас. Мы ответим, как только сменим пароль.'
+    access.throttle(f'address:{address or "?"}', 'password_reset', support.RESET_PER_ADDRESS_PER_HOUR, 3600, busy)
+    access.throttle(f'login:{login}', 'password_reset', support.RESET_PER_LOGIN_PER_HOUR, 3600, busy)
+    line = support.PASSWORD_RESET_LINE.format(login=login)
+    extra = ' '.join(field('text').split())[:300]
+    # The first line always names the login, whatever the app sent with it (how to reach the person, say).
+    text = extra if extra.startswith(line) else (f'{line}\n{extra}' if extra else line)
+    record = await asyncio.to_thread(support.submit, login, text, 'auth', field('appVersion'), field('platform'),
+                                     field('language'), [], None, 'password_reset')
     background.add_task(support.forward, record['id'])
     return {'id': record['id'], 'createdAt': support.iso(record['created_at'])}
 

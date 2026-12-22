@@ -6,6 +6,7 @@
     sudo ... manage.py grant masha --new            # завести аккаунт: пароль напечатается один раз
     sudo ... manage.py list                         # кто в бете, сколько потрачено, когда обновится
     sudo ... manage.py revoke masha                 # снова суточный лимит по умолчанию
+    sudo ... manage.py password masha               # новый пароль (забыла старый): напечатается один раз
     sudo ... manage.py support list                 # последние сообщения
     sudo ... manage.py support show <id>            # одно сообщение целиком, пути к скриншотам
     sudo ... manage.py support resend               # переслать в Telegram то, что не ушло
@@ -24,6 +25,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ENV_FILE = '/etc/wardrobe-ai.env'
+# No 0/O/o, 1/l/I: a password read aloud or retyped from a screenshot comes out right (the same as the bot's).
+PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+PASSWORD_LENGTH = 12
+
+
+def one_time_password():
+    return ''.join(secrets.choice(PASSWORD_ALPHABET) for _ in range(PASSWORD_LENGTH))
 
 
 def load_env(path):
@@ -140,6 +148,25 @@ def cmd_revoke(args):
     return 1
 
 
+def cmd_password(args):
+    """«Забыл пароль?» in the beta: the person writes to support, the owner runs this and hands over the new password."""
+    import accounts
+    login = accounts.normalise_login(args.login)
+    if accounts.profile(login) is None:
+        print(f'Аккаунта «{login}» нет. Проверь логин: manage.py list покажет тех, кто в бете.')
+        return 1
+    password = one_time_password()
+    try:
+        accounts.set_password(login, password)
+    except Exception as exc:
+        print(f'Не удалось сменить пароль: {getattr(exc, "detail", exc)}')
+        return 1
+    print(f'Новый пароль для {login}: {password}')
+    print('Он больше нигде не хранится — передай его человеку сейчас. Старый пароль больше не работает,')
+    print('все входы на устройствах закрыты: войти нужно заново с новым паролем.')
+    return 0
+
+
 def _short(text, limit=70):
     text = ' '.join((text or '').split())
     return text if len(text) <= limit else text[:limit - 1] + '…'
@@ -220,6 +247,9 @@ def parser():
     revoke = commands.add_parser('revoke', help='отозвать грант')
     revoke.add_argument('login')
     revoke.set_defaults(handler=cmd_revoke)
+    password = commands.add_parser('password', help='новый пароль для аккаунта (печатается один раз)')
+    password.add_argument('login')
+    password.set_defaults(handler=cmd_password)
     help_support = commands.add_parser('support', help='сообщения в поддержку')
     help_support.add_argument('action', choices=('list', 'show', 'resend'))
     help_support.add_argument('id', nargs='?', default='')

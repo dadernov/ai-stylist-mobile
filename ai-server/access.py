@@ -163,6 +163,18 @@ def require_app(authorization: str | None = Header(default=None)):
     return True
 
 
+def app_session(
+    authorization: str | None = Header(default=None),
+    x_session_token: str | None = Header(default=None)
+):
+    """A known build of the app, signed in or not: the login, or None before signing in.
+
+    Only for what a signed-out person may do: ask support for a new password (POST /support, kind=password_reset).
+    """
+    require_app(authorization)
+    return accounts.session_owner((x_session_token or "").strip() or None)
+
+
 def require_account(
     authorization: str | None = Header(default=None),
     x_session_token: str | None = Header(default=None)
