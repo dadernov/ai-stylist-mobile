@@ -13,7 +13,7 @@ import { TryOnOptions } from './TryOnOptions';
 import { WardrobeItem } from '../data/mock';
 import { GeneratedLook } from '../types/looks';
 import { useSaveLook } from './SaveLook';
-import { DoubleTapArea, HeartBurst, ResultActions, ResultPhotoControls, ResultPieces, useGallerySave } from './ResultKit';
+import { coverLines, DoubleTapArea, HeartBurst, ResultActions, ResultPhotoControls, ResultPieces, useGallerySave } from './ResultKit';
 import { RESULT_GAP } from './studio/resultLayout';
 import { tapHaptic } from '../services/haptics';
 import { GarmentOptions } from '../domain/garmentOptions';
@@ -149,6 +149,9 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
     if (next !== page && next >= 0 && next < pages.length) setPage(next);
   };
   const busy = Boolean(current?.busy);
+  // The look's name in words, never a long chain of garment names cut mid-word («… + Ту…»): «Рубашка и джинсы», a dress by
+  // its own name; a name the look was given stands. Two lines at most.
+  const heading = setup ? coverLines(setup.title, setup.items, t('и')).title : current ? coverLines(current.title, current.items, t('и')).title : '';
 
   return (
     // The window animates itself: the modal comes and goes at once, so the sheet under it can
@@ -169,9 +172,9 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
             <SheetGestureContext.Provider value={drag.hub}>
             <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
               <View style={styles.header}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.title, { color: ink }]}>{t('Примерка')}</Text>
-                  <Text style={[styles.subtitle, { color: inkSoft(isDark) }]} numberOfLines={1}>{setup ? setup.title : current?.title}</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[styles.title, { color: ink }]} numberOfLines={1}>{t('Примерка')}</Text>
+                  <Text style={[styles.subtitle, { color: inkSoft(isDark) }]} numberOfLines={2}>{heading}</Text>
                 </View>
                 {/* While the look generates the cross folds the window into the corner. */}
                 <Pill size="icon" icon={busy ? ChevronDown : X} accessibilityLabel={t(busy ? 'Свернуть' : 'Закрыть')} onPress={close} />
@@ -245,8 +248,11 @@ function SetupGate({ setup }: { setup: StageSetup }) {
   const more = useMoreTryons(spent ? plan : null, 'tryon-sheet');
   const asking = more.status !== 'none';
   const replace = setup.onReplacePhoto;
+  // No photo of the person yet (a garment's «Примерить» before any photo): never a dead end, the button adds it here and
+  // the look comes back to this step with it.
+  const noPhoto = !setup.photoUri && !spent;
   // The one plain line over the button: the photo first (it decides the button), else what is left.
-  const photoLine = spent ? '' : tier === 'blocking' ? words.advice(photo?.issue) || words.reason(photo?.issue)
+  const photoLine = spent || noPhoto ? '' : tier === 'blocking' ? words.advice(photo?.issue) || words.reason(photo?.issue)
     : tier === 'warning' ? words.advice(photo?.issue) : tier === 'checking' ? t('Проверяем фото…') : tier === 'unchecked' ? t('Фото не проверено') : '';
   return (
     <View style={styles.gate}>
@@ -254,6 +260,11 @@ function SetupGate({ setup }: { setup: StageSetup }) {
         <View style={styles.gateText}>
           <Text style={[font('semibold'), styles.gateTitle, { color: c.ink }]}>{beta ? t('На этот месяц примерки закончились') : t('На сегодня примерки закончились')}</Text>
           {beta && !asking ? <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('Напиши в поддержку, если нужно больше')}</Text> : null}
+        </View>
+      ) : noPhoto ? (
+        <View style={styles.gateText}>
+          <Text style={[font('semibold'), styles.gateTitle, { color: c.ink }]}>{t('Нужно твоё фото')}</Text>
+          <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('В полный рост: на нём ты и примеришь эти вещи.')}</Text>
         </View>
       ) : tier === 'blocking' ? (
         <View style={styles.gateText} accessibilityRole="alert">
@@ -274,10 +285,12 @@ function SetupGate({ setup }: { setup: StageSetup }) {
         {spent ? <>
           {asking ? <MoreTryonsAction more={more} /> : <StageButton label={beta ? t('Лимит на месяц исчерпан') : t('Лимит на сегодня исчерпан')} disabled />}
           {beta && setup.onSupport ? <StageButton variant="link" label={t('Написать в поддержку')} onPress={setup.onSupport} style={styles.gateLink} /> : null}
-        </> : tier === 'blocking' ? (
-          replace ? <StageButton label={t('Заменить фото')} onPress={replace} /> : null
+        </> : noPhoto ? (
+          <StageButton label={t('Добавить фото')} disabled={!replace} onPress={replace || (() => {})} />
+        ) : tier === 'blocking' ? (
+          replace ? <StageButton label={t('Сменить фото')} onPress={replace} /> : null
         ) : tier === 'warning' && replace ? <>
-          <StageButton label={t('Заменить фото')} onPress={replace} disabled={starting} />
+          <StageButton label={t('Сменить фото')} onPress={replace} disabled={starting} />
           <StageButton variant="secondary" label={t('Всё равно примерить')} busy={starting} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
         </> : (
           <StageButton label={t('Примерить')} icon={PersonStanding} busy={starting || tier === 'checking'} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
@@ -298,6 +311,10 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
   // Before/after of the finished look: a new result starts on the result.
   const [showBefore, setShowBefore] = useState(false);
   useEffect(() => { setShowBefore(false); }, [resultUri]);
+  // The result stands (its reveal has ended): only then its actions and its photo controls come up, so the generating view
+  // holds until the picture is decoded and nothing but the result ever stands under «В избранное», «Скачать».
+  const [standing, setStanding] = useState(false);
+  useEffect(() => { if (!done) setStanding(false); }, [done]);
   // The photo answers only to a double tap: it saves the look, and a second one changes nothing.
   const [burst, setBurst] = useState(0);
   const doubleTap = () => {
@@ -314,11 +331,11 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
   return (
     <View style={{ flex: 1 }}>
       <GenerationView jobKey={key} busy={busy} label={busyLabel} stage={stage} startedAt={page.startedAt} sourceUri={sourceUri} photoUri={photoUri} resultUri={resultUri} active={active}
-        garments={items.map(item => item.imageUri)} flash showBefore={showBefore} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около полминуты. Можно свернуть окно: примерка не остановится.')}
+        garments={items.map(item => item.imageUri)} flash showBefore={showBefore} onRevealEnd={() => setStanding(true)} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около полминуты. Можно свернуть окно: примерка не остановится.')}
         renderResult={fit => <DoubleTapArea enabled={done} onDoubleTap={doubleTap}><ZoomableImage uri={resultUri!} resizeMode={fit} accessibilityLabel={t('Результат')} /></DoubleTapArea>}
-        overlay={done ? <>
+        overlay={standing ? <>
           <HeartBurst shot={burst} />
-          <ResultPhotoControls onShare={onShare} compare={sourceUri ? { before: showBefore, onToggle: () => setShowBefore(value => !value) } : undefined} />
+          <ResultPhotoControls onShare={onShare} compare={sourceUri ? { before: showBefore, onChange: setShowBefore } : undefined} />
         </> : null} />
 
       {!busy && (error || (warning && done)) ? (
@@ -329,7 +346,9 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
       ) : null}
 
       {done ? (
-        <View style={styles.result}>
+        // Laid out from the moment it is done (the frame does not jump at the reveal), shown once the look stands.
+        <View style={[styles.result, !standing && styles.waiting]} pointerEvents={standing ? 'auto' : 'none'}
+          accessibilityElementsHidden={!standing} importantForAccessibility={standing ? 'auto' : 'no-hide-descendants'}>
           <ResultPieces items={items.map(item => ({ id: item.id, name: item.name, imageUri: item.imageUri }))} />
           <ResultActions gallery={gallery} save={save} onAgain={onRegenerate} />
         </View>
@@ -337,7 +356,7 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
         <View style={styles.actions}>
           <View style={styles.row}>
             {onCheck ? <Pill style={{ flex: 1 }} icon={RefreshCw} title={t('Проверить результат')} onPress={onCheck} />
-              : <Pill style={{ flex: 1 }} icon={RefreshCw} title={t('Попробовать снова')} onPress={onRegenerate} />}
+              : <Pill style={{ flex: 1 }} icon={RefreshCw} title={t('Примерить снова')} onPress={onRegenerate} />}
             <Pill style={{ flex: 1 }} title={t('Готово')} onPress={onDone} />
           </View>
         </View>
@@ -359,7 +378,8 @@ const styles = StyleSheet.create({
   dotActive: { width: 16 },
   frame: { flex: 1, minHeight: 150, alignSelf: 'center' },
   status: { paddingTop: 8, gap: 4 },
-  result: { gap: RESULT_GAP, paddingTop: RESULT_GAP, paddingBottom: 8 },
+  result: { gap: RESULT_GAP, paddingTop: RESULT_GAP, paddingBottom: 4 },
+  waiting: { opacity: 0 },
   note: { ...font('regular'), fontSize: 13, lineHeight: 18 },
   actions: { gap: 10, paddingTop: 12, paddingBottom: 8 },
   setup: { flexGrow: 1, gap: 10, paddingBottom: 4 },

@@ -152,8 +152,8 @@ export function ProfileScreen({
             style={asking ? styles.afterRequest : undefined} />
 
           <SettingsPanel>
-            <SettingsRow title={t('Фото для примерки')} value={t(modelUri ? 'Заменить' : 'Добавить')} onPress={() => setSourceOpen(true)}
-              accessibilityLabel={t(modelUri ? 'Заменить фото' : 'Добавить фото')} />
+            <SettingsRow title={t('Фото для примерки')} value={t(modelUri ? 'Сменить фото' : 'Добавить фото')} onPress={() => setSourceOpen(true)}
+              accessibilityLabel={t(modelUri ? 'Сменить фото' : 'Добавить фото')} />
             {modelUri ? <PhotoAdvice uri={modelUri} /> : null}
             <SettingsRow title={t('Тема')} right={
               <SegmentSwitch accessibilityLabel={t('Тема')} value={mode} onChange={setMode}
@@ -162,7 +162,8 @@ export function ProfileScreen({
             <SettingsRow title={t('Язык')} value={LANGUAGES.find(item => item.code === lang)?.label} onPress={() => setLanguageOpen(true)} />
           </SettingsPanel>
 
-          <SettingsPanel title={t('Стиль')}>
+          {/* What the ideas take into account (Пол, the beauty tips, the morning look): named for what it does. */}
+          <SettingsPanel title={t('Идеи под тебя')}>
             <StylePreferencesFields gender={gender} beautyAdvice={beautyAdvice} onGenderChange={onGenderChange} onBeautyChange={onBeautyChange} />
             <MorningLookSettings morning={morning} />
           </SettingsPanel>

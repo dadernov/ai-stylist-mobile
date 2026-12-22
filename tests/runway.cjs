@@ -74,7 +74,11 @@ assert.match(room, /!modelUri \? \{ label: t\('Добавить фото'\), onP
 assert.match(room, /!count \? \{ label: t\('Примерить'\), onPress: onTryOn, hint: [^}]*disabled: true \}/, 'nothing chosen: the button waits');
 assert.match(room, /dock\.onSetupRemove\(id => setSelectedIds/, 'a «−» on the step takes it out of the choice');
 assert.match(room, /<DevelopingImage key=\{current\.id\} revealKey=\{current\.id\}/);
-assert.match(room, /if \(played\) setFlashShot\(shot => shot \+ 1\)/);
+// The flash goes off as the decoded result comes up under it (DevelopingImage flashCut), never over the person's photo.
+assert.match(room, /flashCut/);
+assert.match(room, /onRevealStart=\{\(\) => \{ revealing\.current = current\.id; setRevealingId\(current\.id\); setFlashShot\(shot => shot \+ 1\)/);
+// A result arriving stands at once: no cross-fade from the person's photo; «До | После» alone moves between them.
+assert.match(room, /fade\.setValue\(result \? 1 : 0\); \}, \[result\?\.imageUri\]\);/);
 assert.ok(!/PaperBackdrop|paperFor|PillButton|borderRadius: 999|Glass/.test(room), 'nothing of the older rooms');
 assert.ok(!/resizeMode="cover"/.test(room));
 // The photo before a try-on is a crisp print: nothing laid over it (no falloff, no fades into the ground).

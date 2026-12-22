@@ -1,6 +1,7 @@
 import type { ViewInstance } from 'react-native';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, PanResponder, Platform, ScrollView, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
+import { FadeRow } from '../stage/FadeRow';
+import { Animated, Easing, Image, PanResponder, Platform, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { Plus } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
 import { useLanguage, useT } from '../../constants/i18n';
@@ -352,6 +353,8 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   // The «Помощь» tag takes the title row's right end: ＋ stays beside the title, «Все вещи» moves under it, after the count.
   const helpRoom = useHelpRoom();
   const allItems = !empty ? <StageButton variant="link" label={t('Все вещи')} onPress={() => setLineupOpen(true)} /> : null;
+  const plus = <StageIconButton icon={Plus} size={40} label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} />;
+  const crowded = Boolean(helpRoom) && width < 360 && !empty;
 
   // The ruler: the list on screen (a section, or the whole collection with its sections' starts as taller ticks); its
   // mark rides the stage's live position, so it follows a swipe on the native side.
@@ -370,16 +373,20 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   return (
     <View style={styles.screen}>
       {/* The title and how many; at the right «Все вещи» and ＋. The giant number starts under them, never against them. */}
-      <StageTitle title={t('Гардероб')} subtitle={empty ? undefined : countText} aside={helpRoom ? allItems : undefined} style={{ paddingRight: helpRoom }} right={(
+      {/* A narrow phone with the «Поддержка» tag: the title keeps its line whole, ＋ goes down beside «Все вещи». */}
+      <StageTitle title={t('Гардероб')} subtitle={empty ? undefined : countText} style={{ paddingRight: crowded ? 0 : helpRoom }}
+        aside={helpRoom ? (crowded ? <View style={styles.headerRight}>{allItems}{plus}</View> : allItems) : undefined}
+        // Crowded: only the title's own line keeps clear of the tag; the line under it takes the whole width.
+        right={crowded ? <View style={{ width: Math.max(0, helpRoom - 12) }} /> : (
         <View style={styles.headerRight}>
           {helpRoom ? null : allItems}
-          <StageIconButton icon={Plus} size={40} label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} />
+          {plus}
         </View>
       )} />
 
       {/* The categories: plain words, the one shown underlined with a red line of light. */}
       {words.length > 2 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.wordList} contentContainerStyle={styles.words}>
+        <FadeRow style={styles.wordList} contentContainerStyle={styles.words}>
           {words.map(word => {
             const on = section === word;
             return (
@@ -390,7 +397,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
               </AppPressable>
             );
           })}
-        </ScrollView>
+        </FadeRow>
       ) : <View style={styles.wordGap} />}
 
       {/* The stage: the number behind, the garments in the light, taps in bands. */}
@@ -431,7 +438,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
       {list.length > 1 ? (
         <Scrubber plain count={list.length} current={Math.min(index, list.length - 1)} position={rulerPosition} marks={rulerMarks}
           width={rulerWidth} style={styles.ruler} onSeek={seek}
-          accessibilityLabel={t('Коллекция')} accessibilityValueText={placeText || undefined} />
+          accessibilityLabel={t('Гардероб')} accessibilityValueText={placeText || undefined} />
       ) : null}
 
       {/* Under the stage, three things: the name, one plain line with «1 из 6», the buttons. */}

@@ -195,15 +195,19 @@ function SessionGate() {
     else if (hadSession.current) { hadSession.current = false; void cancelMorningNotifications(); }
   }, [session]);
   const logout = async () => {
+    const leaving = session?.login;
     try {
-      const leaving = session?.login;
       await signOut(session);
-      setError('');
-      setAuthMode('signIn');
-      setSession(null);
-      // The batch under way ends with the session: it does not start up by itself at the next sign-in.
-      if (leaving) { await new Promise(resolve => setTimeout(resolve, 100)); await storage.removeItem(accountKey(leaving, 'addQueue')).catch(() => {}); }
-    } catch { setError(t('Не удалось завершить выход. Попробуй ещё раз.')); }
+    } catch { setError(t('Не удалось выйти из аккаунта. Попробуй ещё раз.')); return; }
+    // Signed out: from here nothing can say the sign-out failed (a stale line on the sign-in screen).
+    setError('');
+    setAuthMode('signIn');
+    setSession(null);
+    // The batch under way ends with the session: it does not start up by itself at the next sign-in.
+    if (leaving) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      try { await storage.removeItem(accountKey(leaving, 'addQueue')); } catch { /* a leftover queue is cleared by its own owner next time */ }
+    }
   };
   const removeAccount = async () => {
     if (!session) return;
@@ -767,8 +771,8 @@ function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: 
           <AppPressable key={tab.key} haptics="selection" style={tabStyles.tab}
             accessibilityRole="tab" accessibilityLabel={t(tab.label)} accessibilityState={{ selected: isActive }} onPress={() => onSelect(tab.key)}>
             <View style={tabStyles.iconBox}>
-              <Icon size={23} strokeWidth={isActive ? 1.9 : 1.6} color={ink} />
-              {isActive ? <View style={[tabStyles.dot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
+              {/* The active tab is the ink and a heavier line, nothing more: a red dot there read as a badge. */}
+              <Icon size={23} strokeWidth={isActive ? 2.1 : 1.5} color={ink} />
             </View>
             <Text style={[font(isActive ? 'semibold' : 'medium'), tabStyles.name, narrow && tabStyles.nameNarrow, { color: ink }]} {...fitLines(t(tab.label), 1, 0.8)}>{t(tab.label)}</Text>
           </AppPressable>
@@ -783,8 +787,6 @@ const tabStyles = StyleSheet.create({
   strip: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'stretch', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 3 },
   tab: { flex: 1, minHeight: TAB_TOUCH, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 2 },
   iconBox: { width: 28, height: 26, alignItems: 'center', justifyContent: 'center' },
-  // The tally: a small lamp at the icon's top right.
-  dot: { position: 'absolute', top: -1, right: -3, width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   name: { fontSize: 12, lineHeight: 15, letterSpacing: 0 },
   nameNarrow: { fontSize: 11, lineHeight: 14 }
 });

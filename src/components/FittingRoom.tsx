@@ -2,7 +2,7 @@ import { usePhotoPicker } from './usePhotoPicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Download, Share2, X } from 'lucide-react-native';
+import { Check, Download, Heart, Share2, X } from 'lucide-react-native';
 import { SegmentSwitch } from './SettingsRows';
 import { WardrobeItem } from '../data/mock';
 import { STAGE } from '../constants/theme';
@@ -36,7 +36,7 @@ import { TryOnJob } from '../services/tryOnJobs';
 import { lookFromJob } from '../domain/favorites';
 import { useSaveLook } from './SaveLook';
 import { isLegwear } from '../domain/legwear';
-import { accessorySlot, TRYON_SECTIONS } from '../domain/accessories';
+import { accessorySlot, tryOnSection } from '../domain/accessories';
 import { coverRect, STAGE_IMAGES } from './stage/images';
 import { ExitNumber } from './stage/ExitNumber';
 import { exitText, jobNumber } from './stage/exits';
@@ -75,7 +75,6 @@ type Props = {
 
 /** The app's content inset (App: content paddingHorizontal): the stage and the numbers run past it to the screen's edges. */
 const EDGE = 16;
-const supportedSections = TRYON_SECTIONS;
 const onePiece = new Set(['Платье', 'Сарафан', 'Комбинезон']);
 
 // How many garments of a section one look can layer, and how many the upper
@@ -174,7 +173,8 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
   // The wardrobe in the collection's order (its sections as the wardrobe shows them), each with what the try-on can do.
   const collection = useMemo(() => collectionOrder(items, COLLECTION_SECTIONS), [items]);
   const pickEntries = useMemo<PickItem[]>(() => collection.map(item => {
-    const supported = supportedSections.includes(item.section);
+    // A dress of the old «Платья» section counts as the one-piece top it is (domain/accessories).
+    const supported = tryOnSection(item);
     return { item, disabled: !(supported && item.imageUri), status: !supported ? t('Примерка недоступна') : !item.imageUri ? t('Нет фото') : undefined };
   }), [collection, t]);
   // «Примерить · 3 вещи»: the button that sends the chosen ones, in the plural the count takes.
@@ -228,7 +228,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
           onWardrobe={onWardrobe} onHistory={() => setExitsOpen(true)} />
       )}
 
-      <ExitsSheet visible={exitsOpen} title={t('Недавние примерки')} rows={exitRows} more={Math.max(0, jobs.length - exitRows.length)} onClose={() => setExitsOpen(false)}
+      <ExitsSheet visible={exitsOpen} title={t('История примерок')} rows={exitRows} more={Math.max(0, jobs.length - exitRows.length)} onClose={() => setExitsOpen(false)}
         onPick={id => { setExitsOpen(false); const job = jobs.find(one => one.id === id); if (job) show(job); }}
         onAll={onOpenHistory ? () => { setExitsOpen(false); onOpenHistory(); } : undefined} />
       <PhotoSourcePicker visible={sourceOpen} onClose={() => setSourceOpen(false)} onSelect={source => { void pickModel(source); }} />
@@ -259,6 +259,8 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   useStageScene({ light: dock.windowUp ? 'none' : 'spot', floor: 0.32 });
 
   const count = selectedIds.length;
+  // A narrow phone: the button says the count alone («Примерить · 5»), so it stays one line.
+  const narrowBar = windowWidth < 360;
   const words = usePhotoWords();
   const spent = planExhausted(plan);
   const beta = plan?.kind === 'beta';
@@ -270,7 +272,7 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   const left = plan ? t('Осталось {left} из {total}', { left: plan.remaining, total: plan.credits }) : '';
   // The one button, and the one plain line over it.
   const action: { label: string; onPress: () => void; hint: string; disabled: boolean; busy?: boolean; icon?: typeof Check } = !modelUri ? { label: t('Добавить фото'), onPress: onAddPhoto, hint: t('Нужно фото в полный рост'), disabled: false }
-    : photoBlocked ? { label: t('Заменить фото'), onPress: onChangePhoto, hint: noteJoin(t('Это фото не подходит'), words.reason(photoBlocked)), disabled: false }
+    : photoBlocked ? { label: t('Сменить фото'), onPress: onChangePhoto, hint: noteJoin(t('Это фото не подходит'), words.reason(photoBlocked)), disabled: false }
     : !items.length ? { label: t('Добавить вещи'), onPress: onWardrobe, hint: t('Гардероб пока пуст'), disabled: false }
     : spent && more.status !== 'none' ? { label: asked ? (more.status === 'sent' ? t('Запрос отправлен') : t('Запрос сохранён')) : t('Запросить ещё примерки'),
       onPress: more.request, hint: asked ? moreNote : moreNote || t('На этот месяц примерки закончились'), disabled: asked, busy: more.status === 'sending', icon: asked ? Check : undefined }
@@ -278,7 +280,7 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
       hint: beta ? t('Напиши в поддержку, если нужно больше') : t('Новые примерки будут завтра'), disabled: true }
       : !count ? { label: t('Примерить'), onPress: onTryOn, hint: noteJoin(t('Выбери верх, низ, обувь или сумку'), windowHeight < 700 ? '' : left), disabled: true }
         // On a short phone the grid keeps the room the time would take; what to do is always said.
-        : { label: tryOnLabel, onPress: onTryOn, hint: noteJoin(layersHint ? t('До четырёх слоёв верха, в естественном порядке') : windowHeight < 700 ? '' : t('≈ 1 минута'), left), disabled: false };
+        : { label: narrowBar ? t('Примерить · {count}', { count }) : tryOnLabel, onPress: onTryOn, hint: noteJoin(layersHint ? t('До четырёх слоёв верха, в естественном порядке') : windowHeight < 700 ? '' : t('≈ 1 минута'), left), disabled: false };
   // On a narrow phone two links go under the title, so neither is squeezed; one keeps to the title's line. The «Помощь»
   // tag takes the row's right end: the links always go under the title then (as «Все вещи» in the wardrobe).
   const narrow = windowWidth < 360;
@@ -286,8 +288,8 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   const linksBelow = room ? Boolean(modelUri) || hasHistory : narrow && Boolean(modelUri) && hasHistory;
   const links = (
     <View style={styles.links}>
-      {modelUri ? <StageButton variant="link" label={t('Сменить фото')} accessibilityLabel={t('Заменить фото')} onPress={onChangePhoto} /> : null}
-      {hasHistory ? <StageButton variant="link" label={t('История')} accessibilityLabel={t('Недавние примерки')} onPress={onHistory} /> : null}
+      {modelUri ? <StageButton variant="link" label={t('Сменить фото')} onPress={onChangePhoto} /> : null}
+      {hasHistory ? <StageButton variant="link" label={t('История')} accessibilityLabel={t('История примерок')} onPress={onHistory} /> : null}
     </View>
   );
   return (
@@ -296,7 +298,8 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
       <StageTitle title={t('Примерка')} size={26} right={linksBelow ? undefined : links} style={{ paddingRight: room }} />
       {linksBelow ? <View style={styles.linksBelow}>{links}</View> : null}
 
-      <Chooser entries={entries} selectedIds={selectedIds} onToggle={onToggle} empty={t('Гардероб пока пуст')} />
+      <Chooser entries={entries} selectedIds={selectedIds} onToggle={onToggle} empty={t('Гардероб пока пуст')}
+        emptyAction={{ label: t('Добавить вещь'), onPress: onWardrobe }} />
 
       {/* The bar over the tab bar: what to do, then «Очистить» and the one button. */}
       <View style={[styles.bar, { borderTopColor: c.line }]}>
@@ -339,15 +342,17 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
   const result = current.result;
   const busy = current.status === 'pending';
   const [after, setAfter] = useState(true);
-  useEffect(() => { setAfter(true); }, [result?.imageUri]);
   // «Before» is the very photo this look was made from; a look without it on record has no comparison rather than a wrong one.
   const beforeUri = result ? current.sourceUri : undefined;
   const showResult = Boolean(result && (after || !beforeUri));
-  // 1 shows the try-on, 0 the person's own photo.
-  const fade = useRef(new Animated.Value(showResult ? 1 : 0)).current;
-  useEffect(() => {
-    Animated.timing(fade, { toValue: showResult ? 1 : 0, duration: reduced ? 0 : 700, easing: Easing.bezier(0.2, 0.7, 0.2, 1), useNativeDriver: true }).start();
-  }, [showResult, reduced, fade]);
+  // 1 shows the try-on, 0 the person's own photo. A result that arrives stands at once (it comes up under the flash, never
+  // through a cross-fade from the person's photo); only «До | После» moves between them.
+  const fade = useRef(new Animated.Value(result ? 1 : 0)).current;
+  useEffect(() => { setAfter(true); fade.stopAnimation(); fade.setValue(result ? 1 : 0); }, [result?.imageUri]);
+  const compare = (next: boolean) => {
+    setAfter(next);
+    Animated.timing(fade, { toValue: next ? 1 : 0, duration: reduced ? 0 : 420, easing: Easing.bezier(0.2, 0.7, 0.2, 1), useNativeDriver: true }).start();
+  };
   const [viewer, setViewer] = useState(false);
   // The picture itself only zooms: its actions stand under it.
   const zoom = () => { onLooked(); if (result) setViewer(true); };
@@ -395,7 +400,7 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
   const note = phase === 'result' ? noteLine(things, day) : '';
   const narrow = windowWidth < 360;
   const message = gallery.message || (favorite.failed ? t('Не удалось сохранить образ. Проверь интернет и место на устройстве.') : null);
-  const exitWords = numbered ? t('Выход {n}', { n: numberText }) : '';
+  const exitWords = numbered ? t('Образ {n}', { n: numberText }) : '';
   // «Примерить снова» is a new try-on: it asks first.
   const confirm = useConfirmTryOn();
   const redo = () => confirm.ask(pieces.map(item => item.name), () => onRedo(current));
@@ -420,11 +425,11 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
         {lit && result ? (
           <View style={styles.headRight}>
             {beforeUri ? <SegmentSwitch light="show" accessibilityLabel={t('До и после')} value={after ? 'after' : 'before'}
-              onChange={value => setAfter(value === 'after')} options={[{ value: 'before', label: t('До') }, { value: 'after', label: t('После') }]} /> : null}
+              onChange={value => compare(value === 'after')} options={[{ value: 'before', label: t('До') }, { value: 'after', label: t('После') }]} /> : null}
             <StageIconButton icon={Share2} light="show" label={t('Поделиться')} onPress={() => sharing.offer({ uri: result.imageUri, items: pieces, title: current.name })} />
             {gallery.status === 'saving' ? <View style={styles.iconSlot}><ActivityIndicator size="small" color={c.ink} /></View>
               : <StageIconButton icon={gallery.status === 'saved' ? Check : Download} light="show" onPress={() => { void gallery.save(); }}
-                label={t(gallery.status === 'saved' ? 'Сохранено в галерею' : gallery.draft ? 'Сохранить черновик в галерею' : 'Сохранить в галерею')} />}
+                label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} />}
           </View>
         ) : null}
       </View>
@@ -457,13 +462,12 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
             {/* The one generation picture, while it runs and until its reveal has played; then the frame's own layers, identical under it. */}
             {current && (busy || fieldOwed) ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               <DevelopingImage key={current.id} revealKey={current.id} photoUri={current.progress?.previewUrl || modelUri || null} resultUri={result?.imageUri || null} developing={busy} isDark={isDark} startedAt={current.createdAt} stage={current.progress?.stage}
-                garments={pieces.map(item => item.imageUri)} active={visible && !dock.windowUp}
-                onRevealStart={() => { revealing.current = current.id; setRevealingId(current.id); successHaptic(); }}
+                garments={pieces.map(item => item.imageUri)} active={visible && !dock.windowUp} flashCut
+                // The result decoded: the flash goes off and the look comes up under it (DevelopingImage holds until then).
+                onRevealStart={() => { revealing.current = current.id; setRevealingId(current.id); setFlashShot(shot => shot + 1); successHaptic(); }}
                 onRevealEnd={() => {
-                  const played = revealing.current === current.id;
                   revealing.current = undefined;
                   setRevealPlayed(current.id); setRevealingId(undefined);
-                  if (played) setFlashShot(shot => shot + 1);
                 }}>
                 {result ? <Image source={{ uri: result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} /> : null}
               </DevelopingImage>
@@ -489,8 +493,9 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
       {phase === 'busy' ? <StageButton variant="secondary" label={t('Открыть примерку')} onPress={() => dock.open(current.id)} style={styles.action} />
         : phase === 'result' && result ? (
           <View style={styles.resultActions}>
-            <StageButton light="show" label={t(favorite.saved ? 'В образах' : 'Сохранить в образы')} icon={favorite.saved ? Check : undefined} busy={favorite.busy}
-              accessibilityLabel={t(favorite.saved ? 'В избранном' : 'Сохранить образ')} onPress={() => { void favorite.toggle(); }} />
+            <StageButton light="show" label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={Heart} busy={favorite.busy}
+              variant={favorite.saved ? 'secondary' : 'primary'}
+              accessibilityLabel={t(favorite.saved ? 'В избранном' : 'В избранное')} onPress={() => { void favorite.toggle(); }} />
             <View style={styles.pair}>
               <StageButton light="show" variant="secondary" label={t('Ещё вещь')} compact={narrow} style={styles.even} onPress={onMore} />
               <StageButton light="show" variant="secondary" label={t('Примерить снова')} disabled={!pieces.length} onPress={redo} compact={narrow} style={styles.even} />

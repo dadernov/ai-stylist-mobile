@@ -9,12 +9,12 @@ const src = path.join(__dirname, '../src');
 const read = file => fs.readFileSync(path.join(src, file), 'utf8');
 const L = require(path.join(src, 'components/studio/resultLayout.ts'));
 const { createDoubleTap, DOUBLE_TAP_MS, TAP_MAX_MS, TAP_SLOP } = require(path.join(src, 'components/studio/doubleTap.ts'));
-const { PREFETCH_LIMIT_MS, REVEAL_TOTAL_MS, REVEAL_WATCHDOG_MS } = require(path.join(src, 'components/studio/generationReveal.ts'));
+const { DECODE_LIMIT_MS, FLASH_PEAK_MS, REVEAL_TOTAL_MS, REVEAL_WATCHDOG_MS } = require(path.join(src, 'components/studio/generationReveal.ts'));
 const { en } = require(path.join(src, 'constants/translations.en.ts'));
 const { zh } = require(path.join(src, 'constants/translations.ts'));
 
 // The sum of the column is the room it had: nothing is left to scroll.
-const column = (photo, chrome, pieces = true) => chrome + photo + (pieces ? L.PIECE_SIZE + L.RESULT_GAP : 0) + L.RESULT_GAP + L.ACTIONS_HEIGHT;
+const column = (photo, chrome, pieces = true) => chrome + photo + (pieces ? L.PIECE_SIZE + L.RESULT_GAP : 0) + L.RESULT_GAP + L.ACTIONS_HEIGHT + 6 + L.AGAIN_HEIGHT;
 for (const [name, height, top, tabs] of [['SE 2', 667, 20, 100], ['14', 844, 47, 120]]) {
   const available = L.estimatedViewport(height, top, tabs);
   for (const pieces of [true, false]) {
@@ -27,7 +27,7 @@ assert.equal(L.resultPhotoHeight({ available: 100 }), L.MIN_PHOTO, 'never less t
 assert.ok(L.resultPhotoHeight({ available: 500, pieces: false }) > L.resultPhotoHeight({ available: 500 }), 'no pieces, more photo');
 
 // The longest labels at the narrowest phone, inside a look's card (the narrowest place): screen 16 + card 12 on each side.
-const cell = L.actionCellWidth(320 - 16 * 2 - 12 * 2) - L.ACTION_INSET * 2;
+const cell = L.actionCellWidth(320 - 16 * 2 - 12 * 2) - L.ACTION_INSET * 2 - L.ACTION_ICON_ROOM;
 for (const label of L.RESULT_ACTION_LABELS) {
   assert.ok(L.labelWidth(label) <= cell, `ru «${label}» in ${cell}`);
   for (const [lang, dictionary] of [['en', en], ['zh', zh]]) {
@@ -81,11 +81,22 @@ assert.match(read('components/SaveLook.tsx'), /if \(!look \|\| working\.current 
 assert.match(read('components/GenerationDock.tsx'), /onPress=\{\(\) => onOpen\(job\.id\)\}/, 'the small window still opens on a tap');
 
 // --- the reveal's guards --------------------------------------------------
-assert.ok(PREFETCH_LIMIT_MS + REVEAL_TOTAL_MS < REVEAL_WATCHDOG_MS, 'a slow network still plays the whole reveal before the watchdog');
+assert.ok(REVEAL_TOTAL_MS < REVEAL_WATCHDOG_MS, 'a decoded look plays its whole reveal before the watchdog');
+assert.ok(DECODE_LIMIT_MS >= 10000, 'a slow network holds the generating view rather than showing a frame still loading');
+assert.ok(FLASH_PEAK_MS >= 60 && FLASH_PEAK_MS <= 120, 'under a flash the runway leaves at its peak');
 const developing = read('components/studio/DevelopingImage.tsx');
 assert.match(developing, /running=\{active && !reduced && developing\}/);
-assert.match(developing, /\[done, active\]/);
+assert.match(developing, /\[done, active, decoded\]/);
+assert.match(developing, /if \(!decoded\) return;/, 'the runway holds until the result is decoded');
+assert.match(developing, /onLoad=\{\(\) => markDecoded\(resultUri\)\}/, 'decoded means the picture itself has loaded');
 assert.match(developing, /setTimeout\(showNow, REVEAL_WATCHDOG_MS\)/);
+assert.ok(!/peek|WIPE_HOLD/i.test(developing.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')), 'the source photo is never shown on its own after a reveal');
+// The result's actions and its photo controls wait for the reveal to end: the original never stands under them.
+const window = read('components/GenerationStage.tsx');
+assert.match(window, /onRevealEnd=\{\(\) => setStanding\(true\)\}/);
+assert.match(window, /overlay=\{standing \?/);
+// «До | После» lights what is on screen now.
+assert.match(read('components/ResultKit.tsx'), /const on = option\.before === before;/);
 for (const file of ['components/FittingRoom.tsx']) assert.match(read(file), /revealingId === /, `${file} holds its reveal`);
 
 // --- one treatment --------------------------------------------------------

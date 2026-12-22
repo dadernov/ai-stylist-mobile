@@ -19,7 +19,7 @@ import { AppPressable } from './AppPressable';
 import { GenerationStage, StagePage } from './GenerationStage';
 import { FavoritesProvider, useFavorites } from './SaveLook';
 import { lookFromJob } from '../domain/favorites';
-import { accessorySlot, TRYON_SECTIONS } from '../domain/accessories';
+import { accessorySlot, tryOnPiece, tryOnSection } from '../domain/accessories';
 import { ReadyBanner } from './ReadyBanner';
 import { useOverlay, useOverlayPlace } from './OverlayHost';
 import { DevelopingImage } from './studio/DevelopingImage';
@@ -69,7 +69,7 @@ export const useGenerationDock = () => useContext(DockContext);
 const MINI_WIDTH = 112;
 const MINI_HEIGHT = 168;
 // A garment the try-on can put on: with a photo, of a section it dresses, an accessory only where it has a place.
-const fits = (item: WardrobeItem) => Boolean(item.imageUri) && TRYON_SECTIONS.includes(item.section) && (item.section !== 'Аксессуары' || Boolean(accessorySlot(item)));
+const fits = (item: WardrobeItem) => Boolean(item.imageUri) && tryOnSection(item) && (item.section !== 'Аксессуары' || Boolean(accessorySlot(item)));
 const resultOf = (job?: TryOnJob) => job?.status === 'succeeded' && job.result ? reanchorTryOnUri(job.result.imageUri) || job.result.imageUri : null;
 const garmentsName = (items: { name: string }[]) => items.map(item => item.name).join(' + ');
 const titleOf = (job: TryOnJob) => job.name || garmentsName(job.garments || []);
@@ -157,9 +157,11 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   const asking = useRef(false);
   // The latest `begin`, for the stable `prepare`: it reads the photo and the journal of this render.
   const beginRef = useRef<(look: TryOnSetup) => Promise<void>>(async () => {});
-  const prepare = useCallback((garments: WardrobeItem[], preset?: TryOnPreset) => {
+  const prepare = useCallback((chosen: WardrobeItem[], preset?: TryOnPreset) => {
     if (asking.current) return;
     asking.current = true;
+    // A dress from the old «Платья» section goes on as the one-piece top it is (domain/accessories tryOnPiece).
+    const garments = chosen.map(tryOnPiece);
     void (async () => {
       try {
         // Asked before the window, not from its button: iOS would not show a window opened beside it, and the button would wait for ever.
@@ -250,7 +252,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
 
   // What stands in the way of a look, said on its setup step: the button there stays dim until it is solved.
   const warningsOf = (look: TryOnSetup) => [
-    !modelUri ? t('Добавь фото в полный рост в профиле.') : null,
+    // No photo: the step's own button adds it (GenerationStage's gate), nothing to say here.
     look.missing ? t('Некоторых вещей из этого образа уже нет в гардеробе.') : null,
     !look.items.some(fits) ? t('Выбери вещь с фото для примерки.') : null,
     look.items.some(item => !item.imageUri) ? t('Вещи без фото не участвуют в примерке.') : null,

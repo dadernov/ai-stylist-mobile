@@ -42,5 +42,19 @@ export default {
       transaction.onerror = () => reject(transaction.error);
     });
     await AsyncStorage.removeItem(key).catch(() => {});
+  },
+  /** The native storage has it (AsyncStorage): without it a sign-out's or a consent's clean-up threw on the web. */
+  async removeItem(key: string): Promise<void> {
+    if (usesDatabase(key)) {
+      const db = await open();
+      await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction('collections', 'readwrite');
+        transaction.objectStore('collections').delete(key);
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = () => reject(transaction.error);
+        transaction.onerror = () => reject(transaction.error);
+      });
+    }
+    await AsyncStorage.removeItem(key).catch(() => {});
   }
 };

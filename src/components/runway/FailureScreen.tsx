@@ -151,7 +151,7 @@ export function FailureScreen({ kind, jobKey, photoUri, plan, reason, onRetry, r
       <View style={styles.actions}>
         {kind === 'offline' && onRetry ? <StageButton light={light} label={retrying ? t('Повторяем…') : t('Повторить сейчас')} busy={retrying} onPress={retryNow} /> : null}
         {(kind === 'server' || kind === 'busy') && onRetry ? <StageButton light={light} label={t('Повторить')} busy={retrying} onPress={onRetry} /> : null}
-        {kind === 'photo' && onReplacePhoto ? <StageButton light={light} label={t('Заменить фото')} onPress={onReplacePhoto} /> : null}
+        {kind === 'photo' && onReplacePhoto ? <StageButton light={light} label={t('Сменить фото')} onPress={onReplacePhoto} /> : null}
         {asking ? <MoreTryonsAction more={more} light={light} /> : null}
         {kind === 'limit' && onSupport && !asking ? <StageButton light={light} label={t('Написать в поддержку')} onPress={onSupport} /> : null}
         {(kind !== 'limit' || asking) && onSupport ? <StageButton light={light} variant="link" label={t('Написать в поддержку')} onPress={onSupport} style={styles.link} /> : null}

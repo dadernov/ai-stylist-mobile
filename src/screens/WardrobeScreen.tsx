@@ -56,7 +56,8 @@ import { decodeTraits } from '../domain/garmentTraits';
 import { Check, Pencil, X, ScanLine, History, ChevronRight, Wand2, Undo2 } from 'lucide-react-native';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
 import { useGenerationDock } from '../components/GenerationDock';
-import { canTryOn } from '../components/onboarding/firstLookLogic';
+import { canTryOn as canTryOnFirst } from '../components/onboarding/firstLookLogic';
+import { tryOnPiece } from '../domain/accessories';
 
 type WardrobeScreenProps = {
   addQueue: AddQueueControl;
@@ -267,6 +268,16 @@ function AtelierInput({ value, onChangeText, placeholder }: AtelierInputProps) {
 }
 
 // Clothes crease; shoes, bags and accessories do not, and are not smoothed.
+/**
+ * Garments a batch put in the wardrobe that the person has looked at in the strip's draft («Готово» / «Изменить»): asked
+ * once each while the strip is up. They are in the wardrobe already (a closed app never loses them); the draft is where
+ * the recognised name and category are seen and put right.
+ */
+const reviewedLanded = new Set<string>();
+
+/** The try-on sheet's rule, with a dress of the old «Платья» section tried on as the one-piece top it is. */
+const canTryOn = (item: WardrobeItem) => canTryOnFirst(tryOnPiece(item));
+
 export const FLAT_SECTIONS = ['Верх', 'Низ', 'Верхняя одежда'];
 
 // What the photo source card was opened for: a new piece (into the queue), the draft's photo, or a piece in the wardrobe.
@@ -449,6 +460,24 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
     } finally { adding.current = false; setAdding(false); }
   };
   const retryConsent = async () => { if (await aiConsent.ensure()) addQueue.retryConsent(); };
+
+  // The draft of each landed garment, one at a time, in the strip: the name we gave it, what we took it for.
+  const [, setReviewTick] = useState(0);
+  const landedToReview = addQueue.queue.filter(entry => entry.itemId && (entry.stage === 'flat' || entry.stage === 'done')
+    && !reviewedLanded.has(entry.itemId) && items.some(item => item.id === entry.itemId));
+  const reviewing = landedToReview.length ? items.find(item => item.id === landedToReview[0].itemId) : undefined;
+  const landedCount = addQueue.queue.filter(entry => entry.itemId).length;
+  const landedIndex = reviewing ? addQueue.queue.filter(entry => entry.itemId).findIndex(entry => entry.itemId === reviewing.id) : 0;
+  const settleReview = (id: string) => { reviewedLanded.add(id); setReviewTick(tick => tick + 1); };
+  const landedReview = reviewing ? {
+    item: reviewing, index: Math.max(0, landedIndex), count: landedCount,
+    onDone: (name: string) => {
+      const next = name.trim();
+      onItemsChange(latest => latest.map(item => item.id === reviewing.id ? { ...item, name: next || item.name, needsReview: undefined } : item));
+      settleReview(reviewing.id);
+    },
+    onEdit: () => { settleReview(reviewing.id); handleEditItem(reviewing); },
+  } : undefined;
 
   // The first piece a batch puts in the wardrobe comes into the key light, once: the rest land without moving the showcase
   // under the person's eyes. The ones it had landed before the screen opened stay put; a new batch may bring one in again.
@@ -835,7 +864,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
       {!isModalVisible && cropModal}
       {!isModalVisible && photoSources}
       <AddQueueStrip queue={addQueue.queue} onCancel={addQueue.cancel} onRetry={addQueue.retry} onClose={addQueue.close} onConsent={() => void retryConsent()}
-        onOpen={id => { if (items.some(item => item.id === id)) setDetailId(id); }} />
+        onOpen={id => { if (items.some(item => item.id === id)) setDetailId(id); }} review={landedReview} />
       {/* The wardrobe as the collection on the stage; empty, an empty spot of light and the way to the first piece. */}
       <Collection items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
         addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId} />
@@ -879,13 +908,13 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
           {/* Looking after the piece: two labelled buttons sharing a row, the history, and deleting last, labelled. */}
           <View style={styles.pillRow}>
             <StageButton variant="secondary" label={t('Изменить')} style={styles.carePill} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
-            <StageButton variant="secondary" label={t('Новое фото')} accessibilityLabel={t('Заменить фото')} style={styles.carePill}
+            <StageButton variant="secondary" label={t('Заменить фото вещи')} style={styles.carePill}
               onPress={() => fromCard(() => openPhotoSources({ kind: 'existing', id: detail.id }))} />
           </View>
-          <AppPressable accessibilityRole="button" accessibilityLabel={t('История вещи: {count}', { count: historyCount })}
+          <AppPressable accessibilityRole="button" accessibilityLabel={t('Примерки этой вещи: {count}', { count: historyCount })}
             onPress={() => { setDetailId(null); onOpenHistory(detail); }} style={[styles.historyRow, { borderColor: hairline(isDark) }]}>
             <History size={19} strokeWidth={1.7} color={ink} />
-            <Text style={[font('medium'), styles.historyText, { color: ink }]}>{t('История примерок')}</Text>
+            <Text style={[font('medium'), styles.historyText, { color: ink }]}>{t('Примерки этой вещи')}</Text>
             <Text style={[font('regular'), styles.historyCount]}>{historyCount}</Text>
             <ChevronRight size={18} color={soft} />
           </AppPressable>
@@ -904,7 +933,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onStyleWit
             <View style={styles.draftHeader}>
               <StageIconButton icon={X} label={t('Закрыть')} onPress={closeDraft} size={40} />
               <Text style={[font('semibold'), styles.draftTitle, { color: ink }]} numberOfLines={1}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</Text>
-              <StageButton variant="link" label={t('Новое фото')} accessibilityLabel={t('Заменить фото')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} />
+              <StageButton variant="link" label={t('Заменить фото вещи')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} />
             </View>
 
             <View style={[styles.draftStage, { height: draftStageHeight }]}>
@@ -1159,7 +1188,7 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   detailEven: { flex: 1 },
   review: { gap: 10, paddingVertical: 4 },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  carePill: { flexGrow: 1, flexBasis: 140 },
+  carePill: { flexGrow: 1, flexBasis: 220 },
   // A plain row between hairlines on the sheet: no card on a card.
   historyRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   historyText: { flex: 1, fontSize: 15, lineHeight: 20 },
