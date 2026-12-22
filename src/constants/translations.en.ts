@@ -989,7 +989,7 @@ export const en: Record<string, string> = {
   "На сегодня идеи закончились. Ниже есть ещё варианты.": "That's all the ideas for today. There are more options below.",
   "Вправо — нравится, влево — не сегодня": "Right to like, left for not today",
   "Не сегодня": "Not today",
-  "Образ дня": "Look of the day",
+  "Образ дня": "Daily look",
   "Как поделиться?": "How do you want to share?",
   "Сначала посмотри: без твоего выбора ничего не отправится.": "Take a look first: nothing goes out until you choose.",
   "Постер не получился. Попробуй ещё раз или отправь только фото.": "The poster didn't work out. Try again or send just the photo.",
@@ -1377,4 +1377,7 @@ export const en: Record<string, string> = {
   'Добавь простой верх: футболку или лонгслив': 'Add a simple top: a T-shirt or a longsleeve',
   'Добавь тёплый свитер': 'Add a warm sweater',
   'Добавь пиджак': 'Add a blazer',
+  // «Образ дня» home (home-daily, 2026-12-22): the hero and its try-on in place.
+  'Их можно вернуть.': 'You can bring them back.',
+  'Не получилось. Лимит не списан.': 'It didn’t work. Nothing was taken from your limit.',
 };

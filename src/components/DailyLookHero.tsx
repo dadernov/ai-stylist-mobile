@@ -39,7 +39,7 @@ type Options = {
  * same scored looks as the ideas (buildLooks, scored by assessLook) and never one scored below DAILY_MIN_PERCENT. Kept per
  * account for the day (and the occasion): the same look all day while it still fits. «Не предлагать» puts it aside and the
  * next pick takes its place. It never generates anything itself: a try-on costs real money, so only its «Примерить» hands
- * the look on (onTryOn).
+ * the look on (onTryOn). (The beta's automatic try-on of the look lives apart, behind one gate: components/daily/useDailyTryOn.)
  *
  * `state`: 'none' (an empty wardrobe, or one with nothing to dress in: the ideas ask for clothes themselves), 'waiting'
  * (reading the day's choice, or the weather), 'miss' (no look fits well enough today: `fix` says what would help),

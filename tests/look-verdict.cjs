@@ -160,7 +160,9 @@ assert.ok(verdicts.size >= 3, `the 30 outfits span the scale: ${[...verdicts]}`)
 // The ideas screen: «Следующий» hides nothing, «Не предлагать» lives in the card, the stylist's failure is said quietly.
 {
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/RecommendationsScreen.tsx'), 'utf8');
-  assert.match(screen, /skipLabel=\{exits\.length > 1 \? t\('Следующий'\)/);
+  // The feed's cards: «Следующий» brings the next idea up when there is another (components/daily/IdeaCard).
+  assert.match(screen, /onNext=\{cards\.length > 1 \? \(\) => showNext\(card\) : undefined\}/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../src/components/daily/IdeaCard.tsx'), 'utf8'), /skipLabel=\{onNext \? t\('Следующий'\) : undefined\}/);
   assert.ok(!/onSkip=\{skipFocused\}/.test(screen), 'the stage\'s second button no longer hides');
   assert.match(screen, /onPress=\{hide\} style=\{styles\.never\}>\s*<Text[^\n]*\{t\('Не предлагать'\)\}/);
   assert.match(screen, /Стилист сейчас недоступен — это подбор по правилам/);

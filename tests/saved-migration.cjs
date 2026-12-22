@@ -153,7 +153,20 @@ const test = async (name, body) => { await body(); console.log(`PASS: ${name}`);
     // nothing to choose and nothing in the way. Everything else opens the step, which sends nothing.
     const sendBody = dock.split('const send = ')[1].split('const begin = ')[0];
     assert.match(sendBody, /store\.start\(/);
-    assert.equal((dock.match(/await send\(/g) || []).length, 2, 'send is reached from generate and from begin only');
+    assert.equal((dock.match(/await send\(/g) || []).length, 3, 'send is reached from generate and from begin only (a tap, or the look of the day by itself)');
+    // The one start without a tap (the owner, 2026-12-22: the beta puts the look of the day on by itself): begin's `auto`
+    // branch, which asks nothing and sends only what needs no asking; its only caller is the home's hook behind the gate.
+    assert.match(dock.split('const begin = ')[1].split('\n  };')[0],
+      /if \(look\.auto\) \{\s*if \(!warningsOf\(look\)\.length && canSend\(look\) && startsByItself\(photoRef\.current, \{ warningsToo: true \}\)\) await send\(look\);\s*return;\s*\}/);
+    const autoCallers = [];
+    const scan = dir => fs.readdirSync(dir, { withFileTypes: true }).forEach(entry => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) scan(full); else if (/\.tsx?$/.test(entry.name) && /auto: true/.test(fs.readFileSync(full, 'utf8'))) autoCallers.push(path.relative(src, full));
+    });
+    scan(src);
+    assert.deepEqual(autoCallers, ['components/daily/useDailyTryOn.ts']);
+    assert.match(read('components/daily/useDailyTryOn.ts'), /const gate = canAutoTryOn\(/);
+    assert.match(read('components/daily/useDailyTryOn.ts'), /if \(!gate\.ok \|\| asking\.current\) return;/);
     assert.match(dock.split('const generate = async')[1], /await send\(setup\)/);
     assert.match(dock.split('const begin = ')[1].split('\n  };')[0],
       /if \(!wearChoices\(look\.items\)\.length && !warningsOf\(look\)\.length && canSend\(look\) && startsByItself\(photoRef\.current\) && await send\(look\)\) return;\s*setSetup\(look\);/);
@@ -162,7 +175,8 @@ const test = async (name, body) => { await body(); console.log(`PASS: ${name}`);
     // A second tap while the first is still on its way is dropped; the journal answers a later one with the running try-on.
     assert.match(prepareBody, /if \(asking\.current\) return;\s*asking\.current = true;/);
     assert.match(prepareBody, /finally \{\s*asking\.current = false;/);
-    assert.match(prepareBody, /if \(running\) \{ open\(running\.id\); return; \}/);
+    assert.match(prepareBody, /if \(running\) \{\s*if \(preset\?\.inline\) \{ dock\(running\.id\); preset\.onJob\?\.\(running\.id\); \} else open\(running\.id\);\s*return;\s*\}/);
+    assert.match(prepareBody, /if \(preset\?\.auto && asked\) return;/, 'by itself, the consent is never asked for');
     assert.match(dock.split('const again = async')[1].split('const generate')[0], /if \(asking\.current\) return;/);
     assert.match(read('components/GenerationStage.tsx'), /disabled=\{!setup\.canGenerate\} onPress=\{setup\.onGenerate\}/);
     const room = read('components/FittingRoom.tsx');

@@ -39,12 +39,19 @@ import { failureKind } from '../domain/tryOnFailure';
 
 /** A look about to be tried on: the window asks how to wear each garment, when there is something to choose. */
 /** `missing`: asked for as a saved look some of whose pieces are gone; said on the step, and never started on the tap. */
-type TryOnSetup = { items: WardrobeItem[]; context: string | null; fresh: boolean; options: GarmentOptions; name: string; missing?: boolean };
+type TryOnSetup = { items: WardrobeItem[]; context: string | null; fresh: boolean; options: GarmentOptions; name: string; missing?: boolean } & LookPlace;
+/**
+ * Where a try-on is shown once it starts. `inline`: on the screen that asked (the home's look of the day): the window does
+ * not open over it, the try-on joins the dock (the screen keeps the corner window off it with showingInline). `auto`: asked
+ * for without a tap (the look of the day, beta): nothing is asked on the way (no consent window, no setup step, the wear
+ * choices as they are by default) and if anything would need asking, nothing is sent. `onJob`: the try-on's id once it exists.
+ */
+type LookPlace = { inline?: boolean; auto?: boolean; onJob?: (id: string) => void };
 /**
  * What a caller knows of the look beyond its garments. `itemIds`: the look's ids as saved (a favourite, a try-on of the
  * journal), passed by every caller that tries a saved look again, so the dock itself sees what is gone from the wardrobe.
  */
-export type TryOnPreset = { options?: GarmentOptions; name?: string; itemIds?: string[]; missing?: boolean };
+export type TryOnPreset = { options?: GarmentOptions; name?: string; itemIds?: string[]; missing?: boolean } & LookPlace;
 type DockApi = {
   open: (jobId: string) => void;
   /**
@@ -166,13 +173,18 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
       try {
         // Asked before the window, not from its button: iOS would not show a window opened beside it, and the button would wait for ever.
         const asked = !(await hasAiConsent(login));
+        // Started by itself: the consent is never asked for on the way.
+        if (preset?.auto && asked) return;
         if (!(await aiConsent.ensure())) return;
         // The closing consent window is out of the way first: iOS takes down one modal at a time.
         if (asked) await new Promise(resolve => setTimeout(resolve, 400));
         const context = await tryOnContext(modelUri || '', garments).catch(() => null);
         const known = store.getSnapshot().jobs.filter(job => job.context === context);
         const running = known.find(job => job.status === 'pending');
-        if (running) { open(running.id); return; }
+        if (running) {
+          if (preset?.inline) { dock(running.id); preset.onJob?.(running.id); } else open(running.id);
+          return;
+        }
         setWindowKey(key => key + 1);
         setWindowOpen(false);
         setActionError(null);
@@ -180,12 +192,12 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
         // Pieces gone since the look was saved: the step shows what is left, without the old name, and waits for its button.
         const missing = Boolean(preset?.missing) || piecesMissing(preset?.itemIds, garments);
         await beginRef.current({ items: garments, context, fresh: known.some(job => job.status === 'succeeded'), options: preset?.options || {},
-          name: missing ? '' : preset?.name || '', missing });
+          name: missing ? '' : preset?.name || '', missing, inline: preset?.inline, auto: preset?.auto, onJob: preset?.onJob });
       } finally {
         asking.current = false;
       }
     })();
-  }, [modelUri, store, open, aiConsent.ensure, login]);
+  }, [modelUri, store, open, dock, aiConsent.ensure, login]);
   // A try-on that finished while the app slept is fetched as it wakes.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -270,7 +282,12 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     const base = look.items.find(item => item.section === 'Верх' && item.imageUri);
     const tuckMode: TuckMode = (base && look.options[base.id]?.tuck) || 'auto';
     store.start({ modelUri, items: look.items, context: look.context, tuckMode, quality: 'quality', fresh: look.fresh,
-      options: look.options, name: look.name.trim() || undefined, onJob: id => { started(id); resolve(true); } })
+      options: look.options, name: look.name.trim() || undefined, onJob: id => {
+        look.onJob?.(id);
+        // Shown in place by the screen that asked: the step closes, the window stays shut, the dock keeps it.
+        if (look.inline) { dock(id); setSetup(null); } else started(id);
+        resolve(true);
+      } })
       .then(() => resolve(true), (error: any) => {
         setActionError(error?.message ? t(String(error.message)) : t('Примерка не получилась. Попробуй ещё раз.'));
         resolve(false);
@@ -279,6 +296,11 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   // Nothing to choose and nothing in the way: the tap that asked for the try-on starts it, and the window opens on it.
   // Otherwise the setup step opens, also to say what went wrong.
   const begin = async (look: TryOnSetup) => {
+    // By itself: sent only when nothing would need asking (a warning about the photo is no stop, as on the first run).
+    if (look.auto) {
+      if (!warningsOf(look).length && canSend(look) && startsByItself(photoRef.current, { warningsToo: true })) await send(look);
+      return;
+    }
     if (!wearChoices(look.items).length && !warningsOf(look).length && canSend(look) && startsByItself(photoRef.current) && await send(look)) return;
     setSetup(look);
   };
@@ -311,9 +333,9 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     if (!setup || !setup.context || !modelUri || starting || !canSend(setup)) return;
     // Withdrawn since the step opened: the consent window can't show beside this one, so it steps aside and comes back after the answer.
     if (!(await hasAiConsent(login))) {
-      const { items: garments, options, name, missing } = setup;
+      const { items: garments, options, name, missing, inline, onJob } = setup;
       setSetup(null);
-      setTimeout(() => prepare(garments, { options, name, missing }), SHEET_CLOSE_MS);
+      setTimeout(() => prepare(garments, { options, name, missing, inline, onJob }), SHEET_CLOSE_MS);
       return;
     }
     setStarting(true);
