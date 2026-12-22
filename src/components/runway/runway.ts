@@ -78,3 +78,7 @@ export const noteWidth = (text: string, size = 10) => [...text].reduce((sum, ch)
  * never starts with «·».
  */
 export const noteLine = (...parts: Array<string | null | undefined | false>) => parts.filter(Boolean).join('\u00A0· ');
+
+/** A finished look's one plain line: what it is made of, each kind once, in words («Рубашка, джинсы, туфли»). */
+export const piecesLine = (kinds: string[]) =>
+  [...new Set(kinds.filter(Boolean).map(kind => kind.toLocaleLowerCase()))].join(', ').replace(/^./, first => first.toLocaleUpperCase());

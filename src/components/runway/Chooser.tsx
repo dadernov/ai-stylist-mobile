@@ -1,7 +1,9 @@
 import { memo, useMemo, useState } from 'react';
-import { FlatList, Image, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Check, Search, Shirt, X } from 'lucide-react-native';
+import { FadeRow } from '../stage/FadeRow';
+import { Check, Plus, Search, Shirt, X } from 'lucide-react-native';
+import { StageButton } from '../stage/StageButton';
 import { WardrobeItem } from '../../data/mock';
 import { useT } from '../../constants/i18n';
 import { AppPressable } from '../AppPressable';
@@ -66,10 +68,12 @@ const Cell = memo(function Cell({ entry, chosen, side, onToggle }: { entry: Pick
  * the sections as a row of plain words, then the garments as squares, three a row, scrolling down; a tap chooses or
  * takes off (the room's rules decide what a new piece replaces). The bar under it is the screen's (FittingRoom).
  */
-export function Chooser({ entries, selectedIds, onToggle, empty }: {
+export function Chooser({ entries, selectedIds, onToggle, empty, emptyAction }: {
   entries: PickItem[]; selectedIds: string[]; onToggle: (item: WardrobeItem) => void;
   /** An empty wardrobe: what is said in place of the grid. */
   empty: string;
+  /** …and the way out of it (to the wardrobe, to add the first garment): an empty room is never a dead end. */
+  emptyAction?: { label: string; onPress: () => void };
 }) {
   const t = useT();
   const c = useStageColors();
@@ -100,7 +104,7 @@ export function Chooser({ entries, selectedIds, onToggle, empty }: {
         </View>
       ) : null}
       {sections.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.wordList} contentContainerStyle={styles.words}>
+        <FadeRow style={styles.wordList} contentContainerStyle={styles.words}>
           {[ALL, ...sections].map(value => {
             const on = value === current;
             return (
@@ -111,7 +115,7 @@ export function Chooser({ entries, selectedIds, onToggle, empty }: {
               </AppPressable>
             );
           })}
-        </ScrollView>
+        </FadeRow>
       ) : null}
       <View style={styles.listBox} onLayout={event => { const next = Math.floor(event.nativeEvent.layout.width); setWidth(value => (value === next ? value : next)); }}>
         {side ? (
@@ -120,7 +124,10 @@ export function Chooser({ entries, selectedIds, onToggle, empty }: {
             automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} initialNumToRender={12} windowSize={7}
             columnWrapperStyle={styles.columns} contentContainerStyle={styles.list}
             renderItem={({ item: entry }) => <Cell entry={entry} chosen={chosen.has(entry.item.id)} side={side} onToggle={onToggle} />}
-            ListEmptyComponent={<Text style={[font('regular'), styles.none, { color: c.soft }]}>{total ? t('Ничего не найдено') : empty}</Text>} />
+            ListEmptyComponent={<View style={styles.emptyBox}>
+              <Text style={[font('regular'), styles.none, { color: c.soft }]}>{total ? t('Ничего не найдено') : empty}</Text>
+              {!total && emptyAction ? <StageButton variant="secondary" icon={Plus} label={emptyAction.label} onPress={emptyAction.onPress} style={styles.emptyButton} /> : null}
+            </View>} />
         ) : null}
       </View>
     </View>
@@ -148,5 +155,7 @@ const styles = StyleSheet.create({
   check: { position: 'absolute', right: 6, top: 6, width: 22, height: 22, borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 13, lineHeight: 17, marginTop: 6 },
   status: { fontSize: 12, lineHeight: 16, marginTop: 2 },
-  none: { fontSize: 15, lineHeight: 22, paddingTop: 10 }
+  none: { fontSize: 15, lineHeight: 22, paddingTop: 10 },
+  emptyBox: { gap: 14, alignItems: 'flex-start' },
+  emptyButton: { alignSelf: 'flex-start', paddingHorizontal: 18 }
 });

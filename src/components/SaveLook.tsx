@@ -30,6 +30,9 @@ export function useFavorites() {
   return api;
 }
 
+/** The signed-in account's login, or '' outside the signed-in app (no provider): for per-account settings that must not throw. */
+export const useAccountLogin = () => useContext(Context)?.login ?? '';
+
 /** The one way to save a look anywhere in the app: one tap saves (its picture as a kept file), the next removes. */
 export function useSaveLook(look: GeneratedLook | null | undefined, options?: { onAdded?: () => void }) {
   const { favorites, setFavorites, login, notify } = useFavorites();

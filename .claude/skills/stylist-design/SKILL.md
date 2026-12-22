@@ -50,7 +50,7 @@ sheet (`FilmFrame` strips, the chosen frame big) · Профиль = the backsta
 - `FilmFrame { uri|source, aspect?, width, photoHeight, number, edge?, selected?, onPress? }` + `filmFrameHeight()`;
   `Flash { fire, onDone? }`; `StageEmpty { title, hint?, actionLabel?, onAction?, number?, icon? }`; `StageToast { message,
   tone, progress }`; `StageSheet` (= StudioSheet: graphite / white, Golos 600 18 pt title, squared ✕ 40, rows ≥ 52 pt);
-  `Wordmark { width, color? }`. Tab bar (App.tsx): icon + Golos 12 label per tab, active ink + tally dot, 58 pt + inset.
+  `Wordmark { width, color? }`. Tab bar (App.tsx): icon + Golos 12 label per tab, active = ink + heavier line + semibold (no dot: it reads as a badge), 58 pt + inset.
 - `STAGE_IMAGES`, `coverRect(image, w, h)` (draw with resizeMode "stretch"; "cover" is banned by tests/generation-reveal).
 - Legacy shims compile and render on the stage: PillButton, Pill, ChoicePill, Chip, Glass, ScreenHeader, EmptyState,
   AppDialog, PhotoSourcePicker, StudioSheet, StudioBackdrop/PaperBackdrop (= StageBackdrop), PaperSurface, useGround.

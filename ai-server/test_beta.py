@@ -244,6 +244,35 @@ class Http(Store):
         self.assertEqual(self.client.post('/support', headers={'Authorization': 'Bearer test'}, files={'text': (None, 'x')}).status_code, 401)
         self.assertEqual(self.client.get('/support/mine', headers={'Authorization': 'Bearer test'}).status_code, 401)
 
+    def test_a_forgotten_password_can_be_reported_signed_out(self):
+        access.reset_throttle_for_tests()
+        app_only = {'Authorization': 'Bearer test', 'X-Real-IP': '10.0.0.1'}
+        form = lambda login, text='', kind='password_reset': {'kind': (None, kind), 'login': (None, login), 'text': (None, text),
+                                                              'platform': (None, 'ios'), 'language': (None, 'ru')}
+        response = self.client.post('/support', headers=app_only, files=form('Masha', 'Сброс пароля для логина masha'))
+        self.assertEqual(response.status_code, 200, response.text)
+        record = support.get(response.json()['id'])
+        self.assertEqual((record['login'], record['kind'], record['screen']), ('masha', 'password_reset', 'auth'))
+        self.assertEqual(record['text'], 'Сброс пароля для логина masha')
+        self.assertIn('СБРОС ПАРОЛЯ · manage.py password masha', support._header(record))
+        # A login nobody has gets the same answer: the form does not tell which logins exist.
+        unknown = self.client.post('/support', headers={**app_only, 'X-Real-IP': '10.0.0.2'}, files=form('nobody-here', 'как связаться: @nobody'))
+        self.assertEqual(unknown.status_code, 200)
+        self.assertEqual(support.get(unknown.json()['id'])['text'], 'Сброс пароля для логина nobody-here\nкак связаться: @nobody')
+        # Signed out, nothing else is taken: an ordinary message, a bad login, pictures, the app's token missing.
+        self.assertEqual(self.client.post('/support', headers=app_only, files=form('masha', 'привет', kind='')).status_code, 401)
+        self.assertEqual(self.client.post('/support', headers=app_only, files=form('ма ша')).status_code, 422)
+        self.assertEqual(self.client.post('/support', headers=app_only,
+                                          files=[*form('masha').items(), ('images', ('1.png', png(), 'image/png'))]).status_code, 422)
+        self.assertEqual(self.client.post('/support', files=form('masha')).status_code, 401)
+        # Few requests for one login, few from one address.
+        self.assertEqual(self.client.post('/support', headers={**app_only, 'X-Real-IP': '10.0.0.3'}, files=form('masha')).status_code, 200)
+        self.assertEqual(self.client.post('/support', headers={**app_only, 'X-Real-IP': '10.0.0.4'}, files=form('masha')).status_code, 429)
+        for index in range(support.RESET_PER_ADDRESS_PER_HOUR):
+            self.client.post('/support', headers={**app_only, 'X-Real-IP': '10.0.0.9'}, files=form(f'user{index}'))
+        self.assertEqual(self.client.post('/support', headers={**app_only, 'X-Real-IP': '10.0.0.9'}, files=form('another')).status_code, 429)
+        access.reset_throttle_for_tests()
+
     def test_one_sees_only_their_own_messages_and_deletion_removes_them(self):
         support.submit('dasha', 'чужое', images=[png()])
         support.submit('masha', 'своё')
@@ -370,6 +399,41 @@ class Cli(Store):
         self.assertIn('Грант отозван', out)
         self.assertIn('Грантов нет', self.run_cli('list')[1])
         self.assertEqual(self.run_cli('revoke', 'masha')[0], 1)
+
+    def test_password_reset_prints_a_one_time_password(self):
+        accounts.create('masha', 'old-password-1')
+        session = accounts.login_user('masha', 'old-password-1')
+        code, out = self.run_cli('password', 'Masha')
+        self.assertEqual(code, 0, out)
+        password = out.split('Новый пароль для masha: ', 1)[1].split()[0]
+        self.assertEqual(len(password), manage.PASSWORD_LENGTH)
+        self.assertFalse(set(password) & set('0Oo1lI'), 'readable aloud')
+        self.assertEqual(out.count(password), 1, 'printed once')
+        self.assertEqual(accounts.login_user('masha', password)['login'], 'masha')
+        with self.assertRaises(HTTPException):
+            accounts.login_user('masha', 'old-password-1')
+        self.assertIsNone(accounts.session_owner(session['token']), 'every old session ends')
+        # A second reset gives another password; the first one stops working.
+        second = self.run_cli('password', 'masha')[1].split('Новый пароль для masha: ', 1)[1].split()[0]
+        self.assertNotEqual(second, password)
+        with self.assertRaises(HTTPException):
+            accounts.login_user('masha', password)
+
+    def test_password_reset_for_an_unknown_login(self):
+        code, out = self.run_cli('password', 'nobody')
+        self.assertEqual(code, 1)
+        self.assertIn('Аккаунта «nobody» нет', out)
+
+    def test_password_reset_lifts_a_lockout(self):
+        accounts.create('masha', 'old-password-1')
+        for _ in range(accounts.ADDRESS_MISSES):
+            with self.assertRaises(HTTPException):
+                accounts.login_user('masha', 'wrong-password', address='1.2.3.4')
+        with self.assertRaises(HTTPException) as locked:
+            accounts.login_user('masha', 'old-password-1', address='1.2.3.4')
+        self.assertEqual(locked.exception.status_code, 429)
+        password = self.run_cli('password', 'masha')[1].split('Новый пароль для masha: ', 1)[1].split()[0]
+        self.assertEqual(accounts.login_user('masha', password, address='1.2.3.4')['login'], 'masha')
 
     def test_support_list_and_show(self):
         record = support.submit('masha', 'Не открывается примерочная', screen='fitting-room', images=[png()])

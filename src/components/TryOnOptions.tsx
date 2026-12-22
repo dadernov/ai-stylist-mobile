@@ -1,4 +1,5 @@
-import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { Check, Minus } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
@@ -21,12 +22,12 @@ const FASTEN: { value: FastenChoice; label: string; art: Art }[] = [
 ];
 
 /** The sizes that keep the whole step on one screen: the more there is to choose, the smaller the pictures. */
-export function setupSizes(windowHeight: number, groups: number, removable = false) {
-  const tight = groups >= 4;
+export function setupSizes(windowHeight: number, groups: number, removable = false, rows = 1) {
+  const tight = groups >= 4 || rows > 1;
   // With a «−» on each garment the pictures stay big enough to carry it (32 pt) and still be seen.
   const strip = Math.max(removable ? 76 : 0, tight ? 52 : windowHeight < 700 ? 76 : 104);
-  // The sheet (94 %) less its handle, header, action row, safe area, strip and gaps.
-  const room = windowHeight * 0.94 - 165 - strip - 24;
+  // The sheet (94 %) less its handle, header, action row, safe area, strip (its rows) and gaps.
+  const room = windowHeight * 0.94 - 165 - strip * rows - (rows - 1) * 18 - 24;
   const card = Math.round(Math.max(46, Math.min(112, room / Math.max(groups, 1) - 28)));
   return { strip, card, art: card - (card < 60 ? 22 : 28), tight };
 }
@@ -45,7 +46,13 @@ export function TryOnOptions({ photoUri, items, options, onChange, onRemove, dis
   const styles = useThemedStyles(makeStyles);
   const { height } = useWindowDimensions();
   const groups = wearChoices(items);
-  const sizes = setupSizes(height, groups.length, Boolean(onRemove));
+  // The photo and every garment always in view: the strip wraps onto a second row rather than run off the sheet's edge.
+  const [rowWidth, setRowWidth] = useState(0);
+  const gap = onRemove ? 14 : 6;
+  const count = items.length + (photoUri ? 1 : 0);
+  const first = setupSizes(height, groups.length, Boolean(onRemove));
+  const rows = stripRows(rowWidth, count, Math.round(first.strip * 0.68), gap, onRemove ? 12 : 0);
+  const sizes = rows > 1 ? setupSizes(height, groups.length, Boolean(onRemove), rows) : first;
   const stage = useStageColors();
   const set = (item: WardrobeItem, change: GarmentOption) => onChange({ ...options, [item.id]: { ...options[item.id], ...change } });
   const thumb = { width: Math.round(sizes.strip * 0.68), height: sizes.strip };
@@ -53,8 +60,9 @@ export function TryOnOptions({ photoUri, items, options, onChange, onRemove, dis
   const ground = stage.raised;
   return (
     <View style={styles.list}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.strip, onRemove ? styles.stripRemovable : null]}>
-        {photoUri ? <FittedImage uri={photoUri} radius={RADII.print} style={[styles.photo, thumb]} accessibilityLabel={t('Твоё фото')} /> : null}
+      <View onLayout={event => { const next = Math.round(event.nativeEvent.layout.width); setRowWidth(value => (value === next ? value : next)); }}
+        style={[styles.strip, { columnGap: gap }, onRemove ? styles.stripRemovable : null]}>
+        {photoUri ? <FittedImage uri={photoUri} radius={RADII.print} style={thumb} accessibilityLabel={t('Твоё фото')} /> : null}
         {items.map(item => (
           <View key={item.id} style={thumb}>
             <View style={[styles.thumb, thumb, { backgroundColor: ground }]}>
@@ -72,7 +80,7 @@ export function TryOnOptions({ photoUri, items, options, onChange, onRemove, dis
             ) : null}
           </View>
         ))}
-      </ScrollView>
+      </View>
       {!groups.length ? <Text style={styles.muted}>{t('Эти вещи надеваются как есть: заправлять и застёгивать здесь нечего.')}</Text> : null}
       {groups.map(({ item, kind }) => (
         <View key={`${item.id}-${kind}`} style={styles.group}>
@@ -90,6 +98,13 @@ export function TryOnOptions({ photoUri, items, options, onChange, onRemove, dis
       ))}
     </View>
   );
+}
+
+/** How many rows the strip takes in `width`: as many pictures a row as fit beside each other with their gaps. */
+export function stripRows(width: number, count: number, thumbWidth: number, gap: number, endRoom = 0) {
+  if (!width || count <= 1) return 1;
+  const perRow = Math.max(1, Math.floor((width - endRoom + gap) / (thumbWidth + gap)));
+  return Math.ceil(count / perRow);
 }
 
 function Cards<T extends string>({ label, choices, value, onChange, disabled, sizes }: {
@@ -157,12 +172,10 @@ function WearArt({ art, size, ink }: { art: Art; size: number; ink: string }) {
 
 const makeStyles = (c: ThemeColors) => StyleSheet.create({
   list: { gap: 12 },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  // Room over and beside each garment for its «−», which stands over the corner.
-  stripRemovable: { gap: 14, paddingTop: 10, paddingRight: 12 },
+  strip: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 8 },
+  // Room over and beside each garment for its «−», which stands over the corner (and over the row above it).
+  stripRemovable: { paddingTop: 10, paddingRight: 12, rowGap: 18 },
   remove: { position: 'absolute', top: -10, right: -10, width: 32, height: 32, borderRadius: 2, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  // The photo a print, the garments on the raised ground: one size, the corners of a print.
-  photo: { marginRight: 6 },
   thumb: { borderRadius: RADII.print, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   cutout: { width: '86%', height: '86%' },
   // A photo with its own ground: a print, whole, on a white border.

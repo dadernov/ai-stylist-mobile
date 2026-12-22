@@ -4,10 +4,15 @@
 export const placeholderFill = (isDark: boolean) => (isDark ? '#18181A' : '#F1F0EC');
 
 export const REVEAL_TOTAL_MS = 1500;
-/** How long a slow network may hold the reveal back. */
-export const PREFETCH_LIMIT_MS = 2000;
-/** A finished look on screen stands revealed by now, whatever happens. */
+/**
+ * The generating view holds until the finished picture has been decoded (its probe image loaded): the person's own photo
+ * never stands where the result should be. A picture that will not load at all is let through after this long.
+ */
+export const DECODE_LIMIT_MS = 20000;
+/** Once decoded, a finished look on screen stands revealed by now, whatever happens. */
 export const REVEAL_WATCHDOG_MS = 4000;
+/** Under a flash the runway leaves at the flash's peak (stage/Flash: up in 60 ms), so the look appears as it fades. */
+export const FLASH_PEAK_MS = 70;
 
 export type RevealSurface = 'full' | 'mini';
 

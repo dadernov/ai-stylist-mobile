@@ -37,9 +37,9 @@ assert.equal(piecesMissing(['a', 'b'], [{ id: 'a' }]), true);
 assert.equal(piecesMissing(['a', 'b'], [{ id: 'b' }, { id: 'a' }]), false);
 assert.equal(piecesMissing(undefined, [{ id: 'a' }]), false, 'a fresh pick has nothing to miss');
 assert.match(dock, /const missing = Boolean\(preset\?\.missing\) \|\| piecesMissing\(preset\?\.itemIds, garments\);/);
-assert.match(dock, /name: missing \? '' : preset\?\.name \|\| '', missing \}/, 'the old name goes with the missing piece');
+assert.match(dock, /name: missing \? '' : preset\?\.name \|\| '', missing[ ,]/, 'the old name goes with the missing piece');
 assert.match(dock, /look\.missing \? t\('Некоторых вещей из этого образа уже нет в гардеробе\.'\) : null/, 'a warning, so begin opens the step');
-assert.match(dock, /prepare\(garments, \{ options, name, missing \}\)/, 'kept when the consent is asked again');
+assert.match(dock, /prepare\(garments, \{ options, name, missing[ ,][^}]*\}\)/, 'kept when the consent is asked again');
 // Every caller that tries a saved look again hands over the look's own ids.
 assert.match(read('components/FittingRoom.tsx'), /dock\.prepare\(present, \{ options: job\.options, name, itemIds: job\.itemIds \}\)/);
 assert.match(favorites, /const ids = look\.itemIds;\s*close\(\);/, 'the favourite\'s ids, gone pieces included');

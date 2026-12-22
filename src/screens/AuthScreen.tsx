@@ -1,6 +1,7 @@
 import type { ScrollViewInstance } from 'react-native';
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Keyboard, Linking, Platform, StyleSheet, Text, TextInput, TextInputProps, useWindowDimensions, View } from 'react-native';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FormScrollView } from '../components/ui/FormScrollView';
@@ -16,6 +17,8 @@ import { font, mono, useReducedMotion } from '../components/studio/studio';
 import { registerAccount, signIn, Session } from '../services/auth';
 import { privacyUrl } from '../constants/ai';
 import { houseLayout, REFLECTION_BANDS } from './authLights';
+import { checkCredentials, CredentialField } from '../domain/credentials';
+import { ForgotPasswordSheet } from '../components/auth/ForgotPassword';
 
 type Mode = 'signIn' | 'register';
 type Field = 'login' | 'password';
@@ -53,6 +56,13 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  // The field the form's own problem is about: its frame lights up in the tally red (light, never a fill).
+  const [wrong, setWrong] = useState<CredentialField | null>(null);
+  const [reveal, setReveal] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  // A notice from outside the form (a sign-out, the device's data) stands until the person starts typing.
+  const [noticeSeen, setNoticeSeen] = useState(false);
+  useEffect(() => { setNoticeSeen(false); }, [notice]);
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState<Field | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -63,6 +73,10 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
     if (busy) return;
     Keyboard.dismiss();
     setError('');
+    setWrong(null);
+    // The rules are checked here first: a login with a space or a short password never goes to the server.
+    const problem = checkCredentials(mode, login, password);
+    if (problem) { setError(t(problem.message)); setWrong(problem.field); return; }
     setBusy(true);
     try {
       // No name is asked: the greeting falls back to the login, and the server keeps the field empty.
@@ -89,8 +103,12 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
     focused: focused === name, onFocus: () => setFocused(name), onBlur: () => setFocused(current => (current === name ? null : current))
   });
   const register = mode === 'register';
-  const problem = error || notice;
-  const choose = (next: Mode) => { if (next !== mode) { setMode(next); setError(''); } };
+  const problem = error || (noticeSeen ? '' : notice);
+  const choose = (next: Mode) => { if (next !== mode) { setMode(next); setError(''); setWrong(null); } };
+  const edit = (set: (value: string) => void, which: Field) => (value: string) => {
+    set(value); setNoticeSeen(true);
+    if (wrong === which) { setWrong(null); setError(''); }
+  };
 
   return (
     // The house runs under the clock and the home indicator: the screen is black edge to edge.
@@ -121,7 +139,8 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
             label={t('Логин')}
             placeholder={t('Логин')}
             value={login}
-            onChangeText={setLogin}
+            onChangeText={edit(setLogin, 'login')}
+            invalid={wrong === 'login'}
             autoCapitalize="none"
             autoCorrect={false}
             textContentType="username"
@@ -133,8 +152,13 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
             label={t('Пароль')}
             placeholder={t('Пароль')}
             value={password}
-            onChangeText={setPassword}
-            secureTextEntry
+            onChangeText={edit(setPassword, 'password')}
+            invalid={wrong === 'password'}
+            secureTextEntry={!reveal}
+            right={<AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t(reveal ? 'Скрыть пароль' : 'Показать пароль')}
+              accessibilityState={{ checked: reveal }} hitSlop={4} onPress={() => setReveal(value => !value)} style={styles.eye}>
+              {reveal ? <EyeOff size={20} strokeWidth={1.7} color={C.soft} /> : <Eye size={20} strokeWidth={1.7} color={C.soft} />}
+            </AppPressable>}
             autoCapitalize="none"
             autoCorrect={false}
             textContentType={register ? 'newPassword' : 'password'}
@@ -142,9 +166,13 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
             onSubmitEditing={submit}
             {...field('password')}
           />
-          {/* Registration's rule under the password; at sign-in its place is kept, so switching moves nothing. */}
-          <Text style={[font('regular'), styles.hint, { color: C.soft, opacity: register ? 1 : 0 }]} accessibilityElementsHidden={!register}
-            importantForAccessibility={register ? 'auto' : 'no-hide-descendants'}>{t('Не короче 8 символов.')}</Text>
+          {/* Under the password: registration's rules; at sign-in «Забыл пароль?» in the same room, so switching moves nothing. */}
+          <View style={styles.under}>
+            {register ? <Text style={[font('regular'), styles.hint, { color: C.soft }]}>{t('Логин — латиница, цифры, точка, дефис или подчёркивание, от 3 символов. Пароль — от 8.')}</Text>
+              : <AppPressable haptics="selection" accessibilityRole="button" onPress={() => setForgotOpen(true)} style={styles.forgot}>
+                <Text style={[font('medium'), styles.forgotText, { color: C.ink }]}>{t('Забыл пароль?')}</Text>
+              </AppPressable>}
+          </View>
 
           {/* The form's own error first: it is the newer. Said in words, with the tally dot. */}
           {problem ? (
@@ -165,6 +193,7 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
           </View>
         </View>
       </FormScrollView>
+      <ForgotPasswordSheet visible={forgotOpen} login={login} onClose={() => setForgotOpen(false)} />
       <ChoiceSheet visible={languageOpen} title={t('Язык')} options={LANGUAGES.map(item => ({ value: item.code, label: item.label }))} value={lang}
         onChoose={code => { setLang(code); setLanguageOpen(false); }} onClose={() => setLanguageOpen(false)} />
     </View>
@@ -172,7 +201,7 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
 }
 
 /** A squared field: its name as the placeholder (and read out), a hairline box that lights up in the ink while it is filled in. */
-function LineField({ label, focused, ...input }: TextInputProps & { label: string; focused: boolean }) {
+function LineField({ label, focused, invalid, right, ...input }: TextInputProps & { label: string; focused: boolean; invalid?: boolean; right?: ReactNode }) {
   return (
     <View style={styles.field}>
       <TextInput
@@ -182,8 +211,9 @@ function LineField({ label, focused, ...input }: TextInputProps & { label: strin
         selectionColor={C.ink}
         cursorColor={C.ink}
         keyboardAppearance="dark"
-        style={[font('regular'), styles.input, { color: C.ink, borderColor: focused ? C.ink : C.edge }]}
+        style={[font('regular'), styles.input, right ? styles.inputWithRight : null, { color: C.ink, borderColor: invalid ? C.tally : focused ? C.ink : C.edge }]}
       />
+      {right ? <View style={styles.right}>{right}</View> : null}
     </View>
   );
 }
@@ -233,7 +263,7 @@ function House({ top, width, height, reduced, onLanguage, langCode }: { top: num
       </Animated.View>
 
       <Animated.Text style={[font('regular'), styles.line, { top: L.lineTop, left: L.gutter, right: L.gutter, color: 'rgba(242,240,235,0.8)', opacity: fade(0.45, 1) }]}>
-        {`${t('Твоя одежда. Твоё фото.')}\n${t('Ты выходишь на подиум.')}`}
+        {`${t('Твоя одежда. Твоё фото.')}\n${t('Твои образы.')}`}
       </Animated.Text>
 
       <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Язык')} hitSlop={8} onPress={onLanguage}
@@ -260,7 +290,14 @@ const styles = StyleSheet.create({
   field: { marginBottom: 10 },
   input: { height: 48, fontSize: 17, paddingHorizontal: 14, paddingVertical: 0, borderWidth: 1, borderRadius: 2, backgroundColor: 'rgba(242,240,235,0.03)',
     ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as object : {}) },
-  hint: { fontSize: 12, lineHeight: 16, marginTop: -4 },
+  hint: { fontSize: 12, lineHeight: 16 },
+  // The room under the password: the rules (register) or «Забыл пароль?» (sign-in), the same height in both.
+  under: { minHeight: 34, marginTop: -4, justifyContent: 'center' },
+  forgot: { alignSelf: 'flex-start', minHeight: 34, justifyContent: 'center', paddingRight: 12 },
+  forgotText: { fontSize: 14, lineHeight: 18, textDecorationLine: 'underline' },
+  inputWithRight: { paddingRight: 52 },
+  right: { position: 'absolute', right: 2, top: 2, bottom: 2, justifyContent: 'center' },
+  eye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   error: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 12 },
   errorDot: { width: 6, height: 6, borderRadius: 3, marginTop: 7, shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   errorText: { flexShrink: 1, fontSize: 14, lineHeight: 20 },

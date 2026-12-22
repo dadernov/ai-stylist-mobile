@@ -89,7 +89,7 @@ type Props = {
   resultUri: string | null;
   /** The chosen garments' pictures, for the runway: they go onto the figure while the look is put on. */
   garments?: (string | undefined | null)[];
-  /** The camera flash over the frame once its reveal has played (a screen with a flash of its own leaves it out). */
+  /** The camera flash over the frame as the reveal starts: the look appears under it (a screen with a flash of its own leaves it out). */
   flash?: boolean;
   active?: boolean;
   radius?: number;
@@ -120,17 +120,16 @@ export function GenerationView({ jobKey, busy, label, stage, sourceUri, photoUri
   const [statusUp, setStatusUp] = useState(busy);
   useEffect(() => { if (busy) setStatusUp(true); }, [busy]);
   const showNote = useNoteTime(busy && Boolean(note));
-  // The flash: once, when a reveal seen here has played (not on a look reopened later).
-  const played = useRef(false);
+  // The flash: once, when a reveal seen here starts (not on a look reopened later); the look appears as it fades.
   const [flashShot, setFlashShot] = useState(0);
   return (
     <>
       {busy || statusUp ? <GenerationStatus label={label} stage={stage} startedAt={startedAt} active={active && busy} /> : null}
       <FittedFrame aspect={aspect} radius={radius} holdHeight={!done || settling} style={frameStyle}>
         <DevelopingImage photoUri={photoUri} resultUri={resultUri} developing={busy || settling} isDark={isDark} active={active} beforeUri={sourceUri} showBefore={showBefore}
-          revealKey={jobKey} startedAt={startedAt} stage={stage} garments={garments}
-          onRevealStart={() => { played.current = true; successHaptic(); onRevealStart?.(); }}
-          onRevealEnd={() => { setStatusUp(false); if (played.current) setFlashShot(shot => shot + 1); played.current = false; onRevealEnd?.(); }}>
+          revealKey={jobKey} startedAt={startedAt} stage={stage} garments={garments} flashCut={flash}
+          onRevealStart={() => { if (flash) setFlashShot(shot => shot + 1); successHaptic(); onRevealStart?.(); }}
+          onRevealEnd={() => { setStatusUp(false); onRevealEnd?.(); }}>
           {resultUri ? renderResult(fit) : null}
         </DevelopingImage>
         {overlay}

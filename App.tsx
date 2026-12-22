@@ -11,7 +11,7 @@ import { GolosText_400Regular } from '@expo-google-fonts/golos-text/400Regular';
 import { GolosText_500Medium } from '@expo-google-fonts/golos-text/500Medium';
 import { GolosText_600SemiBold } from '@expo-google-fonts/golos-text/600SemiBold';
 import { StudioBackdrop } from './src/components/studio/StudioBackdrop';
-import { Images, Lightbulb, LucideIcon, PersonStanding, Shirt, UserRound } from 'lucide-react-native';
+import { Images, LucideIcon, PersonStanding, Shirt, Sun, UserRound } from 'lucide-react-native';
 import { StageBackdrop } from './src/components/stage/StageBackdrop';
 import { StageToast } from './src/components/stage/StageToast';
 import { HouseLights } from './src/components/stage/HouseLights';
@@ -28,7 +28,7 @@ import { cancelMorningNotifications } from './src/services/morningNotifications'
 import { applyVote, decodeLookVotes, LookVote } from './src/domain/lookTaste';
 import storage from './src/services/keyValueStorage';
 import { FittingScreen } from './src/screens/FittingScreen';
-import { RecommendationsScreen } from './src/screens/RecommendationsScreen';
+import { DailyLookScreen } from './src/screens/DailyLookScreen';
 import { FavoritesPart, FavoritesScreen } from './src/screens/FavoritesScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -67,21 +67,26 @@ import { HelpPill, HelpProvider } from './src/components/beta/HelpPill';
 // The closed beta's support window, for every screen: `useSupport()` gives onSupport({ screen, error? }) (see Support.tsx).
 export type { OnSupport, SupportContext } from './src/components/beta/Support';
 
-type TabKey = 'wardrobe' | 'fitting' | 'recommendations' | 'favorites' | 'profile';
+type TabKey = 'daily' | 'wardrobe' | 'fitting' | 'favorites' | 'profile';
 
 const STORAGE_KEYS = DATA_KEYS;
 const DISMISS_DAYS = 14;
 // The sections the outfit ideas are built from: their items get a stylist's profile.
 const PROFILED_SECTIONS = new Set(['Верх', 'Низ', 'Обувь', 'Верхняя одежда', 'Сумки']);
 
-/** The five tabs, by their Russian names (the QA harness and screen readers find them by these). */
+/**
+ * The five tabs, by their Russian names (the QA harness and screen readers find them by these). «Образ дня» is the home:
+ * the first tab and the one the app opens on; the day's ideas live under its hero (there is no «Идеи» tab any more).
+ */
 const TABS: Array<{ key: TabKey; label: string }> = [
+  { key: 'daily', label: 'Образ дня' },
   { key: 'wardrobe', label: 'Гардероб' },
   { key: 'fitting', label: 'Примерка' },
-  { key: 'recommendations', label: 'Идеи' },
   { key: 'favorites', label: 'Образы' },
   { key: 'profile', label: 'Профиль' }
 ];
+/** The tab the app opens on. */
+const HOME_TAB: TabKey = 'daily';
 
 // The quiet strip at the bottom: its height over the home indicator, and each tab's touch target.
 const TAB_STRIP_HEIGHT = 58;
@@ -195,15 +200,19 @@ function SessionGate() {
     else if (hadSession.current) { hadSession.current = false; void cancelMorningNotifications(); }
   }, [session]);
   const logout = async () => {
+    const leaving = session?.login;
     try {
-      const leaving = session?.login;
       await signOut(session);
-      setError('');
-      setAuthMode('signIn');
-      setSession(null);
-      // The batch under way ends with the session: it does not start up by itself at the next sign-in.
-      if (leaving) { await new Promise(resolve => setTimeout(resolve, 100)); await storage.removeItem(accountKey(leaving, 'addQueue')).catch(() => {}); }
-    } catch { setError(t('Не удалось завершить выход. Попробуй ещё раз.')); }
+    } catch { setError(t('Не удалось выйти из аккаунта. Попробуй ещё раз.')); return; }
+    // Signed out: from here nothing can say the sign-out failed (a stale line on the sign-in screen).
+    setError('');
+    setAuthMode('signIn');
+    setSession(null);
+    // The batch under way ends with the session: it does not start up by itself at the next sign-in.
+    if (leaving) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      try { await storage.removeItem(accountKey(leaving, 'addQueue')); } catch { /* a leftover queue is cleared by its own owner next time */ }
+    }
   };
   const removeAccount = async () => {
     if (!session) return;
@@ -248,7 +257,7 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
   const { isDark, colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const t = useT();
-  const [activeTab, setActiveTab] = useState<TabKey>('wardrobe');
+  const [activeTab, setActiveTab] = useState<TabKey>(HOME_TAB);
   // The closed beta: the support window (opened with where the user is and the error they saw), the try-ons left, the
   // welcome once per account and version. Error screens anywhere below call `useSupport()` for the same onSupport.
   const onSupport = useSupport();
@@ -258,6 +267,9 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
   const [firstLookJob, setFirstLookJob] = useState<string | undefined>();
   // A garment card asks the ideas to be built around that garment.
   const [ideasAnchor, setIdeasAnchor] = useState<{ id: string; at: number } | undefined>();
+  // The ways into the day's ideas from elsewhere («Собрать образ», «С чем носить»): the home opens with its feed in view.
+  const [feedRequest, setFeedRequest] = useState(0);
+  const openIdeas = () => { setFeedRequest(Date.now()); setActiveTab('daily'); };
   // «Образы»: the part it opens on, the garment «Все примерки» is filtered by, and a token so a link followed again reopens it.
   const [looksPart, setLooksPart] = useState<FavoritesPart>('favorites');
   const [looksItemId, setLooksItemId] = useState<string>();
@@ -548,7 +560,7 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
   const favoriteItemIds = useMemo(() => [...new Set(favoriteLooks.flatMap(look => look.itemIds))], [favoriteLooks]);
   const dismissedCores = useMemo(() => dismissedLooks.map(entry => entry.core), [dismissedLooks]);
   const morning = useMorningLook({ login: session.login, displayName, ready: isReady, items, gender: gender || 'unspecified', beautyAdvice,
-    favoriteItemIds, dismissed: dismissedCores, votes: lookVotes, onOpenIdeas: () => setActiveTab('recommendations') });
+    favoriteItemIds, dismissed: dismissedCores, votes: lookVotes, onOpenIdeas: () => setActiveTab('daily') });
 
   useEffect(() => {
     return () => {
@@ -593,12 +605,16 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
 
   const favoritesApi = useMemo(() => ({ favorites: favoriteLooks, setFavorites: setFavoriteLooks, login: session.login, notify: showToast }), [favoriteLooks, session.login]);
 
+  // Screens leave this much room at the bottom so the strip never covers their last row.
+  const tabBottom = Math.max(insets.bottom - 6, 8);
+  const tabBarSpace = TAB_STRIP_HEIGHT + tabBottom;
+
   const screen = (() => {
     const tryOnModelUri = modelUri || avatarUri;
     if (activeTab === 'wardrobe') {
       return <WardrobeScreen items={items} onItemsChange={handleItemsChange} initialDetailId={wardrobeDetailId} addQueue={addQueue} login={session.login}
         onOpenHistory={item => openLooksHistory(item.id)}
-        onStyleWith={item => { setIdeasAnchor({ id: item.id, at: Date.now() }); setActiveTab('recommendations'); }} />;
+        onStyleWith={item => { setIdeasAnchor({ id: item.id, at: Date.now() }); openIdeas(); }} />;
     }
     // The try-on's error screens open the support window prefilled: onSupport({ screen: 'tryon-runway', error }).
     if (activeTab === 'fitting')
@@ -616,8 +632,9 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
           onWardrobe={() => { setWardrobeDetailId(undefined); setActiveTab('wardrobe'); }}
         />
       );
-    if (activeTab === 'recommendations')
-      return <RecommendationsScreen items={items} login={session.login} displayName={displayName} initialStyle={lastContext.style} initialEvent={lastContext.event} anchorRequest={ideasAnchor} gender={gender || 'unspecified'} beautyAdvice={beautyAdvice}
+    if (activeTab === 'daily')
+      return <DailyLookScreen items={items} login={session.login} modelUri={tryOnModelUri} topInset={insets.top} bottomInset={tabBarSpace} feedRequest={feedRequest}
+        displayName={displayName} initialStyle={lastContext.style} initialEvent={lastContext.event} anchorRequest={ideasAnchor} gender={gender || 'unspecified'} beautyAdvice={beautyAdvice}
         dismissed={dismissedCores} votes={lookVotes} onVote={(selection, vote) => setLookVotes(previous => applyVote(previous, selection, vote, Date.now()))}
         onContext={({ style, event }) => setLastContext(current => current.style === style && current.event === event ? current : { ...current, style, event })}
         onDismiss={core => setDismissedLooks(previous => [{ core, at: Date.now() }, ...previous.filter(entry => entry.core !== core)].slice(0, 60))}
@@ -632,6 +649,7 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
           onRemove={(id) => setFavoriteLooks((prev) => removeFavorite(prev, id))}
           onEdit={(id, change) => setFavoriteLooks((prev) => editFavorite(prev, id, change))}
           onGoToBuilder={() => setActiveTab('fitting')}
+          onGoToIdeas={openIdeas}
           initialPart={looksPart}
           historyItemId={looksItemId}
           request={looksRequest}
@@ -689,14 +707,11 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
         else setLastContext(current => ({ ...current, [field]: value }));
       }}
       onLateJob={setFirstLookJob} onSupport={onSupport}
-      onDone={(exit, jobId) => { setActiveTab(exit); if (jobId) setFirstLookJob(jobId); onFirstLookDone(); }} />
+      onDone={(exit, jobId) => { setActiveTab(exit === 'recommendations' ? 'daily' : exit); if (jobId) setFirstLookJob(jobId); onFirstLookDone(); }} />
       <HelpPill top={insets.top + 12} onPress={() => onSupport({ screen: 'first-look' })} />
       {lightsUp ? <HouseLights key={lightsUp} /> : null}</FavoritesProvider></HelpProvider>;
   }
 
-  // Screens leave this much room at the bottom so the strip never covers their last row.
-  const tabBottom = Math.max(insets.bottom - 6, 8);
-  const tabBarSpace = TAB_STRIP_HEIGHT + tabBottom;
 
   return (
     <StudioBackdrop>
@@ -738,9 +753,10 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
 
 /** The five tabs' icons: plain line pictures that read at once. */
 const TAB_ICONS: Record<TabKey, LucideIcon> = {
+  // The day's look: the day itself (a sun), apart from the garment (Гардероб) and the person (Примерка).
+  daily: Sun,
   wardrobe: Shirt,
   fitting: PersonStanding,
-  recommendations: Lightbulb,
   favorites: Images,
   profile: UserRound
 };
@@ -767,8 +783,8 @@ function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: 
           <AppPressable key={tab.key} haptics="selection" style={tabStyles.tab}
             accessibilityRole="tab" accessibilityLabel={t(tab.label)} accessibilityState={{ selected: isActive }} onPress={() => onSelect(tab.key)}>
             <View style={tabStyles.iconBox}>
-              <Icon size={23} strokeWidth={isActive ? 1.9 : 1.6} color={ink} />
-              {isActive ? <View style={[tabStyles.dot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
+              {/* The active tab is the ink and a heavier line, nothing more: a red dot there read as a badge. */}
+              <Icon size={23} strokeWidth={isActive ? 2.1 : 1.5} color={ink} />
             </View>
             <Text style={[font(isActive ? 'semibold' : 'medium'), tabStyles.name, narrow && tabStyles.nameNarrow, { color: ink }]} {...fitLines(t(tab.label), 1, 0.8)}>{t(tab.label)}</Text>
           </AppPressable>
@@ -783,8 +799,6 @@ const tabStyles = StyleSheet.create({
   strip: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'stretch', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 3 },
   tab: { flex: 1, minHeight: TAB_TOUCH, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 2 },
   iconBox: { width: 28, height: 26, alignItems: 'center', justifyContent: 'center' },
-  // The tally: a small lamp at the icon's top right.
-  dot: { position: 'absolute', top: -1, right: -3, width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   name: { fontSize: 12, lineHeight: 15, letterSpacing: 0 },
   nameNarrow: { fontSize: 11, lineHeight: 14 }
 });

@@ -15,13 +15,31 @@ const THUMB = { width: 46, height: 52 };
 /**
  * The look of the day in a small window above the line-up: its board as a thumbnail (its first four pieces, 2 × 2), «Образ дня» and its name, a small
  * «Примерить» (on a phone of 360 pt and wider). The whole row opens its card. While the day's look is still chosen, the same row says so (nothing jumps).
+ * With `miss`, no look fits well enough today: the row says why in one line and offers the closest fix («Добавь тёплую верхнюю одежду» → «Добавить»).
  */
-export function DailyCard({ items, title, waiting, onOpen, onTryOn }: { items: WardrobeItem[] | null; title: string; waiting?: boolean; onOpen: () => void; onTryOn: () => void }) {
+export function DailyCard({ items, title, waiting, onOpen, onTryOn, miss }: {
+  items: WardrobeItem[] | null; title: string; waiting?: boolean; onOpen: () => void; onTryOn: () => void;
+  miss?: { label: string; line: string; actionLabel?: string; onAction: () => void };
+}) {
   const t = useT();
   const c = useStageColors();
-  const ready = Boolean(items?.length) && !waiting;
+  const ready = Boolean(items?.length) && !waiting && !miss;
   // On a narrow phone the name needs the room: the row itself opens the card, whose «Примерить» is a tap away.
   const roomy = useWindowDimensions().width >= 360;
+  if (miss) return (
+    <View style={[styles.row, { borderColor: c.line, backgroundColor: c.surface }]}>
+      <View accessible accessibilityLabel={`${miss.label}. ${miss.line}`} style={styles.open}>
+        <View style={[styles.thumb, styles.emptyThumb, { backgroundColor: c.show ? c.raised : c.surface, borderColor: c.line }]}>
+          <View style={[styles.dash, { backgroundColor: c.faint }]} />
+        </View>
+        <View style={styles.text}>
+          <Text style={[font('regular'), styles.label, { color: c.soft }]} numberOfLines={1}>{miss.label}</Text>
+          <Text style={[font('semibold'), styles.title, { color: c.ink }]} numberOfLines={2}>{miss.line}</Text>
+        </View>
+      </View>
+      {miss.actionLabel ? <StageButton variant="secondary" size="sm" compact label={miss.actionLabel} onPress={miss.onAction} style={styles.try} /> : null}
+    </View>
+  );
   return (
     <View style={[styles.row, { borderColor: c.line, backgroundColor: c.surface }]}>
       <AppPressable haptics="selection" accessibilityRole="button" disabled={!ready} accessibilityLabel={ready ? `${t('Образ дня')}: ${title}` : t('Образ дня')}
@@ -47,5 +65,7 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 1 },
   label: { fontSize: 13, lineHeight: 17, flexShrink: 1 },
   title: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
-  try: { flexShrink: 0 }
+  try: { flexShrink: 0 },
+  emptyThumb: { alignItems: 'center', justifyContent: 'center' },
+  dash: { width: 14, height: 1.5, borderRadius: 1 }
 });

@@ -60,7 +60,7 @@ assert.match(screen + history, /<LooksGrid /, 'both parts are the grid');
 assert.equal((screen + history).match(/<LookView /g).length, 2, 'both open a look the same way');
 assert.match(screen + history, /<Segmented|<LooksHeader /, 'the two parts are a plain switch');
 assert.match(read('components/contact/RollFilter.tsx'), /<Segmented /);
-assert.match(read('components/contact/LooksGrid.tsx'), /<FlatList /, 'the grid is a list');
+assert.match(read('components/contact/LooksGrid.tsx'), /<AnimatedFlatList /, 'the grid is a list');
 assert.match(read('components/contact/LooksGrid.tsx'), /getItemLayout/, 'rows of one height: no measuring while scrolling');
 assert.match(read('components/contact/LookView.tsx'), /<MoreSheet /, '«Ещё» holds the rest');
 assert.match(read('components/contact/LookView.tsx'), /<OverlayOutlet \/>/, 'app-wide windows show over the opened look');

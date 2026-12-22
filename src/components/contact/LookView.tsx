@@ -2,6 +2,8 @@ import { ReactNode, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Heart, Share, X } from 'lucide-react-native';
+import { PhotoButton } from '../ResultKit';
+import { PhotoShade } from '../stage/PhotoShade';
 import { useT } from '../../constants/i18n';
 import { OverlayOutlet } from '../OverlayHost';
 import { MoreAction, MoreSheet } from '../stage/MoreSheet';
@@ -10,7 +12,7 @@ import { StageBackdrop } from '../stage/StageBackdrop';
 import { StageButton } from '../stage/StageButton';
 import { useStageColors } from '../stage/tokens';
 import { font, useReducedMotion } from '../studio/studio';
-import { FRAME_ASPECT, frameStage, viewPictureHeight } from './contact';
+import { FRAME_ASPECT } from './contact';
 import { FrameStage, StagePicture } from './FrameStage';
 
 export type LookViewProps = {
@@ -51,7 +53,8 @@ export function LookView(props: LookViewProps) {
       {/* Native modals need a provider in their own window to measure system insets. */}
       <SafeAreaProvider style={styles.fill}>
         <StageBackdrop light="none">
-          <SafeAreaView style={styles.fill} edges={['top', 'bottom', 'left', 'right']}>
+          {/* The photo runs up under the status bar: only the sides and the foot keep the safe area. */}
+          <SafeAreaView style={styles.fill} edges={['bottom', 'left', 'right']}>
             <Body {...props} />
             {props.children}
           </SafeAreaView>
@@ -62,23 +65,24 @@ export function LookView(props: LookViewProps) {
   );
 }
 
+/** Under the picture: the primary, the row of share / heart / «Ещё», and their gaps. */
+const ACTIONS_ROOM = 18 + 52 + 8 + 52 + 20;
+
 function Body({ onClose, picture, number, name, line, lineAlert, message, primary, share, favourite, more, onPicture, pictureHint }: LookViewProps) {
   const t = useT();
   const c = useStageColors();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [moreOpen, setMoreOpen] = useState(false);
-  const inner = Math.min(width, 700) - 40;
-  // The picture's box is the photo's own height (top-aligned): the name and the actions follow it directly.
-  const room = viewPictureHeight(height - insets.top - insets.bottom);
+  const wide = Math.min(width, 700);
+  // A photograph full-bleed from the very top, as large as leaves the actions in view; a board keeps its portrait.
+  const room = Math.max(260, height - insets.bottom - ACTIONS_ROOM);
   const aspect = picture?.uri ? (picture.aspect || FRAME_ASPECT) : FRAME_ASPECT;
-  const pictureHeight = frameStage(inner, room, aspect).photoHeight;
-  return <>
-    <View style={styles.bar}>
-      <SquareButton icon={X} size={44} label={t('Закрыть')} onPress={onClose} />
-    </View>
-    <ScrollView style={styles.fill} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {picture ? <FrameStage picture={picture} number={number} width={inner} height={pictureHeight} onPress={onPicture} accessibilityHint={pictureHint} /> : null}
+  // A board is no photograph: it stands under the close button, not under the status bar.
+  const boardTop = picture && !picture.uri ? insets.top + 58 : 0;
+  const pictureHeight = Math.round(Math.min(wide / aspect, room - boardTop));
+  const caption = (
+    <View style={styles.caption} accessible accessibilityLabel={[number ? t('Образ {n}', { n: number }) : '', name, line].filter(Boolean).join('. ')}>
       <Text accessibilityRole="header" style={[font('semibold'), styles.name, { color: c.ink }]} numberOfLines={2}>{name}</Text>
       {line ? (
         <View style={styles.lineRow}>
@@ -86,27 +90,53 @@ function Body({ onClose, picture, number, name, line, lineAlert, message, primar
           <Text style={[font('regular'), styles.line, { color: c.soft }]} numberOfLines={2}>{line}</Text>
         </View>
       ) : null}
-      {primary ? <StageButton label={primary.label} onPress={primary.onPress} disabled={primary.disabled} style={styles.primary} /> : null}
-      <View style={styles.row}>
-        {share ? <SquareButton icon={Share} size={52} label={t('Поделиться')} onPress={share} /> : null}
-        {favourite ? <SquareButton icon={Heart} size={52} label={t(favourite.saved ? 'В избранном' : 'Сохранить образ')} selected={favourite.saved} busy={favourite.busy}
-          onPress={favourite.onPress} /> : null}
-        {more.length ? <StageButton variant="secondary" label={t('Ещё')} onPress={() => setMoreOpen(true)} style={styles.grow} /> : null}
+    </View>
+  );
+  return <>
+    <ScrollView style={styles.fill} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {picture ? (
+        <View style={{ width: wide, height: pictureHeight, alignSelf: 'center', marginTop: boardTop }}>
+          <FrameStage bleed picture={picture} width={wide} height={pictureHeight} onPress={onPicture} accessibilityHint={pictureHint} />
+          {/* The status bar over a light photo, and the name on a soft shade at its foot (no frame, no number). */}
+          {picture.uri ? <>
+            <PhotoShade edge="top" style={{ top: 0, height: insets.top + 64 }} />
+            <PhotoShade edge="bottom" style={{ bottom: 0, height: Math.min(220, Math.round(pictureHeight * 0.42)) }} />
+            <View pointerEvents="none" style={styles.onFoot}>{caption}</View>
+          </> : null}
+        </View>
+      ) : null}
+      {/* A look without a photograph: its board above, the name under it. */}
+      {!picture ? <View style={[styles.gutters, { paddingTop: insets.top + 60 }]}>{caption}</View> : !picture.uri ? <View style={[styles.gutters, styles.under]}>{caption}</View> : null}
+      <View style={styles.gutters}>
+        {primary ? <StageButton label={primary.label} onPress={primary.onPress} disabled={primary.disabled} style={styles.primary} /> : null}
+        <View style={styles.row}>
+          {share ? <SquareButton icon={Share} size={52} label={t('Поделиться')} onPress={share} /> : null}
+          {favourite ? <SquareButton icon={Heart} size={52} label={t(favourite.saved ? 'В избранном' : 'В избранное')} selected={favourite.saved} busy={favourite.busy}
+            onPress={favourite.onPress} /> : null}
+          {more.length ? <StageButton variant="secondary" label={t('Ещё')} onPress={() => setMoreOpen(true)} style={styles.grow} /> : null}
+        </View>
+        {message ? <View style={styles.message}>{message}</View> : null}
       </View>
-      {message ? <View style={styles.message}>{message}</View> : null}
     </ScrollView>
+    <View style={[styles.bar, { top: insets.top + 6 }]}>
+      <PhotoButton icon={X} a11y={t('Закрыть')} onPress={onClose} />
+    </View>
     <MoreSheet visible={moreOpen} onClose={() => setMoreOpen(false)} title={name} actions={more} />
   </>;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  bar: { flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 20, paddingTop: 6, paddingBottom: 6 },
-  content: { paddingHorizontal: 20, paddingBottom: 24, width: '100%', maxWidth: 700, alignSelf: 'center' },
-  name: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3, marginTop: 18 },
-  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  bar: { position: 'absolute', left: 20 },
+  content: { paddingBottom: 24, width: '100%', maxWidth: 700, alignSelf: 'center' },
+  gutters: { paddingHorizontal: 20 },
+  under: { paddingTop: 16 },
+  onFoot: { position: 'absolute', left: 20, right: 20, bottom: 14 },
+  caption: { gap: 4 },
+  name: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
+  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  line: { flexShrink: 1, fontSize: 15, lineHeight: 21 },
+  line: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
   primary: { marginTop: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   grow: { flex: 1 },

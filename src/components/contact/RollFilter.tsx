@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Check, SlidersHorizontal } from 'lucide-react-native';
 import { useT } from '../../constants/i18n';
 import { AppPressable } from '../AppPressable';
@@ -6,7 +6,8 @@ import { Segmented } from '../stage/Segmented';
 import { SquareButton } from '../stage/SquareButton';
 import { StageSheet } from '../stage/StageSheet';
 import { useStageColors } from '../stage/tokens';
-import { display, font, SHEET_CLOSE_MS } from '../studio/studio';
+import { font, SHEET_CLOSE_MS } from '../studio/studio';
+import { StageTitle } from '../stage/StageTitle';
 import { SheetFlatList } from '../ui/FormScrollView';
 import { useHelpRoom } from '../beta/HelpPill';
 
@@ -23,21 +24,23 @@ export function LooksHeader({ roll, onRoll, onFilter, active, onReset }: {
 }) {
   const t = useT();
   const c = useStageColors();
-  const title = t('Образы');
-  // The «Помощь» tag takes the title row's right end: the filter stands left of it.
+  // The «Помощь» tag takes the title row's right end: the filter stands left of it. The title is every tab's (StageTitle).
+  // A narrow phone with the tag: the title keeps its line whole, the filter goes down beside the switch.
   const helpRoom = useHelpRoom();
+  const narrow = useWindowDimensions().width < 360;
+  const below = narrow && helpRoom > 0;
+  const filter = onFilter ? (
+    <View>
+      <SquareButton icon={SlidersHorizontal} size={below ? 42 : 40} label={t('Фильтр')} onPress={onFilter} />
+      {active ? <View pointerEvents="none" style={[styles.on, { backgroundColor: c.tally }]} /> : null}
+    </View>
+  ) : null;
+  const segmented = <Segmented options={[{ key: 'favorites', label: t('Избранное') }, { key: 'history', label: t('Примерки') }]} value={roll} onChange={key => onRoll(key as Roll)}
+    style={below ? styles.grow : styles.segmented} />;
   return (
     <View style={styles.head}>
-      <View style={[styles.titleRow, { paddingRight: helpRoom }]}>
-        <Text accessibilityRole="header" allowFontScaling={false} style={[display(800, title), styles.title, { color: c.ink }]} numberOfLines={1}>{title}</Text>
-        {onFilter ? (
-          <View>
-            <SquareButton icon={SlidersHorizontal} size={44} label={t('Фильтр')} onPress={onFilter} />
-            {active ? <View pointerEvents="none" style={[styles.on, { backgroundColor: c.tally }]} /> : null}
-          </View>
-        ) : null}
-      </View>
-      <Segmented options={[{ key: 'favorites', label: t('Избранное') }, { key: 'history', label: t('Примерки') }]} value={roll} onChange={key => onRoll(key as Roll)} style={styles.segmented} />
+      <StageTitle title={t('Образы')} style={{ paddingRight: helpRoom }} right={below ? undefined : filter ?? undefined} />
+      {below && filter ? <View style={styles.switchRow}>{segmented}{filter}</View> : segmented}
       {active ? (
         <View style={styles.activeRow}>
           <Text style={[font('regular'), styles.active, { color: c.soft }]} numberOfLines={1}>{active}</Text>
@@ -79,12 +82,12 @@ export function ChoiceSheet({ visible, onClose, title, options, value, onChange 
 
 const styles = StyleSheet.create({
   head: { gap: 0 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
-  title: { flexShrink: 1, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
   on: { position: 'absolute', top: 6, right: 6, width: 6, height: 6, borderRadius: 3 },
   segmented: { marginTop: 12 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  grow: { flex: 1 },
   activeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 36, marginTop: 6 },
-  active: { flexShrink: 1, fontSize: 14, lineHeight: 19 },
+  active: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
   reset: { fontSize: 14, lineHeight: 19, textDecorationLine: 'underline' },
   list: { flexGrow: 0, flexShrink: 1 },
   option: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },

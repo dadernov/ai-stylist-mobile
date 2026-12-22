@@ -72,8 +72,12 @@ for it ({occasion}); a look that would do for any day is not what the client ask
   longsleeve, two shirts), never a shirt over a T-shirt. Tights only with a skirt, dress or shorts.
 - Nothing summery (shorts, sandals, tank tops alone) below about 15°C; nothing heavy (down jackets, wool coats) above 20°C.
 - Outerwear must be warm enough: warmth 4-5 below 0°C, at least 3 below 10°C.
-- Respect formality: a theatre or an interview is not a hoodie; a walk is not a tuxedo; a bridal gown is only for
-  the client's own wedding.
+- Legs freeze first: below about 5°C a skirt, a dress or shorts only with tights (and below 12°C a summery one only
+  with tights); otherwise trousers or jeans. In snow, or below 0°C, closed warm shoes (boots) when the wardrobe has
+  them; never sandals or open shoes in the cold.
+- The weather is not a detail: a look that leaves the client cold or wet is wrong, however stylish.
+- Respect formality: a theatre, a meeting or an interview is not a hoodie, joggers or trainers; a walk is not a
+  tuxedo; a bridal gown is only for the client's own wedding.
 - The looks differ from one another in their main pieces; do not repeat the same top and bottom.
 - Use only ids from the list, exactly as written.
 Write the title, why and tips in {language}, in a warm, confident stylist's voice, without exclamation marks.
@@ -146,6 +150,30 @@ ONE_PIECE = {'Платье', 'Сарафан', 'Комбинезон'}
 LEGWEAR = {'Колготки'}
 SUMMER = {'Шорты', 'Сандалии', 'Майка', 'Топ', 'Сарафан'}
 HEAVY = {'Пуховик', 'Шуба', 'Парка'}
+# What leaves the legs to the cold, and the temperature each still does without tights (the app's coldBareLegs, src/domain/outfits.ts).
+LEGS_OPEN = {'Юбка', 'Мини-юбка', 'Миди-юбка', 'Макси-юбка', 'Платье', 'Сарафан', 'Шорты'}
+SUMMER_LEGS = {'Сарафан', 'Шорты', 'Мини-юбка'}
+WARM_SHOES = {'Ботинки', 'Сапоги'}
+OPEN_SHOES = {'Сандалии', 'Балетки', 'Шлёпанцы'}
+# What never belongs at an occasion: the app's own lists (eventBonus.bad in src/domain/outfits.ts), where such a piece makes
+# the look «Слабое совпадение» and it is not shown. The polished occasions refuse sportswear by its profile too.
+EVENT_BAD = {
+    'Пляж': {'Ботинки', 'Сапоги', 'Пиджак', 'Брюки', 'Свитер', 'Водолазка', 'Джинсы', 'Джоггеры', 'Лоферы', 'Туфли'},
+    'Путешествие': {'Туфли', 'Балетки', 'Пиджак'},
+    'Дома': {'Пиджак', 'Туфли', 'Пальто'},
+    'Концерт': {'Туфли', 'Балетки'},
+    'Собеседование': {'Шорты', 'Худи', 'Джоггеры', 'Майка', 'Сандалии'},
+    'Прогулка': {'Клатч'},
+    'Работа': {'Шорты', 'Майка', 'Джоггеры', 'Леггинсы', 'Сандалии'},
+    'Совещание': {'Худи', 'Джоггеры', 'Шорты', 'Майка', 'Леггинсы', 'Сандалии'},
+    'Учёба': {'Клатч'},
+    'Свидание': {'Джоггеры', 'Леггинсы'},
+    'Ресторан': {'Джоггеры', 'Шорты', 'Леггинсы'},
+    'Театр': {'Худи', 'Джоггеры', 'Шорты', 'Леггинсы', 'Кроссовки'},
+    'Вечеринка': {'Джоггеры', 'Леггинсы'},
+    'Свадьба': {'Худи', 'Кроссовки', 'Джоггеры', 'Шорты', 'Леггинсы'},
+}
+POLISHED_EVENTS = {'Собеседование', 'Совещание', 'Театр'}
 
 
 def _line(item):
@@ -227,8 +255,30 @@ def _warmth(item):
     return (item.get('profile') or {}).get('warmth') or HEAVY_WARMTH.get(item.get('category'), 3)
 
 
-def check(ids, items, temperature=None, precipitation=None, anchor_id=None):
+def _bare_legs_below(item):
+    """The temperature a piece that leaves the legs open still does without tights."""
+    warmth = (item.get('profile') or {}).get('warmth')
+    category = item.get('category', '')
+    summer = category in SUMMER_LEGS or warmth == 1
+    long = category == 'Макси-юбка' or (item.get('traits') or {}).get('length') == 'long'
+    return (12 if summer else 0 if (warmth or 0) >= 4 else 5) - (5 if long else 0)
+
+
+def cold_legs(look, temperature):
+    """The pieces of a look that leave the legs to the cold: none once tights are on (down to about -5°C)."""
+    if temperature is None:
+        return []
+    if any(i.get('category') in LEGWEAR for i in look) and temperature >= -5:
+        return []
+    return [i for i in look if i.get('category') in LEGS_OPEN and temperature < _bare_legs_below(i)]
+
+
+def check(ids, items, temperature=None, precipitation=None, anchor_id=None, event=None):
     """The look kept if it holds whatever the model said; None when it cannot be worn.
+
+    The weather and the occasion hold too, as the app judges them (src/domain/outfits.ts): no bare legs in the cold, boots
+    in the snow when there are boots, no open shoes in a frost; nothing the app counts out for the occasion (no hoodie at
+    an interview, no joggers at the theatre), nor sportswear by its profile at an interview, a meeting or the theatre.
 
     Around an anchor (a garment the client asked looks for) nothing else of its kind or worn in its place joins it:
     no second T-shirt with the T-shirt, no other coat with the coat. Layering over it stays (outerwear, a cardigan).
@@ -278,6 +328,17 @@ def check(ids, items, temperature=None, precipitation=None, anchor_id=None):
             return None
         if temperature >= 20 and any(_warmth(i) >= 4 for i in look):
             return None
+        if cold_legs(look, temperature):
+            return None
+        if temperature < 0 and any(category(i) in OPEN_SHOES for i in shoes):
+            return None
+    if (precipitation == 'snow' or (temperature is not None and temperature < 0)) and shoes \
+            and not any(category(i) in WARM_SHOES for i in shoes) and any(category(i) in WARM_SHOES for i in items):
+        return None
+    if any(category(i) in EVENT_BAD.get(event or '', ()) for i in look):
+        return None
+    if event in POLISHED_EVENTS and any((i.get('profile') or {}).get('formality') == 1 for i in look):
+        return None
     return [i['id'] for i in look]
 
 
@@ -298,7 +359,9 @@ def _looks(text):
 
 def compose(items, context, count=4):
     """Looks for this wardrobe and situation: [{'itemIds', 'title', 'why', 'tips'}], best first."""
-    usable = [item for item in items if item.get('id') and item.get('section') in ('Верх', 'Низ', 'Обувь', 'Верхняя одежда', 'Сумки')]
+    # A dress of the old «Платья» section is a dress like any other (the app wears it as a one-piece top too).
+    usable = [dict(item, section='Верх') if item.get('section') == 'Платья' else item for item in items
+              if item.get('id') and item.get('section') in ('Верх', 'Низ', 'Обувь', 'Верхняя одежда', 'Сумки', 'Платья')]
     if not usable:
         return []
     temperature, precipitation = context.get('temperature'), context.get('precipitation')
@@ -326,7 +389,8 @@ def compose(items, context, count=4):
         answer = _looks(_call(TEXT_URL, payload, timeout=60.)) or answer
     looks, seen = [], set()
     for raw in answer:
-        ids = check([str(i) for i in raw.get('ids') or []], usable, temperature, precipitation, anchor['id'] if anchor else None)
+        ids = check([str(i) for i in raw.get('ids') or []], usable, temperature, precipitation, anchor['id'] if anchor else None,
+                    context.get('event'))
         if not ids:
             continue
         core = ','.join(sorted(i for i in ids if next(x for x in usable if x['id'] == i).get('section') in ('Верх', 'Низ')))

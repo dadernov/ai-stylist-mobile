@@ -71,7 +71,7 @@ for (const bad of [null, 3, {}, { day, lookId: 1, itemIds: [], skipped: [] }, { 
 const hero = fs.readFileSync(path.join(__dirname, '../src/components/DailyLookHero.tsx'), 'utf8');
 assert.ok(!/useTryOnJobs|useGenerationDock|store\.start|tryOnJobs/.test(hero), 'the hero must not touch the try-on machinery');
 assert.equal([...hero.matchAll(/\bonTryOn\(/g)].length, 1, 'one call of onTryOn');
-assert.match(hero, /return \{ state, now, settled, look, info, selection: shown, tryOn, saved, skip \}/, 'the hook hands its one way to the try-on to the screen');
+assert.match(hero, /return \{ state, now, settled, look, info, selection: shown, tryOn, saved, skip, fix, fixAdds, restore \}/, 'the hook hands its one way to the try-on to the screen');
 assert.match(fs.readFileSync(path.join(__dirname, '../src/screens/RecommendationsScreen.tsx'), 'utf8'), /daily\.tryOn\(\)/, 'and the screen\'s «Примерить выход 01» uses it');
 console.log('daily-look ok');
 
@@ -93,16 +93,16 @@ console.log('daily-look ok');
   assert.ok(factSize(288, ['10 ноября']) <= 38, 'never larger than about the title on a narrow phone');
   assert.ok(factSize(358, ['10 ноября']) >= factSize(358, ['10 ноября', '+12°']), 'the date alone is no smaller');
 
-  // The owner (2026-11-11): «образ дня запихни в маленькое окно». The look of the day has its own small window above the
-  // line-up (DailyCard: a thumbnail, its name, «Примерить»; the row opens its card); the line-up is the occasion's ideas.
+  // The owner (2026-12-22): «давай действительно делать на главной странице красиво образ дня». The look of the day is
+  // the home's hero (DailyHero, drawn from what the ideas know of it); the feed under it is the occasion's other ideas.
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/RecommendationsScreen.tsx'), 'utf8');
-  assert.match(screen, /<DailyCard items=\{dailyReady/);
-  assert.match(screen, /onOpen=\{\(\) => openExit\(DAILY\)\}/);
-  assert.ok(!/key: DAILY, kind: 'look'/.test(screen), 'the look of the day is no exit of the line-up');
+  assert.match(screen, /\{renderHero\(heroInput\)\}/);
+  assert.match(screen, /onOpen: \(\) => openExit\(DAILY\)/);
+  assert.ok(!/kind: 'look' as const, card[^\n]*DAILY/.test(screen), 'the look of the day is no card of the feed');
   assert.match(screen, /<LookActionRow /);
   assert.match(screen, /Погоду пока не вижу, так что образ на любой день/);
   assert.ok(!/useStudioPaper|useStudioTint|studioTint|paperForLook/.test(screen + hero), 'no papers or tints left');
-  console.log('PASS: the look of the day — facts on one line in every language, its own small window, the row');
+  console.log('PASS: the look of the day — facts on one line in every language, the home\'s hero, the row');
 }
 
 {

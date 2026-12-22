@@ -33,7 +33,14 @@ MAX_TEXT = 2000
 PER_HOUR = 10
 MINE_LIMIT = 50
 # What a message asks for besides words: `more_tryons` = «Запросить ещё примерки» from the app's limit screens.
-KINDS = {'more_tryons': 'ЗАПРОС ПРИМЕРОК'}
+KINDS = {'more_tryons': 'ЗАПРОС ПРИМЕРОК', 'password_reset': 'СБРОС ПАРОЛЯ'}
+# What the owner runs for each kind, named in the Telegram header (manage.py).
+KIND_COMMANDS = {'more_tryons': 'grant', 'password_reset': 'password'}
+# «Забыл пароль?» before signing in: the first line of the message, the login it is about.
+PASSWORD_RESET_LINE = 'Сброс пароля для логина {login}'
+# A signed-out request names a login it cannot prove: few of them from one address, few for one login.
+RESET_PER_ADDRESS_PER_HOUR = 3
+RESET_PER_LOGIN_PER_HOUR = 2
 ID = re.compile(r'^[a-f0-9]{16}$')
 # Telegram: a caption holds 1024 characters, a message 4096.
 CAPTION_LIMIT = 1024
@@ -252,8 +259,9 @@ def _header(record):
     device = ' '.join(part for part in (record['platform'], record['app_version']) if part)
     lines = [f'TryLook бета · {record["login"]}', f'Экран: {record["screen"] or "—"}']
     if record.get('kind') in KINDS:
-        # First, so it shows in the chat list: the person is out of try-ons and asks for more (manage.py grant).
-        lines.insert(0, f'{KINDS[record["kind"]]} · manage.py grant {record["login"]}')
+        # First, so it shows in the chat list: the person is out of try-ons and asks for more (manage.py grant), or
+        # has forgotten the password (manage.py password).
+        lines.insert(0, f'{KINDS[record["kind"]]} · manage.py {KIND_COMMANDS.get(record["kind"], "grant")} {record["login"]}')
     if device or record['language']:
         lines.append(' · '.join(part for part in (device, record['language']) if part))
     lines.append(f'#{record["id"]}')

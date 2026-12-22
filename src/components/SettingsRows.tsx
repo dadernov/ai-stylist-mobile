@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: 3 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   title: { flexShrink: 1, fontSize: 16, lineHeight: 21, letterSpacing: -0.1 },
-  hint: { fontSize: 12, lineHeight: 16 },
+  hint: { fontSize: 13, lineHeight: 18 },
   hintDanger: { paddingLeft: 15 },
   dot: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   valueWrap: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, maxWidth: '50%' },

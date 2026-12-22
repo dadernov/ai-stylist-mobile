@@ -1,17 +1,17 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Image, Modal, StyleSheet, Text, View } from 'react-native';
-import { Heart, LucideIcon, Share2, Shirt } from 'lucide-react-native';
+import { ActivityIndicator, Animated, Image, Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Check, Download, Heart, LucideIcon, Share2, Shirt } from 'lucide-react-native';
 import { useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
 import { WardrobeItem } from '../data/mock';
-import { isLegwear } from '../domain/legwear';
-import { lookName } from '../domain/lookName';
+import { lookTitleOf } from '../domain/lookName';
 import { saveTryOnToGallery } from '../services/tryOnExport';
 import { AppPressable } from './AppPressable';
 import { useFavorites, useSaveLook } from './SaveLook';
 import { createDoubleTap } from './studio/doubleTap';
 import { stageColors } from './stage/tokens';
-import { ACTION_FONT, ACTION_GAP, ACTION_INSET, ACTIONS_HEIGHT, PIECE_SIZE, RESULT_RADIUS } from './studio/resultLayout';
+import { ACTION_GAP, PIECE_SIZE, RESULT_RADIUS } from './studio/resultLayout';
+import { StageButton } from './stage/StageButton';
 import { pictureFit } from './studio/imageFit';
 import { useImageAspect } from './studio/useImageAspect';
 import { FittedFrame } from './ui/FittedFrame';
@@ -49,57 +49,35 @@ export function useGallerySave(uri: string | null | undefined, draft?: boolean) 
  * (a dress, a jacket), the rest following it.
  */
 export function coverLines(name: string, pieces: WardrobeItem[], and: string, garments?: { name: string }[]): { title: string; rest: WardrobeItem[] } {
-  const joined = (list: { name: string }[]) => list.map(piece => piece.name).join(' + ');
-  const own = Boolean(name) && name !== joined(pieces) && (!garments?.length || name !== joined(garments));
-  if (own || !pieces.length) return { title: name, rest: pieces };
-  const phrase = lookName(pieces, and);
-  if (phrase) return { title: phrase, rest: pieces.filter(piece => !(['Верх', 'Низ'].includes(piece.section) && !isLegwear(piece))) };
-  const lead = pieces.find(piece => piece.section === 'Верх' || piece.section === 'Платья')
-    ?? pieces.find(piece => piece.section === 'Верхняя одежда') ?? pieces[0];
-  return { title: lead.name, rest: pieces.filter(piece => piece !== lead) };
-}
-
-/** One of the three buttons under a result: the words alone, squared, outlined in the page's ink; a saved look's is filled with it. */
-function ActionPill({ label, a11y, onPress, disabled, loading, chosen }: {
-  label: string; a11y: string; onPress: () => void; disabled?: boolean; loading?: boolean; chosen?: boolean;
-}) {
-  const { isDark } = useTheme();
-  // The kit stands on the page, a sheet or a window, never on a paper: the theme's ink, whatever the screen behind shows.
-  const ink = isDark ? INK_ON_DARK : INK;
-  const words = chosen ? (isDark ? INK : '#FFFFFF') : ink;
-  return (
-    <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={a11y}
-      accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading), selected: chosen }}
-      disabled={disabled || loading} onPress={onPress} style={[styles.cell, disabled && styles.off]}>
-      <View style={[styles.pill, { borderColor: ink, backgroundColor: chosen ? ink : 'transparent' }]}>
-        <Text style={[font('medium'), styles.cellLabel, { color: words, opacity: loading ? 0 : 1 }]} numberOfLines={1}
-          adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1}>{label}</Text>
-        {loading ? <View pointerEvents="none" style={styles.spinner}><ActivityIndicator size="small" color={words} /></View> : null}
-      </View>
-    </AppPressable>
-  );
+  // One function names a try-on everywhere: here, in «Примерки» and in «Избранное» (domain/lookName).
+  return lookTitleOf(name, pieces, and, garments);
 }
 
 /**
- * The three pills under every finished try-on, the same words everywhere: download to the gallery, keep the look, once again.
- * The visible words are short, so three fit a row on the narrowest phone; a screen reader hears them in full.
- * `onUnsave`: where unsaving is destructive, the screen asks first instead of the pill removing at once.
+ * What can be done with every finished try-on, the same words everywhere (the dictionary): «В избранное» ↔ «В избранном»
+ * with the heart, «Скачать» to the gallery, two equal buttons; «Примерить снова» (a new try-on, it asks first) a plain
+ * link under them, so the narrowest phone keeps every word whole.
+ * `onUnsave`: where unsaving is destructive, the screen asks first instead of the button removing at once.
  */
 export function ResultActions({ gallery, save, onAgain, againDisabled, onUnsave }: {
   gallery: ReturnType<typeof useGallerySave>; save: ReturnType<typeof useSaveLook>; onAgain: () => void; againDisabled?: boolean; onUnsave?: () => void;
 }) {
   const t = useT();
   const { colors } = useTheme();
+  // The same two buttons as the runway's result (52 pt, the primary filled); a narrow phone drops their icons so every word stays whole.
+  const narrow = useWindowDimensions().width < 360;
   const message = gallery.message || (save.failed ? t('Не удалось сохранить образ. Проверь интернет и место на устройстве.') : null);
   return (
     <View style={styles.actions}>
       <View style={styles.row}>
-        <ActionPill loading={gallery.status === 'saving'} label={t(gallery.status === 'saved' ? 'Сохранено' : 'Скачать')}
-          a11y={t(gallery.status === 'saved' ? 'Сохранено в галерею' : gallery.draft ? 'Сохранить черновик в галерею' : 'Сохранить в галерею')} onPress={() => { void gallery.save(); }} />
-        <ActionPill chosen={save.saved} loading={save.busy} label={t(save.saved ? 'Сохранён' : 'Сохранить')}
-          a11y={t(save.saved ? 'В избранном' : 'Сохранить образ')} onPress={() => { if (save.saved && onUnsave) onUnsave(); else void save.toggle(); }} />
-        <ActionPill label={t('Ещё раз')} a11y={t('Примерить снова')} disabled={againDisabled} onPress={onAgain} />
+        <StageButton label={t(save.saved ? 'В избранном' : 'В избранное')} accessibilityLabel={t(save.saved ? 'В избранном' : 'В избранное')}
+          icon={narrow ? undefined : Heart} busy={save.busy} variant={save.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.cell}
+          onPress={() => { if (save.saved && onUnsave) onUnsave(); else void save.toggle(); }} />
+        <StageButton variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} accessibilityLabel={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')}
+          icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download} busy={gallery.status === 'saving'} compact={narrow} style={styles.cell}
+          onPress={() => { void gallery.save(); }} />
       </View>
+      <StageButton variant="link" label={t('Примерить снова')} disabled={againDisabled} onPress={onAgain} style={styles.again} />
       {message ? <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: colors.danger }]} numberOfLines={2}>{message}</Text>
         : gallery.note ? <Text accessibilityLiveRegion="polite" style={[font('regular'), styles.error, { color: colors.muted }]} numberOfLines={2}>{gallery.note}</Text> : null}
     </View>
@@ -165,13 +143,38 @@ export function PhotoButton({ icon: Icon, label, a11y, onPress, selected }: { ic
   );
 }
 
-/** The controls that stand on every result photo: before/after on the left; share, and what else this screen has, on the right. */
-export function ResultPhotoControls({ onShare, compare, children }: { onShare?: () => void; compare?: { before: boolean; onToggle: () => void }; children?: ReactNode }) {
+/**
+ * «До | После» on the photo: two segments on the glass, the lit one is what the frame shows NOW (never what a tap gives).
+ * A tap on the other segment wipes to it.
+ */
+export function PhotoCompare({ before, onChange }: { before: boolean; onChange: (before: boolean) => void }) {
+  const t = useT();
+  const { isDark } = useTheme();
+  const ink = isDark ? INK_ON_DARK : INK;
+  const options: { before: boolean; label: string }[] = [{ before: true, label: t('До') }, { before: false, label: t('После') }];
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={t('До и после')} style={[styles.compare, { borderColor: glassEdge(isDark) }]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: glassFill(isDark) }]} />
+      {options.map(option => {
+        const on = option.before === before;
+        return (
+          <AppPressable key={option.label} haptics="selection" feedback={false} accessibilityRole="radio" accessibilityState={{ checked: on }}
+            accessibilityLabel={option.before ? t('Показать исходное фото') : t('Показать результат')} hitSlop={{ top: 4, bottom: 4 }}
+            onPress={() => { if (!on) onChange(option.before); }} style={[styles.compareSegment, on ? { backgroundColor: ink } : null]}>
+            <Text style={[font(on ? 'semibold' : 'medium'), styles.photoButtonLabel, { color: on ? (isDark ? INK : '#FFFFFF') : ink }]} numberOfLines={1}>{option.label}</Text>
+          </AppPressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The controls that stand on every result photo: «До | После» on the left; share, and what else this screen has, on the right. */
+export function ResultPhotoControls({ onShare, compare, children }: { onShare?: () => void; compare?: { before: boolean; onChange: (before: boolean) => void }; children?: ReactNode }) {
   const t = useT();
   return (
     <View pointerEvents="box-none" style={styles.controls}>
-      {compare ? <PhotoButton label={t(compare.before ? 'После' : 'До')} a11y={t(compare.before ? 'Показать результат' : 'Показать исходное фото')}
-        selected={compare.before} onPress={compare.onToggle} /> : <View />}
+      {compare ? <PhotoCompare before={compare.before} onChange={compare.onChange} /> : <View />}
       <View style={styles.controlsRight}>
         {children}
         {onShare ? <PhotoButton icon={Share2} a11y={t('Поделиться')} onPress={onShare} /> : null}
@@ -253,10 +256,10 @@ const styles = StyleSheet.create({
   picture: { flex: 1, minHeight: 150 },
   actions: { gap: 6 },
   row: { flexDirection: 'row', gap: ACTION_GAP },
-  cell: { flex: 1, minWidth: 0, borderRadius: 2 },
-  off: { opacity: 0.4 },
-  pill: { height: ACTIONS_HEIGHT, borderRadius: 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: ACTION_INSET },
-  cellLabel: { fontSize: ACTION_FONT, lineHeight: 17, textAlign: 'center' },
+  cell: { flex: 1, minWidth: 0 },
+  again: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 },
+  compare: { flexDirection: 'row', height: 38, borderRadius: 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, padding: 3, gap: 2 },
+  compareSegment: { minWidth: 52, borderRadius: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   spinner: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   error: { fontSize: 12, lineHeight: 16 },
   strip: { flexGrow: 0, height: PIECE_SIZE },

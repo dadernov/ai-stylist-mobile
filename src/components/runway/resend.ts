@@ -1,4 +1,5 @@
 import { WardrobeItem } from '../../data/mock';
+import { tryOnPiece } from '../../domain/accessories';
 import { hasAiConsent } from '../../services/aiConsent';
 import { TryOnJob, TryOnJobStore, tryOnContext } from '../../services/tryOnJobs';
 
@@ -11,7 +12,7 @@ import { TryOnJob, TryOnJobStore, tryOnContext } from '../../services/tryOnJobs'
 export async function resendTryOn({ store, job, items, modelUri, login, onJob }: {
   store: TryOnJobStore; job: TryOnJob; items: WardrobeItem[]; modelUri?: string; login: string; onJob?: (id: string) => void;
 }): Promise<boolean> {
-  const pieces = job.itemIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
+  const pieces = (job.itemIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[]).map(tryOnPiece);
   if (!modelUri || !pieces.length || pieces.length !== job.itemIds.length) return false;
   if (!(await hasAiConsent(login))) return false;
   try {

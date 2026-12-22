@@ -17,8 +17,16 @@ export type RecommendationOptions = { anchorId?: string; excludedIds?: string[];
   favoriteColors?: FavoriteColors | null };
 export type FavoriteColors = 'neutral' | 'dark' | 'pastel' | 'bright';
 
+/**
+ * A dress filed under the old «Платья» section is worn as a top (a one-piece) like any other dress: without this the ideas
+ * never offered it and the checks found «no top» in a dress.
+ */
+const LEGACY_DRESSES = 'Платья';
+export const asWorn = (items: WardrobeItem[]) => items.some(item => item.section === LEGACY_DRESSES)
+  ? items.map(item => item.section === LEGACY_DRESSES ? { ...item, section: 'Верх' } : item) : items;
+
 /** What makes a look itself: its tops and bottom. The same core with other shoes or tights is the same look. */
-export const lookCore = (items: WardrobeItem[]) => items.filter(item => ['Верх', 'Низ'].includes(item.section) && !isLegwear(item)).map(item => item.id).sort().join(',');
+export const lookCore = (items: WardrobeItem[]) => asWorn(items).filter(item => ['Верх', 'Низ'].includes(item.section) && !isLegwear(item)).map(item => item.id).sort().join(',');
 
 // A garment added in the last two weeks gets a head start that fades day by
 // day: without it the long-owned pieces keep every place in the ideas and a
@@ -403,7 +411,7 @@ function weatherAdvice(items: WardrobeItem[], outer: WardrobeItem | undefined, t
   const bareLegs = coldBareLegs(items, temperature);
   if (bareLegs.length) warnings.push(t('При {temperature}°C с {items} мёрзнут ноги: нужны плотные колготки или брюки.', { temperature, items: list(bareLegs, t) }));
   if (temperature < 12 && !outer) {
-    warnings.push(t('На улице {temperature}°C: для выхода может понадобиться дополнительный слой.', { temperature }));
+    warnings.push(t('На улице {temperature}°C: без верхнего слоя будет холодно.', { temperature }));
   }
   const otherLight = tooLight.filter(item => !bareLegs.includes(item));
   if (otherLight.length && temperature < 12) {
@@ -435,7 +443,8 @@ function precipitationAdvice(outer: WardrobeItem | undefined, shoes: WardrobeIte
   }
 }
 
-export function getOutfitAdvice(items: WardrobeItem[], context: OutfitContext, t: Translator = originalText) {
+export function getOutfitAdvice(worn: WardrobeItem[], context: OutfitContext, t: Translator = originalText) {
+  const items = asWorn(worn);
   const top = items.find(item => item.section === 'Верх');
   const bottom = items.find(isBottom);
   const shoes = items.find(item => item.section === 'Обувь');
@@ -446,7 +455,7 @@ export function getOutfitAdvice(items: WardrobeItem[], context: OutfitContext, t
   const tips: Tip[] = [];
 
   const missing = [!top && t('Верх').toLocaleLowerCase(), !bottom && !completePiece && t('Низ').toLocaleLowerCase(), !shoes && t('Обувь').toLocaleLowerCase()].filter(Boolean);
-  if (missing.length) warnings.push(t('Неполный образ: ещё нужны {items}.', { items: missing.join(', ') }));
+  if (missing.length) warnings.push(t('Неполный образ: добавь {items}.', { items: missing.join(', ') }));
   if (items.some(item => !item.imageUri)) warnings.push(t('У части вещей нет фото: их не получится примерить.'));
 
   colorAdvice(items, tips, warnings, reasons, t);
@@ -496,7 +505,8 @@ const statusOf = (value: number): CriterionStatus => value >= 0.8 ? 'good' : val
  * Каждый критерий считается по тем же правилам, что и подбор, поэтому
  * «почему подходит» и порядок образов не могут разойтись.
  */
-export function evaluateLook(items: WardrobeItem[], context: OutfitContext, t: Translator = originalText) {
+export function evaluateLook(worn: WardrobeItem[], context: OutfitContext, t: Translator = originalText) {
+  const items = asWorn(worn);
   const wearables = items.filter(item => !EXTRAS.has(describe(item).section));
   const top = items.find(item => item.section === 'Верх');
   const bottom = items.find(isBottom);
@@ -584,28 +594,137 @@ export function evaluateLook(items: WardrobeItem[], context: OutfitContext, t: T
   return { percent, criteria };
 }
 
+/** The verdict on a look, in four words: one scale for the headline, the red dots and the look of the day. */
+export type Verdict = 'excellent' | 'good' | 'fair' | 'weak';
+export const VERDICT_TEXT: Record<Verdict, string> = { excellent: 'Отлично подходит', good: 'Хорошо подходит', fair: 'Подходит с оговорками', weak: 'Слабое совпадение' };
+export const verdictOf = (percent: number): Verdict => percent >= 85 ? 'excellent' : percent >= 70 ? 'good' : percent >= 55 ? 'fair' : 'weak';
+/** A look with a problem said in words (a red dot) is «с оговорками» at best: never «Отлично» or «Хорошо». */
+export const PROBLEM_CEILING = 69;
+/** Below this the verdict is «с оговорками» or weaker, and the look always says why. */
+const SAID_WHY_BELOW = 70;
+/** A look the weather rules out (cold legs, heels in the snow, no coat in a frost) is a weak match, whatever else it has. */
+export const OFF_WEATHER_CEILING = 54;
+const NO_PHOTO_NOTICE = 'У части вещей нет фото: их не получится примерить.';
+
+export type LookAssessment = {
+  percent: number; verdict: Verdict; criteria: Criterion[];
+  /** What is wrong with the look, in words (each shown with the red dot). Empty exactly when the verdict is «Отлично» or «Хорошо». */
+  problems: string[];
+  /** What is worth knowing but says nothing of the fit (pieces without a photo can't be tried on): no red dot, no effect on the score. */
+  notices: string[];
+  reasons: string[]; tips: string[]; tuckMode: 'auto' | 'tucked' | 'untucked';
+};
+
+/**
+ * The one judgement of a look: its score, its verdict and its critique come from here together, so they can never disagree.
+ * A look with a red-dot problem is never «Отлично» (nor «Хорошо»): its score stops at PROBLEM_CEILING. A look scored below 70
+ * always names a problem: if no rule warned, the weakest check says it. buildLooks ranks by this score, the card shows it,
+ * and the look of the day is chosen by it.
+ */
+export function assessLook(items: WardrobeItem[], context: OutfitContext, t: Translator = originalText): LookAssessment {
+  const advice = getOutfitAdvice(items, context, t);
+  const match = evaluateLook(items, context, t);
+  const notice = t(NO_PHOTO_NOTICE);
+  const problems = advice.warnings.filter(text => text !== notice);
+  const notices = advice.warnings.filter(text => text === notice);
+  let percent = match.percent;
+  if (problems.length) percent = Math.min(percent, PROBLEM_CEILING);
+  if (match.criteria.some(criterion => criterion.key === 'weather' && criterion.status === 'bad')) percent = Math.min(percent, OFF_WEATHER_CEILING);
+  else if (percent < SAID_WHY_BELOW) {
+    const weakest = match.criteria.filter(criterion => criterion.status === 'bad' || criterion.status === 'ok').sort((a, b) => a.value - b.value)[0];
+    if (weakest) problems.push(weakest.note);
+    else percent = SAID_WHY_BELOW;
+  }
+  return { percent, verdict: verdictOf(percent), criteria: match.criteria, problems, notices, reasons: advice.reasons, tips: advice.tips, tuckMode: advice.tuckMode };
+}
+
+/** What the wardrobe lacks for this context: the gap («не хватает: тёплой верхней одежды») and the fix («Добавь тёплую верхнюю одежду»), most pressing first. */
+function wardrobeNeeds(owned: WardrobeItem[], context: OutfitContext, t: Translator): { gap: string; add: string }[] {
+  const items = asWorn(owned);
+  const has = (predicate: (item: WardrobeItem) => boolean) => items.some(predicate);
+  const needs: { gap: string; add: string }[] = [];
+  if (!has(item => item.section === 'Верх')) needs.push({ gap: t('верха'), add: t('Добавь верх: футболку, рубашку или свитер') });
+  if (!has(item => isBottom(item) || isOnePiece(item))) needs.push({ gap: t('брюк, юбки или платья'), add: t('Добавь брюки, юбку или платье') });
+  if (context.temperature !== null && context.temperature < 5 && !has(item => item.section === 'Верхняя одежда' && warmthOf(item) >= 4)) needs.push({ gap: t('тёплой верхней одежды'), add: t('Добавь тёплую верхнюю одежду') });
+  // Only skirts, dresses or shorts, all too cold for bare legs today, and no tights that would do: the legs need covering.
+  const legsOpen = items.filter(item => LEAVES_LEGS_OPEN.has(item.category));
+  if (legsOpen.length && !has(item => isBottom(item) && !LEAVES_LEGS_OPEN.has(item.category))
+    && coldBareLegs([...legsOpen, ...items.filter(isLegwear)], context.temperature).length === legsOpen.length)
+    needs.push({ gap: t('брюк или плотных колготок'), add: t('Добавь брюки или плотные колготки') });
+  if (((context.temperature !== null && context.temperature < 0) || context.precipitation === 'snow') && !has(item => closedWarmShoes.has(item.category))) needs.push({ gap: t('ботинок или сапог'), add: t('Добавь ботинки или сапоги') });
+  if (context.precipitation === 'rain' && !has(item => rainLayers.has(item.category))) needs.push({ gap: t('плаща или куртки'), add: t('Добавь плащ или куртку') });
+  if (!has(item => item.section === 'Обувь')) needs.push({ gap: t('обуви'), add: t('Добавь обувь') });
+  if (context.event === 'Спортзал') {
+    if (!has(item => item.section === 'Верх' && Boolean(describe(item).sporty))) needs.push({ gap: t('спортивного верха'), add: t('Добавь спортивный верх') });
+    if (!has(item => isBottom(item) && Boolean(describe(item).sporty))) needs.push({ gap: t('спортивного низа'), add: t('Добавь спортивный низ') });
+    if (!has(item => item.section === 'Обувь' && Boolean(describe(item).sporty))) needs.push({ gap: t('кроссовок'), add: t('Добавь кроссовки') });
+  } else if (targetFormality(context) >= 4) {
+    if (!has(item => item.section === 'Верх' && describe(item).formality >= 4)) needs.push({ gap: t('рубашки или блузы'), add: t('Добавь рубашку или блузу') });
+    if (!has(item => (isBottom(item) || isOnePiece(item)) && describe(item).formality >= 4)) needs.push({ gap: t('брюк, юбки или платья построже'), add: t('Добавь брюки, юбку или платье построже') });
+    if (!has(item => item.section === 'Обувь' && describe(item).formality >= 4)) needs.push({ gap: t('строгой обуви (лоферы, туфли)'), add: t('Добавь строгую обувь: лоферы или туфли') });
+  }
+  if (styleRules[context.style] && !has(item => styleFit(item, context.style))) needs.push({ gap: t('вещей в стиле «{style}»', { style: t(context.style) }), add: t('Добавь вещи в стиле «{style}»', { style: t(context.style) }) });
+  return needs;
+}
+
 /** Каких вещей в гардеробе не хватает, чтобы подбор под этот контекст был точным. */
 export function wardrobeGaps(items: WardrobeItem[], context: OutfitContext, t: Translator = originalText) {
-  const has = (predicate: (item: WardrobeItem) => boolean) => items.some(predicate);
-  const gaps: string[] = [];
-  if (!has(item => item.section === 'Верх')) gaps.push(t('верха'));
-  if (!has(item => isBottom(item) || isOnePiece(item))) gaps.push(t('брюк, юбки или платья'));
-  if (!has(item => item.section === 'Обувь')) gaps.push(t('обуви'));
-  if (context.event === 'Спортзал') {
-    if (!has(item => item.section === 'Верх' && Boolean(describe(item).sporty))) gaps.push(t('спортивного верха'));
-    if (!has(item => isBottom(item) && Boolean(describe(item).sporty))) gaps.push(t('спортивного низа'));
-    if (!has(item => item.section === 'Обувь' && Boolean(describe(item).sporty))) gaps.push(t('кроссовок'));
-  } else if (targetFormality(context) >= 4) {
-    if (!has(item => item.section === 'Верх' && describe(item).formality >= 4)) gaps.push(t('рубашки или блузы'));
-    if (!has(item => (isBottom(item) || isOnePiece(item)) && describe(item).formality >= 4)) gaps.push(t('брюк, юбки или платья построже'));
-    if (!has(item => item.section === 'Обувь' && describe(item).formality >= 4)) gaps.push(t('строгой обуви (лоферы, туфли)'));
-  }
-  if (context.temperature !== null && context.temperature < 5 && !has(item => item.section === 'Верхняя одежда' && warmthOf(item) >= 4)) gaps.push(t('тёплой верхней одежды'));
-  if (((context.temperature !== null && context.temperature < 0) || context.precipitation === 'snow') && !has(item => closedWarmShoes.has(item.category))) gaps.push(t('ботинок или сапог'));
-  if (context.precipitation === 'rain' && !has(item => rainLayers.has(item.category))) gaps.push(t('плаща или куртки'));
-  if (styleRules[context.style] && !has(item => styleFit(item, context.style))) gaps.push(t('вещей в стиле «{style}»', { style: t(context.style) }));
-  return [...new Set(gaps)];
+  return [...new Set(wardrobeNeeds(items, context, t).map(need => need.gap))];
 }
+
+/** The one thing to add that would help most here, as a plain request («Добавь тёплую верхнюю одежду»); null when nothing is missing. */
+export function wardrobeFix(items: WardrobeItem[], context: OutfitContext, t: Translator = originalText) {
+  return wardrobeNeeds(items, context, t)[0]?.add ?? null;
+}
+
+// The pieces one could add, each as the app would know it (neutral, plain, for any season), and how to ask for it.
+const FIX_PIECES: { category: string; section: string; season?: string; color?: string; label: string }[] = [
+  { category: 'Пуховик', section: 'Верхняя одежда', season: 'Зима', label: 'Добавь тёплую верхнюю одежду' },
+  { category: 'Ботинки', section: 'Обувь', label: 'Добавь ботинки или сапоги' },
+  { category: 'Колготки', section: 'Низ', season: 'Зима', label: 'Добавь брюки или плотные колготки' },
+  { category: 'Тренч', section: 'Верхняя одежда', label: 'Добавь плащ или куртку' },
+  { category: 'Кеды', section: 'Обувь', label: 'Добавь удобную обувь: кеды или кроссовки' },
+  { category: 'Лоферы', section: 'Обувь', label: 'Добавь строгую обувь: лоферы или туфли' },
+  { category: 'Джинсы', section: 'Низ', color: 'Синий деним', label: 'Добавь джинсы или брюки' },
+  { category: 'Брюки', section: 'Низ', label: 'Добавь брюки построже' },
+  { category: 'Футболка', section: 'Верх', color: 'Белый', label: 'Добавь простой верх: футболку или лонгслив' },
+  { category: 'Рубашка', section: 'Верх', color: 'Белый', label: 'Добавь рубашку или блузу' },
+  { category: 'Свитер', section: 'Верх', label: 'Добавь тёплый свитер' },
+  { category: 'Пиджак', section: 'Верхняя одежда', label: 'Добавь пиджак' },
+  { category: 'Кроссовки', section: 'Обувь', label: 'Добавь кроссовки' },
+  { category: 'Джоггеры', section: 'Низ', label: 'Добавь спортивный низ' },
+];
+
+/**
+ * What one piece would give a look that fits well enough here (≥ `atLeast`), found by trying each kind of piece in the
+ * wardrobe and scoring the ideas as they are scored (buildLooks + assessLook): «Добавь удобную обувь: кеды или кроссовки»
+ * for heels on a walk, «Добавь тёплую верхнюю одежду» in a frost. The best lift wins; null when no single piece helps.
+ */
+export function closestFix(items: WardrobeItem[], context: OutfitContext, atLeast: number, gender: Gender = 'unspecified', t: Translator = originalText): string | null {
+  // Only a whole look counts (a top and a bottom, or a one-piece): a coat alone is no answer.
+  const whole = (wardrobe: WardrobeItem[], ids: string[]) => {
+    const pieces = ids.map(id => wardrobe.find(item => item.id === id)).filter(Boolean) as WardrobeItem[];
+    return pieces.some(isOnePiece) || (pieces.some(item => item.section === 'Верх') && pieces.some(isBottom));
+  };
+  const best = (wardrobe: WardrobeItem[]) => buildLooks(wardrobe, context.style, context.event, '', context.temperature, gender, false,
+    { precipitation: context.precipitation ?? null, wind: context.wind ?? null, now: 0 })
+    .filter(look => whole(wardrobe, look.itemIds)).reduce((top, look) => Math.max(top, look.matchPercent ?? 0), 0);
+  let chosen: { label: string; score: number } | null = null;
+  for (const piece of FIX_PIECES) {
+    if (items.some(item => item.category === piece.category)) continue;
+    const added: WardrobeItem = { id: `fix-${piece.category}`, name: piece.category, category: piece.category, section: piece.section, color: piece.color || 'Черный',
+      season: piece.season || 'Круглый год', pattern: 'Однотонный', tags: [], imageUri: 'fix' } as WardrobeItem;
+    const score = best([...items, added]);
+    if (score >= atLeast && (!chosen || score > chosen.score)) chosen = { label: piece.label, score };
+  }
+  return chosen ? t(chosen.label) : null;
+}
+
+/** The wardrobe can make a look at all: a top, and a bottom or a one-piece. Without them the ideas ask for clothes, not a different occasion. */
+export const wardrobeCanDress = (owned: WardrobeItem[]) => {
+  const items = asWorn(owned);
+  return items.some(item => item.section === 'Верх' && !isOnePiece(item)) && items.some(isBottom) || items.some(isOnePiece);
+};
 
 // A second top over the first, only in the pairs stylists actually wear
 // (Man of Many, The Rake, Permanent Style, Who What Wear): light under heavy,
@@ -682,7 +801,7 @@ const layerShade = (inner: WardrobeItem, over: WardrobeItem) => {
 
 export function buildLooks(items: WardrobeItem[], style: string, event: string, weather: string, temperature: number | null, gender: Gender = 'unspecified', beautyAdvice = false, options: RecommendationOptions = {}): GeneratedLook[] {
   const context: OutfitContext = { style, event, temperature, gender, precipitation: options.precipitation ?? null, wind: options.wind ?? null };
-  const wardrobe = Array.from(new Map(items.map(item => [item.id, item])).values()).filter(item => !options.excludedIds?.includes(item.id));
+  const wardrobe = asWorn(Array.from(new Map(items.map(item => [item.id, item])).values()).filter(item => !options.excludedIds?.includes(item.id)));
   const anchor = wardrobe.find(item => item.id === options.anchorId);
   // Ideas around tights are skirts and dresses worn with them.
   const tightsAnchor = anchor && isLegwear(anchor) ? anchor : null;
@@ -809,7 +928,7 @@ export function buildLooks(items: WardrobeItem[], style: string, event: string, 
     if (bags.length && (anchor?.section === 'Сумки' || (event !== 'Спортзал' && itemScore(bags[0], context) >= -4))) selection.push(bags[0]);
     const t = options.t || originalText;
     const advice = getOutfitAdvice(selection, context, t);
-    const match = evaluateLook(selection, context);
+    const match = assessLook(selection, context);
     return {
       id: `idea-${style}-${event}-${temperature}-${selection.map(item => item.id).join('-')}`, title: selection.filter(item => ['Верх', 'Низ'].includes(item.section)).map(item => t(item.category)).join(' + ') || t('Лук {n}', { n: index + 1 }),
       itemIds: selection.map(item => item.id), weather, style, event, temperature,

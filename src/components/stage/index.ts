@@ -36,3 +36,8 @@ export { Segmented } from './Segmented';
 export type { SegmentedOption, SegmentedProps } from './Segmented';
 export { MoreSheet } from './MoreSheet';
 export type { MoreAction, MoreSheetProps } from './MoreSheet';
+export { StylistLine, useStylistTips, STYLIST_TIPS_KEY } from './StylistLine';
+export type { StylistLineProps } from './StylistLine';
+export { stylistLine, STYLIST_MAX } from './stylist';
+export type { StylistFacts } from './stylist';
+export { PhotoShade } from './PhotoShade';
