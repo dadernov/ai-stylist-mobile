@@ -1,12 +1,13 @@
 ---
 /**
- * 1. The first screen. A runway photograph at night fills it; the light comes on at load (a 0.6 s fade
- * of a half-dark veil behind the words) while the headline rises line by line from its masks and the
- * photograph settles from a slight zoom; with reduced motion or without scripts it is simply there.
- * With a mouse, the photograph and the notes drift against each other and a warm light follows the
- * pointer. Giant headline, the notes (what she wears, how long a try-on takes, counted up once), both
- * actions and the honest «Пример: модель и одежда созданы ИИ». Wide screens: the model right, the
- * words left; phones: the model full-bleed, the words under her.
+ * 1. The first screen. The photograph of her at night fills it (cropped tight, the room behind her pressed
+ * into the dark); it comes up at load (a 0.6 s fade of a half-dark veil behind the words) while the
+ * headline rises line by line from its masks and the photograph settles from a slight zoom; with reduced
+ * motion or without scripts it is simply there. With a mouse, the photograph and the benefits drift
+ * against each other and a warm light follows the pointer. Giant headline, three plain benefits (one
+ * photo and the first try-on in half a minute, counted up once; «Образ дня»; your things or a shop's),
+ * both actions and the honest AI label. Wide screens: she is right, the words left; phones: she is
+ * full-bleed, the words under her.
  */
 import { WIDE, SIZES_HERO, heroImages } from '../../data/stage';
 import { plans } from '../../data/pricing';
@@ -25,7 +26,7 @@ const freeTryOns = `${plans.find((p) => p.monthly === 0)?.features[0] ?? ''} б�
       <source media={WIDE} type="image/webp" srcset={lWebp.srcSet.attribute} sizes={SIZES_HERO} />
       <source type="image/avif" srcset={pAvif.srcSet.attribute} sizes="100vw" />
       <source type="image/webp" srcset={pWebp.srcSet.attribute} sizes="100vw" />
-      <img src={fallback.src} alt="Модель в длинном коричневом кожаном тренче поверх кремового трикотажного платья, с широким ремнём на талии, идёт по подиуму в луче света" width="1620" height="2880" fetchpriority="high" decoding="async" />
+      <img src={fallback.src} alt="Девушка в длинном коричневом кожаном тренче поверх кремового трикотажного платья, с широким ремнём на талии (пример, создано ИИ)" width="1620" height="2880" fetchpriority="high" decoding="async" />
     </picture>
   </div>
   <div class="shade" aria-hidden="true"></div>
@@ -38,11 +39,11 @@ const freeTryOns = `${plans.find((p) => p.monthly === 0)?.features[0] ?? ''} б�
     </h1>
   </div>
 
-  <aside class="notes intro-fade" aria-label="Что на фото">
+  <aside class="notes intro-fade" aria-label="Что умеет TryLook">
     <dl data-depth="7">
-      <div><dt class="mono">Тренч</dt><dd>Вещь из&nbsp;твоего гардероба</dd></div>
-      <div><dt class="mono">Платье, ремень, сапоги</dt><dd>Тоже твои: сфотографируй дома</dd></div>
-      <div><dt class="mono"><span class="time" data-count-time aria-hidden="true">00:00:30</span><span class="sr-only">30 секунд</span></dt><dd>Примерно столько длится одна примерка</dd></div>
+      <div><dt class="mono"><span class="time" data-count-time aria-hidden="true">00:00:30</span><span class="sr-only">Полминуты</span></dt><dd>Одно фото в&nbsp;полный рост&nbsp;— и&nbsp;первая примерка через полминуты</dd></div>
+      <div><dt class="mono"><span class="tally">Образ дня</span></dt><dd>Каждое утро&nbsp;— образ из&nbsp;твоих вещей под погоду, уже на&nbsp;тебе</dd></div>
+      <div><dt class="mono">Свои вещи и&nbsp;из&nbsp;магазина</dt><dd>Сфоткай дома или сохрани картинку из&nbsp;корзины</dd></div>
     </dl>
   </aside>
 
@@ -54,7 +55,7 @@ const freeTryOns = `${plans.find((p) => p.monthly === 0)?.features[0] ?? ''} б�
       <p class="mono soft free">{freeTryOns}</p>
     </div>
   </div>
-  <p class="ai-note credit intro-fade">Пример: модель и&nbsp;одежда созданы ИИ</p>
+  <p class="ai-note credit intro-fade">Пример: фото создано ИИ</p>
 </section>
 
 <style>
@@ -158,6 +159,7 @@ const freeTryOns = `${plans.find((p) => p.monthly === 0)?.features[0] ?? ''} б�
     .notes dl > div:last-child { border-bottom: 1px solid var(--rule); }
     /* over her far sleeve: a step lighter than the soft grey, for AA contrast */
     .notes dt { color: #c2bdb5; margin-bottom: 6px; }
+    .notes dt .tally { color: var(--fg); }
     .time { display: inline-block; font-size: 1.5rem; letter-spacing: 0.02em; color: var(--fg); font-variant-numeric: tabular-nums; }
     .notes dd { font-size: 0.875rem; line-height: 1.45; color: var(--fg-body); }
     .foot { position: absolute; left: var(--gutter); bottom: clamp(28px, 5vh, 48px); margin: 0; max-width: 44em; gap: 22px; }

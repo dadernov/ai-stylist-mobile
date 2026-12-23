@@ -1,4 +1,5 @@
-"""Image sources for the «Подиум» site (local work only, no fal calls).
+"""Image sources for the v4 «Подиум» site (local work only, no fal calls). Superseded in round site5 by everyday.py
+for hero and frames; the how, lineup and stage404 outputs are no longer used. Kept for the record (finale still is).
 
 <python with Pillow, NumPy> prep.py [hero how frames lineup finale stage404]   (all when no argument)
 

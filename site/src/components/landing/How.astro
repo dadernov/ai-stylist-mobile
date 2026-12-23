@@ -1,178 +1,180 @@
 ---
 /**
- * 2. «Как это работает»: three figures standing on a runway in perspective at once: you (your photo),
- * the garment, and you in the garment, each on its mark with its number and note. No pinning and no
- * scroll-driven motion: when the stage first comes into view the floor is uncovered and the figures
- * rise one after another, back to front; with a mouse they drift by their depth. Without scripts or
- * with reduced motion it is simply there.
+ * 2. «Как это работает»: three plain steps in daylight, no stage. Your photo (an ordinary full-length phone
+ * photo, in the phone), a garment (one board cell, as in the app) and you in it (the try-on). They stand
+ * on one line with soft contact shadows, joined by a quiet arrow; small step counters. When the row first
+ * comes into view the three rise one after another and the arrows draw; with reduced motion or without
+ * scripts it is simply there.
  */
 import { getImage } from 'astro:assets';
-import stageD from '../../assets/podium/how/stage-d.jpg';
-import stageM from '../../assets/podium/how/stage-m.jpg';
-import you from '../../assets/podium/how/you.png';
-import dress from '../../assets/podium/how/dress.png';
-import look from '../../assets/podium/how/look.png';
+import you from '../../assets/podium/frames/before.jpg';
+import look from '../../assets/podium/frames/after.jpg';
+import dress from '../../assets/podium/today/dress-emerald.webp';
 import Lines from '../Lines.astro';
 import Button from '../Button.astro';
+import Device from '../Device.astro';
 
-/** Each sprite is the figure (feet at FEET of its height) plus its reflection below. */
-const FEET = 0.769;
-// Design boxes: wide 1440×900, phone 390×700. Marks: [centre x, feet y, figure height] in box px.
-const BOX = { d: { w: 1440, h: 900 }, m: { w: 390, h: 700 } };
-const MARKS = {
-  you: { d: [640, 480, 236], m: [90, 300, 130] },
-  dress: { d: [770, 610, 300], m: [305, 380, 170] },
-  look: { d: [1010, 880, 800], m: [205, 680, 470] },
-} as const;
-
-const sprites = { you, dress, look };
-const place = (key: keyof typeof MARKS, mode: 'd' | 'm') => {
-  const img = sprites[key];
-  const [cx, feet, fh] = MARKS[key][mode];
-  const b = BOX[mode];
-  const h = fh / FEET;
-  const w = (img.width / img.height) * h;
-  const pct = (v: number) => `${(v * 100).toFixed(3)}%`;
-  return `--${mode}-l:${pct((cx - w / 2) / b.w)};--${mode}-t:${pct((feet - fh) / b.h)};--${mode}-w:${pct(w / b.w)}`;
-};
-
-const EXITS = [
-  {
-    key: 'you' as const,
-    tag: 'Ты',
-    title: 'Сфотографируй себя',
-    text: 'Один раз, в полный рост. Если кадр не подойдёт, приложение подскажет, что поправить.',
-    alt: 'Ты: фото в полный рост, белая футболка и голубые джинсы (пример, создано ИИ)',
-  },
-  {
-    key: 'dress' as const,
-    tag: 'Вещь',
-    title: 'Добавь вещь',
-    text: 'Сними свою или сохрани картинку из магазина — фон уберём сами.',
-    alt: 'Вещь: изумрудное шёлковое платье',
-  },
-  {
-    key: 'look' as const,
-    tag: 'Ты в вещи',
-    title: 'Смотри на себе',
-    text: 'Через полминуты ты в этой вещи. Лицо, фигура и поза — твои.',
-    alt: 'Ты в вещи: та же девушка в изумрудном платье, с чёрной сумкой (пример, создано ИИ)',
-  },
-];
-
-const imgs = await Promise.all(
-  EXITS.map(async (e) => {
-    const src = sprites[e.key];
-    const widths = [Math.round(src.width / 2), src.width];
-    return {
-      ...e,
-      style: `${place(e.key, 'd')};${place(e.key, 'm')}`,
-      w: src.width,
-      h: src.height,
-      avif: await getImage({ src, widths, format: 'avif', quality: 60 }),
-      webp: await getImage({ src, widths, format: 'webp', quality: 80 }),
-    };
-  }),
-);
-const [bgD, bgDA, bgM, bgMA] = await Promise.all([
-  getImage({ src: stageD, widths: [1440, 2160], format: 'webp', quality: 70 }),
-  getImage({ src: stageD, widths: [1440, 2160], format: 'avif', quality: 52 }),
-  getImage({ src: stageM, widths: [390, 780], format: 'webp', quality: 70 }),
-  getImage({ src: stageM, widths: [390, 780], format: 'avif', quality: 52 }),
+const [lookA, lookW, dressA, dressW] = await Promise.all([
+  getImage({ src: look, widths: [480, 720, 900], format: 'avif', quality: 60 }),
+  getImage({ src: look, widths: [480, 720, 900], format: 'webp', quality: 80 }),
+  getImage({ src: dress, widths: [160, 245], format: 'avif', quality: 60 }),
+  getImage({ src: dress, widths: [160, 245], format: 'webp', quality: 82 }),
 ]);
-const WIDE = '(min-width: 900px) and (min-aspect-ratio: 1/1)';
 ---
 
-<section id="how" class="how grain" data-light="show" aria-labelledby="how-title" data-zone data-follow-light>
-  <div class="inner">
-    <p class="top mono soft" aria-hidden="true"><span>Как это работает</span><span>Три шага</span></p>
-    <h2 id="how-title" class="disp title" data-rv-lines><Lines lines={['Как это', 'работает']} /></h2>
-
-    <div class="stage">
-      <div class="box">
-        <div class="frame" data-rv-stagger>
-        <picture class="floor" aria-hidden="true">
-          <source media={WIDE} type="image/avif" srcset={bgDA.srcSet.attribute} sizes="100vw" />
-          <source media={WIDE} type="image/webp" srcset={bgD.srcSet.attribute} sizes="100vw" />
-          <source type="image/avif" srcset={bgMA.srcSet.attribute} sizes="100vw" />
-          <img src={bgM.src} srcset={bgM.srcSet.attribute} sizes="100vw" alt="" width="780" height="1400" loading="lazy" decoding="async" />
-        </picture>
-        {imgs.map((e, i) => (
-          <picture class="fig" data-fig={i} style={e.style}>
-            <source type="image/avif" srcset={e.avif.srcSet.attribute} sizes="(min-width: 900px) 50vw, 60vw" />
-            <img src={e.webp.src} srcset={e.webp.srcSet.attribute} sizes="(min-width: 900px) 50vw, 60vw" alt={e.alt} width={e.w} height={e.h} loading="lazy" decoding="async" data-depth={[6, 11, 20][i]} />
-          </picture>
-        ))}
-        </div>
-        <ol class="exits" data-rv-stagger style="--d:500">
-          {imgs.map((e, i) => (
-            <li class={`exit exit-${i + 1}`} data-exit={i}>
-              <span class="n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-              <span class:list={['mono', 'tag', { tally: i === 2 }]}>{e.tag}</span>
-              <h3>{e.title}</h3>
-              <p>{e.text}</p>
-              {i === 2 && <Button href="#download" small arrow class="cta">Скачать для iPhone</Button>}
-            </li>
-          ))}
-        </ol>
-      </div>
+<section id="how" class="how" data-light="studio" aria-labelledby="how-title">
+  <div class="wrap">
+    <div class="head">
+      <p class="kicker mono" data-rv>Как это работает</p>
+      <h2 id="how-title" class="disp title" data-rv-lines><Lines lines={['Три шага', 'до&nbsp;примерки']} /></h2>
+      <p class="lede" data-rv style="--d:200">Одно фото&nbsp;— и&nbsp;первая примерка через полминуты. Дальше только вещи.</p>
     </div>
-    <p class="ai-note credit">Пример: модель и&nbsp;одежда созданы ИИ</p>
+
+    <ol class="steps" data-rv-stagger style="--d:150">
+      <li class="step step-you">
+        <div class="obj">
+          <Device src={you} class="phone" sizes="(min-width: 900px) 220px, 46vw" alt="Твоё фото на телефоне: девушка в белой футболке и голубых джинсах в полный рост (пример, создано ИИ)" />
+        </div>
+        <div class="say">
+          <p class="mono soft count">Шаг 1</p>
+          <h3>Твоё фото</h3>
+          <p>Один раз, в&nbsp;полный рост, обычным телефоном. Если кадр не&nbsp;подойдёт, приложение подскажет, что поправить.</p>
+        </div>
+      </li>
+      <li class="join" aria-hidden="true"><span class="jl"></span></li>
+      <li class="step step-thing">
+        <div class="obj">
+          <figure class="cell">
+            <picture>
+              <source type="image/avif" srcset={dressA.srcSet.attribute} sizes="(min-width: 900px) 120px, 26vw" />
+              <img src={dressW.src} srcset={dressW.srcSet.attribute} sizes="(min-width: 900px) 120px, 26vw" alt="Вещь: изумрудное шёлковое платье, вырезанное из фото" width={dress.width} height={dress.height} loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Шёлковое платье</figcaption>
+          </figure>
+        </div>
+        <div class="say">
+          <p class="mono soft count">Шаг 2</p>
+          <h3>Вещь</h3>
+          <p>Сфоткай свою или сохрани картинку из&nbsp;магазина&nbsp;— фон мы&nbsp;уберём сами.</p>
+        </div>
+      </li>
+      <li class="join" aria-hidden="true"><span class="jl"></span></li>
+      <li class="step step-on">
+        <div class="obj">
+          <figure class="shot">
+            <picture>
+              <source type="image/avif" srcset={lookA.srcSet.attribute} sizes="(min-width: 900px) 320px, 64vw" />
+              <img src={lookW.src} srcset={lookW.srcSet.attribute} sizes="(min-width: 900px) 320px, 64vw" alt="Ты в ней: та же девушка в той же позе в изумрудном платье, с чёрной сумкой (пример, создано ИИ)" width="900" height="1200" loading="lazy" decoding="async" />
+            </picture>
+            <figcaption class="chip"><span class="tally">Ты в&nbsp;ней</span></figcaption>
+          </figure>
+        </div>
+        <div class="say">
+          <p class="mono soft count">Шаг 3</p>
+          <h3>Смотри на&nbsp;себе</h3>
+          <p>Через полминуты ты в&nbsp;этой вещи. Лицо, фигура и&nbsp;поза&nbsp;— твои.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="foot" data-rv>
+      <Button href="#download" arrow>Скачать для iPhone</Button>
+      <p class="ai-note">Пример: фото и&nbsp;вещи созданы ИИ</p>
+    </div>
   </div>
 </section>
 
 <style>
-  .how { position: relative; background: var(--black); }
-  .how :global(.follow-light) { z-index: 1; }
-  .inner { position: relative; overflow: hidden; padding: clamp(64px, 9vw, 104px) 0 clamp(40px, 6vw, 64px); }
-  .top { position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 16px; padding: 0 var(--gutter); }
-  .title {
+  .how { background: var(--cyc); padding-block: var(--section); overflow: hidden; }
+  .head { display: grid; gap: 18px; }
+  /* «ДО ПРИМЕРКИ» is 7.17 em wide (measured) */
+  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 7.35); }
+  .lede { max-width: 26em; font-size: var(--t-lede); line-height: 1.4; color: var(--fg-body); }
+
+  /* ---------------------------------------------- the three on one line */
+  .steps { list-style: none; margin: clamp(48px, 7vw, 96px) 0 0; padding: 0; display: grid; gap: 20px; }
+  .step { display: grid; gap: 22px; }
+  .obj { position: relative; display: flex; justify-content: center; align-items: flex-end; }
+  /* the soft contact shadow under each thing */
+  .obj::after {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    left: 50%;
+    bottom: -14px;
+    width: var(--sw, 70%);
+    height: 28px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(18, 17, 15, 0.22), rgba(18, 17, 15, 0.08) 55%, transparent);
+    pointer-events: none;
+  }
+  .obj > :global(*) { position: relative; z-index: 1; }
+  .say { display: grid; gap: 6px; max-width: 22em; }
+  .count { margin-bottom: 4px; }
+  .say h3 { font-size: var(--t-h3); letter-spacing: -0.02em; }
+  .say p:not(.count) { font-size: 0.9375rem; line-height: 1.5; color: var(--fg-body); }
+
+  .obj :global(.phone) { width: min(46vw, 220px); }
+  /* a board cell from the app: graphite, a hairline, the garment, its name */
+  .cell {
     position: relative;
-    z-index: 3;
-    padding: 16px var(--gutter) 0;
-    /* «РАБОТАЕТ» is 4.99 em wide (measured) */
-    font-size: min(6.5rem, (100vw - 2 * var(--gutter)) / 5.15);
+    margin: 0;
+    width: min(44vw, 200px);
+    aspect-ratio: 1;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    border-radius: 2px;
+    background: radial-gradient(90% 75% at 50% 32%, #2a2724 0, #181614 62%, #121110 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 248, 235, 0.07), inset 0 1px 0 rgba(255, 248, 235, 0.08), var(--sh-l-up);
+  }
+  .cell picture { position: relative; min-height: 0; }
+  .cell img { position: absolute; left: 0; top: 7%; width: 100%; height: 88%; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.45)); }
+  .cell figcaption { padding: 0 12px 10px; font-size: 0.75rem; color: var(--soft-d); }
+  .shot { position: relative; margin: 0; width: min(64vw, 320px); }
+  .shot img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgba(18, 17, 15, 0.06), var(--sh-l-up); }
+  .chip { position: absolute; left: 12px; top: 12px; padding: 7px 11px; border-radius: 2px; background: var(--ink); color: var(--paper); font: 500 var(--t-note)/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
+  .step-you .obj { --sw: 64%; }
+  .step-thing .obj { --sw: 86%; }
+  .step-on .obj { --sw: 74%; }
+
+  /* the quiet arrow between two steps: a hairline and a small open head (down on phones, across on wide screens) */
+  .join { position: relative; height: 44px; margin-left: 52px; }
+  .jl { position: absolute; left: 0; top: 4px; bottom: 4px; width: 1px; background: var(--rule-strong); }
+  .jl::after { content: ''; position: absolute; left: -4px; bottom: 0; width: 8px; height: 8px; border-right: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong); transform: rotate(45deg); transform-origin: 50% 50%; margin-bottom: -1px; }
+  :global(.motion) .steps .jl { transform: scaleY(0); transform-origin: 50% 0; transition: transform 0.9s var(--spring-soft) 0.5s; }
+  :global(.motion) .steps.in .jl { transform: none; }
+
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; margin-top: clamp(48px, 6vw, 80px); padding-top: 24px; border-top: 1px solid var(--rule); }
+
+  /* phones and tablets: one after another, each thing beside its words, the arrow pointing down under the things */
+  @media (max-width: 899px) {
+    .steps { gap: 14px; }
+    .step { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); align-items: center; gap: 18px; }
+    .obj :global(.phone) { width: min(38vw, 180px); }
+    .cell { width: min(38vw, 180px); }
+    .shot { width: min(42vw, 200px); }
+    .obj { justify-content: center; }
+    .join { margin-left: calc((100% - 18px) * 0.9 / 1.9 / 2); height: 36px; }
+    .say h3 { font-size: 1.25rem; }
+    .say p:not(.count) { font-size: 0.875rem; }
   }
 
-  /* ---------------------------------------------- the stage: the design's box, the frame keeps its proportions */
-  .stage { position: relative; margin-top: 18px; }
-  .box { position: relative; width: 100%; container-type: inline-size; }
-  /* still phones (and a phone on its side): the stage keeps a sensible size, centred */
-  .frame { position: relative; aspect-ratio: 390 / 700; max-width: 480px; margin-inline: auto; }
-  .floor,
-  .floor img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .floor img { object-fit: cover; }
-  .fig { position: absolute; left: var(--m-l); top: var(--m-t); width: var(--m-w); }
-  .fig img { width: 100%; height: auto; }
-  .fig[data-fig='2'] { z-index: 2; }
-
-  /* phones: the notes follow the stage, in order */
-  .exits { list-style: none; margin: 0; padding: 24px var(--gutter) 0; display: grid; gap: 28px; }
-  .exit .n { display: block; font: 900 3.25rem/0.8 var(--disp); letter-spacing: -0.06em; margin-bottom: 10px; }
-  .exit .tag { display: block; color: var(--fg-soft); margin-bottom: 8px; }
-  .exit .tally { color: var(--fg); }
-  .exit h3 { font-size: 1.1875rem; letter-spacing: -0.01em; margin-bottom: 6px; }
-  .exit p { font-size: 0.9375rem; line-height: 1.45; color: var(--fg-body); max-width: 26em; }
-  .exit :global(.cta) { margin-top: 18px; }
-  /* the floor is uncovered first, then the figures rise back to front (global stagger, one step each) */
-  :global(.motion) .frame[data-rv-stagger] > .floor { transform: none; transition: opacity 1.4s var(--ease-out); }
-  .credit { padding: 22px var(--gutter) 0; }
-
-  /* ---------------------------------------------- wide screens: the notes stand beside their exits */
-  @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
-    .title { position: absolute; z-index: 3; top: clamp(64px, 9vw, 104px); left: 0; margin-top: 24px; font-size: min(7rem, 7.4vw, 11.5vh); }
-    .stage { margin-top: 0; }
-    .box { aspect-ratio: 1440 / 900; }
-    .frame { position: absolute; inset: 0; aspect-ratio: auto; max-width: none; margin: 0; }
-    .fig { left: var(--d-l); top: var(--d-t); width: var(--d-w); }
-    .exits { position: absolute; inset: 0; padding: 0; display: block; z-index: 3; }
-    .exit { position: absolute; width: 18cqw; min-width: 220px; }
-    .exit-1 { left: 10.4cqw; top: 36.7%; }
-    .exit-2 { left: 15.7cqw; top: 70%; }
-    .exit-3 { left: min(79.9cqw, 100cqw - 220px - var(--gutter)); top: 28.9%; }
-    .exit-1 .n { font-size: 3.6cqw; }
-    .exit-2 .n { font-size: 5.1cqw; }
-    .exit-3 .n { font-size: 8cqw; }
-    .credit { position: absolute; right: var(--gutter); bottom: clamp(24px, 4vh, 40px); padding: 0; z-index: 3; }
+  /* ---------------------------------------------- wide: the three side by side on one floor line */
+  @media (min-width: 900px) {
+    .head { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); align-items: end; column-gap: 48px; }
+    .head .kicker { grid-column: 1 / -1; }
+    .title { font-size: min(7rem, (var(--content) - 48px) * 7 / 11 / 7.4); }
+    .lede { justify-self: end; }
+    .steps { grid-template-columns: minmax(0, 1fr) minmax(48px, 0.42fr) minmax(0, 1fr) minmax(48px, 0.42fr) minmax(0, 1.25fr); align-items: start; gap: 0; }
+    .step { gap: 34px; grid-template-rows: clamp(360px, 34vw, 470px) auto; }
+    .obj { height: 100%; justify-content: flex-start; }
+    .obj :global(.phone) { width: min(15.5vw, 212px); }
+    .cell { width: min(16vw, 230px); }
+    .shot { width: min(25vw, 336px); }
+    .join { height: clamp(360px, 34vw, 470px); margin: 0 clamp(14px, 1.6vw, 28px); }
+    .jl { left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: 1px; }
+    .jl::after { left: auto; right: 0; bottom: auto; top: -4px; transform: rotate(-45deg); margin: 0; }
+    :global(.motion) .steps .jl { transform: scaleX(0); transform-origin: 0 50%; }
   }
 </style>

@@ -3,7 +3,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import '../styles/global.css';
 // Self-hosted (SIL OFL 1.1, see src/assets/fonts): Inter Tight for display, Golos Text for text,
-// IBM Plex Mono for show notes. Cyrillic and Latin only; the ruble sign comes from Golos latin-ext.
+// IBM Plex Mono for short notes. Cyrillic and Latin only; the ruble sign comes from Golos latin-ext.
 import dispCyr from '../assets/fonts/inter-tight-cyrillic-wght-normal.woff2?url';
 import dispLat from '../assets/fonts/inter-tight-latin-wght-normal.woff2?url';
 import textCyr from '../assets/fonts/golos-text-cyrillic-wght-normal.woff2?url';
@@ -26,7 +26,7 @@ interface Props {
 
 const {
   title = 'TryLook — примерь до того, как купить',
-  description = 'Твоя одежда, твоё фото, твой показ: сфотографируй вещь — и через полминуты увидишь себя в ней.',
+  description = 'Одно фото в полный рост — и через полминуты ты видишь на себе любую вещь: свою или из магазина. А каждое утро TryLook сам собирает образ дня под погоду.',
   ogImage = '/og.jpg',
   noindex = false,
   light = 'show',
@@ -82,7 +82,7 @@ const fonts = [
     <meta property="og:image" content={ogUrl} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="TryLook: модель в коричневом кожаном тренче идёт по подиуму, надпись «Примерь до того, как купить» (пример, создано ИИ)" />
+    <meta property="og:image:alt" content="TryLook: девушка в коричневом кожаном тренче, надпись «Примерь до того, как купить» (пример, создано ИИ)" />
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
   </head>

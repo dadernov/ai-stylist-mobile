@@ -1,6 +1,6 @@
 # Image and font credits
 
-All photos on the site are **AI-generated for illustration** on fal.ai (2026-11-08 to 2026-11-16). The woman in them is not a real person, and the garments are not real products or brands. No stock photos and no user photos are used, and only AI-made images or text prompts were sent to fal. Wherever she appears, the label «Пример: модель и одежда созданы ИИ» is shown. Do not present her as a user, a customer or a reviewer.
+All photos on the site are **AI-generated for illustration** on fal.ai (2026-11-08 to 2026-11-16). The woman in them is not a real person, and the garments are not real products or brands. No stock photos and no user photos are used, and only AI-made images or text prompts were sent to fal. Wherever she appears, an AI label is shown («Пример: фото создано ИИ», «Пример: фото и вещи созданы ИИ», or, under the app's screens, «Экраны приложения TryLook. Фото в них создано ИИ»). Do not present her as a user, a customer or a reviewer.
 
 ## Sources
 
@@ -50,17 +50,16 @@ Paths are under `/root/ai-stylist-keep/`. Every prompt is stored word for word b
 
 ## What the site shows, and how each file was made
 
-All files in `src/assets/podium/` (except `board/`, see its row) are local edits made by `scripts/podium/prep.py` (Pillow and NumPy, with the spike's relighting tools `scripts/podium/studio.py`); no fal calls.
+All files in `src/assets/podium/` and `src/assets/app/` come from `scripts/podium/everyday.py` (Pillow, NumPy, SciPy; U²-Net on the CPU for one mask; the server's `ai-server/cutout_tidy.py`), round site5, 2026-12-23; no fal calls. `scripts/podium/prep.py` made the v4 files and is kept for the record: its `hero` and `frames` stages are superseded, its `how`, `lineup` and `stage404` files are no longer used and were deleted.
 
 | File | Used for | How |
 |---|---|---|
-| `hero/hero-l.jpg` (2880×1620), `hero/hero-p.jpg` (1620×2880) | The opening | Wide: the right part of `hero-B-l-nbp.jpg` (head to mid-thigh); tall: 2000×3556 around her from `hero-B-p-nbp2.jpg`. The purple haze taken out of the near-blacks, graded (soft toe, slight warmth, fine grain). No retouching of the face: the eyes came out clean at 4K |
-| `how/stage-d.jpg`, `how/stage-m.jpg` | «Как это работает» | A black stage drawn locally: a runway in perspective, light pools at the three marks |
-| `how/you.png`, `how/dress.png`, `how/look.png` | The three exits | The base look, the emerald dress and the emerald look, relit for the stage with a floor reflection |
-| `frames/before.jpg`, `frames/after.jpg` | «Та же ты» | The base and emerald looks lit by a flash on grey, with the flash's hard shadow |
-| `board/*.webp` (14 files, ≤720 px) | «3 образа на сегодня» | One garment per cell of a board, as in the app (no figures): trimmed and resized from `podium-assets/garments2/*.png` (blouse, waistcoat, cobalt skirt, burgundy bag, camel coat, red knit, wide trousers, chunky boots, tartan scarf, black trench, gold belt) and `redesign-assets/garments/*.png` (red satin dress, black heels, black bag) with sharp, saved as WebP q90; no fal calls. 01 meeting, 02 office, 03 evening |
-| `finale/finale-l.jpg`, `finale/finale-p.jpg` | The finale | Three looks (red, emerald, cobalt) in the white studio with contact and cast shadows |
-| `stage/empty.jpg` | 404 | The empty lit stage |
+| `podium/hero/hero-l.jpg` (2880×1620), `podium/hero/hero-p.jpg` (1620×2880) | The opening | Wide: 11 %–95 % of the width of `hero-B-l-nbp.jpg` from the top (16:9), tighter than v4, she stays at 69 % of the width; tall: 1760×3129 around her from `hero-B-p-nbp2.jpg`. Her figure is masked with U²-Net and left as it is; around her the audience, the photographers' flashes and the floor are pressed into a soft near-black (small bright things opened away, everything above a deep shadow compressed). The v4 grade (soft toe, slight warmth, fine grain). No retouching of the face |
+| `podium/frames/before.jpg`, `podium/frames/after.jpg` (900×1200) | «Та же ты», «Как это работает» (step 1 in the phone, step 3), «3 образа на сегодня» (Вечер) | `looks/base-full.jpg` and `looks/emerald-full.jpg` (1536×2048, pixel-aligned) with one geometry: the whole frame scaled by the same factor (no crop, no shift); the emerald photo's backdrop light matched to the base photo's with a smooth polynomial gain field; the same vignette and the same grain (same seed). Checked: the face box, the head and neck (phase correlation) and the top of the head coincide to 0 px |
+| `podium/today/look-blazer.jpg`, `podium/today/look-cobalt.jpg` (900×1200) | «3 образа на сегодня» (Встреча, Офис) | `looks/blazer-full.jpg`, `looks/cobalt-full.jpg`, the same treatment as the frames |
+| `podium/today/*.webp` (8 files, ≤720 px) | The boards of «3 образа на сегодня», the garment cell of «Как это работает» | `redesign-assets/garments/*.png` (blazer, jeans, black heels, cobalt blouse, white skirt, gold sandals, emerald dress, black bag), tidied with `cutout_tidy.tidy_cutout` as the app's board does (trim, halo, straighten); every board uses only garments that the look photo beside it wears |
+| `app/*.png` (780×1688) | «Это и есть приложение», «Образ дня» | Screenshots of the app itself (`app-shots-2026-12/`: d390-photo-hero, wardrobe-d390-1-stage, result-d390-tips-1-result, looks12-d390-1-favs, d390-feed), copied unchanged: the app's own UI with the AI-made photos of the same woman in it. The phone around them is drawn in CSS (`src/components/Device.astro`), no mockup image |
+| `podium/finale/finale-l.jpg`, `podium/finale/finale-p.jpg` | The finale | Three looks (red, emerald, cobalt) in the white studio with contact and cast shadows (v4, `prep.py finale`) |
 | `public/og.jpg` | Link previews | `scripts/make-og.mjs`: the opening photo with the headline, in the site's fonts |
 | `public/favicon.svg`, `public/apple-touch-icon.png` | Icons | `scripts/make-icons.mjs`: a heavy «T» from two bars and the tally light |
 
@@ -70,4 +69,4 @@ Self-hosted in `src/assets/fonts/` (Cyrillic and Latin subsets from Fontsource),
 
 - Inter Tight (variable): display type and the wordmark;
 - Golos Text (variable): text; its extended Latin file is used only for the ruble sign;
-- IBM Plex Mono 500: show notes.
+- IBM Plex Mono 500: short notes.

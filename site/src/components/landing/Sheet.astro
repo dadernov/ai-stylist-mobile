@@ -1,9 +1,11 @@
 ---
 /**
- * 3. «Та же ты»: before and after in one frame, the line between them under your hand (drag it, or
- * just move the mouse across; arrows from the keyboard). When the frame first comes into view the line
- * sweeps in from the right and stops in the middle, once. Without scripts the two frames simply stand
- * side by side; with reduced motion the line is in the middle and moves only when you move it.
+ * «Та же ты»: before and after in one frame, the line between them under your hand (drag it, or just
+ * move the mouse across; arrows from the keyboard). The two photographs share one geometry (the same
+ * crop, scale and treatment, built from pixel-aligned sources), so nothing jumps at the line. It rests in
+ * the middle; when the frame first comes into view it nudges once to show it moves. The knob sits low,
+ * clear of the face. Without scripts the two frames stand side by side; with reduced motion the line
+ * moves only when you move it.
  */
 import { getImage } from 'astro:assets';
 import before from '../../assets/podium/frames/before.jpg';
@@ -27,7 +29,7 @@ const [bA, bW, aA, aW] = await Promise.all([
       <h2 id="sheet-title" class="disp title" data-rv-lines><Lines lines={['Та же', 'ты']} /></h2>
       <p class="lede" data-rv-words style="--d:200">Лицо, причёска и&nbsp;поза остаются твоими. Меняется только одежда.</p>
       <p class="hint mono soft" data-rv style="--d:400"><span class="hint-bar" aria-hidden="true"></span>Сдвигай линию, чтобы сравнить</p>
-      <p class="ai-note" data-rv style="--d:450">Пример: модель и&nbsp;одежда созданы ИИ</p>
+      <p class="ai-note" data-rv style="--d:450">Пример: фото и&nbsp;вещи созданы ИИ</p>
     </div>
 
     <div class="compare" data-compare data-rv-mask>
@@ -35,7 +37,7 @@ const [bA, bW, aA, aW] = await Promise.all([
         <figure class="cmp-before">
           <picture>
             <source type="image/avif" srcset={bA.srcSet.attribute} sizes={SIZES} />
-            <img class="mask-img" src={bW.src} srcset={bW.srcSet.attribute} sizes={SIZES} alt="До: девушка в белой футболке и голубых джинсах в полный рост, свет вспышки" width="900" height="1200" loading="lazy" decoding="async" draggable="false" />
+            <img class="mask-img" src={bW.src} srcset={bW.srcSet.attribute} sizes={SIZES} alt="До: девушка в белой футболке и голубых джинсах в полный рост (пример, создано ИИ)" width="900" height="1200" loading="lazy" decoding="async" draggable="false" />
           </picture>
           <figcaption class="mono tag tag-b">До</figcaption>
         </figure>
@@ -44,7 +46,7 @@ const [bA, bW, aA, aW] = await Promise.all([
             <div class="cmp-inner">
               <picture>
                 <source type="image/avif" srcset={aA.srcSet.attribute} sizes={SIZES} />
-                <img class="mask-img" src={aW.src} srcset={aW.srcSet.attribute} sizes={SIZES} alt="После: та же девушка в той же позе в изумрудном шёлковом платье, с чёрной сумкой" width="900" height="1200" loading="lazy" decoding="async" draggable="false" />
+                <img class="mask-img" src={aW.src} srcset={aW.srcSet.attribute} sizes={SIZES} alt="После: та же девушка в той же позе в изумрудном шёлковом платье, с чёрной сумкой (пример, создано ИИ)" width="900" height="1200" loading="lazy" decoding="async" draggable="false" />
               </picture>
             </div>
           </div>
@@ -120,7 +122,8 @@ const [bA, bW, aA, aW] = await Promise.all([
   .cmp-knob {
     position: absolute;
     left: -28px;
-    top: 50%;
+    /* low, at the knees: never over the face */
+    top: 70%;
     width: 56px;
     height: 56px;
     margin-top: -28px;

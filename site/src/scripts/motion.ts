@@ -222,7 +222,7 @@ function compare() {
     const handle = root.querySelector<HTMLElement>('.cmp-handle');
     if (!frame || !clip || !inner || !handle) continue;
     root.classList.add('is-live');
-    const s = new Spring(motion ? 92 : 50, 140, 22, 0.02);
+    const s = new Spring(50, 140, 22, 0.02);
     const paint = () => {
       const p = s.x;
       clip.style.transform = `translate3d(${p}%,0,0)`;
@@ -257,31 +257,19 @@ function compare() {
       if (e.key in map) { e.preventDefault(); set(map[e.key]); }
     });
     window.addEventListener('resize', paint, { passive: true });
-    // once, when it first comes into view: the line sweeps in from the right to the middle
+    // it rests in the middle; once, when it first comes into view, it nudges right and springs back
+    set(50, true);
     if (motion) {
+      let touched = false;
+      frame.addEventListener('pointerdown', () => (touched = true), { once: true });
       const io = new IntersectionObserver(([en]) => {
         if (!en.isIntersecting) return;
         io.disconnect();
-        window.setTimeout(() => set(50), 380);
-      }, { threshold: 0.45 });
+        window.setTimeout(() => !touched && set(60), 420);
+        window.setTimeout(() => !touched && set(50), 1000);
+      }, { threshold: 0.5 });
       io.observe(frame);
-    } else set(50, true);
-  }
-}
-
-/* ------------------------------------------------------------------ the looks: re-run the cells on a new board */
-
-function boards() {
-  if (!motion) return;
-  for (const root of $$('[data-boards]')) {
-    root.addEventListener('change', (e) => {
-      const input = e.target as HTMLInputElement;
-      const board = root.querySelector<HTMLElement>(`[data-board="${input.value}"]`);
-      if (!board) return;
-      board.classList.remove('in');
-      void board.offsetWidth;
-      board.classList.add('in');
-    });
+    }
   }
 }
 
@@ -358,6 +346,30 @@ function pointer() {
     });
   }
 
+  // board cells: the cell lifts and leans toward the pointer (its inner layer, so the reveal keeps its own)
+  for (const el of $$('[data-lift]')) {
+    const inner = el.firstElementChild as HTMLElement | null;
+    if (!inner) continue;
+    const rx = new Spring(0, 220, 20, 0.002), ry = new Spring(0, 220, 20, 0.002), lift = new Spring(0, 260, 22, 0.01);
+    const body: Body = (dt) => {
+      const busy = [rx.step(dt), ry.step(dt), lift.step(dt)].some(Boolean);
+      inner.style.transform = `perspective(700px) translate3d(0,${(-lift.x).toFixed(2)}px,0) rotateX(${rx.x.toFixed(3)}deg) rotateY(${ry.x.toFixed(3)}deg)`;
+      return busy;
+    };
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = el.getBoundingClientRect();
+      ry.target = (((e.clientX - r.left) / r.width) * 2 - 1) * 7;
+      rx.target = -(((e.clientY - r.top) / r.height) * 2 - 1) * 7;
+      lift.target = 6;
+      wake(body);
+    });
+    el.addEventListener('pointerleave', () => {
+      rx.target = ry.target = lift.target = 0;
+      wake(body);
+    });
+  }
+
   // zones: tilt (data-tilt="deg"), parallax by depth (data-depth="px") and the following light
   for (const zone of $$('[data-zone]')) {
     const tilts = $$('[data-tilt]', zone);
@@ -415,7 +427,6 @@ const start = () => {
   menu();
   timer();
   compare();
-  boards();
   pointer();
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

@@ -1,0 +1,105 @@
+---
+/**
+ * «Это и есть приложение»: the app's own screens as the proof, in slim CSS phones. Wide screens: three
+ * phones side by side, the middle one a step forward; with a mouse they drift against each other by their
+ * depth (a gentle parallax, mouse only). Phones and tablets: a horizontal row that snaps phone by phone
+ * (the browser's own scroll). The screens are the app's UI with the AI-made photo in them.
+ */
+import Lines from '../Lines.astro';
+import Device from '../Device.astro';
+import wardrobe from '../../assets/app/wardrobe.png';
+import result from '../../assets/app/result.png';
+import looks from '../../assets/app/looks.png';
+
+const screens = [
+  {
+    src: wardrobe,
+    tab: 'Гардероб',
+    line: 'Все твои вещи в&nbsp;одном месте, каждая на&nbsp;ровном фоне.',
+    alt: 'Экран «Гардероб»: шёлковая рубашка молочного цвета крупно, разделы «Верх», «Низ», «Обувь», «Сумки», кнопки «Примерить» и «С чем носить»',
+    depth: 8,
+  },
+  {
+    src: result,
+    tab: 'Примерка',
+    line: 'Готовая примерка: «До» и&nbsp;«После» одним касанием.',
+    alt: 'Экран «Примерка»: девушка в изумрудном платье с чёрной сумкой, переключатель «До / После», кнопки «В избранное» и «Скачать»',
+    depth: 16,
+  },
+  {
+    src: looks,
+    tab: 'Образы',
+    line: 'Все твои примерки и&nbsp;избранное&nbsp;— под рукой.',
+    alt: 'Экран «Образы»: вкладки «Избранное» и «Примерки», крупно девушка в жёлтом пиджаке и голубых джинсах, ниже ещё два образа',
+    depth: 8,
+  },
+];
+---
+
+<section id="app" class="app grain" data-light="show" aria-labelledby="app-title" data-zone data-follow-light>
+  <div class="wrap head">
+    <p class="kicker mono" data-rv>Настоящие экраны</p>
+    <h2 id="app-title" class="disp title" data-rv-lines><Lines lines={['Это и&nbsp;есть', 'приложение']} /></h2>
+    <p class="lede" data-rv style="--d:200">Спокойное чёрное приложение, где главное&nbsp;— ты и&nbsp;твои вещи. Никакой ленты чужих людей и&nbsp;рекламы.</p>
+  </div>
+
+  <div class="rail">
+    <ul class="phones" data-rv-stagger style="--d:150" aria-label="Экраны приложения">
+      {screens.map((s, i) => (
+        <li class={`ph ph-${i + 1}`}>
+          <div class="ph-move" data-depth={s.depth}>
+            <Device src={s.src} class="phone" sizes="(min-width: 900px) 300px, 64vw" alt={s.alt} />
+          </div>
+          <p class="cap"><span class="mono">{s.tab}</span><span class="cap-l" set:html={s.line} /></p>
+        </li>
+      ))}
+    </ul>
+  </div>
+  <p class="wrap ai-note credit">Экраны приложения TryLook. Фото в&nbsp;них создано ИИ</p>
+</section>
+
+<style>
+  .app { background: var(--night); padding-block: var(--section); border-top: 1px solid var(--hair-d); overflow: hidden; }
+  .app :global(.follow-light) { z-index: 0; }
+  .head { position: relative; z-index: 1; display: grid; gap: 18px; }
+  /* «ПРИЛОЖЕНИЕ» is 7.14 em wide (measured) */
+  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 7.3); }
+  .lede { max-width: 27em; font-size: var(--t-lede); line-height: 1.42; color: var(--fg-body); }
+
+  /* ---------------------------------------------- phones and tablets: a row that snaps */
+  .rail {
+    position: relative;
+    z-index: 1;
+    margin-top: clamp(40px, 6vw, 72px);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .rail::-webkit-scrollbar { display: none; }
+  .phones { list-style: none; margin: 0; padding: 12px var(--gutter) 40px; display: flex; gap: clamp(16px, 4vw, 32px); width: max-content; }
+  .ph { scroll-snap-align: start; width: min(64vw, 300px); display: grid; gap: 22px; align-content: start; }
+  .ph :global(.phone) { width: 100%; }
+  .cap { display: grid; gap: 6px; max-width: 18em; }
+  .cap .mono { color: var(--fg); }
+  .cap-l { font-size: 0.9375rem; line-height: 1.45; color: var(--fg-body); }
+  .credit { position: relative; z-index: 1; margin-top: 4px; }
+
+  /* ---------------------------------------------- wide: three side by side, the middle a step forward */
+  @media (min-width: 900px) {
+    .head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; column-gap: 48px; }
+    .head .kicker { grid-column: 1 / -1; }
+    .title { font-size: min(7rem, (var(--content) - 48px) * 7 / 12 / 7.35); }
+    .lede { justify-self: end; }
+    .rail { overflow: visible; scroll-snap-type: none; }
+    .phones { width: 100%; max-width: calc(var(--max) + 2 * var(--gutter)); margin-inline: auto; justify-content: center; align-items: start; gap: clamp(28px, 5vw, 96px); padding-bottom: 24px; }
+    .ph { width: min(22vw, 300px, 62vh * 390 / 891); }
+    .ph-2 { margin-top: clamp(-40px, -3vw, -20px); }
+    .ph-1,
+    .ph-3 { margin-top: clamp(40px, 5vw, 80px); }
+    .rail { pointer-events: auto; }
+    .credit { text-align: center; }
+  }
+</style>
