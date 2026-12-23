@@ -203,7 +203,6 @@ APP = {
     'wardrobe-d390-1-stage.png': 'wardrobe.png',
     'result-d390-tips-1-result.png': 'result.png',
     'looks12-d390-1-favs.png': 'looks.png',
-    'd390-feed.png': 'ideas.png',
 }
 
 
