@@ -50,7 +50,7 @@ Paths are under `/root/ai-stylist-keep/`. Every prompt is stored word for word b
 
 ## What the site shows, and how each file was made
 
-All files in `src/assets/podium/` are local edits made by `scripts/podium/prep.py` (Pillow and NumPy, with the spike's relighting tools `scripts/podium/studio.py`); no fal calls.
+All files in `src/assets/podium/` (except `board/`, see its row) are local edits made by `scripts/podium/prep.py` (Pillow and NumPy, with the spike's relighting tools `scripts/podium/studio.py`); no fal calls.
 
 | File | Used for | How |
 |---|---|---|
@@ -58,7 +58,7 @@ All files in `src/assets/podium/` are local edits made by `scripts/podium/prep.p
 | `how/stage-d.jpg`, `how/stage-m.jpg` | «Как это работает» | A black stage drawn locally: a runway in perspective, light pools at the three marks |
 | `how/you.png`, `how/dress.png`, `how/look.png` | The three exits | The base look, the emerald dress and the emerald look, relit for the stage with a floor reflection |
 | `frames/before.jpg`, `frames/after.jpg` | «Та же ты» | The base and emerald looks lit by a flash on grey, with the flash's hard shadow |
-| `lineup/meeting.png`, `office.png`, `evening.png` | «3 выхода на сегодня» | Cut-outs composed into layered outfits standing in their own pool of light: 01 printed blouse, pinstripe waistcoat, cobalt pleated skirt, black heels (2026-11-08), burgundy bag; 02 camel overcoat, red cable knit, charcoal wide trousers, chunky boots, tartan scarf; 03 black leather trench, red satin dress (2026-11-08), gold-buckle belt, black heels |
+| `board/*.webp` (14 files, ≤720 px) | «3 образа на сегодня» | One garment per cell of a board, as in the app (no figures): trimmed and resized from `podium-assets/garments2/*.png` (blouse, waistcoat, cobalt skirt, burgundy bag, camel coat, red knit, wide trousers, chunky boots, tartan scarf, black trench, gold belt) and `redesign-assets/garments/*.png` (red satin dress, black heels, black bag) with sharp, saved as WebP q90; no fal calls. 01 meeting, 02 office, 03 evening |
 | `finale/finale-l.jpg`, `finale/finale-p.jpg` | The finale | Three looks (red, emerald, cobalt) in the white studio with contact and cast shadows |
 | `stage/empty.jpg` | 404 | The empty lit stage |
 | `public/og.jpg` | Link previews | `scripts/make-og.mjs`: the opening photo with the headline, in the site's fonts |
