@@ -1,54 +1,53 @@
 ---
 /**
- * 5. «Закрытый показ»: privacy. No imagery: three promises (the existing short copy, true to the
- * privacy policy), each under a huge numeral, and the link to the policy.
+ * 4. «Твой гардероб — только твой»: privacy, in the dark. No imagery and no cards: three promises (the
+ * existing short copy, true to the privacy policy) as three large statements, each with its key word,
+ * revealed one after another; with a mouse a soft light follows the pointer through the dark room.
  */
+import Lines from '../Lines.astro';
+import Arrow from '../Arrow.astro';
+
 const promises = [
-  { title: 'Ничего без твоего согласия', text: 'Фото уходят на примерку, только когда ты разрешишь.' },
-  { title: 'Видишь только ты', text: 'Гардероб хранится зашифрованным. Никакой рекламы и трекеров.' },
-  { title: 'Удаляется сразу', text: 'Удаляешь аккаунт — и фото, вещи, примерки стираются в ту же секунду.' },
+  { key: 'Согласие', title: 'Ничего без твоего согласия.', text: 'Фото уходят на примерку, только когда ты разрешишь.' },
+  { key: 'Доступ', title: 'Видишь только ты.', text: 'Гардероб хранится зашифрованным. Никакой рекламы и трекеров.' },
+  { key: 'Удаление', title: 'Удаляется сразу.', text: 'Удаляешь аккаунт — и фото, вещи, примерки стираются в ту же секунду.' },
 ];
 ---
 
-<section class="closed" data-light="show" aria-labelledby="closed-title">
-  <div class="wrap">
-    <p class="mono"><span class="tally">Закрытый показ</span></p>
-    <h2 id="closed-title" class="disp title"><span>Твой гардероб&nbsp;—</span><span>только твой</span></h2>
-    <ol class="promises">
+<section id="private" class="closed grain" data-light="show" aria-labelledby="closed-title" data-zone data-follow-light>
+  <div class="wrap inner">
+    <div class="head">
+      <p class="kicker mono" data-rv><span class="tally">Конфиденциальность</span></p>
+      <h2 id="closed-title" class="disp title" data-rv-lines><Lines lines={['Твой гардероб&nbsp;—', 'только твой']} /></h2>
+    </div>
+    <ol class="vows">
       {promises.map((p, i) => (
-        <li>
-          <span class="n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-          <h3>{p.title}</h3>
-          <p>{p.text}</p>
+        <li data-rv style={`--d:${i * 110}`}>
+          <span class="key mono">{p.key}</span>
+          <p class="say"><strong>{p.title}</strong> <span>{p.text}</span></p>
         </li>
       ))}
     </ol>
-    <p class="more"><a href="/privacy">Политика конфиденциальности</a></p>
+    <p class="more" data-rv><a class="link" href="/privacy">Политика конфиденциальности<Arrow /></a></p>
   </div>
 </section>
 
 <style>
-  .closed { background: var(--black); padding-block: clamp(80px, 11vw, 150px); border-top: 1px solid var(--hair-d); }
-  /* «ТОЛЬКО ТВОЙ» is 6.66 em, «ГАРДЕРОБ —» 6.01 em (measured): phones get three lines, never a split word */
-  .title { margin-top: 18px; font-size: min(6.25rem, (100vw - 2 * var(--gutter)) / 6.9); }
-  .promises { list-style: none; margin: clamp(44px, 6vw, 80px) 0 0; padding: 0; display: grid; gap: 40px; counter-reset: p; }
-  .promises li { display: grid; gap: 10px; align-content: start; padding-top: 22px; border-top: 1px solid var(--hair-d); }
-  .n {
-    display: block;
-    font: 900 clamp(6rem, 4rem + 9vw, 12.5rem)/0.78 var(--disp);
-    letter-spacing: -0.07em;
-    color: #3a3a3f;
-    margin-bottom: 12px;
-  }
-  @supports (-webkit-text-stroke: 1px currentColor) {
-    .n { color: transparent; -webkit-text-stroke: 1.5px rgba(242, 240, 235, 0.55); }
-  }
-  h3 { font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem); letter-spacing: -0.01em; }
-  .promises p { max-width: 24em; font-size: 1.0625rem; line-height: 1.5; color: var(--fg-body); }
-  .more { margin-top: clamp(36px, 5vw, 56px); }
-  .more a { font-size: 0.9375rem; color: var(--fg); }
-
+  .closed { background: var(--black); padding-block: var(--section); border-top: 1px solid var(--hair-d); overflow: hidden; }
+  .inner { position: relative; z-index: 1; display: grid; gap: clamp(48px, 7vw, 104px); }
+  .head { display: grid; gap: 18px; }
+  /* «ТОЛЬКО ТВОЙ» is 6.97 em, «ГАРДЕРОБ —» about 6 em (measured): phones get three lines, never a split word */
+  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 7.15); line-height: 0.98; }
+  .vows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+  .vows li { display: grid; gap: 10px; padding: clamp(24px, 3vw, 40px) 0; border-bottom: 1px solid var(--rule); }
+  .key { color: var(--fg-soft); }
+  .say { max-width: 30em; font-size: var(--t-say); line-height: 1.18; letter-spacing: -0.02em; color: var(--fg-soft); }
+  .say strong { font-weight: 600; color: var(--fg); }
+  .say span { color: #a9a49c; }
+  .more { margin-top: -16px; }
   @media (min-width: 900px) {
-    .promises { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(24px, 3vw, 48px); }
+    .vows li { grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); align-items: baseline; column-gap: 32px; }
+    .key { padding-top: 0.4em; }
+    .more { justify-self: end; }
   }
 </style>

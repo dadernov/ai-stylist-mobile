@@ -1,0 +1,79 @@
+---
+/**
+ * One plan as a column of a price list (no card): the name and its line, the price as the big number
+ * (digits in Inter Tight, the ruble sign in Golos, thousands split by a fixed-width gap), the yearly
+ * price under it, what it includes, and the action. The featured plan is the lit one: the only dark
+ * panel among the light, with the tally dot. Prices come only from data/pricing.ts, never animated.
+ */
+import type { Plan } from '../data/pricing';
+import { formatRub, yearlyPer } from '../data/pricing';
+
+interface Props {
+  plan: Plan;
+  period?: 'month' | 'year';
+  featured?: boolean;
+  level?: 2 | 3;
+}
+const { plan, period = 'month', featured = false, level = 3 } = Astro.props;
+const Title = level === 2 ? 'h2' : 'h3';
+
+/** «4 490 ₽» → [«4», «490»]: the digit groups, formatted once in pricing.ts. */
+const groupsOf = (value: number) => formatRub(value).replace(/\s*₽$/, '').split(/\s+/);
+const yearly = period === 'year' && plan.yearly !== null;
+const figure = yearly ? (plan.yearly as number) : plan.monthly;
+const groups = groupsOf(figure);
+const per = plan.monthly === 0 ? 'навсегда' : yearly ? 'в год' : 'в месяц';
+const underGroups = plan.yearly !== null && !yearly ? groupsOf(plan.yearly) : null;
+const underText = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в год, /, '') : yearlyPer(plan);
+---
+
+<article class:list={['plan', { featured }]} data-light={featured ? 'show' : 'studio'}>
+  <div class="top">
+    <Title class="name">{featured && <span class="lit" aria-hidden="true"></span>}{plan.name}</Title>
+    <p class="tagline">{plan.tagline}</p>
+  </div>
+  <p class="price">
+    <span class="fig">{groups.map((g, i) => (i ? <><span class="th" aria-hidden="true"></span>{g}</> : g))}</span><span class="rub">₽</span>
+    <span class="per">{per}</span>
+  </p>
+  <p class="under">
+    {underGroups && <span class="sum">{underGroups.map((g, i) => (i ? <><span class="th" aria-hidden="true"></span>{g}</> : g))}{' '}₽</span>}
+    {underGroups ? ` ${underText}` : underText}
+  </p>
+  <ul class="features">
+    {plan.features.map((f) => <li>{f}</li>)}
+  </ul>
+  <div class="action"><slot /></div>
+</article>
+
+<style>
+  .plan {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: clamp(24px, 2.6vw, 36px) clamp(20px, 2.4vw, 32px) clamp(22px, 2.4vw, 30px);
+    color: var(--fg);
+  }
+  .featured {
+    background: radial-gradient(130% 70% at 50% 0, #26221e 0, var(--ink) 62%);
+    border-radius: 4px;
+    box-shadow: 0 1px 0 rgba(255, 248, 235, 0.06) inset, var(--sh-l-up);
+  }
+  .top { display: grid; gap: 6px; }
+  .name { display: flex; align-items: center; gap: 10px; font: 800 clamp(1.5rem, 1.2rem + 1vw, 2rem)/1 var(--disp); text-transform: uppercase; letter-spacing: -0.035em; }
+  .lit { width: 7px; height: 7px; border-radius: 50%; background: var(--tally); box-shadow: var(--tally-glow); }
+  .tagline { font-size: 0.9375rem; color: var(--fg-soft); }
+  .price { margin-top: clamp(28px, 3vw, 44px); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .fig { font: 800 clamp(4rem, 2.8rem + 4vw, 6.5rem)/0.82 var(--disp); letter-spacing: -0.055em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .price .rub { font-size: clamp(1.5rem, 1.2rem + 1vw, 2.25rem); margin-left: -2px; }
+  .per { font-size: 0.9375rem; color: var(--fg-soft); }
+  .under { margin-top: 12px; min-height: 1.4em; font-size: 0.875rem; color: var(--fg-soft); font-variant-numeric: tabular-nums; }
+  .sum { white-space: nowrap; }
+  .under .th { width: 0.22em; }
+  .features { list-style: none; margin: 24px 0 0; padding: 0; border-top: 1px solid var(--rule); }
+  .features li { position: relative; padding: 12px 0 12px 20px; font-size: 0.9375rem; border-bottom: 1px solid var(--rule); }
+  .features li::before { content: ''; position: absolute; left: 2px; top: 50%; width: 8px; height: 1.5px; background: currentColor; opacity: 0.55; }
+  .action { margin-top: auto; padding-top: 26px; display: grid; }
+  .action :global(.btn) { width: 100%; }
+</style>

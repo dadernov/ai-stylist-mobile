@@ -1,7 +1,9 @@
 ---
-/** 404. The stage is lit, and nobody comes out: exit 404 is not in the running order. */
+/** 404. The stage is lit, and nobody comes out: there is no such page. */
 import { getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
+import Lines from '../components/Lines.astro';
+import Button from '../components/Button.astro';
 import empty from '../assets/podium/stage/empty.jpg';
 
 const [a, w] = await Promise.all([
@@ -11,17 +13,17 @@ const [a, w] = await Promise.all([
 ---
 
 <Base title="Страница не найдена — TryLook" noindex>
-  <section class="nf show" aria-labelledby="nf-title">
+  <section class="nf show grain" aria-labelledby="nf-title" data-zone data-follow-light>
     <picture class="stage" aria-hidden="true">
       <source type="image/avif" srcset={a.srcSet.attribute} sizes="100vw" />
       <img src={w.src} srcset={w.srcSet.attribute} sizes="100vw" alt="" width="1600" height="1200" fetchpriority="high" decoding="async" />
     </picture>
     <p class="num disp" aria-hidden="true">404</p>
     <div class="words wrap">
-      <p class="mono"><span class="tally">Выход 404</span></p>
-      <h1 id="nf-title" class="disp title"><span>Нет</span><span>в&nbsp;программе</span></h1>
+      <p class="mono"><span class="tally">Ошибка 404</span></p>
+      <h1 id="nf-title" class="disp title" data-rv-lines><Lines lines={['Нет', 'в&nbsp;программе']} /></h1>
       <p class="lede">Такой страницы нет: она переехала или её никогда не&nbsp;было.</p>
-      <a class="btn" href="/">На главную</a>
+      <Button href="/" arrow class="home">На главную</Button>
     </div>
   </section>
 </Base>
@@ -40,14 +42,15 @@ const [a, w] = await Promise.all([
     /* «404» is 1.94 em wide: it stays inside the gutters */
     font-size: min((100vw - 2 * var(--gutter)) / 2.05, 62vh);
     line-height: 0.8;
-    color: #1d1d20;
+    color: #1e1c19;
     letter-spacing: -0.07em;
   }
   .words { display: grid; gap: 16px; justify-items: start; padding-bottom: max(48px, env(safe-area-inset-bottom)); }
-  /* «В ПРОГРАММЕ» (one unit) is 6.79 em wide (measured) */
-  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 7); }
+  /* «В ПРОГРАММЕ» (one unit) is 7.03 em wide (measured) */
+  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 7.2); }
   .lede { max-width: 26em; color: var(--fg-body); }
-  .btn { margin-top: 6px; }
+  .words :global(.home) { margin-top: 6px; }
+  .words { position: relative; z-index: 6; }
   @media (min-width: 900px) {
     .nf { align-items: center; }
     .words { padding-bottom: 0; }

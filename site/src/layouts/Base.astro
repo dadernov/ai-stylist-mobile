@@ -20,6 +20,8 @@ interface Props {
   /** The light the page opens in (the header takes it): the show (dark) or the studio (light). */
   light?: 'show' | 'studio';
   themeColor?: string;
+  /** where the header's «Оплатить подписку» leads */
+  payHref?: string;
 }
 
 const {
@@ -28,7 +30,8 @@ const {
   ogImage = '/og.jpg',
   noindex = false,
   light = 'show',
-  themeColor = light === 'show' ? '#08080a' : '#f3f2ef',
+  themeColor = light === 'show' ? '#0a0908' : '#f1eee8',
+  payHref = '/pricing',
 } = Astro.props;
 const hideFromSearch = noindex || process.env.SITE_INDEX !== '1';
 
@@ -56,6 +59,9 @@ const fonts = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Before the first paint: .js (scripts run), .motion (reveals and springs allowed). If the site's script
+         has not started in 3.5 s (a stalled network), .motion is taken back and the page simply shows. -->
+    <script is:inline>(function(h){h.classList.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&'IntersectionObserver'in window){h.classList.add('motion');setTimeout(function(){if(!window.__tl)h.classList.remove('motion')},3500)}})(document.documentElement)</script>
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -83,8 +89,16 @@ const fonts = [
   </head>
   <body>
     <a class="skip-link" href="#main">К содержимому</a>
-    <Header light={light} />
+    <Header light={light} payHref={payHref} />
     <main id="main"><slot /></main>
     <Footer />
+    <div class="cursor" aria-hidden="true" data-cursor>
+      <span class="cursor-ring"><i></i></span>
+      <span class="cursor-dot"><i></i></span>
+      <span class="cursor-label"></span>
+    </div>
+    <script>
+      import '../scripts/motion';
+    </script>
   </body>
 </html>

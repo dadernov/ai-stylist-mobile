@@ -1,0 +1,63 @@
+---
+/**
+ * 6. Тарифы: the price list in the studio light. Three columns divided by hairlines (no cards); the
+ * middle plan is the lit one. Prices only from data/pricing.ts, static; the year's gift and the App
+ * Store note right with them; the honest line that payment opens after launch.
+ */
+import Plan from '../Plan.astro';
+import Lines from '../Lines.astro';
+import Button from '../Button.astro';
+import { plans, yearlyNote, appStoreNote } from '../../data/pricing';
+---
+
+<section id="plans" class="plans" data-light="studio" aria-labelledby="plans-title">
+  <div class="wrap">
+    <div class="head">
+      <p class="kicker mono" data-rv>Тарифы</p>
+      <h2 id="plans-title" class="disp title" data-rv-lines><Lines lines={['Начни', 'бесплатно']} /></h2>
+      <p class="sub" data-rv style="--d:200">Подписка&nbsp;— когда примерок захочется больше. {yearlyNote}.</p>
+    </div>
+    <ul class="list" data-rv-stagger style="--d:150">
+      {plans.map((plan, i) => (
+        <li class:list={{ lit: i === 1 }}>
+          <Plan plan={plan} featured={i === 1}>
+            {plan.monthly === 0 ? (
+              <Button href="#download" line>Скачать</Button>
+            ) : (
+              <Button href="/pricing" line={i !== 1} arrow={i === 1}>Оплатить подписку</Button>
+            )}
+          </Plan>
+        </li>
+      ))}
+    </ul>
+    <div class="notes" data-rv>
+      <p>{appStoreNote}. Оплата на&nbsp;сайте картой или&nbsp;СБП откроется после запуска.</p>
+      <p class="mono soft">Скоро в&nbsp;App Store</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .plans { background: var(--cyc); padding-block: var(--section) clamp(64px, 7vw, 104px); border-top: 1px solid var(--hair-l); }
+  .head { display: grid; gap: 18px; }
+  /* «БЕСПЛАТНО» is 6.07 em wide (measured) */
+  .title { font-size: min(8rem, (100vw - 2 * var(--gutter)) / 6.25); }
+  .sub { max-width: 30em; font-size: var(--t-lede); line-height: 1.4; color: var(--fg-body); }
+  .list { list-style: none; margin: clamp(48px, 6vw, 88px) 0 0; padding: 0; display: grid; border-top: 1px solid var(--rule-strong); }
+  .list > li { border-bottom: 1px solid var(--rule); }
+  .list > li.lit { border-bottom: 0; margin-block: 12px; }
+  .notes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; margin-top: clamp(28px, 4vw, 44px); font-size: 0.9375rem; color: var(--fg-body); }
+  .notes p:first-child { max-width: 40em; }
+  @media (min-width: 900px) {
+    .head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; column-gap: 48px; }
+    .head .kicker { grid-column: 1 / -1; }
+    .title { font-size: min(8rem, (var(--content) * 7 / 12 - 24px) / 6.25); }
+    .sub { justify-self: end; }
+    .list { grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); }
+    .list > li { border-bottom: 0; }
+    .list > li + li { border-left: 1px solid var(--rule); }
+    /* the lit plan stands a step out of the line, above and below */
+    .list > li.lit { margin: -20px 0; border-left: 0; position: relative; z-index: 1; }
+    .list > li.lit + li { border-left: 0; }
+  }
+</style>

@@ -1,11 +1,14 @@
 ---
 /**
- * Тарифы. Its staging: the passes laid out in the white studio. The month/year switch is a ruled
- * scrubber with the tally on the chosen period (two radio inputs, no scripts needed), then the
- * payment questions. Prices only from data/pricing.ts.
+ * Тарифы. The price list in the white studio: three columns divided by hairlines, the middle plan lit.
+ * The month/year switch is a ruled scrubber with the tally on the chosen period (two radio inputs, no
+ * scripts needed; the new row rises in), then the payment questions. Prices only from data/pricing.ts.
+ * Payment is honestly not open yet: the paid plans say «Скоро».
  */
 import Base from '../layouts/Base.astro';
-import Pass from '../components/Pass.astro';
+import Plan from '../components/Plan.astro';
+import Lines from '../components/Lines.astro';
+import Button from '../components/Button.astro';
 import FaqList from '../components/FaqList.astro';
 import type { FaqItem } from '../data/faq';
 import { plans, yearlyNote, appStoreNote } from '../data/pricing';
@@ -38,16 +41,16 @@ const faq: FaqItem[] = [
 ];
 ---
 
-<Base title="Тарифы — TryLook" description={`Тарифы TryLook: бесплатно, «${start.name}» и «${plus.name}». ${yearlyNote}.`} light="studio">
+<Base title="Тарифы — TryLook" description={`Тарифы TryLook: бесплатно, «${start.name}» и «${plus.name}». ${yearlyNote}.`} light="studio" payHref="#tariffs">
   <div class="page studio">
     <section class="intro wrap" aria-labelledby="pricing-title">
-      <p class="mono soft">Пропуска / SS26</p>
-      <h1 id="pricing-title" class="disp title"><span>Плати за примерки,</span><span>а не за гардероб</span></h1>
-      <p class="lede">Начни бесплатно. Подписка&nbsp;— когда примерок захочется больше.</p>
-      <p class="soon" role="note"><span class="dot" aria-hidden="true"></span>Оплата картой и&nbsp;через СБП откроется на&nbsp;сайте совсем скоро. Пока оформить подписку нельзя.</p>
+      <p class="kicker mono">Тарифы</p>
+      <h1 id="pricing-title" class="disp title" data-rv-lines><Lines lines={['Плати за примерки,', 'а не за гардероб']} /></h1>
+      <p class="lede" data-rv style="--d:200">Начни бесплатно. Подписка&nbsp;— когда примерок захочется больше.</p>
+      <p class="soon" role="note" data-rv style="--d:300"><span class="dot" aria-hidden="true"></span>Оплата картой и&nbsp;через СБП откроется на&nbsp;сайте совсем скоро. Пока оформить подписку нельзя.</p>
     </section>
 
-    <fieldset class="wrap billing">
+    <fieldset id="tariffs" class="wrap billing" data-rv style="--d:250">
       <legend class="sr-only">Период оплаты</legend>
       <input class="bill" type="radio" name="billing" id="bill-m" value="month" checked />
       <input class="bill" type="radio" name="billing" id="bill-y" value="year" />
@@ -61,14 +64,14 @@ const faq: FaqItem[] = [
       {periods.map((period) => (
         <ul class:list={['row', `row--${period}`]}>
           {plans.map((plan, i) => (
-            <li>
-              <Pass plan={plan} period={period} featured={i === 1} level={2} serial={`00${i + 1} 2${6 + i}${i}`}>
+            <li class:list={{ lit: i === 1 }}>
+              <Plan plan={plan} period={period} featured={i === 1} level={2}>
                 {plan.monthly === 0 ? (
-                  <a class="btn btn-line" href="/#download">Скоро в&nbsp;App Store</a>
+                  <Button href="/#download" line>Скоро в&nbsp;App Store</Button>
                 ) : (
-                  <p class="later">Скоро</p>
+                  <p class="later">Оплата скоро</p>
                 )}
-              </Pass>
+              </Plan>
             </li>
           ))}
         </ul>
@@ -78,22 +81,22 @@ const faq: FaqItem[] = [
     </fieldset>
 
     <section class="questions wrap" aria-labelledby="pf-title">
-      <h2 id="pf-title" class="disp qtitle">Вопросы об&nbsp;оплате</h2>
-      <FaqList items={faq} />
+      <h2 id="pf-title" class="disp qtitle" data-rv-lines><Lines lines={['Вопросы', 'об&nbsp;оплате']} /></h2>
+      <div data-rv style="--d:150"><FaqList items={faq} /></div>
     </section>
   </div>
 </Base>
 
 <style>
-  .page { background: var(--cyc); --slot-bg: var(--cyc); }
-  .intro { display: grid; gap: 16px; padding-top: clamp(110px, 13vw, 160px); }
-  /* the longest word, «ПРИМЕРКИ,», is 5.63 em wide (measured); words wrap only between themselves */
-  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 5.85); }
-  .lede { max-width: 30em; color: var(--fg-body); font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem); }
+  .page { background: var(--cyc); }
+  .intro { display: grid; gap: 18px; padding-top: calc(var(--header-h) + clamp(56px, 8vw, 112px)); }
+  /* the longest word, «ПРИМЕРКИ,», is 5.78 em wide (measured); words wrap only between themselves */
+  .title { font-size: min(7.5rem, (100vw - 2 * var(--gutter)) / 5.95); }
+  .lede { max-width: 30em; color: var(--fg-body); font-size: var(--t-lede); line-height: 1.42; }
   .soon { display: inline-flex; gap: 12px; align-items: baseline; max-width: 36em; font-size: 0.9375rem; color: var(--fg-body); }
-  .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tally); box-shadow: 0 0 10px 1px rgba(255, 59, 47, 0.6); transform: translateY(-1px); }
+  .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tally); box-shadow: var(--tally-glow); transform: translateY(-1px); }
 
-  .billing { position: relative; border: 0; margin: clamp(40px, 6vw, 72px) auto 0; min-width: 0; display: grid; gap: clamp(28px, 4vw, 44px); }
+  .billing { position: relative; border: 0; margin: clamp(48px, 6vw, 88px) auto 0; min-width: 0; display: grid; gap: clamp(28px, 4vw, 44px); }
   .bill { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
   /* the scrubber: a ruled scale, two stops, the tally under the chosen one */
   .scrub { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; padding-top: 16px; }
@@ -114,57 +117,42 @@ const faq: FaqItem[] = [
     min-height: 44px;
     cursor: pointer;
     color: var(--fg-soft);
-    -webkit-tap-highlight-color: transparent;
+    transition: color 0.25s ease;
   }
-  .scrub label::before { content: ''; position: absolute; left: 0; top: -17px; width: 3px; height: 16px; background: transparent; }
+  .scrub label:hover { color: var(--fg); }
+  .scrub label::before { content: ''; position: absolute; left: 0; top: -17px; width: 3px; height: 16px; background: var(--tally); box-shadow: 0 0 8px 1px rgba(255, 59, 47, 0.5); transform: scaleY(0); transform-origin: 50% 0; transition: transform 0.5s var(--spring); }
   #bill-m:checked ~ .scrub label[for='bill-m'],
   #bill-y:checked ~ .scrub label[for='bill-y'] { color: var(--fg); }
   #bill-m:checked ~ .scrub label[for='bill-m']::before,
-  #bill-y:checked ~ .scrub label[for='bill-y']::before { background: var(--tally); box-shadow: 0 0 8px 1px rgba(255, 59, 47, 0.5); }
+  #bill-y:checked ~ .scrub label[for='bill-y']::before { transform: none; }
   #bill-m:focus-visible ~ .scrub label[for='bill-m'],
   #bill-y:focus-visible ~ .scrub label[for='bill-y'] { outline: 2px solid var(--fg); outline-offset: 4px; }
   .year-note { margin-left: auto; }
 
-  .row { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+  .row { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--rule-strong); }
+  .row > li { border-bottom: 1px solid var(--rule); }
+  .row > li.lit { border-bottom: 0; margin-block: 12px; }
   .row--year { display: none; }
   #bill-y:checked ~ .row--month { display: none; }
   #bill-y:checked ~ .row--year { display: grid; }
-  .row :global(.pass:not(.featured)) {
-    --raised: var(--white);
-    --bg: var(--white);
-    --fg: var(--ink);
-    --fg-soft: var(--soft-l);
-    --rule: var(--hair-l);
-    background: var(--white);
-    color: var(--ink);
-    box-shadow: inset 0 0 0 1px var(--hair-l), 0 30px 50px -34px rgba(12, 12, 13, 0.35);
-    color-scheme: light;
-  }
-  .row :global(.pass.featured) {
-    background: var(--ink);
-    color: var(--paper);
-    --fg: var(--paper);
-    --bg: var(--ink);
-    --fg-soft: var(--soft-d);
-    --rule: var(--hair-d);
-    --rule-strong: rgba(242, 240, 235, 0.34);
-    color-scheme: dark;
-    box-shadow: 0 34px 60px -30px rgba(12, 12, 13, 0.6);
-  }
-  .later { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; border: 1px dashed currentColor; border-radius: 2px; font-weight: 600; }
+  :global(.motion) #bill-y:checked ~ .row--year,
+  :global(.motion) #bill-m:checked ~ .row--month { animation: row-in 0.7s var(--spring-soft) both; }
+  @keyframes row-in { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: none; } }
+  .later { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; border: 1px dashed currentColor; border-radius: 3px; font-weight: 600; }
   .notes { max-width: 46em; font-size: 0.9375rem; color: var(--fg-body); }
 
-  .questions { display: grid; gap: clamp(28px, 4vw, 48px); padding-block: clamp(72px, 9vw, 120px); }
-  /* «ОБ ОПЛАТЕ» (one unit) and «ВОПРОСЫ» are under 5.4 em */
-  .qtitle { font-size: min(4.5rem, (100vw - 2 * var(--gutter)) / 5.6); }
+  .questions { display: grid; gap: clamp(28px, 4vw, 48px); padding-block: clamp(80px, 10vw, 140px); }
+  /* «ВОПРОСЫ» is 5.04 em, «ОБ ОПЛАТЕ» (one unit) under that */
+  .qtitle { font-size: min(4.75rem, (100vw - 2 * var(--gutter)) / 5.2); }
 
   @media (min-width: 900px) {
-    .row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .row > li:nth-child(2) { margin-top: -16px; margin-bottom: 16px; }
+    .row { grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); }
+    .row > li { border-bottom: 0; }
+    .row > li + li { border-left: 1px solid var(--rule); }
+    .row > li.lit { margin: -20px 0; border-left: 0; position: relative; z-index: 1; }
+    .row > li.lit + li { border-left: 0; }
     .questions { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); align-items: start; column-gap: clamp(32px, 5vw, 80px); }
-    .qtitle { font-size: min(4.5rem, 4.6vw); }
-  }
-  @media (max-width: 899px) {
-    .row { max-width: 440px; }
+    .qtitle { font-size: min(4.75rem, 4.8vw); }
   }
 </style>
+

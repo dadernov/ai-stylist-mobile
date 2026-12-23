@@ -1,16 +1,17 @@
 ---
 /**
- * The landing: the show, from the black of the opening to the white studio of the finale. Every section
- * has its own staging: the runway photograph, the runway in perspective, the contact sheet, the line-up,
- * the closed show, the passes, the questions and the finale.
+ * The landing: «Свет включается». The night first (the runway, how it works, the same you, the price,
+ * your wardrobe is only yours), then the house lights come up in the white studio (today's looks,
+ * the price list, the questions, the finale).
  */
 import Base from '../layouts/Base.astro';
 import Opening from '../components/landing/Opening.astro';
 import How from '../components/landing/How.astro';
 import Sheet from '../components/landing/Sheet.astro';
-import Today from '../components/landing/Today.astro';
+import PriceLine from '../components/landing/PriceLine.astro';
 import Closed from '../components/landing/Closed.astro';
-import Passes from '../components/landing/Passes.astro';
+import Today from '../components/landing/Today.astro';
+import Plans from '../components/landing/Plans.astro';
 import Questions from '../components/landing/Questions.astro';
 import Finale from '../components/landing/Finale.astro';
 import { WIDE, SIZES_HERO, heroImages } from '../data/stage';
@@ -25,9 +26,10 @@ const hero = await heroImages();
   <Opening />
   <How />
   <Sheet />
-  <Today />
+  <PriceLine />
   <Closed />
-  <Passes />
+  <Today />
+  <Plans />
   <Questions />
   <Finale />
 </Base>
