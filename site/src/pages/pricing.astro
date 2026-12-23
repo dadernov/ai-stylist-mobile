@@ -142,8 +142,8 @@ const faq: FaqItem[] = [
   .notes { max-width: 46em; font-size: 0.9375rem; color: var(--fg-body); }
 
   .questions { display: grid; gap: clamp(28px, 4vw, 48px); padding-block: clamp(80px, 10vw, 140px); }
-  /* «ВОПРОСЫ» is 5.04 em, «ОБ ОПЛАТЕ» (one unit) under that */
-  .qtitle { font-size: min(4.75rem, (100vw - 2 * var(--gutter)) / 5.2); }
+  /* «ОБ ОПЛАТЕ» (one unit) is 5.60 em wide, «ВОПРОСЫ» 5.04 em (measured) */
+  .qtitle { font-size: min(4.75rem, (100vw - 2 * var(--gutter)) / 5.75); }
 
   @media (min-width: 900px) {
     .row { grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); }
@@ -152,7 +152,7 @@ const faq: FaqItem[] = [
     .row > li.lit { margin: -20px 0; border-left: 0; position: relative; z-index: 1; }
     .row > li.lit + li { border-left: 0; }
     .questions { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); align-items: start; column-gap: clamp(32px, 5vw, 80px); }
-    .qtitle { font-size: min(4.75rem, 4.8vw); }
+    .qtitle { font-size: min(4.75rem, (var(--content) * 4 / 11 - 16px) / 5.75); }
   }
 </style>
 

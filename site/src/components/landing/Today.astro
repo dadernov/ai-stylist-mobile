@@ -77,8 +77,8 @@ const looks = await Promise.all(
       l.items.map(async (it) => {
         if (!cache.has(it.src)) {
           cache.set(it.src, {
-            avif: await getImage({ src: it.src, widths: [280, 560], format: 'avif', quality: 62 }),
-            webp: await getImage({ src: it.src, widths: [280, 560], format: 'webp', quality: 80 }),
+            avif: await getImage({ src: it.src, widths: [240, 480], format: 'avif', quality: 55 }),
+            webp: await getImage({ src: it.src, widths: [240, 480], format: 'webp', quality: 76 }),
           });
         }
         return { ...it, ...cache.get(it.src)! };

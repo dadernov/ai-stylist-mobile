@@ -30,8 +30,8 @@ const from = Math.min(...plans.filter((p) => p.monthly > 0).map((p) => p.monthly
 <style>
   .pline { background: var(--bg); padding-block: clamp(48px, 6vw, 88px); }
   .row { position: relative; z-index: 6; display: grid; gap: 28px; align-items: end; padding-block: clamp(28px, 3vw, 40px); border-block: 1px solid var(--rule); }
-  /* «БЕСПЛАТНО» is 6.07 em, «3 ПРИМЕРКИ» about 5.9 em (measured) */
-  .big { font-size: min(5.5rem, (100vw - 2 * var(--gutter)) / 6.3); }
+  /* «3 ПРИМЕРКИ» is 6.24 em, «БЕСПЛАТНО» 6.07 em (measured) */
+  .big { font-size: min(5.5rem, (100vw - 2 * var(--gutter)) / 6.4); }
   .big > span { display: block; }
   .side { display: grid; gap: 20px; }
   .then { max-width: 26em; font-size: var(--t-lede); line-height: 1.4; color: var(--fg-body); }
@@ -39,6 +39,6 @@ const from = Math.min(...plans.filter((p) => p.monthly > 0).map((p) => p.monthly
   .act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
   @media (min-width: 900px) {
     .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 80px); }
-    .big { font-size: min(6rem, (var(--content) / 2 - 40px) / 6.3); }
+    .big { font-size: min(6rem, (var(--content) / 2 - 40px) / 6.4); }
   }
 </style>

@@ -169,7 +169,7 @@ const WIDE = '(min-width: 900px) and (min-aspect-ratio: 1/1)';
     .exit { position: absolute; width: 18cqw; min-width: 220px; }
     .exit-1 { left: 10.4cqw; top: 36.7%; }
     .exit-2 { left: 15.7cqw; top: 70%; }
-    .exit-3 { left: 79.9cqw; top: 28.9%; }
+    .exit-3 { left: min(79.9cqw, 100cqw - 220px - var(--gutter)); top: 28.9%; }
     .exit-1 .n { font-size: 3.6cqw; }
     .exit-2 .n { font-size: 5.1cqw; }
     .exit-3 .n { font-size: 8cqw; }

@@ -244,9 +244,9 @@ const menu = [...nav, { href: '/support', label: 'Поддержка' }];
     .dock :global(.arr) { display: none; }
   }
   /* with scripts, it waits below the screen while the page's own buttons are in view */
-  :global(html.js) .dock { transform: translate3d(0, 115%, 0); }
-  :global(html.js.dock-on) .dock { transform: none; }
-  :global(html.menu-open) .dock { transform: translate3d(0, 115%, 0); }
+  :global(html.js) .dock { transform: translate3d(0, 115%, 0); visibility: hidden; transition: transform 0.7s var(--spring-soft), visibility 0s linear 0.7s; }
+  :global(html.js.dock-on) .dock { transform: none; visibility: visible; transition: transform 0.7s var(--spring-soft), visibility 0s; }
+  :global(html.js.menu-open) .dock { transform: translate3d(0, 115%, 0); visibility: hidden; }
   @media (min-width: 760px) {
     .dock { display: none; }
   }

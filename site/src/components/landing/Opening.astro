@@ -122,6 +122,12 @@ const freeTryOns = `${plans.find((p) => p.monthly === 0)?.features[0] ?? ''} Ð±Ð
     .free { display: block; margin-left: 10px; }
   }
 
+  /* without scripts the dock is always on a phone, with the same two actions: it stands in for this row */
+  @media (max-width: 759px) {
+    :global(html:not(.js)) .opening { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+    :global(html:not(.js)) .cta { display: none; }
+  }
+
   /* ---------------------------------------------- wide screens */
   @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
     .opening { justify-content: center; padding-bottom: 0; }
@@ -164,8 +170,8 @@ const freeTryOns = `${plans.find((p) => p.monthly === 0)?.features[0] ?? ''} Ð±Ð
   :global(.motion) .photo img { animation: settle 1.6s var(--spring-soft) both; }
   :global(.motion) .title :global(.ln) { animation: unclip 0.75s step-end both; }
   :global(.motion) .title :global(.ln-i) { animation: rise 0.5s var(--spring-soft) both; animation-delay: calc(var(--i) * 60ms); }
-  :global(.motion) .intro-fade { animation: fade 0.8s var(--ease-out) both; animation-delay: 0.28s; }
-  :global(.motion) .foot.intro-fade { animation-delay: 0.36s; }
+  :global(.motion) .intro-fade { animation: fade 0.7s var(--ease-out) both; animation-delay: 0.22s; }
+  :global(.motion) .foot.intro-fade { animation-delay: 0.16s; }
   @keyframes lights { from { opacity: 0.6; } to { opacity: 0; } }
   @keyframes settle { from { transform: scale(1.07); } to { transform: none; } }
   @keyframes rise { from { transform: translate3d(0, 130%, 0); } to { transform: none; } }
