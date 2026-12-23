@@ -1,8 +1,10 @@
 ---
 /**
- * 2. «Как это работает»: three exits standing on a runway in perspective at once: you (your photo), the
- * garment, and you in the garment, each on its mark with its number and note. A calm, still section: no
- * pinning, no scroll-driven motion, no reserved height; the same with or without scripts.
+ * 2. «Как это работает»: three figures standing on a runway in perspective at once: you (your photo),
+ * the garment, and you in the garment, each on its mark with its number and note. No pinning and no
+ * scroll-driven motion: when the stage first comes into view the floor is uncovered and the figures
+ * rise one after another, back to front; with a mouse they drift by their depth. Without scripts or
+ * with reduced motion it is simply there.
  */
 import { getImage } from 'astro:assets';
 import stageD from '../../assets/podium/how/stage-d.jpg';
@@ -10,6 +12,8 @@ import stageM from '../../assets/podium/how/stage-m.jpg';
 import you from '../../assets/podium/how/you.png';
 import dress from '../../assets/podium/how/dress.png';
 import look from '../../assets/podium/how/look.png';
+import Lines from '../Lines.astro';
+import Button from '../Button.astro';
 
 /** Each sprite is the figure (feet at FEET of its height) plus its reflection below. */
 const FEET = 0.769;
@@ -49,10 +53,10 @@ const EXITS = [
   },
   {
     key: 'look' as const,
-    tag: 'Выход',
+    tag: 'Ты в вещи',
     title: 'Смотри на себе',
     text: 'Через полминуты ты в этой вещи. Лицо, фигура и поза — твои.',
-    alt: 'Выход: та же девушка в изумрудном платье, с чёрной сумкой (пример, создано ИИ)',
+    alt: 'Ты в вещи: та же девушка в изумрудном платье, с чёрной сумкой (пример, создано ИИ)',
   },
 ];
 
@@ -79,14 +83,14 @@ const [bgD, bgDA, bgM, bgMA] = await Promise.all([
 const WIDE = '(min-width: 900px) and (min-aspect-ratio: 1/1)';
 ---
 
-<section id="how" class="how" data-light="show" aria-labelledby="how-title">
+<section id="how" class="how grain" data-light="show" aria-labelledby="how-title" data-zone data-follow-light>
   <div class="inner">
-    <div class="top mono soft" aria-hidden="true"><span>TryLook / как это работает</span><span>Три выхода</span></div>
-    <h2 id="how-title" class="disp title"><span>Как это</span><span>работает</span></h2>
+    <p class="top mono soft" aria-hidden="true"><span>Как это работает</span><span>Три шага</span></p>
+    <h2 id="how-title" class="disp title" data-rv-lines><Lines lines={['Как это', 'работает']} /></h2>
 
     <div class="stage">
       <div class="box">
-        <div class="frame">
+        <div class="frame" data-rv-stagger>
         <picture class="floor" aria-hidden="true">
           <source media={WIDE} type="image/avif" srcset={bgDA.srcSet.attribute} sizes="100vw" />
           <source media={WIDE} type="image/webp" srcset={bgD.srcSet.attribute} sizes="100vw" />
@@ -96,18 +100,18 @@ const WIDE = '(min-width: 900px) and (min-aspect-ratio: 1/1)';
         {imgs.map((e, i) => (
           <picture class="fig" data-fig={i} style={e.style}>
             <source type="image/avif" srcset={e.avif.srcSet.attribute} sizes="(min-width: 900px) 50vw, 60vw" />
-            <img src={e.webp.src} srcset={e.webp.srcSet.attribute} sizes="(min-width: 900px) 50vw, 60vw" alt={e.alt} width={e.w} height={e.h} loading="lazy" decoding="async" />
+            <img src={e.webp.src} srcset={e.webp.srcSet.attribute} sizes="(min-width: 900px) 50vw, 60vw" alt={e.alt} width={e.w} height={e.h} loading="lazy" decoding="async" data-depth={[6, 11, 20][i]} />
           </picture>
         ))}
         </div>
-        <ol class="exits">
+        <ol class="exits" data-rv-stagger style="--d:500">
           {imgs.map((e, i) => (
             <li class={`exit exit-${i + 1}`} data-exit={i}>
               <span class="n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
               <span class:list={['mono', 'tag', { tally: i === 2 }]}>{e.tag}</span>
               <h3>{e.title}</h3>
               <p>{e.text}</p>
-              {i === 2 && <a class="btn btn-sm cta" href="#download">Скачать для iPhone</a>}
+              {i === 2 && <Button href="#download" small arrow class="cta">Скачать для iPhone</Button>}
             </li>
           ))}
         </ol>
@@ -119,13 +123,15 @@ const WIDE = '(min-width: 900px) and (min-aspect-ratio: 1/1)';
 
 <style>
   .how { position: relative; background: var(--black); }
+  .how :global(.follow-light) { z-index: 1; }
   .inner { position: relative; overflow: hidden; padding: clamp(64px, 9vw, 104px) 0 clamp(40px, 6vw, 64px); }
-  .top { display: flex; justify-content: space-between; gap: 16px; padding: 0 var(--gutter); }
+  .top { position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 16px; padding: 0 var(--gutter); }
   .title {
-    padding: 14px var(--gutter) 0;
-    /* «РАБОТАЕТ» is 4.91 em wide (measured) */
-    font-size: min(6.5rem, (100vw - 2 * var(--gutter)) / 5.1);
-    line-height: 0.9;
+    position: relative;
+    z-index: 3;
+    padding: 16px var(--gutter) 0;
+    /* «РАБОТАЕТ» is 4.99 em wide (measured) */
+    font-size: min(6.5rem, (100vw - 2 * var(--gutter)) / 5.15);
   }
 
   /* ---------------------------------------------- the stage: the design's box, the frame keeps its proportions */
@@ -147,12 +153,14 @@ const WIDE = '(min-width: 900px) and (min-aspect-ratio: 1/1)';
   .exit .tally { color: var(--fg); }
   .exit h3 { font-size: 1.1875rem; letter-spacing: -0.01em; margin-bottom: 6px; }
   .exit p { font-size: 0.9375rem; line-height: 1.45; color: var(--fg-body); max-width: 26em; }
-  .exit .cta { margin-top: 18px; }
+  .exit :global(.cta) { margin-top: 18px; }
+  /* the floor is uncovered first, then the figures rise back to front (global stagger, one step each) */
+  :global(.motion) .frame[data-rv-stagger] > .floor { transform: none; transition: opacity 1.4s var(--ease-out); }
   .credit { padding: 22px var(--gutter) 0; }
 
   /* ---------------------------------------------- wide screens: the notes stand beside their exits */
   @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
-    .title { position: absolute; z-index: 3; top: clamp(64px, 9vw, 104px); left: 0; margin-top: 22px; font-size: min(6.5rem, 7.2vw, 11vh); }
+    .title { position: absolute; z-index: 3; top: clamp(64px, 9vw, 104px); left: 0; margin-top: 24px; font-size: min(7rem, 7.4vw, 11.5vh); }
     .stage { margin-top: 0; }
     .box { aspect-ratio: 1440 / 900; }
     .frame { position: absolute; inset: 0; aspect-ratio: auto; max-width: none; margin: 0; }
@@ -161,7 +169,7 @@ const WIDE = '(min-width: 900px) and (min-aspect-ratio: 1/1)';
     .exit { position: absolute; width: 18cqw; min-width: 220px; }
     .exit-1 { left: 10.4cqw; top: 36.7%; }
     .exit-2 { left: 15.7cqw; top: 70%; }
-    .exit-3 { left: 79.9cqw; top: 28.9%; }
+    .exit-3 { left: min(79.9cqw, 100cqw - 220px - var(--gutter)); top: 28.9%; }
     .exit-1 .n { font-size: 3.6cqw; }
     .exit-2 .n { font-size: 5.1cqw; }
     .exit-3 .n { font-size: 8cqw; }

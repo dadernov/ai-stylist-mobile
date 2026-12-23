@@ -4,6 +4,7 @@
  * usual questions as a quiet list.
  */
 import Base from '../layouts/Base.astro';
+import Lines from '../components/Lines.astro';
 
 const items = [
   { q: 'Как удалить аккаунт?', a: 'В приложении: Профиль → «Удалить аккаунт». Сразу удаляются учётная запись, гардероб с фото и результаты примерок на сервере, а также данные приложения на устройстве.', link: { href: '/privacy', label: 'Что мы храним и как долго' } },
@@ -15,11 +16,11 @@ const items = [
 ---
 
 <Base title="Поддержка — TryLook" description="Напиши нам: support@trylook.ru. Ответы на частые вопросы и как удалить аккаунт.">
-  <section class="call show" aria-labelledby="support-title">
+  <section class="call show grain" aria-labelledby="support-title" data-zone data-follow-light>
     <div class="wrap">
-      <p class="mono soft">За кулисами / поддержка</p>
-      <h1 id="support-title" class="disp title"><span>Мы на&nbsp;связи</span></h1>
-      <dl class="sheet">
+      <p class="mono soft">Поддержка</p>
+      <h1 id="support-title" class="disp title" data-rv-lines><Lines lines={['Мы на&nbsp;связи']} /></h1>
+      <dl class="sheet" data-rv-stagger style="--d:200">
         <div><dt class="mono soft">Почта</dt><dd><a class="mail" href="mailto:support@trylook.ru">support@trylook.ru</a></dd></div>
         <div><dt class="mono soft">Ответ</dt><dd>В&nbsp;течение 1–2 рабочих дней</dd></div>
         <div><dt class="mono soft">Приложение</dt><dd>TryLook для iPhone, скоро в&nbsp;App Store</dd></div>
@@ -28,7 +29,7 @@ const items = [
   </section>
 
   <section class="list show" aria-label="Частые вопросы">
-    <ol class="wrap items">
+    <ol class="wrap items" data-rv-stagger>
       {items.map((i, n) => (
         <li>
           <span class="n mono soft" aria-hidden="true">{String(n + 1).padStart(2, '0')}</span>
@@ -45,8 +46,9 @@ const items = [
 
 <style>
   .call { background: var(--black); padding: clamp(110px, 13vw, 170px) 0 clamp(48px, 6vw, 80px); }
-  /* «СВЯЗИ» is about 3.6 em wide; «МЫ НА СВЯЗИ» about 6.8 em */
-  .title { margin-top: 16px; font-size: min(8rem, (100vw - 2 * var(--gutter)) / 7); }
+  /* «МЫ НА СВЯЗИ» is 6.85 em wide (measured; «на связи» is one unit) */
+  .title { position: relative; z-index: 6; margin-top: 16px; font-size: min(8rem, (100vw - 2 * var(--gutter)) / 7.05); }
+  .call .wrap { position: relative; z-index: 6; }
   .sheet { margin-top: clamp(36px, 5vw, 56px); border-top: 1px solid var(--rule); max-width: 860px; }
   .sheet > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 4px 20px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--rule); }
   .sheet dd { font-size: 1.0625rem; color: var(--fg-body); }

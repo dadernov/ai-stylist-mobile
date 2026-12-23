@@ -1,12 +1,18 @@
 ---
 /**
- * 8. The finale («Скачать»): all the looks out together in the white studio, the finale line and
- * «Скоро в App Store», honestly: the app is not published yet.
+ * 8. The finale («Скачать»): all the looks out together in the white studio, the finale line, the last
+ * price moment and the two actions; «Скоро в App Store», honestly: the app is not published yet.
+ * With a mouse the photograph drifts a little against the words.
  */
 import { getImage } from 'astro:assets';
 import finL from '../../assets/podium/finale/finale-l.jpg';
 import finP from '../../assets/podium/finale/finale-p.jpg';
+import Lines from '../Lines.astro';
+import Button from '../Button.astro';
+import { plans, formatRub } from '../../data/pricing';
 
+const free = plans.find((p) => p.monthly === 0)!;
+const from = Math.min(...plans.filter((p) => p.monthly > 0).map((p) => p.monthly));
 const WIDE = '(min-width: 900px)';
 const [lA, lW, pA, pW] = await Promise.all([
   getImage({ src: finL, widths: [1280, 1920, 2400], format: 'avif', quality: 60 }),
@@ -16,51 +22,53 @@ const [lA, lW, pA, pW] = await Promise.all([
 ]);
 ---
 
-<section id="download" class="finale" data-light="studio" aria-labelledby="download-title">
+<section id="download" class="finale" data-light="studio" aria-labelledby="download-title" data-zone>
   <div class="wrap words">
-    <p class="mono soft">Финал / SS26</p>
-    <h2 id="download-title" class="disp title"><span>Твой показ</span><span>скоро</span></h2>
+    <p class="kicker mono" data-rv>TryLook для iPhone</p>
+    <h2 id="download-title" class="disp title" data-rv-lines><Lines lines={['Твой показ', 'скоро']} /></h2>
     <div class="row">
-      <p class="lede">TryLook для iPhone готовится к&nbsp;публикации. Как только приложение выйдет, ссылка на&nbsp;скачивание появится здесь.</p>
-      <p class="badge"><span class="dot" aria-hidden="true"></span>Скоро в&nbsp;App Store</p>
+      <p class="lede" data-rv style="--d:200">Приложение готовится к&nbsp;публикации в&nbsp;App Store. Как только оно выйдет, ссылка на&nbsp;скачивание появится здесь.</p>
+      <div class="act" data-rv style="--d:300" data-dock-hide>
+        <p class="soon-badge"><span class="dot" aria-hidden="true"></span>Скоро в&nbsp;App Store</p>
+        <Button href="/pricing" arrow>Оплатить подписку</Button>
+      </div>
     </div>
+    <p class="price mono soft" data-rv style="--d:380">{free.features[0]} бесплатно · подписка от&nbsp;{formatRub(from)} в&nbsp;месяц</p>
   </div>
-  <figure class="walk">
-    <picture>
-      <source media={WIDE} type="image/avif" srcset={lA.srcSet.attribute} sizes="100vw" width="2400" height="1200" />
-      <source media={WIDE} type="image/webp" srcset={lW.srcSet.attribute} sizes="100vw" width="2400" height="1200" />
-      <source type="image/avif" srcset={pA.srcSet.attribute} sizes="100vw" width="1080" height="1350" />
-      <img src={pW.src} srcset={pW.srcSet.attribute} sizes="100vw" alt="Финальный выход в белой студии: та же девушка в трёх образах — красное атласное платье, изумрудное шёлковое платье, синяя шёлковая блуза с белой плиссированной юбкой" width="1080" height="1350" loading="lazy" decoding="async" />
-    </picture>
+  <figure class="walk" data-rv-mask style="--d:200">
+    <div class="walk-in" data-depth="-10">
+      <picture>
+        <source media={WIDE} type="image/avif" srcset={lA.srcSet.attribute} sizes="100vw" width="2400" height="1200" />
+        <source media={WIDE} type="image/webp" srcset={lW.srcSet.attribute} sizes="100vw" width="2400" height="1200" />
+        <source type="image/avif" srcset={pA.srcSet.attribute} sizes="100vw" width="1080" height="1350" />
+        <img class="mask-img" src={pW.src} srcset={pW.srcSet.attribute} sizes="100vw" alt="В белой студии та же девушка в трёх образах: красное атласное платье, изумрудное шёлковое платье, синяя шёлковая блуза с белой плиссированной юбкой" width="1080" height="1350" loading="lazy" decoding="async" />
+      </picture>
+    </div>
     <figcaption class="ai-note">Пример: модель и&nbsp;одежда созданы ИИ</figcaption>
   </figure>
 </section>
 
 <style>
-  .finale { position: relative; background: var(--cyc); padding-top: clamp(80px, 10vw, 140px); overflow: hidden; }
-  .words { display: grid; gap: 16px; }
-  /* «ТВОЙ ПОКАЗ» is 6.19 em wide (measured) */
-  .title { font-size: min(8.5rem, (100vw - 2 * var(--gutter)) / 6.45); }
-  .row { display: grid; gap: 18px; margin-top: 8px; }
-  .lede { max-width: 30em; color: var(--fg-body); line-height: 1.5; }
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    justify-self: start;
-    min-height: 48px;
-    padding: 0 20px;
-    box-shadow: inset 0 0 0 1px var(--rule-strong);
-    border-radius: 2px;
-    font-weight: 600;
-  }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
-  .walk { position: relative; margin-top: clamp(16px, 3vw, 32px); }
-  .walk img { width: 100%; height: auto; max-height: 82vh; object-fit: cover; object-position: 50% 78%; }
-  .walk .ai-note { position: absolute; right: var(--gutter); bottom: 18px; }
+  .finale { position: relative; background: var(--cyc); padding-top: var(--section); overflow: hidden; border-top: 1px solid var(--hair-l); }
+  .words { display: grid; gap: 18px; }
+  /* «ТВОЙ ПОКАЗ» is 6.25 em wide (measured) */
+  .title { font-size: min(9.5rem, (100vw - 2 * var(--gutter)) / 6.4); }
+  .row { display: grid; gap: 22px; margin-top: 10px; }
+  .lede { max-width: 30em; font-size: var(--t-lede); color: var(--fg-body); line-height: 1.42; }
+  .act { display: flex; flex-wrap: wrap; gap: 10px; }
+  .price { margin-top: 2px; }
+  .walk { --mask-bg: var(--cyc); position: relative; margin-top: clamp(24px, 4vw, 48px); overflow: hidden; }
+  .walk-in { margin: -12px; }
+  .walk img { width: 100%; height: auto; max-height: 86vh; object-fit: cover; object-position: 50% 78%; }
+  .walk .ai-note { position: absolute; z-index: 5; right: var(--gutter); bottom: 18px; }
 
+  @media (max-width: 559px) {
+    .act { display: grid; grid-template-columns: 1fr; }
+    .act :global(.btn),
+    .act .soon-badge { justify-content: center; }
+  }
   @media (min-width: 900px) {
-    .title { font-size: min(8.5rem, (100vw - 2 * var(--gutter)) / 6.45, 9vw); }
+    .title { font-size: min(9.5rem, (100vw - 2 * var(--gutter)) / 6.4, 9.5vw); }
     .row { grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 40px; }
   }
 </style>

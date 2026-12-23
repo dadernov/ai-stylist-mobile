@@ -1,83 +1,237 @@
 ---
 /**
- * 4. «Что надеть сегодня»: today's line-up. Three outfits from your own wardrobe stand on the floor in
- * their own pools of light, numbered as exits; the one for today's weather is in front and lit, the
- * others wait in the half-dark. The weather is a show note and is marked as an example.
+ * 5. «3 образа на сегодня»: the house lights are up, the white studio. Today's three outfits from your
+ * own wardrobe, each as a board of equal cells (as in the app: every garment in its own cell, never
+ * stacked into a figure), plus a cell with the stylist's line and the action. The look for today's
+ * weather is chosen; the others are a tap away (radio inputs: they switch without scripts and from the
+ * keyboard). The weather is marked as an example. With a mouse the board leans toward the pointer.
  */
 import { getImage } from 'astro:assets';
-import meeting from '../../assets/podium/lineup/meeting.png';
-import office from '../../assets/podium/lineup/office.png';
-import evening from '../../assets/podium/lineup/evening.png';
+import type { ImageMetadata } from 'astro';
+import Lines from '../Lines.astro';
+import Arrow from '../Arrow.astro';
+import blousePrint from '../../assets/podium/board/blouse-print.webp';
+import vestPinstripe from '../../assets/podium/board/vest-pinstripe.webp';
+import skirtCobalt from '../../assets/podium/board/skirt-cobalt.webp';
+import heelsBlack from '../../assets/podium/board/heels-black.webp';
+import bagBurgundy from '../../assets/podium/board/bag-burgundy.webp';
+import coatCamel from '../../assets/podium/board/coat-camel.webp';
+import knitRed from '../../assets/podium/board/knit-red.webp';
+import trousersWide from '../../assets/podium/board/trousers-wide.webp';
+import bootsChunky from '../../assets/podium/board/boots-chunky.webp';
+import scarfCheck from '../../assets/podium/board/scarf-check.webp';
+import trenchBlack from '../../assets/podium/board/trench-black.webp';
+import dressRed from '../../assets/podium/board/dress-red.webp';
+import beltGold from '../../assets/podium/board/belt-gold.webp';
+import bagBlack from '../../assets/podium/board/bag-black.webp';
 
-const LOOKS = [
-  { src: meeting, n: '01', tag: 'Встреча', alt: 'Шёлковая блуза с абстрактным принтом и бантом, жилет в тонкую полоску, синяя плиссированная юбка миди, чёрные лодочки и бордовая сумка' },
-  { src: office, n: '02', tag: 'Офис', alt: 'Верблюжье пальто нараспашку, красный свитер крупной вязки, серые широкие брюки, грубые ботинки и клетчатый шарф', on: true },
-  { src: evening, n: '03', tag: 'Вечер', alt: 'Чёрный кожаный тренч, красное атласное платье миди, ремень с золотой пряжкой и чёрные лодочки' },
+type Item = { src: ImageMetadata; name: string };
+const LOOKS: { id: string; n: string; tag: string; line: string; on?: boolean; items: Item[] }[] = [
+  {
+    id: 'meeting',
+    n: '01',
+    tag: 'Встреча',
+    line: 'Блуза с&nbsp;бантом под жилет в&nbsp;полоску: собранно, но&nbsp;не&nbsp;строго.',
+    items: [
+      { src: blousePrint, name: 'Блуза с принтом' },
+      { src: vestPinstripe, name: 'Жилет в полоску' },
+      { src: skirtCobalt, name: 'Юбка плиссе' },
+      { src: heelsBlack, name: 'Чёрные лодочки' },
+      { src: bagBurgundy, name: 'Бордовая сумка' },
+    ],
+  },
+  {
+    id: 'office',
+    n: '02',
+    tag: 'Офис',
+    on: true,
+    line: 'Прохладно и&nbsp;облачно: пальто нараспашку, свитер потеплее.',
+    items: [
+      { src: coatCamel, name: 'Верблюжье пальто' },
+      { src: knitRed, name: 'Красный свитер' },
+      { src: trousersWide, name: 'Широкие брюки' },
+      { src: bootsChunky, name: 'Грубые ботинки' },
+      { src: scarfCheck, name: 'Клетчатый шарф' },
+    ],
+  },
+  {
+    id: 'evening',
+    n: '03',
+    tag: 'Вечер',
+    line: 'К&nbsp;вечеру +8°: кожаный тренч поверх атласного платья.',
+    items: [
+      { src: trenchBlack, name: 'Кожаный тренч' },
+      { src: dressRed, name: 'Атласное платье' },
+      { src: beltGold, name: 'Ремень с пряжкой' },
+      { src: heelsBlack, name: 'Чёрные лодочки' },
+      { src: bagBlack, name: 'Чёрная сумка' },
+    ],
+  },
 ];
-const SIZES = '(min-width: 900px) 15vw, 30vw';
+const SIZES = '(min-width: 900px) min(16vw, 240px), 44vw';
+const cache = new Map<ImageMetadata, { avif: Awaited<ReturnType<typeof getImage>>; webp: Awaited<ReturnType<typeof getImage>> }>();
 const looks = await Promise.all(
   LOOKS.map(async (l) => ({
     ...l,
-    avif: await getImage({ src: l.src, widths: [260, 528], format: 'avif', quality: 60 }),
-    webp: await getImage({ src: l.src, widths: [260, 528], format: 'webp', quality: 80 }),
+    items: await Promise.all(
+      l.items.map(async (it) => {
+        if (!cache.has(it.src)) {
+          cache.set(it.src, {
+            avif: await getImage({ src: it.src, widths: [240, 480], format: 'avif', quality: 55 }),
+            webp: await getImage({ src: it.src, widths: [240, 480], format: 'webp', quality: 76 }),
+          });
+        }
+        return { ...it, ...cache.get(it.src)! };
+      }),
+    ),
   })),
 );
 ---
 
-<section class="today" data-light="show" aria-labelledby="today-title">
+<section id="today" class="today" data-light="studio" aria-labelledby="today-title" data-zone>
   <div class="wrap grid">
     <div class="words">
-      <p class="note mono"><span class="tally">Пример</span><span>Сегодня</span><span>+12°, облачно, к&nbsp;вечеру +8°</span></p>
-      <h2 id="today-title" class="disp title"><span>3 выхода</span><span>на сегодня</span></h2>
-      <p class="lede">TryLook смотрит прогноз и&nbsp;собирает образы из&nbsp;вещей, которые уже есть в&nbsp;твоём гардеробе. Понравился выход&nbsp;— примерь его на&nbsp;себе.</p>
-      <p class="line">Прохладно и&nbsp;облачно: пальто нараспашку, свитер потеплее.</p>
-      <p class="permit">Погода&nbsp;— только с&nbsp;твоего разрешения: координаты уходят напрямую в&nbsp;сервис прогноза, на&nbsp;наш сервер не&nbsp;попадают.</p>
-      <p class="ai-note">Пример: одежда создана ИИ</p>
+      <p class="kicker mono" data-rv><span class="tally">Пример</span><span>Сегодня +12°, облачно, к&nbsp;вечеру +8°</span></p>
+      <h2 id="today-title" class="disp title" data-rv-lines><Lines lines={['3 образа', 'на сегодня']} /></h2>
+      <p class="lede" data-rv-words style="--d:200">TryLook смотрит прогноз и&nbsp;собирает образы из&nbsp;вещей, которые уже есть в&nbsp;твоём гардеробе. Понравился образ&nbsp;— примерь его на&nbsp;себе.</p>
+      <p class="permit" data-rv style="--d:350">Погода&nbsp;— только с&nbsp;твоего разрешения: координаты уходят напрямую в&nbsp;сервис прогноза, на&nbsp;наш сервер не&nbsp;попадают.</p>
     </div>
 
-    <ol class="lineup" aria-label="Выходы на сегодня">
-      {looks.map((l) => (
-        <li class:list={['look', { on: l.on }]}>
-          <picture>
-            <source type="image/avif" srcset={l.avif.srcSet.attribute} sizes={SIZES} />
-            <img src={l.webp.src} srcset={l.webp.srcSet.attribute} sizes={SIZES} alt={l.alt} width={l.src.width} height={l.src.height} loading="lazy" decoding="async" />
-          </picture>
-          <p class="n" aria-hidden="true">{l.n}</p>
-          <p class:list={['mono', 'tag', { tally: l.on }]}><span class="sr-only">Выход {l.n}: </span>{l.tag}</p>
-        </li>
-      ))}
-    </ol>
+    <div class="boards" data-boards data-rv style="--d:150">
+      <fieldset class="pick">
+        <legend class="sr-only">Образ на сегодня</legend>
+        {looks.map((l) => <input class="pick-in" type="radio" name="look" id={`look-${l.id}`} value={l.id} checked={l.on} />)}
+        <div class="tabs">
+          {looks.map((l) => (
+            <label for={`look-${l.id}`} class={`tab tab-${l.id}`}><span class="tab-in"><span class="tab-n mono">{l.n}</span><span class="tab-l">{l.tag}</span></span></label>
+          ))}
+        </div>
+        <div class="stack" data-tilt="2.2">
+          {looks.map((l) => (
+            <div class={`board board-${l.id}`} data-board={l.id} data-rv-stagger role="group" aria-label={`Образ ${l.n}: ${l.tag}`}>
+              {l.items.map((it) => (
+                <figure class="cell">
+                  <picture>
+                    <source type="image/avif" srcset={it.avif.srcSet.attribute} sizes={SIZES} />
+                    <img src={it.webp.src} srcset={it.webp.srcSet.attribute} sizes={SIZES} alt={it.name} width={it.src.width} height={it.src.height} loading="lazy" decoding="async" />
+                  </picture>
+                  <figcaption>{it.name}</figcaption>
+                </figure>
+              ))}
+              <div class="cell note">
+                <p class="note-n disp" aria-hidden="true">{l.n}</p>
+                <p class="note-line" set:html={l.line} />
+                <a class="link note-go" href="#download">Примерить на&nbsp;себе<Arrow /></a>
+              </div>
+            </div>
+          ))}
+        </div>
+      </fieldset>
+      <p class="ai-note credit">Пример: одежда создана ИИ</p>
+    </div>
   </div>
 </section>
 
 <style>
-  .today { background: var(--black); padding-block: clamp(80px, 11vw, 150px); overflow: hidden; }
-  .grid { display: grid; gap: clamp(36px, 5vw, 64px); align-items: end; }
-  .words { display: grid; gap: 18px; }
-  .note { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--fg-soft); }
-  .note .tally { color: var(--fg); }
-  /* two lines: «НА СЕГОДНЯ» is 6.07 em wide (measured) */
-  .title { font-size: min(6.75rem, (100vw - 2 * var(--gutter)) / 6.3); }
-  .lede { max-width: 30em; color: var(--fg-body); line-height: 1.5; }
-  .line { font-weight: 600; font-size: 1.1875rem; line-height: 1.35; max-width: 22em; }
-  .permit { max-width: 34em; font-size: 0.875rem; line-height: 1.5; color: var(--fg-soft); }
+  .today { background: var(--cyc); padding-block: var(--section); overflow: hidden; }
+  .grid { display: grid; gap: clamp(40px, 5vw, 72px); align-items: center; }
+  .words { display: grid; gap: 20px; align-content: start; }
+  /* «НА СЕГОДНЯ» is 6.27 em wide (measured) */
+  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 6.45); }
+  .lede { max-width: 28em; font-size: var(--t-lede); line-height: 1.42; color: var(--fg-body); }
+  .permit { max-width: 34em; font-size: var(--t-small); line-height: 1.5; color: var(--fg-soft); }
 
-  .lineup { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 0 4px; }
-  .look { display: grid; justify-items: center; text-align: center; transition: opacity 0.3s ease; }
-  .look:not(.on) { opacity: 0.5; }
-  .look picture { width: 100%; }
-  .look img { width: 100%; height: auto; }
-  .look.on picture { transform: scale(1.12); transform-origin: 50% 100%; }
-  .n { margin-top: 6px; font: 900 2.5rem/0.85 var(--disp); letter-spacing: -0.05em; }
-  .look.on .n { margin-top: 14px; }
-  .tag { margin-top: 8px; color: var(--fg-soft); }
-  .tag.tally { color: var(--fg); }
+  /* ---------------------------------------------- the pick: three tabs on a hairline, the tally under the chosen */
+  .pick { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .pick-in { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--rule-strong); margin-bottom: 18px; }
+  .tab {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-height: 52px;
+    padding: 14px 0 0;
+    color: var(--fg-soft);
+    cursor: pointer;
+    transition: color 0.25s ease;
+  }
+  .tab::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: -2px;
+    width: 100%;
+    height: 3px;
+    background: var(--ink);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 0.7s var(--spring-soft);
+  }
+  .tab::after { content: ''; position: absolute; left: 0; top: 26px; width: 7px; height: 7px; border-radius: 50%; background: var(--tally); box-shadow: var(--tally-glow); opacity: 0; transform: scale(0.4); transition: opacity 0.3s ease, transform 0.5s var(--spring); }
+  .tab-in { display: inline-flex; align-items: baseline; gap: 10px; transition: transform 0.6s var(--spring); }
+  .tab-l { font: 800 clamp(1rem, 0.8rem + 0.9vw, 1.5rem)/1 var(--disp); letter-spacing: -0.03em; text-transform: uppercase; }
+  .tab:hover { color: var(--fg); }
+  #look-meeting:checked ~ .tabs .tab-meeting,
+  #look-office:checked ~ .tabs .tab-office,
+  #look-evening:checked ~ .tabs .tab-evening { color: var(--fg); }
+  #look-meeting:checked ~ .tabs .tab-meeting::before,
+  #look-office:checked ~ .tabs .tab-office::before,
+  #look-evening:checked ~ .tabs .tab-evening::before { transform: scaleX(1); }
+  #look-meeting:checked ~ .tabs .tab-meeting .tab-in,
+  #look-office:checked ~ .tabs .tab-office .tab-in,
+  #look-evening:checked ~ .tabs .tab-evening .tab-in { transform: translateX(15px); }
+  #look-meeting:checked ~ .tabs .tab-meeting::after,
+  #look-office:checked ~ .tabs .tab-office::after,
+  #look-evening:checked ~ .tabs .tab-evening::after { opacity: 1; transform: none; }
+  #look-meeting:focus-visible ~ .tabs .tab-meeting,
+  #look-office:focus-visible ~ .tabs .tab-office,
+  #look-evening:focus-visible ~ .tabs .tab-evening { outline: 2px solid var(--fg); outline-offset: 2px; }
 
+  /* ---------------------------------------------- the board: equal cells */
+  .stack { position: relative; transform-style: preserve-3d; }
+  .board { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #look-meeting:checked ~ .stack .board-meeting,
+  #look-office:checked ~ .stack .board-office,
+  #look-evening:checked ~ .stack .board-evening { display: grid; }
+  .cell {
+    position: relative;
+    margin: 0;
+    aspect-ratio: 1;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    border-radius: 4px;
+    background: radial-gradient(120% 90% at 50% 38%, #ffffff 0, #fbf9f5 55%, #f3f0ea 100%);
+    box-shadow: inset 0 0 0 1px rgba(18, 17, 15, 0.07), var(--sh-l);
+    overflow: hidden;
+  }
+  .cell picture { position: relative; min-height: 0; }
+  .cell img { position: absolute; left: 13%; top: 11%; width: 74%; height: 84%; object-fit: contain; filter: drop-shadow(0 14px 14px rgba(18, 17, 15, 0.12)); transition: transform 0.8s var(--spring); }
+  .cell:hover img { transform: scale(1.05) translateY(-2px); }
+  .cell figcaption { padding: 0 12px 10px; font-size: 0.75rem; line-height: 1.25; color: var(--fg-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note { display: flex; flex-direction: column; justify-content: space-between; padding: 14px 14px 6px; background: var(--ink); color: var(--paper); --fg: var(--paper); --fg-soft: var(--soft-d); box-shadow: var(--sh-l-up); }
+  .note-n { font-size: clamp(2.25rem, 1.6rem + 2vw, 3.5rem); line-height: 0.8; }
+  .note-line { font-size: 0.875rem; line-height: 1.35; color: #ddd8cf; }
+  .note-go { align-self: flex-start; font-size: 0.875rem; min-height: 40px; white-space: nowrap; }
+  .note-go::after { bottom: 8px; }
+  .credit { margin-top: 16px; }
+
+  @media (max-width: 559px) {
+    .tab-n { display: none; }
+    .note-go { font-size: 0.8125rem; }
+  }
+  @media (min-width: 560px) {
+    .board { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .note { padding: 16px 16px 8px; }
+  }
   @media (min-width: 900px) {
-    .grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
-    /* the words column is 5/11 of the content */
-    .title { font-size: min(6.75rem, (var(--content) * 5 / 11 - 32px) / 6.3); }
-    .lineup { gap: 0 clamp(8px, 1.5vw, 24px); padding-bottom: 8px; }
-    .n { font-size: clamp(2.5rem, 4vw, 4rem); }
+    .grid { grid-template-columns: minmax(0, 9fr) minmax(0, 13fr); column-gap: clamp(40px, 5vw, 88px); }
+    .title { font-size: min(7rem, (var(--content) * 9 / 22 - 32px) / 6.45); }
+    .note-line { font-size: 0.9375rem; }
+  }
+  @media (max-width: 359px) {
+    .cell figcaption { font-size: 0.6875rem; padding: 0 9px 7px; }
+    .note { padding: 11px 11px 4px; }
+    .note-line { font-size: 0.8125rem; }
   }
 </style>
