@@ -1,5 +1,5 @@
-// One-off: composes public/og.jpg (1200x630), the link preview: the runway photograph from the opening,
-// the headline in Inter Tight, the show notes and the honest «Пример» line. Headless Chromium lays it
+// One-off: composes public/og.jpg (1200x630), the link preview: the photograph from the opening,
+// the headline in Inter Tight, a short note and the honest «Пример» line. Headless Chromium lays it
 // out with the site's own fonts and files; sharp crops and compresses it.
 // Run from site/:  CHROME=/path/to/chrome-or-headless_shell node scripts/make-og.mjs
 import { execFileSync } from 'node:child_process';
@@ -40,10 +40,10 @@ const html = `<!doctype html><meta charset="utf-8"><style>${css}</style>
 <div class="og">
   <div class="photo"></div><div class="shade"></div>
   <div class="wm">TryLook</div>
-  <div class="tc mono"><i></i>Выход 01 / 05</div>
+  <div class="tc mono"><i></i>Для iPhone · скоро в App Store</div>
   <h1><span>Примерь</span><span>до того,</span><span>как купить</span></h1>
   <p class="url">trylook.ru</p>
-  <p class="ex mono">Пример: модель и одежда созданы ИИ</p>
+  <p class="ex mono">Пример: фото создано ИИ</p>
 </div>`;
 
 const page = join(dir, 'og.html');

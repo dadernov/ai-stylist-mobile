@@ -1,12 +1,14 @@
 ---
 /**
- * The landing: «Свет включается». The night first (the runway, how it works, the same you, the price,
- * your wardrobe is only yours), then the house lights come up in the white studio (today's looks,
- * the price list, the questions, the finale).
+ * The landing, for an ordinary person: the first screen, how it works (three plain steps), the app
+ * itself (its real screens), «Образ дня» (the feature to headline), today's three looks (board and
+ * photo), the same you (before / after), the price, privacy, the price list, the questions, the finale.
  */
 import Base from '../layouts/Base.astro';
 import Opening from '../components/landing/Opening.astro';
 import How from '../components/landing/How.astro';
+import App from '../components/landing/App.astro';
+import Daily from '../components/landing/Daily.astro';
 import Sheet from '../components/landing/Sheet.astro';
 import PriceLine from '../components/landing/PriceLine.astro';
 import Closed from '../components/landing/Closed.astro';
@@ -16,7 +18,7 @@ import Questions from '../components/landing/Questions.astro';
 import Finale from '../components/landing/Finale.astro';
 import { WIDE, SIZES_HERO, heroImages } from '../data/stage';
 
-// The largest paint is the runway photograph: preload the AVIF the screen will use.
+// The largest paint is the opening photograph: preload the AVIF the screen will use.
 const hero = await heroImages();
 ---
 
@@ -25,10 +27,12 @@ const hero = await heroImages();
   <link slot="head" rel="preload" as="image" type="image/avif" media={`not all and ${WIDE}`} imagesrcset={hero.pAvif.srcSet.attribute} imagesizes="100vw" fetchpriority="high" />
   <Opening />
   <How />
+  <App />
+  <Daily />
+  <Today />
   <Sheet />
   <PriceLine />
   <Closed />
-  <Today />
   <Plans />
   <Questions />
   <Finale />
