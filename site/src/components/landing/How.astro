@@ -33,7 +33,9 @@ const [lookA, lookW, dressA, dressW] = await Promise.all([
     <ol class="steps" data-rv-stagger style="--d:150">
       <li class="step step-you">
         <div class="obj">
-          <Device src={you} class="phone" sizes="(min-width: 900px) 220px, 46vw" alt="Твоё фото на телефоне: девушка в белой футболке и голубых джинсах в полный рост (пример, создано ИИ)" />
+          <div class="thing">
+            <Device src={you} class="phone" sizes="(min-width: 900px) 220px, 46vw" alt="Твоё фото на телефоне: девушка в белой футболке и голубых джинсах в полный рост (пример, создано ИИ)" />
+          </div>
         </div>
         <div class="say">
           <p class="mono soft count">Шаг 1</p>
@@ -44,13 +46,13 @@ const [lookA, lookW, dressA, dressW] = await Promise.all([
       <li class="join" aria-hidden="true"><span class="jl"></span></li>
       <li class="step step-thing">
         <div class="obj">
-          <figure class="cell">
+          <div class="thing"><figure class="cell">
             <picture>
               <source type="image/avif" srcset={dressA.srcSet.attribute} sizes="(min-width: 900px) 120px, 26vw" />
               <img src={dressW.src} srcset={dressW.srcSet.attribute} sizes="(min-width: 900px) 120px, 26vw" alt="Вещь: изумрудное шёлковое платье, вырезанное из фото" width={dress.width} height={dress.height} loading="lazy" decoding="async" />
             </picture>
             <figcaption>Шёлковое платье</figcaption>
-          </figure>
+          </figure></div>
         </div>
         <div class="say">
           <p class="mono soft count">Шаг 2</p>
@@ -61,13 +63,13 @@ const [lookA, lookW, dressA, dressW] = await Promise.all([
       <li class="join" aria-hidden="true"><span class="jl"></span></li>
       <li class="step step-on">
         <div class="obj">
-          <figure class="shot">
+          <div class="thing"><figure class="shot">
             <picture>
               <source type="image/avif" srcset={lookA.srcSet.attribute} sizes="(min-width: 900px) 320px, 64vw" />
               <img src={lookW.src} srcset={lookW.srcSet.attribute} sizes="(min-width: 900px) 320px, 64vw" alt="Ты в ней: та же девушка в той же позе в изумрудном платье, с чёрной сумкой (пример, создано ИИ)" width="900" height="1200" loading="lazy" decoding="async" />
             </picture>
             <figcaption class="chip"><span class="tally">Ты в&nbsp;ней</span></figcaption>
-          </figure>
+          </figure></div>
         </div>
         <div class="say">
           <p class="mono soft count">Шаг 3</p>
@@ -95,8 +97,10 @@ const [lookA, lookW, dressA, dressW] = await Promise.all([
   .steps { list-style: none; margin: clamp(48px, 7vw, 96px) 0 0; padding: 0; display: grid; gap: 20px; }
   .step { display: grid; gap: 22px; }
   .obj { position: relative; display: flex; justify-content: center; align-items: flex-end; }
-  /* the soft contact shadow under each thing */
-  .obj::after {
+  .thing { position: relative; display: inline-flex; }
+  .thing > :global(*) { position: relative; z-index: 1; }
+  /* the soft contact shadow under each thing, centred under the thing itself */
+  .thing::after {
     content: '';
     position: absolute;
     z-index: 0;
@@ -109,7 +113,6 @@ const [lookA, lookW, dressA, dressW] = await Promise.all([
     background: radial-gradient(closest-side, rgba(18, 17, 15, 0.22), rgba(18, 17, 15, 0.08) 55%, transparent);
     pointer-events: none;
   }
-  .obj > :global(*) { position: relative; z-index: 1; }
   .say { display: grid; gap: 6px; max-width: 22em; }
   .count { margin-bottom: 4px; }
   .say h3 { font-size: var(--t-h3); letter-spacing: -0.02em; }
@@ -134,9 +137,9 @@ const [lookA, lookW, dressA, dressW] = await Promise.all([
   .shot { position: relative; margin: 0; width: min(64vw, 320px); }
   .shot img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgba(18, 17, 15, 0.06), var(--sh-l-up); }
   .chip { position: absolute; left: 12px; top: 12px; padding: 7px 11px; border-radius: 2px; background: var(--ink); color: var(--paper); font: 500 var(--t-note)/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
-  .step-you .obj { --sw: 64%; }
-  .step-thing .obj { --sw: 86%; }
-  .step-on .obj { --sw: 74%; }
+  .step-you .thing { --sw: 70%; }
+  .step-thing .thing { --sw: 88%; }
+  .step-on .thing { --sw: 80%; }
 
   /* the quiet arrow between two steps: a hairline and a small open head (down on phones, across on wide screens) */
   .join { position: relative; height: 44px; margin-left: 52px; }
@@ -168,12 +171,14 @@ const [lookA, lookW, dressA, dressW] = await Promise.all([
     .lede { justify-self: end; }
     .steps { grid-template-columns: minmax(0, 1fr) minmax(48px, 0.42fr) minmax(0, 1fr) minmax(48px, 0.42fr) minmax(0, 1.25fr); align-items: start; gap: 0; }
     .step { gap: 34px; grid-template-rows: clamp(360px, 34vw, 470px) auto; }
-    .obj { height: 100%; justify-content: flex-start; }
+    .obj { height: 100%; justify-content: center; }
+    .say { justify-self: center; width: 100%; }
     .obj :global(.phone) { width: min(15.5vw, 212px); }
     .cell { width: min(16vw, 230px); }
     .shot { width: min(25vw, 336px); }
-    .join { height: clamp(360px, 34vw, 470px); margin: 0 clamp(14px, 1.6vw, 28px); }
-    .jl { left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: 1px; }
+    .join { height: clamp(360px, 34vw, 470px); margin: 0 clamp(10px, 1.2vw, 22px); }
+    /* the hairline runs at the board cell's middle: it leaves the phone and enters the card at one height */
+    .jl { left: 0; right: 0; top: auto; bottom: calc(min(16vw, 230px) / 2); width: auto; height: 1px; }
     .jl::after { left: auto; right: 0; bottom: auto; top: -4px; transform: rotate(-45deg); margin: 0; }
     :global(.motion) .steps .jl { transform: scaleX(0); transform-origin: 0 50%; }
   }
