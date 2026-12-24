@@ -115,7 +115,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
   // A garment taken out of the try-on on its setup step (its «−») is taken out of the choice here too.
   useEffect(() => dock.onSetupRemove(id => setSelectedIds(previous => previous.filter(one => one !== id))), [dock.onSetupRemove]);
 
-  // The try-on in the stage (an exit), or none: the runway. A newly started try-on takes the stage, so its generation shows.
+  // The try-on in the stage (an exit), or none: the stage. A newly started try-on takes the stage, so its generation shows.
   const { jobs, ready, error, store, login } = useTryOnJobs();
   const support = useSupport(onSupport);
   // What is left of the account's try-ons, asked again each time the room comes on screen.
@@ -136,16 +136,16 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
     if (newestJob?.status === 'pending') setStageId(newestJob.id);
   }, [ready, newestJob?.id]);
   const current: TryOnJob | undefined = stageId ? jobs.find(job => job.id === stageId) : undefined;
-  // A finished try-on brought onto the runway has been looked at: it no longer waits in the small window.
+  // A finished try-on brought onto the stage has been looked at: it no longer waits in the small window.
   const show = (job: TryOnJob) => {
     setStageId(job.id);
     if (job.result) dock.viewed(job.id);
   };
-  // The look on the runway: the corner window and the «ready» banner leave it alone.
+  // The look on the stage: the corner window and the «ready» banner leave it alone.
   const inlineId = visible && current ? current.id : null;
   useEffect(() => { dock.showingInline(inlineId); return () => dock.showingInline(null); }, [inlineId, dock.showingInline]);
 
-  // Stable while the wardrobe is unchanged, so a row redraws only when its own state does. The rules: runway/choice.
+  // Stable while the wardrobe is unchanged, so a row redraws only when its own state does. The rules: tryon/choice.
   const toggle = useCallback((item: WardrobeItem) => { setSelectedIds(previous => toggleChoice(previous, item, items)); }, [items]);
 
   // The wardrobe in the collection's order (its sections as the wardrobe shows them), each with what the try-on can do.
@@ -200,7 +200,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
             setTimeout(() => dock.prepare(present, { options: job.options, name, itemIds: job.itemIds }), SHEET_CLOSE_MS);
           }} />
       ) : (
-        <Runway items={items} modelUri={modelUri} entries={pickEntries} selectedIds={selectedIds} tryOnLabel={tryOnLabel} layersHint={layersHint} hasHistory={jobs.length > 0}
+        <FittingStart items={items} modelUri={modelUri} entries={pickEntries} selectedIds={selectedIds} tryOnLabel={tryOnLabel} layersHint={layersHint} hasHistory={jobs.length > 0}
           plan={plan} photoBlocked={photo.tier === 'blocking' ? photo.issue || 'person' : undefined}
           error={error ? t(error) : ''} onToggle={toggle} onClear={() => setSelectedIds([])} onChangePhoto={askModel} onAddPhoto={askModel} onTryOn={tryOn}
           onWardrobe={onWardrobe} onHistory={() => setExitsOpen(true)} />
@@ -220,7 +220,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
  * bar fixed over the tab bar: one plain line, «Сбросить» and the one button. No photo: the button adds it (the grid can be
  * used meanwhile); nothing chosen: «Примерить» waits, dim, with the line saying what to choose.
  */
-function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint, hasHistory, error, plan, photoBlocked, onToggle, onClear, onChangePhoto, onAddPhoto, onTryOn, onWardrobe, onHistory }: {
+function FittingStart({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint, hasHistory, error, plan, photoBlocked, onToggle, onClear, onChangePhoto, onAddPhoto, onTryOn, onWardrobe, onHistory }: {
   items: WardrobeItem[]; modelUri?: string; entries: PickItem[]; selectedIds: string[]; tryOnLabel: string; layersHint: boolean; hasHistory: boolean; error: string;
   /** The account's budget: «Осталось N» before spending, and the button dim once nothing is left. */
   plan?: Plan;
@@ -293,7 +293,7 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
 }
 
 /**
- * A try-on on the runway. Running (and while its reveal plays) the lights are down: the generation status and the one
+ * A try-on on the stage. Running (and while its reveal plays) the lights are down: the generation status and the one
  * generation picture, its name under it. Finished, a flash, and it stands full-bleed (no frame, no number): the photo
  * edge to edge, the caption on a soft shade at its foot, then what can be done with it.
  * Not finished, it gives the stage to its own screen (tryon/FailureScreen): no internet, the server, the limit, the photo.
@@ -460,7 +460,7 @@ function TryOnView({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
         <FailureScreen kind={kind} jobKey={current.id} photoUri={current.sourceUri || modelUri} plan={plan} reason={failureReason} active={visible && !dock.windowUp}
           retrying={retrying} onRetry={kind === 'server' || kind === 'busy' || kind === 'offline' ? retry : undefined}
           onReplacePhoto={kind === 'photo' ? () => onReplacePhoto(current) : undefined}
-          onSupport={onSupport ? () => onSupport('tryon-runway', current.error) : undefined} />
+          onSupport={onSupport ? () => onSupport('tryon-tab', current.error) : undefined} />
       </View> : <>
 
       <View style={styles.stage} onLayout={event => {

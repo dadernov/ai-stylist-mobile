@@ -42,7 +42,7 @@ const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry =
 for (const file of walk(src).filter(name => /\.tsx?$/.test(name))) assert.ok(!/\bruPlural\b/.test(fs.readFileSync(file, 'utf8')), `${file}: the one plural`);
 assert.match(read('screens/ProfileScreen.tsx'), /finishedLooks\(jobs\)/);
 // The owner (2026-12-22): «уйти от терминологии "выходы". пусть будут образы»: no exit numbers anywhere.
-for (const file of walk(src).filter(name => /\.tsx?$/.test(name))) assert.ok(!/t\(\s*['"`][^'"`]*(Выход \{|подиум)/i.test(fs.readFileSync(file, 'utf8')), `${file}: no exits, no runway`);
+for (const file of walk(src).filter(name => /\.tsx?$/.test(name))) assert.ok(!/t\(\s*['"`][^'"`]*(Выход \{|подиум)/i.test(fs.readFileSync(file, 'utf8')), `${file}: no exits, no stage`);
 // No paid try-on from one small icon: each icon that starts one asks first.
 assert.match(read('components/GenerationHistory.tsx'), /label: t\('Примерить снова'\)[^}]*onPress: \(\) => confirm\.ask\(/);
 assert.match(read('screens/FavoritesScreen.tsx'), /onPress: \(\) => confirm\.ask\(openItems\.map\(item => item\.name\), \(\) => tryOnLook\(open\), !openTryOn\)/);

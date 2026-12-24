@@ -279,7 +279,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
   // «На тебе»: the finished try-ons with the garment of the card (the journal, read-only).
   const onYou = useMemo(() => (detailId ? tryOnsWith(jobs, detailId) : []), [jobs, detailId]);
   // The choice for one try-on (B): garments chosen on the stage or in «Все вещи», sent together by «Примерить N вещи»
-  // through the same try-on window as «Примерка» (dock.prepare). The rules of what goes together: runway/choice.
+  // through the same try-on window as «Примерка» (dock.prepare). The rules of what goes together: tryon/choice.
   const [chosenIds, setChosenIds] = useState<string[]>([]);
   const chosen = useMemo(() => chosenIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[], [chosenIds, items]);
   const choose = useCallback((item: WardrobeItem) => setChosenIds(previous => toggleChoice(previous, item, items)), [items]);

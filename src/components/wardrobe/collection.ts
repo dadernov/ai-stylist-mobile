@@ -1,4 +1,4 @@
-// «Подиум», Гардероб = the collection: the order and numbers of the garments, the stage's layout and how a place moves.
+// Гардероб = the collection: the order and numbers of the garments, the stage's layout and how a place moves.
 // No React Native here (tests/stage-collection.cjs runs it in node). Positions are in places, as in railMotion.ts.
 
 /**

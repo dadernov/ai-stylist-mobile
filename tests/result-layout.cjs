@@ -14,7 +14,7 @@ const { en } = require(path.join(src, 'constants/translations.en.ts'));
 const { zh } = require(path.join(src, 'constants/translations.ts'));
 
 // The longest labels at the narrowest phone, in the try-on window (its 20 pt gutters): the stage's 52 pt buttons, compact
-// and without their icons under 360 pt (ResultKit ResultActions, the runway's result).
+// and without their icons under 360 pt (ResultKit ResultActions, the try-on tab's result).
 const LABELS = ['В избранное', 'В избранном', 'Скачать', 'Скачано'];
 // A safe overestimate at 15 pt: wide CJK glyphs at full size, the rest at 0.62 em; 8 pt in from each side.
 const labelWidth = text => [...text].reduce((sum, char) => sum + (/[⺀-鿿＀-￯]/.test(char) ? 1 : 0.62) * 15, 0);
@@ -74,11 +74,11 @@ assert.match(read('components/GenerationDock.tsx'), /onPress=\{\(\) => onOpen\(j
 // --- the reveal's guards --------------------------------------------------
 assert.ok(REVEAL_TOTAL_MS < REVEAL_WATCHDOG_MS, 'a decoded look plays its whole reveal before the watchdog');
 assert.ok(DECODE_LIMIT_MS >= 10000, 'a slow network holds the generating view rather than showing a frame still loading');
-assert.ok(FLASH_PEAK_MS >= 60 && FLASH_PEAK_MS <= 120, 'under a flash the runway leaves at its peak');
+assert.ok(FLASH_PEAK_MS >= 60 && FLASH_PEAK_MS <= 120, 'under a flash the stage leaves at its peak');
 const developing = read('components/studio/DevelopingImage.tsx');
 assert.match(developing, /running=\{active && !reduced && developing\}/);
 assert.match(developing, /\[done, active, decoded\]/);
-assert.match(developing, /if \(!decoded\) return;/, 'the runway holds until the result is decoded');
+assert.match(developing, /if \(!decoded\) return;/, 'the stage holds until the result is decoded');
 assert.match(developing, /onLoad=\{\(\) => markDecoded\(resultUri\)\}/, 'decoded means the picture itself has loaded');
 assert.match(developing, /setTimeout\(showNow, REVEAL_WATCHDOG_MS\)/);
 assert.ok(!/peek|WIPE_HOLD/i.test(developing.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')), 'the source photo is never shown on its own after a reveal');

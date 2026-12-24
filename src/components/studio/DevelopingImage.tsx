@@ -10,15 +10,15 @@ import { progressLedger, progressTarget, progressText } from './generationProgre
 import { DECODE_LIMIT_MS, FLASH_PEAK_MS, REVEAL_TOTAL_MS, REVEAL_WATCHDOG_MS, RevealSurface, revealLedger } from './generationReveal';
 
 type Props = {
-  /** The photo being dressed: dim on the runway while it runs, whole and still where nothing runs (a failed try-on, one waiting for a retry). */
+  /** The photo being dressed: dim on the stage while it runs, whole and still where nothing runs (a failed try-on, one waiting for a retry). */
   photoUri: string | null;
-  /** The finished look; when it arrives the runway's light gives way to it. */
+  /** The finished look; when it arrives the try-on tab's light gives way to it. */
   resultUri: string | null;
   developing: boolean;
   isDark: boolean;
   /** The sharp result once revealed (e.g. a zoomable image). */
   children?: React.ReactNode;
-  /** The view is the one on screen: the runway stands still otherwise, and a look that finished meanwhile waits to be revealed until it is seen. */
+  /** The view is the one on screen: the stage stands still otherwise, and a look that finished meanwhile waits to be revealed until it is seen. */
   active?: boolean;
   /** The photo the look was made from, for the before/after wipe; without it there is no comparison. */
   beforeUri?: string | null;
@@ -38,8 +38,8 @@ type Props = {
   /** The chosen garments' pictures: they go onto the figure while the look is put on. */
   garments?: (string | undefined | null)[];
   /**
-   * The screen fires a camera flash as the reveal starts: the runway then leaves at once at the flash's peak, and the look
-   * appears as the flash fades (without it the runway fades off the look over REVEAL_TOTAL_MS).
+   * The screen fires a camera flash as the reveal starts: the stage then leaves at once at the flash's peak, and the look
+   * appears as the flash fades (without it the stage fades off the look over REVEAL_TOTAL_MS).
    */
   flashCut?: boolean;
 };
@@ -47,12 +47,12 @@ type Props = {
 const PERCENT_TICK_MS = 250;
 
 /**
- * The one picture of a try-on being made, in every window: the runway (DressingStage), the photo dim under a follow spot,
+ * The one picture of a try-on being made, in every window: the stage (DressingStage), the photo dim under a follow spot,
  * the garments going onto the figure, the server's real stage setting the light; one line under it changes every few
- * seconds. The runway holds until the finished picture has been decoded (nothing else ever stands in its place: not the
+ * seconds. The stage holds until the finished picture has been decoded (nothing else ever stands in its place: not the
  * person's own photo), then the light gives way to the look (under the screen's flash: at once, at its peak). The source
  * photo is shown only when the user asks for it (`showBefore`), never on its own.
- * With reduced motion the runway stands still and the line keeps to what is happening.
+ * With reduced motion the stage stands still and the line keeps to what is happening.
  */
 export function DevelopingImage({ photoUri, resultUri, developing, isDark, children, active = true, beforeUri, showBefore = false, onRevealStart, onRevealEnd, revealKey, surface = 'full', startedAt, stage, garments, flashCut = false }: Props) {
   const reduced = useReducedMotion();
@@ -69,7 +69,7 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
   const revealEnd = useRef(onRevealEnd);
   revealEnd.current = onRevealEnd;
   const [revealed, setRevealed] = useState(done && !owedAtMount);
-  // The finished picture has been decoded (its probe below has loaded): only then may the runway leave.
+  // The finished picture has been decoded (its probe below has loaded): only then may the stage leave.
   const [decoded, setDecoded] = useState(false);
   const decodedUri = useRef<string | null>(null);
   const markDecoded = (uri: string | null) => { if (uri && uri === resultUri) { decodedUri.current = uri; setDecoded(true); } };
@@ -85,25 +85,25 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
     if (revealed || !active || playing.current) return;
     // Played on another screen meanwhile: the look just stands here.
     if (revealKey && !revealLedger.owes(revealKey, surface)) { setRevealed(true); return; }
-    // The runway holds (its status, its light) until the picture is ready to be seen.
+    // The stage holds (its status, its light) until the picture is ready to be seen.
     if (!decoded) return;
     if (revealKey) revealLedger.settle(revealKey, surface);
     revealStart.current?.();
     playing.current = true;
     // Once begun the reveal plays on even if the screen is left.
     if (flashCut && !reduced) { setTimeout(() => { haze.stopAnimation(); haze.setValue(1); setRevealed(true); }, FLASH_PEAK_MS); return; }
-    // The house light gives way: the runway fades off the look lying sharp under it.
+    // The house light gives way: the stage fades off the look lying sharp under it.
     Animated.timing(haze, { toValue: 1, duration: reduced ? 300 : REVEAL_TOTAL_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(({ finished }) => { if (finished) setRevealed(true); });
   }, [done, active, decoded]);
 
-  // A picture that never loads (a broken link) does not keep the runway up for ever.
+  // A picture that never loads (a broken link) does not keep the stage up for ever.
   useEffect(() => {
     if (!done || decoded || revealed) return;
     const limit = setTimeout(() => { decodedUri.current = resultUri; setDecoded(true); }, DECODE_LIMIT_MS);
     return () => clearTimeout(limit);
   }, [done, decoded, revealed, resultUri]);
 
-  // Whatever happens, a decoded look on screen does not stay behind the runway.
+  // Whatever happens, a decoded look on screen does not stay behind the stage.
   const showNow = () => { haze.stopAnimation(); setRevealed(true); };
   useEffect(() => {
     if (!done || !active || revealed || !decoded) return;
@@ -134,7 +134,7 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
         onLoad={() => markDecoded(resultUri)} onError={() => markDecoded(resultUri)} accessibilityElementsHidden importantForAccessibility="no" /> : null}
       {!inPlaceholder && photoUri ? <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
       {inPlaceholder && !revealed ? (
-        // One layer for the whole runway: the reveal fades it off the look as a whole.
+        // One layer for the whole stage: the reveal fades it off the look as a whole.
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: haze.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
           <DressingStage width={wide} height={tall} isDark={isDark} photoUri={photoUri} garments={garments} stage={stage} startedAt={startedAt} surface={surface}
             running={active && !reduced && developing} reduced={reduced} seed={seed} />
@@ -159,7 +159,7 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
   );
 }
 
-/** The estimate on the picture, its top right corner: it ticks on its own, so the runway never re-renders for it. */
+/** The estimate on the picture, its top right corner: it ticks on its own, so the stage never re-renders for it. */
 function PercentPill({ jobKey, startedAt, stage, finished, active, isDark }: { jobKey?: string; startedAt?: number; stage?: string | null; finished: boolean; active: boolean; isDark: boolean }) {
   const began = useRef(startedAt ?? Date.now());
   if (startedAt) began.current = startedAt;

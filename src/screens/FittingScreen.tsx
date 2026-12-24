@@ -18,7 +18,7 @@ type Props = {
 };
 
 /**
- * The «Примерка» tab: the runway. One screen, no scroll: the photo on the stage, the chosen garments down its edge, the bar
+ * The «Примерка» tab: the stage. One screen, no scroll: the photo on the stage, the chosen garments down its edge, the bar
  * that sends them out as the next exit; a try-on takes the stage while it runs and when it lands. Every try-on is kept in
  * «Образы».
  */

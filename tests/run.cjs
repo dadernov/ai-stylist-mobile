@@ -1,5 +1,5 @@
 // Runs every tests/*.cjs in its own process, two at a time, and prints the output of the ones that fail.
-// `node tests/run.cjs paper runway` runs only those. The browser checks need a running app, so they are run by hand.
+// `node tests/run.cjs board layers` runs only those. The browser checks need a running app, so they are run by hand.
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');

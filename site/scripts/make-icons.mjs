@@ -1,14 +1,20 @@
-// Writes public/favicon.svg and public/apple-touch-icon.png: a black square, a heavy «T» built from two
-// bars (no font needed), and the tally light. Run from site/:  node scripts/make-icons.mjs
-import { writeFileSync } from 'node:fs';
+// Every icon of the app and the site from one drawing, design/icon.svg (a T-shirt, before and after).
+// Run from site/:  node scripts/make-icons.mjs
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
 
-const root = resolve(import.meta.dirname, '..');
-const svg = (r) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="${r}" fill="#08080a"/>` +
-  `<rect x="14" y="15" width="36" height="9.5" fill="#f2f0eb"/><rect x="27" y="15" width="10" height="35" fill="#f2f0eb"/>` +
-  `<circle cx="51" cy="51" r="4" fill="#ff3b2f"/></svg>`;
-writeFileSync(resolve(root, 'public/favicon.svg'), svg(12));
-await sharp(Buffer.from(svg(0))).resize(180, 180).png({ compressionLevel: 9 }).toFile(resolve(root, 'public/apple-touch-icon.png'));
+const repo = resolve(import.meta.dirname, '../..');
+const GROUND = '#FFFFFF';
+const svg = readFileSync(resolve(repo, 'design/icon.svg'), 'utf8').replace(/<!--.*?-->/, '');
+const bare = svg.replace(/<rect[^>]*\/>/, '');
+/** The drawing with `k` times its room around it. */
+const roomy = (s, k) => s.replace('0 0 100 100', `${50 - 50 * k} ${50 - 50 * k} ${100 * k} ${100 * k}`);
+const png = (s, size) => sharp(Buffer.from(s), { density: 96 * size / 100 }).resize(size, size).png({ compressionLevel: 9, palette: true });
+
+await png(svg, 1024).flatten({ background: GROUND }).toFile(resolve(repo, 'assets/icon.png'));
+await png(roomy(bare, 1.35), 1024).toFile(resolve(repo, 'assets/adaptive-icon.png'));
+await png(roomy(bare, 1.1), 512).toFile(resolve(repo, 'assets/splash-icon.png'));
+await png(svg, 180).flatten({ background: GROUND }).toFile(resolve(repo, 'site/public/apple-touch-icon.png'));
+writeFileSync(resolve(repo, 'site/public/favicon.svg'), svg.replace('height="100"', 'height="100" rx="22"'));
 console.log('icons written');

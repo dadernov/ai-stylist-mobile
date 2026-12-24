@@ -1,4 +1,4 @@
-// What the try-on tab opens on, and a finished look's one line. No React Native here (tests/runway.cjs runs it in node).
+// What the try-on tab opens on, and a finished look's one line. No React Native here (tests/tryon-screen.cjs runs it in node).
 
 type JournalEntry = { id: string; status: string; createdAt: number; context?: string; result?: { imageUri: string; updatedAt: number } };
 

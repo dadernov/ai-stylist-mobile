@@ -63,7 +63,7 @@ export function ResultActions({ gallery, save, onAgain, againDisabled, onUnsave 
 }) {
   const t = useT();
   const { colors } = useTheme();
-  // The same two buttons as the runway's result (52 pt, the primary filled); a narrow phone drops their icons so every word stays whole.
+  // The same two buttons as the try-on tab's result (52 pt, the primary filled); a narrow phone drops their icons so every word stays whole.
   const narrow = useWindowDimensions().width < 360;
   const message = gallery.message || (save.failed ? t('Не удалось сохранить образ. Проверь интернет и место на устройстве.') : null);
   return (

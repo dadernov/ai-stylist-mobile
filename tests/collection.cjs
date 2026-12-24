@@ -1,4 +1,4 @@
-// «Подиум», Гардероб = the collection: show order and stable exit numbers, section runs, the ends, the stage's layout,
+// Гардероб = the collection: show order and stable exit numbers, section runs, the ends, the stage's layout,
 // how a place moves, where taps land; the scrubber's scale and the giant number's size (never wider than its box).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

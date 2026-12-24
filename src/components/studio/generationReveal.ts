@@ -8,7 +8,7 @@ export const REVEAL_TOTAL_MS = 1500;
 export const DECODE_LIMIT_MS = 20000;
 /** Once decoded, a finished look on screen stands revealed by now, whatever happens. */
 export const REVEAL_WATCHDOG_MS = 4000;
-/** Under a flash the runway leaves at the flash's peak (stage/Flash: up in 60 ms), so the look appears as it fades. */
+/** Under a flash the stage leaves at the flash's peak (stage/Flash: up in 60 ms), so the look appears as it fades. */
 export const FLASH_PEAK_MS = 70;
 
 export type RevealSurface = 'full' | 'mini';

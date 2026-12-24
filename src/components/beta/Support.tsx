@@ -45,8 +45,8 @@ export function useSupportScreen(screen: string) {
 
 /** The app's places in plain words for the note under the field; anything else is shown as the caller named it. */
 const PLACES: Record<string, string> = { wardrobe: 'Гардероб', fitting: 'Примерка', recommendations: 'Идеи', favorites: 'Образы', profile: 'Профиль',
-  // The try-on's error screens (beta-tryon): the runway, the try-on window and its sheet, the first run's try-on.
-  'tryon-runway': 'Примерка', 'tryon-window': 'Примерка', 'tryon-sheet': 'Примерка', 'first-look': 'Примерка' };
+  // The try-on's error screens (beta-tryon): the stage, the try-on window and its sheet, the first run's try-on.
+  'tryon-tab': 'Примерка', 'tryon-window': 'Примерка', 'tryon-sheet': 'Примерка', 'first-look': 'Примерка' };
 
 export function SupportProvider({ session, children }: { session: Session; children: ReactNode }) {
   const [open, setOpen] = useState(false);

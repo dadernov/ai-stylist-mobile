@@ -1,7 +1,7 @@
 import { Plan, planExhausted } from './plan';
 
 /**
- * What a try-on that did not finish needs from the person, decided in one place for every window (the runway, the
+ * What a try-on that did not finish needs from the person, decided in one place for every window (the stage, the
  * try-on window, the first run). The journal keeps only the job's status and its message (services/tryOnJobs: `failed`
  * for a refusal the server gave, `retry` when the answer never came), so the kind is read from those and from the plan:
  *

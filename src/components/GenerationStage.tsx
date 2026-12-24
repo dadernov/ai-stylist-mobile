@@ -104,7 +104,7 @@ type Props = {
 
 /**
  * The window try-ons happen in: it slides up when the user taps "Try on",
- * shows the one generation view (GenerationView): the runway in the picture's shape
+ * shows the one generation view (GenerationView): the stage in the picture's shape
  * under one calm line of status, giving way to the look when it comes. With several try-ons the window leafs
  * through them, the first one first. Closing it early keeps them running.
  */
@@ -339,7 +339,7 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
         renderResult={fit => <DoubleTapArea enabled={done} onDoubleTap={doubleTap}><ZoomableImage uri={resultUri!} resizeMode={fit} accessibilityLabel={t('Результат')} /></DoubleTapArea>}
         overlay={standing ? <>
           <HeartBurst shot={burst} />
-          {/* The name and one line on a soft shade at the photo's foot, as on the runway. */}
+          {/* The name and one line on a soft shade at the photo's foot, as on the stage. */}
           <PhotoShade edge="bottom" color={c.surface} style={styles.shade} />
           <View pointerEvents="none" style={styles.caption}>
             <Text style={[TYPE.title, display(), { color: c.ink }]} numberOfLines={2}>{page.title ? coverLines(page.title, items, t('и')).title : ''}</Text>

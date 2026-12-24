@@ -60,7 +60,7 @@ export const nextStageStep = (step: number) => step + 1;
 /** The light by phase: how much of the photo the dark (or the studio's white) still hides. */
 export const VEIL = { reading: 0.9, dressing: 0.72, finishing: 0.5 } as const;
 
-/** One loop of the runway's clock, per phase: the spot sweeping the photo, the garments going on, the light breathing. */
+/** One loop of the try-on tab's clock, per phase: the spot sweeping the photo, the garments going on, the light breathing. */
 export function loopMs(phase: DressingPhase, garments: number) {
   if (phase === 'dressing') return Math.max(2600, Math.min(5, garments) * 1500 + 800);
   if (phase === 'finishing') return 2400;

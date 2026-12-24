@@ -4,7 +4,7 @@ import { DRESSING, FINISHING, lineLedger, lineStep, QUEUED, SENDING } from '../.
 type Translate = (source: string, vars?: Record<string, string | number>) => string;
 
 /**
- * The one status line of a running try-on, in plain words, in every window (the try-on window, the runway, the first
+ * The one status line of a running try-on, in plain words, in every window (the try-on window, the stage, the first
  * run): «Отправляем фото» → «В очереди: 2» → «Примеряем» → «Последние штрихи». It never goes back (domain/tryOnLine): a
  * try-on that said «Примеряем» does not say «Отправляем фото» again, in this window or another. `key`: the try-on's id.
  */

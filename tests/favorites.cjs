@@ -180,13 +180,13 @@ const run = async () => {
   // «Образы»: the opened look keeps the same three ways (gallery, keep, once again): the primary, the heart, «Ещё».
   assert.match(read('components/GenerationHistory.tsx'), /useGallerySave\(uri\)[\s\S]*useSaveLook\(keepable\)[\s\S]*again\(selected\)/);
   assert.match(read('screens/FavoritesScreen.tsx'), /useGallerySave\(openTryOn\)[\s\S]*tryOnLook\(open\)/);
-  // The runway's result has the same three, staged its own way: the gallery, the look saved, once again.
-  const runwayRoom = read('components/FittingRoom.tsx');
-  assert.match(runwayRoom, /useGallerySave\(result\?\.imageUri\)[\s\S]*gallery\.save\(\)/, 'the runway downloads to the gallery');
-  assert.match(runwayRoom, /useSaveLook\(result \? lookFromJob\(current\) : null\)[\s\S]*favorite\.toggle\(\)/, 'the runway saves the look');
+  // The try-on tab's result has the same three, staged its own way: the gallery, the look saved, once again.
+  const room = read('components/FittingRoom.tsx');
+  assert.match(room, /useGallerySave\(result\?\.imageUri\)[\s\S]*gallery\.save\(\)/, 'the stage downloads to the gallery');
+  assert.match(room, /useSaveLook\(result \? lookFromJob\(current\) : null\)[\s\S]*favorite\.toggle\(\)/, 'the stage saves the look');
   // Once again: a new try-on, so the small icon asks first (stage/ConfirmTryOn) and only its button calls onRedo.
-  assert.match(runwayRoom, /label=\{t\('Примерить снова'\)\}[^>]*onPress=\{redo\}/, 'the runway tries it once again');
-  assert.match(runwayRoom, /confirm\.ask\([^)]*\), \(\) => onRedo\(current\)\)/, 'after asking');
+  assert.match(room, /label=\{t\('Примерить снова'\)\}[^>]*onPress=\{redo\}/, 'the stage tries it once again');
+  assert.match(room, /confirm\.ask\([^)]*\), \(\) => onRedo\(current\)\)/, 'after asking');
   assert.match(read('components/onboarding/FirstLook.tsx'), /<SaveLookButton/, 'FirstLook has the button');
   // Under a look on a paper the heart is the row's own (Примерить / ♡ / ✕), and it saves through the same one way.
   for (const file of ['screens/RecommendationsScreen.tsx']) {

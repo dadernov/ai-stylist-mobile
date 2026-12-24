@@ -86,7 +86,7 @@ type Props = {
   /** The photo being dressed, or the intermediate frame once there is one. */
   photoUri: string | null;
   resultUri: string | null;
-  /** The chosen garments' pictures, for the runway: they go onto the figure while the look is put on. */
+  /** The chosen garments' pictures, for the stage: they go onto the figure while the look is put on. */
   garments?: (string | undefined | null)[];
   /** The camera flash over the frame as the reveal starts: the look appears under it (a screen with a flash of its own leaves it out). */
   flash?: boolean;
@@ -107,7 +107,7 @@ type Props = {
 
 /**
  * THE generation view: every window a try-on is watched in shows this, big or small, staying or coming back.
- * The status over it and the runway in the picture's shape while it runs (DevelopingImage), giving way to the look when
+ * The status over it and the stage in the picture's shape while it runs (DevelopingImage), giving way to the look when
  * it comes, and the camera flash once that reveal has played here.
  */
 export function GenerationView({ jobKey, busy, label, stage, sourceUri, photoUri, resultUri, garments, flash = false, active = true, radius = RESULT_RADIUS, frameStyle, showBefore = false, renderResult, startedAt, overlay, note, onRevealStart, onRevealEnd }: Props) {

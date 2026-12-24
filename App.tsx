@@ -587,7 +587,7 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
         onOpenHistory={item => openLooksHistory(item.id)}
         onStyleWith={item => { setIdeasAnchor({ id: item.id, at: Date.now() }); openIdeas(); }} />;
     }
-    // The try-on's error screens open the support window prefilled: onSupport({ screen: 'tryon-runway', error }).
+    // The try-on's error screens open the support window prefilled: onSupport({ screen: 'tryon-tab', error }).
     if (activeTab === 'fitting')
       return (
         <FittingScreen

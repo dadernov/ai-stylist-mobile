@@ -11,7 +11,7 @@ const r = require('../src/components/tryon/tryonScreen.ts');
 const src = path.join(__dirname, '../src');
 const read = file => fs.readFileSync(path.join(src, file), 'utf8');
 
-// What the stage opens on: a running try-on, one whose reveal is owed, one that just ended; otherwise the runway.
+// What the stage opens on: a running try-on, one whose reveal is owed, one that just ended; otherwise the stage.
 const now = 10 * 60 * 60 * 1000;
 const owesNothing = () => false;
 assert.equal(r.openingExit([], now, owesNothing), null);
@@ -26,7 +26,7 @@ assert.equal(r.openingExit([{ id: 'fut', status: 'succeeded', createdAt: 0, resu
 assert.match(read('screens/WardrobeScreen.tsx'), /const sectionOptions = COLLECTION_SECTIONS;/, 'one section list');
 assert.match(read('components/FittingRoom.tsx'), /collectionOrder\(items, COLLECTION_SECTIONS\)/);
 
-// The wiring: one way to ask for a try-on from the runway, the one generation view inside it, the flash only after a
+// The wiring: one way to ask for a try-on from the stage, the one generation view inside it, the flash only after a
 // reveal that played here, no paper or pill of the older designs.
 const room = read('components/FittingRoom.tsx');
 assert.match(room, /const tryOn = useCallback\(\(\) => \{ if \(chosen\.current\.length\) dock\.prepare\(chosen\.current\); \}/);

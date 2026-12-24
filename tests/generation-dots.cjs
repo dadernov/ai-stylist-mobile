@@ -1,4 +1,4 @@
-// The generation picture as a runway (it replaced the dot matrix on 2026-11-11, the owner: «кастомную анимацию окна при
+// The generation picture as a stage (it replaced the dot matrix on 2026-11-11, the owner: «кастомную анимацию окна при
 // генерации, которая подходит под подиум»), its line of remarks («фразы умные … их надо вернуть»), and the honest percent.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -126,4 +126,4 @@ for (const gone of ['DotMatrix.tsx', 'dotField.ts', 'GenerationPlaceholder.tsx']
 assert.match(read('src/components/studio/GenerationView.tsx'), /garments=\{garments\}/);
 assert.match(read('src/components/GenerationStage.tsx'), /garments=\{items\.map\(item => item\.imageUri\)\} flash/);
 assert.match(read('src/components/FittingRoom.tsx'), /garments=\{pieces\.map\(item => item\.imageUri\)\}/);
-console.log('PASS: generation runway — real stages, lines that never repeat, garments on the native driver, honest percent, wiring');
+console.log('PASS: generation stage: real stages, lines that never repeat, garments on the native driver, honest percent, wiring');
