@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Download, Pencil, Shirt, Trash2 } from 'lucide-react-native';
+import { ArrowLeftRight, Download, Heart, Pencil, PersonStanding, Shirt, Trash2 } from 'lucide-react-native';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
@@ -12,21 +12,21 @@ import { bareTwin, journalTryOn, piecesChanged } from '../domain/favorites';
 import { lookTitleOf } from '../domain/lookName';
 import { plural } from '../domain/plural';
 import { LookEditor } from '../components/LookEditor';
-import { StudioSheet } from '../components/studio/StudioSheet';
+import { Sheet } from '../components/kit/Sheet';
+import { SHEET_CLOSE_MS } from '../components/kit/motion';
+import { EmptyState, MoreAction, useConfirmTryOn } from '../components/kit';
 import { PhotoViewer, useGallerySave } from '../components/ResultKit';
 import { useFavorites } from '../components/SaveLook';
 import { useShareChoice } from '../components/SharePoster';
-import { SHEET_CLOSE_MS } from '../components/studio/studio';
 import { GenerationHistory } from '../components/GenerationHistory';
 import { TryOnPreset, useGenerationDock } from '../components/GenerationDock';
 import { canTryOn } from '../components/onboarding/firstLookLogic';
-import { exitNumbers, exitText, MoreAction, StageEmpty, useConfirmTryOn, useStageScene } from '../components/stage';
-import { FrameDetails } from '../components/contact/FrameDetails';
-import { GridLook, LooksGrid } from '../components/contact/LooksGrid';
-import { LookView } from '../components/contact/LookView';
-import { ChoiceSheet, LooksHeader, Roll } from '../components/contact/RollFilter';
-import { RollMessage } from '../components/contact/RollMessage';
-import { lookDay, useShapes } from '../components/contact/useShapes';
+import { LookDetails } from '../components/looks/LookDetails';
+import { GridLook, LooksGrid } from '../components/looks/LooksGrid';
+import { LookView } from '../components/looks/LookView';
+import { ChoiceSheet, LooksHeader, Roll } from '../components/looks/LooksHeader';
+import { LookMessage } from '../components/looks/LookMessage';
+import { lookDay, useShapes } from '../components/looks/useShapes';
 
 /** The two parts of «Образы»: the saved looks, and every try-on of the journal. */
 export type FavoritesPart = 'favorites' | 'history';
@@ -78,7 +78,6 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
   const { lang } = useLanguage();
   const { width } = useWindowDimensions();
   const dock = useGenerationDock();
-  useStageScene({ light: 'none' });
   const [part, setPart] = useState<FavoritesPart>(initialPart);
   const [historyFilter, setHistoryFilter] = useState(historyItemId);
   const [openJob, setOpenJob] = useState(openJobId);
@@ -181,11 +180,9 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
   // A new try-on is never one tap away: it asks first.
   const confirm = useConfirmTryOn();
   // «Before» is the photo this look was made from, as the journal remembers it; none on record means no comparison, not a wrong one.
-  const exits = useMemo(() => exitNumbers(jobs), [jobs]);
   const openAt = open ? pictureOf(open)?.at : undefined;
   const madeBy = open && openTryOn ? jobs.find(job => job.result && (job.result.imageUri === open.tryOnImageUri || job.result.imageUri === openTryOn || job.result.imageUri === open.tryOnSourceUri)) : undefined;
   const beforeUri = madeBy?.sourceUri;
-  const exit = madeBy ? exits.get(madeBy.id) : undefined;
   const meta = open
     ? [t(open.event), t(open.style).toLocaleLowerCase(), open.weather, openAt ? formatLookDate(openAt, localeFor(lang)) : ''].filter(Boolean)
     : [];
@@ -220,9 +217,9 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
           active={filter === 'tried' ? t('Только с примеркой') : null} onReset={() => setFilter('all')} />
         {empty ? (
           <View style={styles.empty}>
-            {!looks.length ? <StageEmpty title={t('Здесь будут образы, которые тебе понравились')} hint={t('Нажми на сердце у образа в «Идеях» или у готовой примерки.')}
+            {!looks.length ? <EmptyState icon={Heart} title={t('Здесь будут образы, которые тебе понравились')} hint={t('Нажми на сердце у образа в «Идеях» или у готовой примерки.')}
               actionLabel={onGoToIdeas ? t('Собрать образ') : undefined} onAction={onGoToIdeas} />
-              : <StageEmpty title={t('Пока ничего не примерено')} actionLabel={t('Показать все')} onAction={() => setFilter('all')} />}
+              : <EmptyState icon={PersonStanding} title={t('Пока ничего не примерено')} actionLabel={t('Показать все')} onAction={() => setFilter('all')} />}
           </View>
         ) : (
           <View style={styles.grid}><LooksGrid data={grid} width={width20} onOpen={setOpenId}
@@ -235,29 +232,28 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
       {/* The opened look, full screen; its sheets and viewers are drawn inside it. */}
       <LookView visible={Boolean(current)} onClose={close}
         picture={open ? { key: `${open.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: before ? undefined : pictureUri ? shapes(pictureUri) : null, items: openItems, label: lookTitle(open, openItems, t) } : null}
-        number={exit ? exitText(exit, jobs) : null}
         name={open ? lookTitle(open, openItems, t) : ''}
-        line={open ? (openTryOn && openAt ? t('Примерка от {date}', { date: formatLookDate(openAt, localeFor(lang)) }) : openTryOn ? '' : `${t('Без примерки')} · ${t('Вещей: {count}', { count: openItems.length })}`) : ''}
+        line={open ? (openTryOn && openAt ? t('Примерка от {date}', { date: formatLookDate(openAt, localeFor(lang)) }) : openTryOn ? '' : `${t('Без примерки')}. ${t('Вещей: {count}', { count: openItems.length })}`) : ''}
         primary={open && openTryable ? { label: t(openTryOn ? 'Примерить снова' : 'Примерить'), onPress: () => confirm.ask(openItems.map(item => item.name), () => tryOnLook(open), !openTryOn) } : null}
         share={open && openTryOn ? () => sharing.offer({ uri: openTryOn, items: openItems, title: open.title }) : null}
         favourite={open ? { saved: true, onPress: () => handleRemove(open.id) } : null}
         more={more}
-        message={<RollMessage error={gallery.message || null} note={gallery.note || null} />}
+        message={<LookMessage error={gallery.message || null} note={gallery.note || null} />}
         onPicture={pictureUri ? () => setPreviewUri(pictureUri) : () => setDetails(true)}
         pictureHint={t(pictureUri ? 'Открыть во весь экран' : 'Вещи в образе')}>
         {/* The look's name and pieces, changed in its own sheet. */}
-        <StudioSheet visible={editing && Boolean(current)} title={t('Редактировать образ')} onClose={() => setEditing(false)} height="88%">
+        <Sheet visible={editing && Boolean(current)} title={t('Редактировать образ')} onClose={() => setEditing(false)} height="88%">
           {open && editing ? (
             <LookEditor key={open.id} title={lookTitle(open, openItems, t)} itemIds={open.itemIds} items={items} onCancel={() => setEditing(false)}
               onSave={(title, itemIds) => saveEdit(open, title === lookTitle(open, openItems, t) ? open.title : title, itemIds)} />
           ) : null}
-        </StudioSheet>
+        </Sheet>
         {/* What the look holds: its facts, its pieces, the try-on's warnings, the makeup and hair advice. */}
-        <StudioSheet visible={details && Boolean(current)} title={open ? lookTitle(open, openItems, t) : ''} onClose={() => setDetails(false)}>
-          {open ? <FrameDetails facts={meta.join(', ')} pieces={open.itemIds.map(id => ({ id, item: itemsById[id], name: itemsById[id]?.name || t('Удалённая вещь') }))}
+        <Sheet visible={details && Boolean(current)} title={open ? lookTitle(open, openItems, t) : ''} onClose={() => setDetails(false)}>
+          {open ? <LookDetails facts={meta.join(', ')} pieces={open.itemIds.map(id => ({ id, item: itemsById[id], name: itemsById[id]?.name || t('Удалённая вещь') }))}
             onOpenItem={onOpenItem ? id => { setDetails(false); setOpenId(null); setTimeout(() => onOpenItem(id), SHEET_CLOSE_MS); } : undefined}
             warnings={warnings} beauty={beautyAdvice ? { makeup: open.makeup, hair: open.hair } : null} /> : null}
-        </StudioSheet>
+        </Sheet>
         <PhotoViewer uri={previewUri} onClose={() => setPreviewUri(null)} />
         {sharing.sheet}
         {confirm.sheet}

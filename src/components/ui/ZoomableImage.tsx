@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import { Image, Platform, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { SheetGestureContext } from '../studio/SheetHandle';
-import { isZoomed } from '../studio/sheetGesture';
+import { SheetGestureContext } from '../kit/SheetHandle';
+import { isZoomed } from '../kit/sheetGesture';
 
 /**
  * A try-on result that can be pinched up to 4x, to look at a seam or a print

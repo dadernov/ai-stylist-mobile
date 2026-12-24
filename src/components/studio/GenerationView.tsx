@@ -1,18 +1,19 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { useTheme } from '../../constants/ThemeContext';
 import { useT } from '../../constants/i18n';
 import { selectionHaptic, successHaptic } from '../../services/haptics';
 import { FittedFrame } from '../ui/FittedFrame';
-import { Flash } from '../stage/Flash';
+import { Flash } from '../kit/Flash';
+import { usePalette } from '../kit/palette';
+import { font } from '../kit/text';
+import { useReducedMotion } from '../kit/motion';
 import { DevelopingImage } from './DevelopingImage';
-import { font, glassEdge, INK, INK_ON_DARK, inkSoft, useReducedMotion } from './studio';
 import { elapsedParts } from './generationProgress';
 import { useFrameAspect } from './useImageAspect';
 import { RESULT_RADIUS } from './resultLayout';
 
 type StatusProps = {
-  /** What the try-on is doing, in words (runway/statusLine: one line, forward only). */
+  /** What the try-on is doing, in words (tryon/statusLine: one line, forward only). */
   label: string;
   /** The running try-on's stage: a new one is felt as well as read. */
   stage?: string | null;
@@ -22,14 +23,13 @@ type StatusProps = {
 };
 
 /**
- * Over the picture in every window: one line, what it is doing (runway/statusLine: forward only, plain words) with the
+ * Over the picture in every window: one line, what it is doing (tryon/statusLine: forward only, plain words) with the
  * time it has been working at its end, and a hairline under it. Nothing else: the stylist's remarks stay in the picture.
  */
 export function GenerationStatus({ label, stage, startedAt, active = true }: StatusProps) {
   const t = useT();
-  const { isDark } = useTheme();
+  const c = usePalette();
   const reduced = useReducedMotion();
-  const soft = inkSoft(isDark);
   // The status line changes calmly: the old words fade out, the new ones in.
   const [shown, setShown] = useState(label);
   const fade = useRef(new Animated.Value(1)).current;
@@ -60,18 +60,17 @@ export function GenerationStatus({ label, stage, startedAt, active = true }: Sta
     return () => clearInterval(timer);
   }, [active]);
   const { minutes, seconds, total } = elapsedParts(began.current, now);
-  const ink = isDark ? INK_ON_DARK : INK;
 
   return (
     <View style={styles.status}>
       <View style={styles.statusRow}>
-        <Animated.Text accessibilityLiveRegion="polite" numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.statusText, { color: ink, opacity: fade }]}>{shown}</Animated.Text>
-        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.clock, { color: soft }]}
+        <Animated.Text accessibilityLiveRegion="polite" numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.statusText, { color: c.ink, opacity: fade }]}>{shown}</Animated.Text>
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.clock, { color: c.soft }]}
           accessibilityLabel={total < 60 ? t('Работает уже {n} с', { n: total }) : t('Работает уже {m} мин {s} с', { m: minutes, s: seconds })}>
           {`${minutes}:${String(seconds).padStart(2, '0')}`}
         </Text>
       </View>
-      <View style={[styles.hairline, { backgroundColor: glassEdge(isDark) }]} />
+      <View style={[styles.hairline, { backgroundColor: c.line }]} />
     </View>
   );
 }
@@ -112,7 +111,7 @@ type Props = {
  * it comes, and the camera flash once that reveal has played here.
  */
 export function GenerationView({ jobKey, busy, label, stage, sourceUri, photoUri, resultUri, garments, flash = false, active = true, radius = RESULT_RADIUS, frameStyle, showBefore = false, renderResult, startedAt, overlay, note, onRevealStart, onRevealEnd }: Props) {
-  const { isDark } = useTheme();
+  const c = usePalette();
   const done = Boolean(resultUri) && !busy;
   // The frame is the picture's own rect: in the source photo's shape from the start, the result's once it is known.
   const { aspect, settling, fit } = useFrameAspect(sourceUri || photoUri, resultUri, busy);
@@ -126,7 +125,7 @@ export function GenerationView({ jobKey, busy, label, stage, sourceUri, photoUri
     <>
       {busy || statusUp ? <GenerationStatus label={label} stage={stage} startedAt={startedAt} active={active && busy} /> : null}
       <FittedFrame aspect={aspect} radius={radius} holdHeight={!done || settling} style={frameStyle}>
-        <DevelopingImage photoUri={photoUri} resultUri={resultUri} developing={busy || settling} isDark={isDark} active={active} beforeUri={sourceUri} showBefore={showBefore}
+        <DevelopingImage photoUri={photoUri} resultUri={resultUri} developing={busy || settling} isDark={c.isDark} active={active} beforeUri={sourceUri} showBefore={showBefore}
           revealKey={jobKey} startedAt={startedAt} stage={stage} garments={garments} flashCut={flash}
           onRevealStart={() => { if (flash) setFlashShot(shot => shot + 1); successHaptic(); onRevealStart?.(); }}
           onRevealEnd={() => { setStatusUp(false); onRevealEnd?.(); }}>
@@ -135,7 +134,7 @@ export function GenerationView({ jobKey, busy, label, stage, sourceUri, photoUri
         {overlay}
         {flash ? <Flash fire={flashShot} /> : null}
       </FittedFrame>
-      {busy && note && showNote ? <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={[styles.note, { color: inkSoft(isDark) }]}>{note}</Text> : null}
+      {busy && note && showNote ? <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={[styles.note, { color: c.soft }]}>{note}</Text> : null}
     </>
   );
 }
@@ -154,8 +153,8 @@ function useNoteTime(wanted: boolean) {
 const styles = StyleSheet.create({
   status: { paddingBottom: 14 },
   statusRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingBottom: 10 },
-  clock: { ...font('regular'), fontSize: 14, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  clock: { ...font('regular'), fontSize: 15, lineHeight: 22, fontVariant: ['tabular-nums'] },
   hairline: { height: StyleSheet.hairlineWidth * 2 },
   statusText: { ...font('medium'), fontSize: 15, lineHeight: 20, flex: 1, minWidth: 0 },
-  note: { ...font('regular'), fontSize: 12, lineHeight: 16, paddingTop: 10, textAlign: 'center' },
+  note: { ...font('regular'), fontSize: 13, lineHeight: 18, paddingTop: 10, textAlign: 'center' },
 });

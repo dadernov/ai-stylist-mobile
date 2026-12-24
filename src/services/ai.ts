@@ -54,17 +54,6 @@ export type TryOnPose = {
   nose: TryOnPoint;
 } | null;
 
-export type TryOnModelResult = {
-  avatarModelBase64?: string;
-  neutralModelBase64?: string;
-  personMaskBase64: string;
-  pose: TryOnPose;
-  orientation: 'front' | 'left' | 'right' | 'unknown';
-  torsoAngleDeg: number;
-  sourceWidth: number;
-  sourceHeight: number;
-};
-
 export type TryOnProgress = {
   // Server stage names: bottom | shoes | top | outer | outfit, plus 'composite' for the final lock;
   // 'queue' while the look waits its turn on the server, 'upload' while the app still sends the photos.
@@ -105,31 +94,6 @@ export const authHeaders = async (owner?: Session): Promise<Record<string, strin
     ...(AI_CLIENT_TOKEN ? { Authorization: `Bearer ${AI_CLIENT_TOKEN}` } : {}),
     ...(session ? { 'X-Session-Token': session.token } : {})
   };
-};
-
-const fetchWithTimeout = async (url: string, init: RequestInit, timeoutMs = 15000) => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } catch (error: any) {
-    if (error?.name === 'AbortError') {
-      throw new Error(`AI timeout (${timeoutMs}ms): ${url}`);
-    }
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
-const parseJsonOrThrow = async (res: Response) => {
-  const raw = await res.text();
-  try {
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    const snippet = raw.slice(0, 160).replace(/\s+/g, ' ');
-    throw new Error(`AI returned non-JSON (${res.status}): ${snippet || 'empty body'}`);
-  }
 };
 
 const UPLOAD_ERROR = 'Не удалось прочитать выбранное фото. Выбери его ещё раз.';
@@ -354,63 +318,6 @@ export async function checkTryOnPhoto(uri: string): Promise<PhotoIssue[]> {
     body: form
   }, 30000);
   return Array.isArray(result?.issues) ? result.issues : [];
-}
-
-export async function analyzeTryOnModel(uri: string): Promise<TryOnModelResult> {
-  const form = new FormData();
-  await appendPhoto(form, 'file', uri);
-
-  const res = await fetchWithTimeout(AI_BASE_URL + '/tryon-model', {
-    method: 'POST',
-    headers: await authHeaders(),
-    body: form
-  }, 45000);
-
-  if (res.ok === false) {
-    throw new Error(`AI try-on model failed (${res.status})`);
-  }
-
-  return parseJsonOrThrow(res);
-}
-
-export async function analyzeTryOnAvatar(uri: string): Promise<TryOnModelResult> {
-  const form = new FormData();
-  await appendPhoto(form, 'file', uri);
-
-  const res = await fetchWithTimeout(AI_BASE_URL + '/tryon-avatar', {
-    method: 'POST',
-    headers: await authHeaders(),
-    body: form
-  }, 45000);
-
-  if (res.ok === false) {
-    throw new Error(`AI try-on avatar failed (${res.status})`);
-  }
-
-  return parseJsonOrThrow(res);
-}
-
-export async function analyzeTryOnGenerate(personUri: string, garmentUri: string): Promise<TryOnGenerateResult> {
-  const form = new FormData();
-  await appendPhoto(form, 'person_file', personUri);
-  await appendPhoto(form, 'garment_file', garmentUri);
-
-  const res = await fetchWithTimeout(
-    AI_BASE_URL + '/tryon-generate',
-    {
-      method: 'POST',
-      headers: await authHeaders(),
-      body: form
-    },
-    260000
-  );
-
-  const data = await parseJsonOrThrow(res);
-  if (!res.ok || data?.error) {
-    throw new Error(data?.error || `AI try-on generate failed (${res.status})`);
-  }
-
-  return data;
 }
 
 export async function analyzeTryOnGenerateLook(

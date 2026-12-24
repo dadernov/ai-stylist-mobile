@@ -5,10 +5,8 @@ const ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: false }
 }).outputText, filename);
-const { createRevealLedger, placeholderFill, REVEAL_TOTAL_MS } = require('../src/components/studio/generationReveal.ts');
+const { createRevealLedger, REVEAL_TOTAL_MS } = require('../src/components/studio/generationReveal.ts');
 const { fitRect, pictureFit } = require('../src/components/studio/imageFit.ts');
-
-assert.notEqual(placeholderFill(true), placeholderFill(false));
 
 // The reveal lasts about a second and a half.
 assert.ok(REVEAL_TOTAL_MS >= 1300 && REVEAL_TOTAL_MS <= 1700);

@@ -1,15 +1,16 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
-import { Heart } from 'lucide-react-native';
+import { AlertCircle, Heart } from 'lucide-react-native';
 import { useT } from '../constants/i18n';
 import { WardrobeItem } from '../data/mock';
 import { LookVoteKind } from '../domain/lookTaste';
 import { GeneratedLook } from '../types/looks';
 import { useSaveLook } from './SaveLook';
-import { SquareButton } from './stage/SquareButton';
-import { StageButton } from './stage/StageButton';
-import { useStageColors } from './stage/tokens';
-import { font, useReducedMotion } from './studio/studio';
+import { IconButton } from './kit/IconButton';
+import { Button } from './kit/Button';
+import { usePalette } from './kit/palette';
+import { font } from './kit/text';
+import { useReducedMotion } from './kit/motion';
 
 /**
  * A word about a look for the ideas' order. The thumbs are gone: the heart that saves a look says 'like', «Не предлагать»
@@ -18,7 +19,7 @@ import { font, useReducedMotion } from './studio/studio';
 export type VoteHandler = (selection: WardrobeItem[], vote: LookVoteKind | null) => void;
 
 const NATIVE = Platform.OS !== 'web';
-// The sparks that fly from a heart the moment it saves: light, so the tally's colour.
+// The sparks that fly from a heart the moment it saves: the accent's.
 const SPARKS = [0, 1, 2, 3, 4, 5].map(n => (n / 6) * Math.PI * 2 - Math.PI / 2);
 const SPARK_REACH = 30;
 
@@ -28,7 +29,7 @@ const SPARK_REACH = 30;
  */
 function LookHeart({ look, size, onAdded, onFailed }: { look: GeneratedLook; size: number; onAdded?: () => void; onFailed: (failed: boolean) => void }) {
   const t = useT();
-  const c = useStageColors();
+  const c = usePalette();
   const reduced = useReducedMotion();
   const pop = useRef(new Animated.Value(1)).current;
   const burst = useRef(new Animated.Value(0)).current;
@@ -45,10 +46,10 @@ function LookHeart({ look, size, onAdded, onFailed }: { look: GeneratedLook; siz
   const { saved, busy, failed, toggle } = useSaveLook(look, { onAdded: () => { celebrate(); onAdded?.(); } });
   useEffect(() => { onFailed(failed); }, [failed]);
   return (
-    <SquareButton size={size} label={saved ? t('В избранном') : t('В избранное')} selected={saved} busy={busy} onPress={() => { void toggle(); }}>
+    <IconButton size={size} label={saved ? t('В избранном') : t('В избранное')} selected={saved} busy={busy} onPress={() => { void toggle(); }}>
       {SPARKS.map(angle => (
         <Animated.View key={angle} pointerEvents="none" style={[styles.spark, {
-          backgroundColor: c.tally,
+          backgroundColor: c.accent,
           opacity: burst.interpolate({ inputRange: [0, 0.12, 0.7, 1], outputRange: [0, 1, 1, 0] }),
           transform: [
             { translateX: burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(angle) * SPARK_REACH] }) },
@@ -58,33 +59,32 @@ function LookHeart({ look, size, onAdded, onFailed }: { look: GeneratedLook; siz
         }]} />
       ))}
       <Animated.View pointerEvents="none" style={{ transform: [{ scale: pop }] }}>
-        <Heart size={size >= 48 ? 20 : 18} strokeWidth={1.6} color={c.ink} fill={saved ? c.ink : 'none'} />
+        <Heart size={size >= 48 ? 20 : 18} strokeWidth={1.75} color={saved ? c.accent : c.ink} fill={saved ? c.accent : 'none'} />
       </Animated.View>
-    </SquareButton>
+    </IconButton>
   );
 }
 
 /**
- * The row under a look: its main action (the caller's «Примерить», given as children, the widest), the heart, and, on the
- * stage, a small labelled «Следующий» that brings the next look (it hides nothing). A save that failed is said under the row
- * in words with the tally dot: a toast can't show over a sheet on iOS.
+ * The row under a look: its main action (the caller's «Примерить», given as children, the widest), the heart, and a small labelled «Следующий» that brings the next look (it hides nothing). A save that failed is said under the row
+ * in words: a toast can't show over a sheet on iOS.
  */
 export function LookActionRow({ look, onAdded, skipLabel, skipHint, onSkip, children, size = 52 }: {
   look: GeneratedLook; onAdded?: () => void; skipLabel?: string; skipHint?: string; onSkip?: () => void; children: ReactNode; size?: number;
 }) {
   const t = useT();
-  const c = useStageColors();
+  const c = usePalette();
   const [failed, setFailed] = useState(false);
   return (
     <View style={styles.rowWrap}>
       <View style={styles.row}>
         <View style={styles.main}>{children}</View>
         <LookHeart look={look} size={size} onAdded={onAdded} onFailed={setFailed} />
-        {skipLabel && onSkip ? <StageButton variant="secondary" compact label={skipLabel} accessibilityHint={skipHint} onPress={onSkip} style={styles.skip} /> : null}
+        {skipLabel && onSkip ? <Button variant="secondary" compact label={skipLabel} accessibilityHint={skipHint} onPress={onSkip} style={styles.skip} /> : null}
       </View>
       {failed ? (
         <View style={styles.errorRow}>
-          <View style={[styles.dot, { backgroundColor: c.tally }]} />
+          <AlertCircle size={16} strokeWidth={1.75} color={c.accent} />
           <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: c.ink }]}>{t('Не удалось сохранить образ. Проверь интернет и место на устройстве.')}</Text>
         </View>
       ) : null}
@@ -99,6 +99,5 @@ const styles = StyleSheet.create({
   main: { flex: 1, minWidth: 0 },
   skip: { flexShrink: 0 },
   errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  dot: { width: 6, height: 6, borderRadius: 3, marginTop: 6 },
   error: { flexShrink: 1, fontSize: 13, lineHeight: 18 }
 });

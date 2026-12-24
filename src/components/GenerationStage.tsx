@@ -3,10 +3,8 @@ import { forwardRef, ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, LayoutChangeEvent, Modal, NativeScrollEvent, NativeSyntheticEvent, ScrollView, ScrollViewProps,
   StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
-import { PersonStanding, ChevronDown, RefreshCw, X } from 'lucide-react-native';
-import { SHADOWS } from '../constants/theme';
-import { useTheme } from '../constants/ThemeContext';
+import { AlertCircle, PersonStanding, ChevronDown, RefreshCw, X } from 'lucide-react-native';
+import { RADIUS, shadow, TYPE } from '../constants/theme';
 import { useT } from '../constants/i18n';
 import { GenerationView } from './studio/GenerationView';
 import { TryOnOptions } from './TryOnOptions';
@@ -14,23 +12,24 @@ import { WardrobeItem } from '../data/mock';
 import { GeneratedLook } from '../types/looks';
 import { useSaveLook } from './SaveLook';
 import { coverLines, DoubleTapArea, HeartBurst, ResultActions, ResultPhotoControls, useGallerySave } from './ResultKit';
-import { PhotoShade } from './stage/PhotoShade';
-import { piecesLine } from './runway/runway';
-import { StylistLine, useResultStylist } from './stage/StylistLine';
+import { PhotoShade } from './kit/PhotoShade';
+import { StylistLine, useResultStylist } from './kit/StylistLine';
+import { SheetGestureContext, useSheetDrag, useSheetScrollLock } from './kit/SheetHandle';
+import { display, font } from './kit/text';
+import { useReducedMotion } from './kit/motion';
+import { Button } from './kit/Button';
+import { IconButton } from './kit/IconButton';
+import { usePalette } from './kit/palette';
+import { piecesLine } from './tryon/tryonScreen';
 import { RESULT_GAP } from './studio/resultLayout';
 import { tapHaptic } from '../services/haptics';
 import { GarmentOptions } from '../domain/garmentOptions';
 import { ZoomableImage } from './ui/ZoomableImage';
 import { FormScrollView } from './ui/FormScrollView';
-import { SheetGestureContext, useSheetDrag, useSheetScrollLock } from './studio/SheetHandle';
-import { Pill } from './studio/Glass';
-import { backdropDim, font, glassEdge, INK, INK_ON_DARK, inkSoft, sheetFill, useReducedMotion, handleTint } from './studio/studio';
 import { PhotoVerdict } from '../domain/photoFitness';
 import { Plan, planExhausted } from '../domain/plan';
 import { usePhotoWords } from './PhotoAdvice';
-import { StageButton } from './stage/StageButton';
-import { useStageColors } from './stage/tokens';
-import { FailureScreen, FailureScreenProps } from './runway/FailureScreen';
+import { FailureScreen, FailureScreenProps } from './tryon/FailureScreen';
 import { MoreTryonsAction, useMoreTryons } from './beta/MoreTryons';
 
 /** Before the try-on: how each garment is worn, and the button that starts it. */
@@ -111,9 +110,8 @@ type Props = {
  */
 export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange, onClose, setup, banner }: Props) {
   const t = useT();
-  const { colors: { danger }, isDark } = useTheme();
+  const c = usePalette();
   const reduced = useReducedMotion();
-  const ink = isDark ? INK_ON_DARK : INK;
   const { height } = useWindowDimensions();
   const slide = useRef(new Animated.Value(height)).current;
   const pager = useRef<ScrollViewInstance>(null);
@@ -164,28 +162,27 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
         <View style={styles.backdrop}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,
             { opacity: slide.interpolate({ inputRange: [0, height], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>
-            <BlurView intensity={30} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: backdropDim(isDark) }]} />
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.dim }]} />
           </Animated.View>
-          <Animated.View onLayout={drag.onLayout} {...drag.panHandlers} style={[styles.sheet, SHADOWS.floating, { backgroundColor: sheetFill(isDark), borderWidth: StyleSheet.hairlineWidth * 2, borderColor: glassEdge(isDark), borderBottomWidth: 0, transform: [{ translateY: slide }] }]}>
+          <Animated.View onLayout={drag.onLayout} {...drag.panHandlers} style={[styles.sheet, { backgroundColor: c.surface, transform: [{ translateY: slide }] }, shadow(c.isDark, 'lift')]}>
             <View {...drag.grabHandlers} style={styles.grab} accessible accessibilityRole="button"
               accessibilityLabel={t(busy ? 'Свернуть' : 'Закрыть')} accessibilityHint={t('Смахни вниз, чтобы закрыть')} onAccessibilityTap={close}>
-              <View style={[styles.handle, { backgroundColor: handleTint(isDark) }]} />
+              <View style={[styles.handle, { backgroundColor: c.edge }]} />
             </View>
             <SheetGestureContext.Provider value={drag.hub}>
             <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
               <View style={styles.header}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={[styles.title, { color: ink }]} numberOfLines={1}>{t('Примерка')}</Text>
-                  <Text style={[styles.subtitle, { color: inkSoft(isDark) }]} numberOfLines={2}>{heading}</Text>
+                  <Text style={[TYPE.title, display(), { color: c.ink }]} numberOfLines={1}>{t('Примерка')}</Text>
+                  <Text style={[styles.subtitle, { color: c.soft }]} numberOfLines={2}>{heading}</Text>
                 </View>
                 {/* While the look generates the cross folds the window into the corner. */}
-                <Pill size="icon" icon={busy ? ChevronDown : X} accessibilityLabel={t(busy ? 'Свернуть' : 'Закрыть')} onPress={close} />
+                <IconButton icon={busy ? ChevronDown : X} label={t(busy ? 'Свернуть' : 'Закрыть')} onPress={close} />
               </View>
               {!setup && pages.length > 1 ? (
                 <View style={styles.dots} accessibilityLabel={t('Образ {page} из {count}', { page: page + 1, count: pages.length })}>
                   {pages.map((item, index) => (
-                    <View key={item.key} style={[styles.dot, { backgroundColor: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(18,20,23,0.14)' }, index === page && [styles.dotActive, { backgroundColor: ink }]]} />
+                    <View key={item.key} style={[styles.dot, { backgroundColor: c.high }, index === page && [styles.dotActive, { backgroundColor: c.ink }]]} />
                   ))}
                 </View>
               ) : null}
@@ -194,8 +191,8 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
                 {/* First how each garment is worn; the try-on starts from here and plays in this same window. */}
                 <FormScrollView style={{ flex: 1 }} contentContainerStyle={styles.setup} showsVerticalScrollIndicator>
                   <TryOnOptions photoUri={setup.photoUri} items={setup.items} options={setup.options} onChange={setup.onOptions} onRemove={setup.onRemove} disabled={setup.starting} />
-                  {setup.warnings.map(warning => <Text key={warning} style={[styles.note, { color: inkSoft(isDark) }]}>{warning}</Text>)}
-                  {setup.error ? <Text style={[styles.note, { color: danger }]}>{setup.error}</Text> : null}
+                  {setup.warnings.map(warning => <Text key={warning} style={[styles.note, { color: c.soft }]}>{warning}</Text>)}
+                  {setup.error ? <Text style={[styles.note, { color: c.accent }]}>{setup.error}</Text> : null}
                 </FormScrollView>
                 <SetupGate setup={setup} />
               </> : (
@@ -242,7 +239,7 @@ function PageView({ page, width, active, onDone }: { page: StagePage; width: num
  */
 function SetupGate({ setup }: { setup: StageSetup }) {
   const t = useT();
-  const c = useStageColors();
+  const c = usePalette();
   const words = usePhotoWords();
   const { photo, plan, starting } = setup;
   const tier = photo?.tier || 'ok';
@@ -262,19 +259,19 @@ function SetupGate({ setup }: { setup: StageSetup }) {
     <View style={styles.gate}>
       {spent ? (
         <View style={styles.gateText}>
-          <Text style={[font('semibold'), styles.gateTitle, { color: c.ink }]}>{beta ? t('На этот месяц примерки закончились') : t('На сегодня примерки закончились')}</Text>
+          <Text style={[TYPE.heading, display(), styles.gateTitle, { color: c.ink }]}>{beta ? t('На этот месяц примерки закончились') : t('На сегодня примерки закончились')}</Text>
           {beta && !asking ? <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('Напиши в поддержку, если нужно больше')}</Text> : null}
         </View>
       ) : noPhoto ? (
         <View style={styles.gateText}>
-          <Text style={[font('semibold'), styles.gateTitle, { color: c.ink }]}>{t('Нужно твоё фото')}</Text>
+          <Text style={[TYPE.heading, display(), styles.gateTitle, { color: c.ink }]}>{t('Нужно твоё фото')}</Text>
           <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('В полный рост: на нём ты и примеришь эти вещи.')}</Text>
         </View>
       ) : tier === 'blocking' ? (
         <View style={styles.gateText} accessibilityRole="alert">
           <View style={styles.gateHead}>
-            <View style={[styles.tally, { backgroundColor: c.tally, shadowColor: c.tally }]} />
-            <Text style={[font('semibold'), styles.gateTitle, { color: c.ink }]}>{t('Это фото не подходит')}</Text>
+            <AlertCircle size={18} strokeWidth={1.75} color={c.accent} />
+            <Text style={[TYPE.heading, display(), styles.gateTitle, { color: c.ink }]}>{t('Это фото не подходит')}</Text>
           </View>
           <Text style={[font('regular'), styles.gateLine, { color: c.soft }]} numberOfLines={4}>{photoLine}</Text>
         </View>
@@ -287,17 +284,17 @@ function SetupGate({ setup }: { setup: StageSetup }) {
       {plan && !spent ? <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('Осталось {left} из {total}', { left: plan.remaining, total: plan.credits })}</Text> : null}
       <View style={styles.setupActions}>
         {spent ? <>
-          {asking ? <MoreTryonsAction more={more} /> : <StageButton label={beta ? t('Лимит на месяц исчерпан') : t('Лимит на сегодня исчерпан')} disabled />}
-          {beta && setup.onSupport ? <StageButton variant="link" label={t('Написать в поддержку')} onPress={setup.onSupport} style={styles.gateLink} /> : null}
+          {asking ? <MoreTryonsAction more={more} /> : <Button label={beta ? t('Лимит на месяц исчерпан') : t('Лимит на сегодня исчерпан')} disabled />}
+          {beta && setup.onSupport ? <Button variant="link" label={t('Написать в поддержку')} onPress={setup.onSupport} style={styles.gateLink} /> : null}
         </> : noPhoto ? (
-          <StageButton label={t('Добавить фото')} disabled={!replace} onPress={replace || (() => {})} />
+          <Button label={t('Добавить фото')} disabled={!replace} onPress={replace || (() => {})} />
         ) : tier === 'blocking' ? (
-          replace ? <StageButton label={t('Сменить фото')} onPress={replace} /> : null
+          replace ? <Button label={t('Сменить фото')} onPress={replace} /> : null
         ) : tier === 'warning' && replace ? <>
-          <StageButton label={t('Сменить фото')} onPress={replace} disabled={starting} />
-          <StageButton variant="secondary" label={t('Всё равно примерить')} busy={starting} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
+          <Button label={t('Сменить фото')} onPress={replace} disabled={starting} />
+          <Button variant="secondary" label={t('Всё равно примерить')} busy={starting} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
         </> : (
-          <StageButton label={t('Примерить')} icon={PersonStanding} busy={starting || tier === 'checking'} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
+          <Button label={t('Примерить')} icon={PersonStanding} busy={starting || tier === 'checking'} disabled={!setup.canGenerate} onPress={setup.onGenerate} />
         )}
       </View>
     </View>
@@ -306,7 +303,6 @@ function SetupGate({ setup }: { setup: StageSetup }) {
 
 function PageBody({ page, width, active, onDone }: { page: StagePage; width: number; active: boolean; onDone: () => void }) {
   const t = useT();
-  const { colors: { danger }, isDark } = useTheme();
   const { key, busy, busyLabel, stage, items, sourceUri, photoUri, resultUri, error, warning, onShare, onRegenerate, onCheck } = page;
   const done = Boolean(resultUri) && !busy;
   const gallery = useGallerySave(done ? resultUri : null);
@@ -331,8 +327,7 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
 
   // The measured pager page, edge to edge of the sheet: the look full-bleed, no frame, no rounded corners, no number.
   const frameWidth = Math.min(width, 600);
-  const c = useStageColors();
-  const fill = isDark ? '20,20,22' : '255,255,255';
+  const c = usePalette();
   // One plain line under the name: what it is made of («Рубашка, джинсы, туфли»).
   const line = piecesLine(items.map(item => t(item.category || item.name)));
   const stylist = useResultStylist(items, done);
@@ -345,9 +340,9 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
         overlay={standing ? <>
           <HeartBurst shot={burst} />
           {/* The name and one line on a soft shade at the photo's foot, as on the runway. */}
-          <PhotoShade edge="bottom" rgb={fill} style={styles.shade} />
+          <PhotoShade edge="bottom" color={c.surface} style={styles.shade} />
           <View pointerEvents="none" style={styles.caption}>
-            <Text style={[font('semibold'), styles.captionTitle, { color: c.ink }]} numberOfLines={2}>{page.title ? coverLines(page.title, items, t('и')).title : ''}</Text>
+            <Text style={[TYPE.title, display(), { color: c.ink }]} numberOfLines={2}>{page.title ? coverLines(page.title, items, t('и')).title : ''}</Text>
             {line ? <Text style={[font('regular'), styles.captionLine, { color: c.soft }]} numberOfLines={1}>{line}</Text> : null}
             <StylistLine facts={stylist} style={styles.captionStylist} />
           </View>
@@ -356,8 +351,8 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
 
       {!busy && (error || (warning && done)) ? (
         <View style={styles.status}>
-          {error ? <Text style={[styles.note, { color: danger }]} numberOfLines={3}>{error}</Text> : null}
-          {warning && done ? <Text style={[styles.note, { color: inkSoft(isDark) }]} numberOfLines={2}>{warning}</Text> : null}
+          {error ? <Text style={[styles.note, { color: c.accent }]} numberOfLines={3}>{error}</Text> : null}
+          {warning && done ? <Text style={[styles.note, { color: c.soft }]} numberOfLines={2}>{warning}</Text> : null}
         </View>
       ) : null}
 
@@ -370,9 +365,9 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
       ) : !busy ? (
         <View style={styles.actions}>
           <View style={styles.row}>
-            {onCheck ? <Pill style={{ flex: 1 }} icon={RefreshCw} title={t('Проверить результат')} onPress={onCheck} />
-              : <Pill style={{ flex: 1 }} icon={RefreshCw} title={t('Примерить снова')} onPress={onRegenerate} />}
-            <Pill style={{ flex: 1 }} title={t('Готово')} onPress={onDone} />
+            {onCheck ? <Button variant="secondary" style={{ flex: 1 }} icon={RefreshCw} label={t('Проверить результат')} onPress={onCheck} />
+              : <Button variant="secondary" style={{ flex: 1 }} icon={RefreshCw} label={t('Примерить снова')} onPress={onRegenerate} />}
+            <Button variant="secondary" style={{ flex: 1 }} label={t('Готово')} onPress={onDone} />
           </View>
         </View>
       ) : null}
@@ -382,11 +377,10 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { height: '94%', width: '100%', maxWidth: 600, alignSelf: 'center', borderTopLeftRadius: 10, borderTopRightRadius: 10, paddingHorizontal: 20, overflow: 'hidden' },
+  sheet: { height: '94%', width: '100%', maxWidth: 600, alignSelf: 'center', borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderCurve: 'continuous', paddingHorizontal: 20, overflow: 'hidden' },
   grab: { alignSelf: 'stretch', paddingTop: 10, paddingBottom: 14 },
   handle: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  title: { ...font('semibold'), fontSize: 22, lineHeight: 28, letterSpacing: -0.6 },
   subtitle: { ...font('regular'), fontSize: 13, lineHeight: 18, marginTop: 2 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: -4, marginBottom: 10 },
   dot: { width: 6, height: 6, borderRadius: 3 },
@@ -397,8 +391,7 @@ const styles = StyleSheet.create({
   gutters: { paddingHorizontal: 20 },
   shade: { bottom: 0, height: '42%' },
   caption: { position: 'absolute', left: 20, right: 20, bottom: 14, gap: 2 },
-  captionTitle: { fontSize: 20, lineHeight: 25, letterSpacing: -0.3 },
-  captionLine: { fontSize: 14, lineHeight: 19 },
+  captionLine: { fontSize: 15, lineHeight: 20 },
   captionStylist: { marginTop: 6 },
   status: { paddingTop: 8, gap: 4 },
   result: { gap: RESULT_GAP, paddingTop: RESULT_GAP, paddingBottom: 4 },
@@ -410,12 +403,11 @@ const styles = StyleSheet.create({
   gate: { gap: 8, paddingTop: 10 },
   gateText: { gap: 4 },
   gateHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  gateTitle: { fontSize: 17, lineHeight: 22, flexShrink: 1 },
-  gateLine: { fontSize: 14, lineHeight: 19 },
+  gateTitle: { flexShrink: 1 },
+  gateLine: { fontSize: 15, lineHeight: 20 },
   gateLink: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   shrink: { flexShrink: 1 },
   spinner: { transform: [{ scale: 0.8 }] },
-  tally: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   failure: { flex: 1, paddingBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

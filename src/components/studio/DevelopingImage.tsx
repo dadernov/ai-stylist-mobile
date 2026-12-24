@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
-import { STAGE } from '../../constants/theme';
-import { font, useReducedMotion } from './studio';
-import { RunwayLine, RunwayStage } from './RunwayStage';
+import { RADIUS } from '../../constants/theme';
+import { paletteFor } from '../kit/palette';
+import { font } from '../kit/text';
+import { useReducedMotion } from '../kit/motion';
+import { DressingLine, DressingStage } from './DressingStage';
 import { lineSeed } from './generationLines';
 import { progressLedger, progressTarget, progressText } from './generationProgress';
-import { DECODE_LIMIT_MS, FLASH_PEAK_MS, placeholderFill, REVEAL_TOTAL_MS, REVEAL_WATCHDOG_MS, RevealSurface, revealLedger } from './generationReveal';
+import { DECODE_LIMIT_MS, FLASH_PEAK_MS, REVEAL_TOTAL_MS, REVEAL_WATCHDOG_MS, RevealSurface, revealLedger } from './generationReveal';
 
 type Props = {
   /** The photo being dressed: dim on the runway while it runs, whole and still where nothing runs (a failed try-on, one waiting for a retry). */
@@ -45,7 +47,7 @@ type Props = {
 const PERCENT_TICK_MS = 250;
 
 /**
- * The one picture of a try-on being made, in every window: the runway (RunwayStage), the photo dim under a follow spot,
+ * The one picture of a try-on being made, in every window: the runway (DressingStage), the photo dim under a follow spot,
  * the garments going onto the figure, the server's real stage setting the light; one line under it changes every few
  * seconds. The runway holds until the finished picture has been decoded (nothing else ever stands in its place: not the
  * person's own photo), then the light gives way to the look (under the screen's flash: at once, at its peak). The source
@@ -121,7 +123,7 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
   }, [showBefore]);
 
   const measure = (event: LayoutChangeEvent) => { setTall(event.nativeEvent.layout.height); setWide(event.nativeEvent.layout.width); };
-  const neutral = placeholderFill(isDark);
+  const neutral = paletteFor(isDark).raised;
   const seed = lineSeed(revealKey);
 
   return (
@@ -134,9 +136,9 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
       {inPlaceholder && !revealed ? (
         // One layer for the whole runway: the reveal fades it off the look as a whole.
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: haze.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
-          <RunwayStage width={wide} height={tall} isDark={isDark} photoUri={photoUri} garments={garments} stage={stage} startedAt={startedAt} surface={surface}
+          <DressingStage width={wide} height={tall} isDark={isDark} photoUri={photoUri} garments={garments} stage={stage} startedAt={startedAt} surface={surface}
             running={active && !reduced && developing} reduced={reduced} seed={seed} />
-          {surface === 'full' && tall >= 160 ? <RunwayLine stage={stage} startedAt={startedAt} isDark={isDark} running={active && developing} reduced={reduced} seed={seed} /> : null}
+          {surface === 'full' && tall >= 160 ? <DressingLine stage={stage} startedAt={startedAt} isDark={isDark} running={active && developing} reduced={reduced} seed={seed} /> : null}
           {surface === 'full' ? <PercentPill jobKey={revealKey} startedAt={startedAt} stage={stage} finished={done} active={active} isDark={isDark} /> : null}
         </Animated.View>
       ) : null}
@@ -172,16 +174,16 @@ function PercentPill({ jobKey, startedAt, stage, finished, active, isDark }: { j
   }, [active, finished, stage, jobKey]);
   const percent = progressText(shown, finished);
   return (
-    <View pointerEvents="none" accessibilityLabel={`${percent} %`} style={[styles.percent, { backgroundColor: isDark ? STAGE.black : STAGE.white, borderColor: isDark ? STAGE.hairline : STAGE.studioHairline }]}>
-      <Text maxFontSizeMultiplier={1.2} style={[font('medium'), styles.percentText, { color: isDark ? STAGE.text : STAGE.ink }]}>{percent} %</Text>
+    <View pointerEvents="none" accessibilityLabel={`${percent} %`} style={[styles.percent, { backgroundColor: paletteFor(isDark).veil }]}>
+      <Text maxFontSizeMultiplier={1.2} style={[font('medium'), styles.percentText, { color: paletteFor(isDark).ink }]}>{percent} %</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  percent: { position: 'absolute', right: 10, top: 10, height: 28, minWidth: 54, paddingHorizontal: 8, borderRadius: 2, borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center' },
+  percent: { position: 'absolute', right: 10, top: 10, height: 28, minWidth: 54, paddingHorizontal: 8, borderRadius: RADIUS.mark + 3, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   percentText: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   before: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
   probe: { position: 'absolute', left: 0, top: 0, width: 2, height: 2, opacity: 0 },
-  wipeEdge: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: '#FFFFFF' },
+  wipeEdge: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: paletteFor(false).surface },
 });

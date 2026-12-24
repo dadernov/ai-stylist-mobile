@@ -13,14 +13,14 @@ const { zh } = require('../src/constants/translations.ts');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 // The phase is the server's real stage: read, put on, developed. Without a stage only the estimate may move it on.
-assert.equal(g.runwayPhase(undefined), 'reading');
-assert.equal(g.runwayPhase('upload'), 'reading');
-assert.equal(g.runwayPhase('queue', 90), 'reading', 'waiting its turn is never shown as dressing');
-assert.equal(g.runwayPhase('outfit'), 'dressing');
-assert.equal(g.runwayPhase('layers'), 'dressing');
-assert.equal(g.runwayPhase('top'), 'dressing', 'an older per-garment stage');
-assert.equal(g.runwayPhase('composite'), 'finishing');
-assert.equal(g.runwayPhase(null, g.NO_STAGE_DRESSING_AT), 'dressing');
+assert.equal(g.dressingPhase(undefined), 'reading');
+assert.equal(g.dressingPhase('upload'), 'reading');
+assert.equal(g.dressingPhase('queue', 90), 'reading', 'waiting its turn is never shown as dressing');
+assert.equal(g.dressingPhase('outfit'), 'dressing');
+assert.equal(g.dressingPhase('layers'), 'dressing');
+assert.equal(g.dressingPhase('top'), 'dressing', 'an older per-garment stage');
+assert.equal(g.dressingPhase('composite'), 'finishing');
+assert.equal(g.dressingPhase(null, g.NO_STAGE_DRESSING_AT), 'dressing');
 assert.ok(g.VEIL.reading > g.VEIL.dressing && g.VEIL.dressing > g.VEIL.finishing, 'the light comes up stage by stage');
 
 // The picture's line: the stylist's remarks only (what is happening is the one status line over the picture), short, in
@@ -110,7 +110,7 @@ assert.equal(p.elapsedParts(5000, 1000).total, 0);
 
 // How it is wired: loops on the native driver and no frame loop through React, still when out of sight or asked to be,
 // the line still under reduced motion, every route the one view, nothing of the dots left.
-const stage = read('src/components/studio/RunwayStage.tsx');
+const stage = read('src/components/studio/DressingStage.tsx');
 assert.match(stage, /Animated\.loop/);
 assert.ok(!/requestAnimationFrame|setInterval\(\(\) => set(Now|Shown)/.test(stage), 'no JS per frame');
 assert.match(stage, /const NATIVE = Platform\.OS !== 'web'/);
@@ -120,7 +120,7 @@ assert.match(stage, /const cycling = running && !reduced/, 'reduced motion: no c
 assert.ok(!/reanimated|react-native-skia/.test(stage));
 const developing = read('src/components/studio/DevelopingImage.tsx');
 assert.match(developing, /running=\{active && !reduced && developing\}/);
-assert.match(developing, /<RunwayLine /);
+assert.match(developing, /<DressingLine /);
 assert.ok(!/DotMatrix|dotField|skiaModule|GenerationPlaceholder|blurRadius|revealStrips/.test(developing));
 for (const gone of ['DotMatrix.tsx', 'dotField.ts', 'GenerationPlaceholder.tsx']) assert.ok(!fs.existsSync(path.join(__dirname, '../src/components/studio', gone)), gone);
 assert.match(read('src/components/studio/GenerationView.tsx'), /garments=\{garments\}/);

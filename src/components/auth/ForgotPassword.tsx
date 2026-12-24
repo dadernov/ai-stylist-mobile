@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { AlertCircle, CheckCircle2 } from 'lucide-react-native';
 import Constants from 'expo-constants';
 import { AI_BASE_URL, AI_CLIENT_TOKEN } from '../../constants/ai';
 import { getActiveLang, useT } from '../../constants/i18n';
 import { fetchJson } from '../../services/http';
 import { loginProblem, resetMessage } from '../../domain/credentials';
-import { StageButton } from '../stage/StageButton';
-import { useStageColors } from '../stage/tokens';
-import { StudioSheet } from '../studio/StudioSheet';
-import { font } from '../studio/studio';
+import { Button } from '../kit/Button';
+import { usePalette } from '../kit/palette';
+import { Sheet } from '../kit/Sheet';
+import { TextField } from '../kit/TextField';
+import { font } from '../kit/text';
 
 /**
  * «Забыл пароль?» before signing in. In the beta a password is changed by hand: the request goes to support (the same
@@ -32,7 +34,7 @@ type Phase = 'edit' | 'sending' | 'sent';
 
 export function ForgotPasswordSheet({ visible, login: formLogin, onClose }: { visible: boolean; login: string; onClose: () => void }) {
   const t = useT();
-  const c = useStageColors();
+  const c = usePalette();
   const [login, setLogin] = useState(formLogin);
   const [contact, setContact] = useState('');
   const [phase, setPhase] = useState<Phase>('edit');
@@ -56,22 +58,20 @@ export function ForgotPasswordSheet({ visible, login: formLogin, onClose }: { vi
     }
   };
   const field = (value: string, onChange: (text: string) => void, label: string, placeholder: string, extra: object = {}) => (
-    <TextInput value={value} onChangeText={text => { onChange(text); setError(''); }} accessibilityLabel={label} placeholder={placeholder}
-      placeholderTextColor={c.faint} selectionColor={c.ink} cursorColor={c.ink} autoCapitalize="none" autoCorrect={false}
-      style={[font('regular'), styles.input, { color: c.ink, borderColor: c.edge }]} {...extra} />
+    <TextField label={label} placeholder={placeholder} value={value} onChangeText={(text: string) => { onChange(text); setError(''); }} autoCapitalize="none" autoCorrect={false} {...extra} />
   );
 
   return (
-    <StudioSheet visible={visible} title={t('Забыл пароль?')} onClose={onClose}>
+    <Sheet visible={visible} title={t('Забыл пароль?')} onClose={onClose}>
       {phase === 'sent' ? (
         <View style={styles.body} accessibilityLiveRegion="polite">
           <View style={styles.head}>
-            <View style={[styles.dot, { backgroundColor: c.ink }]} />
+            <CheckCircle2 size={20} strokeWidth={1.75} color={c.ink} />
             <Text style={[font('semibold'), styles.title, { color: c.ink }]}>{t('Запрос отправлен')}</Text>
           </View>
           <Text style={[font('regular'), styles.text, { color: c.soft }]}>
             {t('Пришлём новый пароль, обычно в течение дня. Старый тогда перестанет работать.')}</Text>
-          <StageButton label={t('Понятно')} onPress={onClose} style={styles.button} />
+          <Button label={t('Понятно')} onPress={onClose} style={styles.button} />
         </View>
       ) : (
         <View style={styles.body}>
@@ -89,29 +89,26 @@ export function ForgotPasswordSheet({ visible, login: formLogin, onClose }: { vi
           </View>
           {error ? (
             <View accessibilityRole="alert" style={styles.head}>
-              <View style={[styles.dot, { backgroundColor: c.tally }]} />
+              <AlertCircle size={15} strokeWidth={1.75} color={c.accent} />
               <Text style={[font('medium'), styles.error, { color: c.ink }]}>{error}</Text>
             </View>
           ) : null}
-          <StageButton label={t('Отправить запрос')} busy={phase === 'sending'} onPress={() => { void send(); }} style={styles.button} />
+          <Button label={t('Отправить запрос')} busy={phase === 'sending'} onPress={() => { void send(); }} style={styles.button} />
         </View>
       )}
-    </StudioSheet>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   body: { gap: 12, paddingBottom: 4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
   title: { fontSize: 18, lineHeight: 24, flexShrink: 1 },
   text: { fontSize: 15, lineHeight: 21 },
-  input: { height: 48, fontSize: 17, paddingHorizontal: 14, paddingVertical: 0, borderWidth: 1, borderRadius: 2,
-    ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as object : {}) },
   labelled: { gap: 6 },
   label: { fontSize: 13, lineHeight: 18 },
   quote: { borderLeftWidth: 2, paddingLeft: 12, paddingVertical: 2 },
-  quoteText: { fontSize: 14, lineHeight: 20 },
-  error: { fontSize: 14, lineHeight: 20, flexShrink: 1 },
-  button: { marginTop: 4 },
+  quoteText: { fontSize: 15, lineHeight: 22 },
+  error: { fontSize: 15, lineHeight: 22, flexShrink: 1 },
+  button: { marginTop: 4 }
 });

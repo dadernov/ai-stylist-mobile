@@ -1,19 +1,24 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Keyboard, Linking, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { ArrowRightLeft, ChevronDown, ChevronUp, MapPin, SlidersHorizontal, X } from 'lucide-react-native';
+import { ActivityIndicator, Animated, FlatList, Keyboard, Linking, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { AlertCircle, ArrowRightLeft, ChevronDown, ChevronUp, CloudSun, EyeOff, MapPin, SlidersHorizontal, X } from 'lucide-react-native';
 import { useFavorites } from '../components/SaveLook';
 import { SheetStrip } from '../components/ui/FormScrollView';
 import { useFavoriteColors } from '../components/useFavoriteColors';
 import { OptionPicker } from '../components/ui/OptionPicker';
 import { AppPressable } from '../components/AppPressable';
 import { GarmentImage } from '../components/studio/Garment';
-import { StudioSheet } from '../components/studio/StudioSheet';
-import { fitLines, font, SHEET_CLOSE_MS } from '../components/studio/studio';
+import { Sheet } from '../components/kit/Sheet';
+import { display, fitLines, font } from '../components/kit/text';
+import { SHEET_CLOSE_MS } from '../components/kit/motion';
+import { Button } from '../components/kit/Button';
+import { EmptyState, usePalette } from '../components/kit';
+import { Choice } from '../components/kit/Choice';
+import { ChoiceRow } from '../components/kit/ChoiceRow';
+import { Tile } from '../components/kit/Tile';
+import { RADIUS, TYPE } from '../constants/theme';
+import { IconButton } from '../components/kit/IconButton';
 import { LookActionRow, VoteHandler } from '../components/LookVote';
-import { StageButton, StageEmpty, useStageColors } from '../components/stage';
-import { FadeRow } from '../components/stage/FadeRow';
-import { Board } from '../components/lineup/Board';
-import { SquareButton } from '../components/stage/SquareButton';
+import { Board } from '../components/board/Board';
 import { useHelpRoom } from '../components/beta/HelpPill';
 import { namedPiece } from '../domain/namedPiece';
 import { useLanguage, useT } from '../constants/i18n';
@@ -26,11 +31,11 @@ import { END_ROW, IdeaCard, ideaCardHeight, SEARCH_ROW } from '../components/dai
 import { MatchSummary } from '../components/MatchSummary';
 import { useWeather } from '../components/useWeather';
 import { describeWeatherCode } from '../services/weather';
-import { useOccasionLooks } from '../components/lineup/useOccasionLooks';
+import { useOccasionLooks } from '../components/board/useOccasionLooks';
 import { LookAction, sendLookFeedback } from '../services/ai';
 import { hasAiConsent } from '../services/aiConsent';
 import { useDailyLook } from '../components/DailyLookHero';
-import { formatDegrees } from '../components/studio/coverFacts';
+import { formatDegrees } from '../domain/degrees';
 import { lookName } from '../domain/lookName';
 import { buildTaste, LookVote, lookExact, stylistAvoid } from '../domain/lookTaste';
 import { useGenerationDock } from '../components/GenerationDock';
@@ -117,7 +122,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   // The look of the day is tried on in place: its board turns into the try-on and then the photo (DailyHero).
   const tryOnDaily = (pieces: WardrobeItem[]) => { if (pieces.length) dock.prepare(pieces, { inline: true }); };
   const { lang } = useLanguage();
-  const c = useStageColors();
+  const c = usePalette();
   const { width: windowWidth } = useWindowDimensions();
   const narrow = windowWidth < 360;
   // The «Помощь» tag takes the title row's right end (the hero's title keeps clear of it).
@@ -382,28 +387,19 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
       {renderHero(heroInput)}
       {!emptyWardrobe && canDress ? (
         <View onLayout={layout => { feedTop.current = layout.nativeEvent.layout.y; }} style={styles.feedHead}>
-          <Text accessibilityRole="header" style={[font('semibold'), styles.feedTitle, { color: c.ink }]} numberOfLines={1}>{t('Идеи на сегодня')}</Text>
-          {/* The occasions: plain words, the chosen one with the red dot; the piece the looks are built around first; the settings at the right. */}
+          <Text accessibilityRole="header" style={[TYPE.title, display(), styles.feedTitle, { color: c.ink }]} numberOfLines={1}>{t('Идеи на сегодня')}</Text>
+          {/* The occasions; the piece the looks are built around first; the settings at the right. */}
           <View style={styles.occasionBar}>
-            <FadeRow style={styles.occasions} contentContainerStyle={styles.occasionRow}>
-              {anchor ? <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={`${t('Образы вокруг «{name}»', { name: anchor.name })}. ${t('Без привязки к вещи')}`}
-                hitSlop={10} onPress={() => { setAnchorId('any'); fresh(); }} style={[styles.anchor, { borderColor: c.edge }]}>
+            <ChoiceRow options={EVENTS.map(value => ({ value, label: t(value) }))} value={event} onChange={value => { setEvent(value); fresh(); }} style={styles.occasions}
+              before={anchor ? <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={`${t('Образы вокруг «{name}»', { name: anchor.name })}. ${t('Без привязки к вещи')}`}
+                hitSlop={4} onPress={() => { setAnchorId('any'); fresh(); }} style={[styles.anchor, { backgroundColor: c.fill }]}>
                 <Text style={[font('medium'), styles.word, { color: c.ink }]} numberOfLines={1}>{t('Вокруг: {name}', { name: anchor.name })}</Text>
-                <X size={14} strokeWidth={1.8} color={c.ink} />
-              </AppPressable> : null}
-              {EVENTS.map(value => {
-                const on = event === value;
-                return <AppPressable key={value} haptics="selection" accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t(value)} hitSlop={10}
-                  onPress={() => { setEvent(value); fresh(); }} style={styles.wordPress}>
-                  {on ? <View style={[styles.wordDot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
-                  <Text style={[font(on ? 'medium' : 'regular'), styles.word, { color: on ? c.ink : c.soft }]}>{t(value)}</Text>
-                </AppPressable>;
-              })}
-            </FadeRow>
-            <SquareButton icon={SlidersHorizontal} size={40} label={t('Погода и стиль')} onPress={openTuning} />
+                <X size={16} strokeWidth={1.75} color={c.ink} />
+              </AppPressable> : null} />
+            <IconButton icon={SlidersHorizontal} size={40} label={t('Погода и стиль')} onPress={openTuning} />
           </View>
           {weatherLine ? <AppPressable accessibilityRole="button" accessibilityLabel={`${t('Погода и стиль')}: ${weatherLine}`} hitSlop={8} onPress={openTuning} style={styles.subPress}>
-            <Text style={[font('regular'), styles.sub, { color: c.soft }]} numberOfLines={1}>{`${weatherLine} · ${styleName(style)}`}</Text>
+            <Text style={[font('regular'), styles.sub, { color: c.soft }]} numberOfLines={1}>{`${weatherLine}. ${styleName(style)}`}</Text>
           </AppPressable> : null}
           {/* The stylist could not answer: the ideas below are the app's own, said in one quiet line, with a way to ask again. */}
           {stylistDown ? (
@@ -416,9 +412,9 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
           ) : null}
           {nothing ? (
             <View style={styles.emptyWrap}>
-              {allHidden ? <StageEmpty title={t('Все варианты просмотрены')} hint={t('Все образы для повода «{event}» скрыты.', { event: occasionWord })}
+              {allHidden ? <EmptyState icon={EyeOff} title={t('Все варианты просмотрены')} hint={t('Все образы для повода «{event}» скрыты.', { event: occasionWord })}
                   actionLabel={t('Вернуть скрытые')} onAction={() => { setHidden([]); setOpenId(null); }} />
-                : <StageEmpty title={t('Для повода «{event}» сегодня ничего не подходит', { event: occasionWord })} hint={fix || t('Выбери другой повод или стиль')}
+                : <EmptyState icon={CloudSun} title={t('Для повода «{event}» сегодня ничего не подходит', { event: occasionWord })} hint={fix || t('Выбери другой повод или стиль')}
                   actionLabel={fix ? t('К гардеробу') : t('Погода и стиль')} onAction={fix ? onWardrobe : openTuning} />}
             </View>
           ) : null}
@@ -435,15 +431,16 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
         onOpen={item => openExit(card.key, item)} onTryOn={() => tryCard(card)} onSaved={() => saveCard(card)} onNext={cards.length > 1 ? () => showNext(card) : undefined} />;
     }
     if (row.kind === 'search') return <View style={[styles.searchRow, { height: SEARCH_ROW }]}>
+      <ActivityIndicator size="small" color={c.soft} />
       <Text style={[font('regular'), styles.body, { color: c.soft }]}>{t('Стилист подбирает образы для «{event}»…', { event: occasionWord })}</Text>
     </View>;
     return <View style={[styles.endRow, { height: END_ROW }]}>
-      <Text style={[font('semibold'), styles.endTitle, { color: c.ink }]}>{t(endKind === 'gaps' ? 'Не хватает вещей' : 'Скрытые образы')}</Text>
+      <Text style={[TYPE.title, display(), { color: c.ink }]}>{t(endKind === 'gaps' ? 'Не хватает вещей' : 'Скрытые образы')}</Text>
       <Text style={[font('regular'), styles.body, { color: c.soft }]} numberOfLines={3}>{endKind === 'gaps' ? t('Для точного подбора под «{event}» не хватает: {items}.', { event: occasionWord, items: gaps.slice(0, 4).join(', ') })
         : t('Скрыто образов: {n}. Их можно вернуть.', { n: hiddenHere })}</Text>
       <View style={styles.endActions}>
-        {endKind === 'gaps' ? <StageButton label={t('Добавить вещи')} onPress={onWardrobe} style={styles.grow} compact={narrow} /> : null}
-        {hiddenHere ? <StageButton variant={endKind === 'gaps' ? 'secondary' : 'primary'} label={t('Вернуть скрытые')} compact={narrow}
+        {endKind === 'gaps' ? <Button label={t('Добавить вещи')} onPress={onWardrobe} style={styles.grow} compact={narrow} /> : null}
+        {hiddenHere ? <Button variant={endKind === 'gaps' ? 'secondary' : 'primary'} label={t('Вернуть скрытые')} compact={narrow}
           onPress={() => { setHidden([]); setOpenId(null); }} style={styles.grow} /> : null}
       </View>
     </View>;
@@ -464,20 +461,20 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     {topInset > 0 ? <Animated.View pointerEvents="none" style={[styles.statusShade, { height: topInset, backgroundColor: c.ground,
       opacity: scrollY.interpolate({ inputRange: [0, Math.max(1, topInset)], outputRange: [0, 1], extrapolate: 'clamp' }) }]} /> : null}
     {/* Weather, precipitation, the style and the piece to build around, from the settings button. */}
-    <StudioSheet visible={tuning} title={t('Погода и стиль')} onClose={() => { Keyboard.dismiss(); setTuning(false); }}>
+    <Sheet visible={tuning} title={t('Погода и стиль')} onClose={() => { Keyboard.dismiss(); setTuning(false); }}>
       <View style={styles.group}>
         <Heading>{t('Погода рядом с тобой')}</Heading>
         <View style={styles.liveRow}>
-          <MapPin size={16} strokeWidth={1.6} color={c.soft} style={{ marginTop: 3 }} />
+          <MapPin size={16} strokeWidth={1.75} color={c.soft} style={{ marginTop: 3 }} />
           <Text style={[font('regular'), styles.body, { color: c.ink, flex: 1 }]}>{liveText}</Text>
-          {weatherError === 'permission' ? <StageButton variant="secondary" size="sm" label={t('Открыть настройки')} onPress={() => { void Linking.openSettings().catch(() => {}); }} />
-            : !weatherLoading ? <StageButton variant="secondary" size="sm" label={t('Обновить')} accessibilityLabel={t('Обновить погоду')} onPress={() => { void reload(); }} /> : null}
+          {weatherError === 'permission' ? <Button variant="secondary" size="sm" label={t('Открыть настройки')} onPress={() => { void Linking.openSettings().catch(() => {}); }} />
+            : !weatherLoading ? <Button variant="secondary" size="sm" label={t('Обновить')} accessibilityLabel={t('Обновить погоду')} onPress={() => { void reload(); }} /> : null}
         </View>
       </View>
       <View style={styles.group}>
         <Heading>{t('Температура')}</Heading>
         <View style={styles.controlRow}>
-          <View style={[styles.field, { borderColor: c.edge }]}>
+          <View style={[styles.field, { backgroundColor: c.fill }]}>
             <TextInput value={weather} onChangeText={value => { setWeather(value); setHidden([]); setOpenId(null); }}
               accessibilityLabel={t('Температура')} placeholder={live ? String(Math.round(live.temperature)) : '—'} placeholderTextColor={c.faint} keyboardType="numbers-and-punctuation" returnKeyType="done" onSubmitEditing={Keyboard.dismiss} maxLength={5}
               style={[font('semibold'), styles.fieldInput, { color: c.ink }]} />
@@ -486,7 +483,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
           <Text style={[font('regular'), styles.muted, { color: c.soft, flex: 1, alignSelf: 'center' }]}>{weather.trim() ? t('Своя температура вместо текущей')
             : live ? t('По погоде рядом сейчас {temp}. Можно ввести свою.', { temp: formatDegrees(Math.round(live.temperature)) }) : t('Введи температуру, и образы учтут погоду')}</Text>
         </View>
-        {weather.trim() && temperature === null ? <View style={styles.errorRow}><View style={[styles.errorDot, { backgroundColor: c.tally }]} />
+        {weather.trim() && temperature === null ? <View style={styles.errorRow}><AlertCircle size={15} strokeWidth={1.75} color={c.accent} />
           <Text style={[font('regular'), styles.muted, { color: c.ink }]}>{t('Температура от −60 до +60 °C')}</Text></View> : null}
       </View>
       <View style={styles.group}>
@@ -505,22 +502,22 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
           onChange={value => { setAnchorId(value); fresh(); }} label={t('Основа образа')} />
       </View>
       {/* Every choice applies at once; the button says so and closes the sheet. */}
-      <StageButton label={t('Применить')} onPress={() => { Keyboard.dismiss(); setTuning(false); }} style={styles.apply} />
-    </StudioSheet>
+      <Button label={t('Применить')} onPress={() => { Keyboard.dismiss(); setTuning(false); }} style={styles.apply} />
+    </Sheet>
 
     {/* The card of a look, opened from the stage or the look of the day's window: the figure large on the stage, its
         name, the stylist's why, Примерить / ♡ / Другой; then its pieces in one row of squares (tap one to swap it), how
         well it fits in one line, and the rest of the advice folded under «Советы». */}
-    <StudioSheet visible={cardOpen} title={cardDaily ? t('Образ дня') : look ? t(look.event || event) : ''} onClose={close}>
+    <Sheet visible={cardOpen} title={cardDaily ? t('Образ дня') : look ? t(look.event || event) : ''} onClose={close}>
       {look && about && toSave ? <>
         <CardBoard items={about.selection} height={cardFigure} named={namedOf(look, about.selection, (cardDaily ? look.itemIds : ids).join(',') === look.itemIds.join(','), t)}
           onPiece={cardDaily ? undefined : item => { if (item.id !== anchor?.id) setReplaceId(current => current === item.id ? null : item.id); }} />
         <View style={styles.cardHead}>
-          <Text accessibilityRole="header" style={[font('semibold'), styles.cardTitle, { color: c.ink }]} {...fitLines(about.title, 2)}>{about.title}</Text>
+          <Text accessibilityRole="header" style={[TYPE.title, display(about.title), styles.cardTitle, { color: c.ink }]} {...fitLines(about.title, 2)}>{about.title}</Text>
           {why ? <Text style={[font('regular'), styles.cardWhy, { color: c.soft }]} numberOfLines={expanded ? undefined : 3}>{why}</Text> : null}
         </View>
         <LookActionRow look={toSave} onAdded={saved}>
-          <StageButton label={t('Примерить')} onPress={tryOnIdea} />
+          <Button label={t('Примерить')} onPress={tryOnIdea} />
         </LookActionRow>
         {/* Hides this look for good (it sinks in the ideas from now on); «Следующий» on the stage only moves on. */}
         <AppPressable haptics="selection" accessibilityRole="button" accessibilityHint={t('Этот образ больше не будет в идеях')} hitSlop={12} onPress={hide} style={styles.never}>
@@ -535,7 +532,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
               const on = replaceId === item.id;
               return <AppPressable key={item.id} haptics="selection" disabled={!swappable} accessibilityRole="button" accessibilityLabel={swappable ? t('Заменить {name}', { name: item.name }) : item.name}
                 accessibilityState={{ selected: on }} onPress={() => setReplaceId(on ? null : item.id)} style={styles.piece}>
-                <Tile item={item} selected={on} />
+                <Piece item={item} selected={on} />
                 <Text style={[font(on ? 'medium' : 'regular'), styles.pieceName, { color: on ? c.ink : c.soft }]} numberOfLines={2}>{item.name}</Text>
               </AppPressable>;
             })}
@@ -547,19 +544,19 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
           {alternatives.length ? <SheetStrip showsHorizontalScrollIndicator={false} style={styles.stripBleed} contentContainerStyle={styles.pieces}>
             {alternatives.map(item => <AppPressable key={item.id} haptics="selection" accessibilityRole="button" accessibilityLabel={t('Выбрать замену') + `: ${item.name}`}
               onPress={() => replace(selectedForSwap.id, item.id)} style={styles.piece}>
-              <Tile item={item} />
+              <Piece item={item} />
               <Text style={[font('regular'), styles.pieceName, { color: c.soft }]} numberOfLines={2}>{item.name}</Text>
             </AppPressable>)}
           </SheetStrip> : <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{t('Других вещей в этой категории нет.')}</Text>}
         </View> : null}
-        {/* How well it fits, in one calm line; a warning, if any, in words with the red dot. */}
+        {/* How well it fits, in one calm line; a warning, if any, in words with the alert mark. */}
         <View style={[styles.matchRow, { borderTopColor: c.line }]}>
           <Text style={[font('regular'), styles.body, { color: c.soft }]} numberOfLines={2}>
             <Text style={[font('semibold'), { color: c.ink }]}>{`${about.match.percent}%`}</Text>
-            {`  ${t(VERDICT_TEXT[about.match.verdict])}${about.palette.length ? ` · ${about.palette.slice(0, 3).map(color => t(color).toLocaleLowerCase()).join(', ')}` : ''}`}
+            {`  ${t(VERDICT_TEXT[about.match.verdict])}${about.palette.length ? `. ${about.palette.slice(0, 3).map(color => t(color).toLocaleLowerCase()).join(', ')}` : ''}`}
           </Text>
           {about.match.problems.slice(0, 1).map(warning => <View key={warning} style={styles.warning}>
-            <View style={[styles.errorDot, { backgroundColor: c.tally }]} />
+            <AlertCircle size={15} strokeWidth={1.75} color={c.accent} />
             <Text style={[font('regular'), styles.body, { color: c.ink }]}>{warning}</Text>
           </View>)}
           {about.match.notices.map(notice => <Text key={notice} style={[font('regular'), styles.muted, { color: c.soft }]}>{notice}</Text>)}
@@ -572,13 +569,13 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
         {expanded ? <View style={styles.tips}>
           <MatchSummary percent={about.match.percent} criteria={about.match.criteria} detailed />
           {about.match.problems.slice(1).map(warning => <View key={warning} style={styles.warning}>
-            <View style={[styles.errorDot, { backgroundColor: c.tally }]} />
+            <AlertCircle size={15} strokeWidth={1.75} color={c.accent} />
             <Text style={[font('regular'), styles.body, { color: c.ink }]}>{warning}</Text>
           </View>)}
           {otherTips.map(text => <Text key={text} style={[font('regular'), styles.body, { color: c.ink }]}>{text}</Text>)}
           {!cardDaily && about.swaps.length ? <View>{about.swaps.map((swap, n) => <AppPressable key={swap.from.id} accessibilityRole="button" onPress={() => replace(swap.from.id, swap.to.id)}
             style={[styles.swap, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-            <ArrowRightLeft size={18} strokeWidth={1.6} color={c.ink} />
+            <ArrowRightLeft size={18} strokeWidth={1.75} color={c.ink} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[font('semibold'), styles.swapName, { color: c.ink }]}>{t('Вместо «{name}»', { name: swap.from.name })}: {swap.to.name}</Text>
               <Text style={[font('regular'), styles.muted, { color: c.soft }]}>{swap.reason}</Text>
@@ -587,14 +584,14 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
           {beautyAdvice && (look.makeup || look.hair) ? <Text style={[font('regular'), styles.body, { color: c.ink }]}>{[look.makeup, look.hair].filter(Boolean).map(text => t(text)).join('\n')}</Text> : null}
         </View> : null}
       </> : null}
-    </StudioSheet>
+    </Sheet>
   </View>;
 }
 
 
 /** A section's heading inside a sheet: plain Golos, sentence case. */
 function Heading({ children }: { children: string }) {
-  const c = useStageColors();
+  const c = usePalette();
   return <Text accessibilityRole="header" style={[font('semibold'), styles.heading, { color: c.ink }]}>{children}</Text>;
 }
 
@@ -609,33 +606,21 @@ function CardBoard({ items, height, named, onPiece }: { items: WardrobeItem[]; h
 }
 
 
-/** A piece's tile in the card: a square, the garment whole on the raised ground (a photograph as a print), its frame red when chosen. */
-function Tile({ item, selected }: { item: WardrobeItem; selected?: boolean }) {
-  const c = useStageColors();
+/** A piece in the card: the garment whole on its tile; chosen, framed in the ink. */
+function Piece({ item, selected }: { item: WardrobeItem; selected?: boolean }) {
+  const c = usePalette();
   return (
-    <View style={[styles.tile, { backgroundColor: c.raised, borderColor: selected ? c.tally : c.line }]}>
-      <GarmentImage item={item} print printRadius={1} style={styles.tileImage} />
-    </View>
+    <Tile style={styles.tile}>
+      <GarmentImage item={item} print style={styles.tileImage} />
+      {selected ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tileFrame, { borderColor: c.ink }]} /> : null}
+    </Tile>
   );
 }
 
-/** A choice among a few: a row of plain words, the chosen one with the red dot (no chips). */
+/** A choice among a few, wrapping onto as many lines as it needs. */
 function Words({ value, options, onChange }: { value: string; options: string[][]; onChange: (value: string) => void }) {
-  const c = useStageColors();
-  return (
-    <View style={styles.words}>
-      {options.map(([key, label]) => {
-        const on = key === value;
-        return <AppPressable key={key} haptics="selection" accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label}
-          onPress={() => onChange(key)} style={styles.wordChoice}>
-          {on ? <View style={[styles.wordDot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
-          <Text style={[font(on ? 'medium' : 'regular'), styles.word, { color: on ? c.ink : c.soft }]} {...fitLines(label, 2)}>{label}</Text>
-        </AppPressable>;
-      })}
-    </View>
-  );
+  return <View style={styles.words}>{options.map(([key, label]) => <Choice key={key} label={label} active={key === value} onPress={() => onChange(key)} />)}</View>;
 }
-
 
 const styles = StyleSheet.create({
   // The home runs edge to edge and to the top: the shell's 16 pt gutters and its top padding are undone here, the
@@ -646,54 +631,48 @@ const styles = StyleSheet.create({
   sub: { fontSize: 15, lineHeight: 21 },
   link: { textDecorationLine: 'underline' },
   feedHead: { paddingTop: 28, paddingBottom: 12 },
-  feedTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3, marginHorizontal: 20 },
+  feedTitle: { marginHorizontal: 20 },
   occasionBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, paddingRight: 20 },
-  occasions: { flex: 1, minWidth: 0 },
-  occasionRow: { gap: 20, paddingHorizontal: 20, alignItems: 'center', minHeight: 44 },
-  anchor: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 2, paddingHorizontal: 10, height: 32, maxWidth: 240 },
-  wordPress: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
-  wordDot: { width: 5, height: 5, borderRadius: 2.5, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+  occasions: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, marginHorizontal: 0 },
+  anchor: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: RADIUS.tile, borderCurve: 'continuous', paddingHorizontal: 12, height: 38, maxWidth: 240 },
   word: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
   endActions: { flexDirection: 'row', gap: 8, marginTop: 6 },
   grow: { flex: 1 },
   emptyWrap: { minHeight: 260, justifyContent: 'center', paddingHorizontal: 20 },
   note: { marginTop: 8, marginHorizontal: 20 },
   noteText: { fontSize: 13, lineHeight: 18, flexShrink: 1 },
-  searchRow: { paddingHorizontal: 20, justifyContent: 'center' },
+  searchRow: { paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12 },
   endRow: { paddingHorizontal: 20, paddingTop: 8, gap: 8 },
-  endTitle: { fontSize: 20, lineHeight: 26 },
   never: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', marginTop: -6 },
-  neverText: { fontSize: 14, lineHeight: 20 },
+  neverText: { fontSize: 15, lineHeight: 22 },
   apply: { marginTop: 8 },
   group: { gap: 10 },
   section: { gap: 10, marginTop: 6 },
   heading: { fontSize: 16, lineHeight: 21 },
   body: { fontSize: 15, lineHeight: 22, flexShrink: 1 },
-  muted: { fontSize: 14, lineHeight: 19 },
-  linkText: { fontSize: 15, lineHeight: 20 },
+  muted: { fontSize: 15, lineHeight: 20 },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   controlRow: { flexDirection: 'row', gap: 12 },
-  field: { width: 112, height: 48, borderRadius: 2, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 },
+  field: { width: 112, height: 52, borderRadius: RADIUS.control, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 },
   fieldInput: { flex: 1, minWidth: 0, fontSize: 20, fontVariant: ['lining-nums'] },
   unit: { fontSize: 15 },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  errorDot: { width: 6, height: 6, borderRadius: 3, marginTop: 1 },
-  words: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 2 },
-  wordChoice: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, maxWidth: '100%' },
+  words: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   warning: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   swap: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
-  swapName: { fontSize: 17, lineHeight: 22 },
+  swapName: { fontSize: 16, lineHeight: 21 },
   details: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, borderTopWidth: StyleSheet.hairlineWidth },
   cardStage: { overflow: 'hidden' },
   cardHead: { gap: 8, marginTop: 4 },
-  cardTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3, flexShrink: 1 },
+  cardTitle: { flexShrink: 1 },
   cardWhy: { fontSize: 15, lineHeight: 22, flexShrink: 1 },
   matchRow: { gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 14, marginTop: 4 },
   tips: { gap: 14 },
   stripBleed: { marginHorizontal: -20, flexGrow: 0 },
   pieces: { gap: 12, paddingHorizontal: 20 },
   piece: { width: 88, gap: 8 },
-  tile: { width: 88, height: 88, borderRadius: 2, borderWidth: 1, overflow: 'hidden' },
-  tileImage: { position: 'absolute', left: 8, top: 8, width: 70, height: 70 },
+  tile: { width: 88, height: 88 },
+  tileFrame: { borderWidth: 2, borderRadius: RADIUS.tile, borderCurve: 'continuous' },
+  tileImage: { position: 'absolute', left: 9, top: 9, width: 70, height: 70 },
   pieceName: { fontSize: 13, lineHeight: 17, flexShrink: 1 }
 });

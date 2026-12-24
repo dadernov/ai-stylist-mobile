@@ -1,7 +1,7 @@
 /**
  * The one status line of a running try-on: four plain steps that only ever move forward («Отправляем фото» → «В очереди»
  * → «Примеряем» → «Последние штрихи»), whatever order the server's stages arrive in (a poll may report an earlier stage,
- * a reopened window may start late). The words live in components/runway/statusLine; this is the order.
+ * a reopened window may start late). The words live in components/tryon/statusLine; this is the order.
  */
 export type LineStep = 0 | 1 | 2 | 3;
 export const SENDING: LineStep = 0;

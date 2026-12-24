@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { ImagePlus, Paperclip, X } from 'lucide-react-native';
+import { AlertCircle, ImagePlus, Paperclip, X } from 'lucide-react-native';
 import { localeFor, translate, useLanguage, useT } from '../../constants/i18n';
 import { Session } from '../../services/auth';
 import { flushSupportQueue, onSupportQueue, submitSupport, supportHistory } from '../../services/support';
@@ -10,11 +10,12 @@ import { formatLookDate } from '../../domain/lookDate';
 import { plural } from '../../domain/plural';
 import { useOverlay } from '../OverlayHost';
 import { SectionTitle } from '../SettingsRows';
-import { StageButton, StageIconButton } from '../stage/StageButton';
-import { titleBox } from '../stage/StageTitle';
-import { useStageColors } from '../stage/tokens';
-import { StudioSheet } from '../studio/StudioSheet';
-import { display, font, isCJK } from '../studio/studio';
+import { Button } from '../kit/Button';
+import { IconButton } from '../kit/IconButton';
+import { titleBox, display, font } from '../kit/text';
+import { RADIUS } from '../../constants/theme';
+import { usePalette } from '../kit/palette';
+import { Sheet } from '../kit/Sheet';
 import { MORE_TRYONS_TEXT } from '../../domain/moreTryons';
 import { useMoreTryonsSender } from './MoreTryons';
 
@@ -124,7 +125,7 @@ type SheetProps = {
  */
 export function SupportSheet({ phase, context, text, images, error, history, onText, onImages, onSend, onClose, onAnother }: SheetProps) {
   const t = useT();
-  const c = useStageColors();
+  const c = usePalette();
   const { lang } = useLanguage();
   const [picking, setPicking] = useState(false);
   const editing = phase === 'edit' || phase === 'sending';
@@ -148,7 +149,7 @@ export function SupportSheet({ phase, context, text, images, error, history, onT
     : t('Сейчас нет сети. Отправим, когда она появится, — можно закрыть.');
 
   return (
-    <StudioSheet visible title={t('Написать в поддержку')} onClose={onClose} dismissOnBackdrop={!text.trim() && !images.length}>
+    <Sheet visible title={t('Написать в поддержку')} onClose={onClose} dismissOnBackdrop={!text.trim() && !images.length}>
       {editing ? <>
         <Text style={[font('regular'), styles.lead, { color: c.soft }]}>
           {t('Пиши как есть: что сломалось, что непонятно, чего не хватает. Мы читаем каждое сообщение.')}
@@ -156,45 +157,45 @@ export function SupportSheet({ phase, context, text, images, error, history, onT
         <TextInput value={text} onChangeText={onText} multiline editable={phase !== 'sending'} textAlignVertical="top"
           placeholder={t('Например: на примерке пропали туфли')} placeholderTextColor={c.faint} maxLength={SUPPORT_MAX_TEXT}
           accessibilityLabel={t('Сообщение')}
-          style={[font('regular'), styles.field, { color: c.ink, borderColor: c.edge, backgroundColor: c.raised }]} />
+          style={[font('regular'), styles.field, { color: c.ink, backgroundColor: c.fill }]} />
 
         {images.length ? (
           <View style={styles.thumbs}>
             {images.map(uri => (
-              <View key={uri} style={[styles.thumb, { borderColor: c.line, backgroundColor: c.raised }]}>
+              <View key={uri} style={[styles.thumb, { backgroundColor: c.raised }]}>
                 <Image source={{ uri }} resizeMode="contain" style={styles.thumbImage} accessibilityIgnoresInvertColors />
-                <StageIconButton icon={X} size={28} label={t('Убрать скриншот')} style={styles.thumbRemove}
+                <IconButton icon={X} size={28} label={t('Убрать скриншот')} style={styles.thumbRemove}
                   onPress={() => onImages(images.filter(other => other !== uri))} />
               </View>
             ))}
           </View>
         ) : null}
         {left > 0 ? (
-          <StageButton variant="secondary" icon={ImagePlus} size="sm" busy={picking} disabled={phase === 'sending'}
-            label={images.length ? t('Прикрепить ещё · {n} из {max}', { n: images.length, max: SUPPORT_MAX_IMAGES }) : t('Прикрепить скриншоты')}
+          <Button variant="secondary" icon={ImagePlus} size="sm" busy={picking} disabled={phase === 'sending'}
+            label={images.length ? t('Прикрепить ещё, {n} из {max}', { n: images.length, max: SUPPORT_MAX_IMAGES }) : t('Прикрепить скриншоты')}
             onPress={() => void pick()} />
         ) : <Text style={[font('regular'), styles.note, { color: c.soft }]}>{t('Можно до 4 скриншотов')}</Text>}
 
         <View style={styles.attached}>
-          <Paperclip size={14} strokeWidth={1.6} color={c.soft} style={styles.attachedIcon} />
+          <Paperclip size={14} strokeWidth={1.75} color={c.soft} style={styles.attachedIcon} />
           <Text style={[font('regular'), styles.note, { color: c.soft, flex: 1 }]}>
             {context.error ? t('Приложим сами: экран «{place}» и текст ошибки', { place }) : t('Приложим сами: экран «{place}», версию приложения', { place })}
           </Text>
         </View>
         {error ? (
           <View style={styles.errorRow} accessibilityRole="alert">
-            <View style={[styles.dot, { backgroundColor: c.tally, shadowColor: c.tally }]} />
+            <AlertCircle size={15} strokeWidth={1.75} color={c.accent} />
             <Text style={[font('regular'), styles.note, { color: c.ink, flex: 1 }]}>{error}</Text>
           </View>
         ) : null}
-        <StageButton label={t('Отправить')} busy={phase === 'sending'} disabled={!canSend(text, images)} onPress={onSend} />
+        <Button label={t('Отправить')} busy={phase === 'sending'} disabled={!canSend(text, images)} onPress={onSend} />
       </> : (
         <View style={styles.done} accessibilityLiveRegion="polite">
-          <Text accessibilityRole="header" style={[display(800, doneTitle), titleBox(28, isCJK(doneTitle)), { color: c.ink }]}>{doneTitle}</Text>
+          <Text accessibilityRole="header" style={[display(doneTitle), titleBox(28, doneTitle), { color: c.ink }]}>{doneTitle}</Text>
           <Text style={[font('regular'), styles.lead, { color: c.soft }]}>{doneText}</Text>
           <View style={styles.doneActions}>
-            <StageButton label={t('Готово')} onPress={onClose} />
-            <StageButton variant="link" label={t('Написать ещё')} onPress={onAnother} style={styles.another} />
+            <Button label={t('Готово')} onPress={onClose} />
+            <Button variant="link" label={t('Написать ещё')} onPress={onAnother} style={styles.another} />
           </View>
         </View>
       )}
@@ -206,14 +207,14 @@ export function SupportSheet({ phase, context, text, images, error, history, onT
           <View style={[styles.list, { borderBottomColor: history.messages.length ? c.line : 'transparent' }]}>
             {history.messages.slice(0, 20).map(message => {
               const shots = message.images ? t(plural(message.images, lang, { one: '{count} скриншот', few: '{count} скриншота', many: '{count} скриншотов' }), { count: message.images }) : '';
-              const meta = [formatLookDate(message.createdAt, localeFor(lang)), shots].filter(Boolean).join(' · ');
+              const meta = [formatLookDate(message.createdAt, localeFor(lang)), shots].filter(Boolean).join(', ');
               return (
                 <View key={message.id} style={[styles.message, { borderTopColor: c.line }]}>
                   <Text style={[font('regular'), styles.messageText, { color: c.ink }]} numberOfLines={3}>{message.text === MORE_TRYONS_TEXT ? t(MORE_TRYONS_TEXT) : message.text || t('Только скриншоты')}</Text>
                   <View style={styles.messageMeta}>
                     <Text style={[font('regular'), styles.note, { color: c.soft, flexShrink: 1 }]} numberOfLines={1}>{meta}</Text>
                     <View style={styles.status}>
-                      {message.waiting ? <View style={[styles.dot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
+                      {message.waiting ? <AlertCircle size={15} strokeWidth={1.75} color={c.accent} /> : null}
                       <Text style={[font('medium'), styles.note, { color: message.waiting ? c.ink : c.soft }]}>{t(statusKey(message))}</Text>
                     </View>
                   </View>
@@ -223,23 +224,22 @@ export function SupportSheet({ phase, context, text, images, error, history, onT
           </View>
         </View>
       ) : null}
-    </StudioSheet>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   lead: { fontSize: 15, lineHeight: 21 },
-  field: { minHeight: 132, maxHeight: 240, borderWidth: 1, borderRadius: 2, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 22,
+  field: { minHeight: 132, maxHeight: 240, borderRadius: RADIUS.control, borderCurve: 'continuous', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 22,
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) },
   thumbs: { flexDirection: 'row', gap: 10 },
-  thumb: { width: 64, height: 112, borderWidth: StyleSheet.hairlineWidth, borderRadius: 2 },
+  thumb: { width: 64, height: 112, borderRadius: RADIUS.mark },
   thumbImage: { width: 62, height: 110, margin: 0 },
   thumbRemove: { position: 'absolute', top: -8, right: -8 },
   note: { fontSize: 13, lineHeight: 18 },
   attached: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   attachedIcon: { marginTop: 2 },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  dot: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   done: { gap: 10, paddingTop: 8 },
   doneActions: { gap: 6, marginTop: 14 },
   another: { alignSelf: 'center', paddingVertical: 12 },
@@ -248,5 +248,5 @@ const styles = StyleSheet.create({
   message: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 12, gap: 6 },
   messageText: { fontSize: 15, lineHeight: 21 },
   messageMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 0 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 0 }
 });

@@ -75,7 +75,7 @@ assert.equal(pieces.tryOnSection({ section: 'Платья', category: 'Юбка'
 const shirt = { section: 'Верх', category: 'Рубашка' };
 assert.equal(pieces.tryOnPiece(shirt), shirt, 'everything else as it was');
 assert.match(read('src/components/GenerationDock.tsx'), /const garments = chosen\.map\(tryOnPiece\);/);
-assert.match(read('src/components/runway/resend.ts'), /\.map\(tryOnPiece\)/);
+assert.match(read('src/components/tryon/resend.ts'), /\.map\(tryOnPiece\)/);
 
 // --- the try-on sheet: every garment in view, the look's name never cut mid-chain ---------------------------------------
 const options = read('src/components/TryOnOptions.tsx');
@@ -83,12 +83,12 @@ assert.match(options, /flexWrap: 'wrap'/);
 assert.ok(!/<ScrollView horizontal/.test(options), 'no row running off the sheet');
 const stage = read('src/components/GenerationStage.tsx');
 assert.match(stage, /numberOfLines=\{2\}>\{heading\}/);
-assert.match(stage, /noPhoto \? \(\s*<StageButton label=\{t\('Добавить фото'\)\}/, 'no photo: the sheet adds it, no dead end');
+assert.match(stage, /noPhoto \? \(\s*<Button label=\{t\('Добавить фото'\)\}/, 'no photo: the sheet adds it, no dead end');
 
 // --- the dictionary in these screens ------------------------------------------------------------------------------------
 const mine = ['src/components/FittingRoom.tsx', 'src/components/GenerationStage.tsx', 'src/components/ResultKit.tsx', 'src/screens/WardrobeScreen.tsx',
-  'src/screens/ProfileScreen.tsx', 'src/screens/AuthScreen.tsx', 'src/components/AiConsentContext.tsx', 'src/components/runway/FailureScreen.tsx',
-  'src/components/runway/ExitsSheet.tsx', 'src/components/wardrobe/Collection.tsx', 'src/components/studio/AddQueueStrip.tsx', 'App.tsx'];
+  'src/screens/ProfileScreen.tsx', 'src/screens/AuthScreen.tsx', 'src/components/AiConsentContext.tsx', 'src/components/tryon/FailureScreen.tsx',
+  'src/components/tryon/HistorySheet.tsx', 'src/components/wardrobe/Collection.tsx', 'src/components/studio/AddQueueStrip.tsx', 'App.tsx'];
 for (const file of mine) {
   const source = read(file);
   for (const m of source.matchAll(/\bt\(\s*'([^']*)'/g)) {
@@ -99,5 +99,4 @@ for (const key of ['История примерок', 'Что-то пошло н
   assert.ok(!/generation|unknown/i.test(en[key]), `en «${key}»: ${en[key]}`);
   assert.ok(!/生成|未知/.test(zh[key]), `zh «${key}»: ${zh[key]}`);
 }
-assert.equal(en['Образ {n}'], 'Look {n}');
 console.log('PASS: polish (try-on side) — sign-in rules, forgot password, consent in three lines, dresses, the sheet, no tab badge, sign-out, the dictionary');

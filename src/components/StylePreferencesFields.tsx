@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { Switch } from 'react-native';
 import { Gender, genderOptions } from '../types/profile';
-import { useTheme } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
-import { handleTint, INK, INK_ON_DARK } from './studio/studio';
+import { paletteFor, usePalette } from './kit/palette';
 import { ChoiceSheet, SettingsRow } from './SettingsRows';
 
-/** The settings switch: an ink track when on (white on the dark page), a neutral grey one when off. */
-export function SettingSwitch({ value, onValueChange, accessibilityLabel }: { value: boolean; onValueChange: (on: boolean) => void; accessibilityLabel: string }) {
-  const { isDark } = useTheme();
-  return <Switch accessibilityLabel={accessibilityLabel} value={value} onValueChange={onValueChange}
-    trackColor={{ false: handleTint(isDark), true: isDark ? INK_ON_DARK : INK }} ios_backgroundColor={handleTint(isDark)}
-    thumbColor={value && isDark ? INK : '#FFFFFF'} {...{ activeThumbColor: value && isDark ? INK : '#FFFFFF' }} />;
+/** The settings switch: the ink's track when on, a quiet one when off. */
+export function SettingSwitch({ value, onValueChange, accessibilityLabel, disabled }: { value: boolean; onValueChange: (on: boolean) => void; accessibilityLabel: string; disabled?: boolean }) {
+  const c = usePalette();
+  const thumb = value ? c.onPrimary : paletteFor(false).surface;
+  return <Switch accessibilityLabel={accessibilityLabel} value={value} disabled={disabled} onValueChange={onValueChange}
+    trackColor={{ false: c.high, true: c.primary }} ios_backgroundColor={c.high} thumbColor={thumb} {...{ activeThumbColor: thumb }} />;
 }
 
 /**

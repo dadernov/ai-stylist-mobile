@@ -89,7 +89,7 @@ console.log('PASS: the look of the day on the person — the matcher (bags and a
   assert.match(hook, /const plan = planApi\.checked \? planApi\.plan : null;/, 'the plan as the server says it now');
   const hero = read('src/components/daily/DailyHero.tsx');
   assert.ok(!/dock\.prepare|store\.start/.test(hero), 'the hero\'s «Примерить» goes through the ideas\' own tap (input.onTryOn)');
-  assert.match(hero, /<StageButton label=\{t\('Примерить'\)\} onPress=\{input\.onTryOn\} \/>/);
+  assert.match(hero, /<Button label=\{t\('Примерить'\)\} onPress=\{input\.onTryOn\} \/>/);
   assert.match(hero, /<DevelopingImage key=\{job\.id\} revealKey=\{job\.id\}[\s\S]*flashCut[\s\S]*onRevealEnd=\{tryon\.onRevealed\}/, 'the reveal holds, then the flash');
   assert.match(read('src/screens/RecommendationsScreen.tsx'), /const tryOnDaily = \(pieces: WardrobeItem\[\]\) => \{ if \(pieces\.length\) dock\.prepare\(pieces, \{ inline: true \}\); \};/);
   console.log('PASS: the auto try-on is recorded first, goes through the dock in place, and the hero has no way of its own to pay');

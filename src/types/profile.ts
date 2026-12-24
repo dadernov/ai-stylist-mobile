@@ -1,10 +1,5 @@
 export type Gender = 'male' | 'female' | 'unspecified';
 
-export type StylePreferences = {
-  gender: Gender;
-  beautyAdvice: boolean;
-};
-
 export const isGender = (value: unknown): value is Gender =>
   value === 'male' || value === 'female' || value === 'unspecified';
 

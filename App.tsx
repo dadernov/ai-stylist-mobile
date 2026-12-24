@@ -3,22 +3,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Linking, Platform, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 // Each face from its own file, so only the weights in use are bundled.
 import { useFonts } from '@expo-google-fonts/golos-text/useFonts';
-import { InterTight_800ExtraBold } from '@expo-google-fonts/inter-tight/800ExtraBold';
-import { InterTight_900Black } from '@expo-google-fonts/inter-tight/900Black';
-import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
-import { IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono/500Medium';
 import { GolosText_400Regular } from '@expo-google-fonts/golos-text/400Regular';
 import { GolosText_500Medium } from '@expo-google-fonts/golos-text/500Medium';
 import { GolosText_600SemiBold } from '@expo-google-fonts/golos-text/600SemiBold';
-import { StudioBackdrop } from './src/components/studio/StudioBackdrop';
+import { Backdrop } from './src/components/kit/Backdrop';
+import { Toast } from './src/components/kit/Toast';
+import { ScreenReveal } from './src/components/kit/ScreenReveal';
+import { ScreenSkeleton } from './src/components/kit/Skeleton';
+import { FadeInView } from './src/components/kit/FadeInView';
+import { paletteFor, usePalette } from './src/components/kit/palette';
+import { Wordmark } from './src/components/kit/Wordmark';
+import { Button } from './src/components/kit/Button';
+import { display, fitLines, font } from './src/components/kit/text';
+import { useReducedMotion } from './src/components/kit/motion';
 import { Images, LucideIcon, PersonStanding, Shirt, Sun, UserRound } from 'lucide-react-native';
-import { StageBackdrop } from './src/components/stage/StageBackdrop';
-import { StageToast } from './src/components/stage/StageToast';
-import { HouseLights } from './src/components/stage/HouseLights';
-import { stageColors } from './src/components/stage/tokens';
-import { Wordmark } from './src/components/studio/Wordmark';
-import { StageButton } from './src/components/stage/StageButton';
-import { fitLines, font, INK, INK_ON_DARK, inkSoft, useReducedMotion } from './src/components/studio/studio';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WardrobeScreen } from './src/screens/WardrobeScreen';
@@ -34,9 +32,9 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { deleteAccount, readStoredSession, signOut, verifySession, forgetStoredSession, Session } from './src/services/auth';
 import { privacyUrl } from './src/constants/ai';
-import { STAGE, ThemeColors } from './src/constants/theme';
+import { Palette, RADIUS, TYPE } from './src/constants/theme';
 import { ThemeProvider, useTheme, useThemedStyles } from './src/constants/ThemeContext';
-import { LanguageProvider, localeFor, translate, useLanguage, useT } from './src/constants/i18n';
+import { LanguageProvider, translate, useLanguage, useT } from './src/constants/i18n';
 import { isAutoItemName, suggestItemName } from './src/domain/itemName';
 import { WardrobeItem } from './src/data/mock';
 import { loadJson, loadRaw, saveJson, loadValidated } from './src/services/storage';
@@ -107,33 +105,9 @@ const LEGACY_DEFAULT_ITEM_SIGNATURES = new Set([
 const isLegacyDefaultItem = (item: WardrobeItem) =>
   LEGACY_DEFAULT_ITEM_SIGNATURES.has(`${item.id}|${item.name}|${item.category}|${item.section}`);
 
-// While the account loads: the house lights come on over the stage, then the wordmark (all at once with reduced motion).
+// Before the session is known: the wordmark fades in on the page (at once with reduced motion).
 function LoadingScreen() {
-  const styles = useThemedStyles(makeStyles);
-  const reduced = useReducedMotion();
-  const dark = useRef(new Animated.Value(reduced ? 0 : 1)).current;
-  const mark = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-
-  useEffect(() => {
-    if (reduced) { dark.setValue(0); mark.setValue(1); return; }
-    const run = Animated.sequence([
-      Animated.timing(dark, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE_DRIVER }),
-      Animated.timing(mark, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE_DRIVER })
-    ]);
-    run.start();
-    return () => run.stop();
-  }, [dark, mark, reduced]);
-
-  return (
-    <StageBackdrop light="spot" floor={0.62}>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: STAGE.black, opacity: dark }]} />
-      <View style={styles.loadingWrap}>
-        <Animated.View style={{ opacity: mark }}>
-          <Wordmark width={196} />
-        </Animated.View>
-      </View>
-    </StageBackdrop>
-  );
+  return <Backdrop><FadeInView dy={0} delay={120} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Wordmark width={148} /></FadeInView></Backdrop>;
 }
 
 // Someone has signed in on this phone before: every account marks its storage here, and a deleted one loses the mark.
@@ -147,7 +121,6 @@ async function accountUsedHere(except?: string) {
 function SessionGate() {
   const language = useLanguage();
   const { isDark, colors } = useTheme();
-  const styles = useThemedStyles(makeStyles);
   const t = useT();
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
@@ -156,7 +129,7 @@ function SessionGate() {
   const [error, setError] = useState('');
   // A new phone opens on registration; after a sign-out, or with an account used here before, on sign-in.
   const [authMode, setAuthMode] = useState<'signIn' | 'register'>('register');
-  // Signed in from the form: the house lights come up once over the first screen of the app.
+  // Signed in from the form: the first screen of the app fades in once over the first screen of the app.
   const [signedInAt, setSignedInAt] = useState(0);
   const activate = async (next: Session, confirmed = false) => {
     setReady(false); setError('');
@@ -234,20 +207,18 @@ function SessionGate() {
   };
   // App-wide windows (consent, generation) are drawn in the topmost sheet: see OverlayHost.
   if (session) return <TryOnJobsProvider key={session.login} session={session}><OverlayProvider><AiConsentProvider login={session.login}><PlanProvider session={session}><SupportProvider session={session}><AppContent session={session} lightsUp={signedInAt} firstLookPending={onboarding} onFirstLookDone={finishFirstLook} onLogout={() => void logout()} onDeleteAccount={() => void removeAccount()} accountError={error} /></SupportProvider></PlanProvider></AiConsentProvider></OverlayProvider></TryOnJobsProvider>;
-  // The studio fills the whole screen; only the content keeps inside the safe area.
-  return <StudioBackdrop><SafeAreaView style={{ flex: 1 }}>
+  return <Backdrop><SafeAreaView style={{ flex: 1 }}>
     <StatusBar style={isDark ? 'light' : 'dark'} />
     {claim ? <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
-      <Text accessibilityRole="header" style={[font('semibold'), { color: isDark ? INK_ON_DARK : INK, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 }]}>{t('Гардероб на устройстве')}</Text>
-      <Text style={[font('regular'), { color: inkSoft(isDark), fontSize: 16, lineHeight: 24, marginBottom: 8 }]}>{t('Перенести прежние вещи и образы в аккаунт {login}? Подтверди, только если это твой гардероб.', { login: claim.login })}</Text>
-      <StageButton label={t('Перенести мой гардероб')} onPress={() => void activate(claim, true)} />
-      <StageButton variant="secondary" label={t('Начать без переноса')} onPress={() => {
+      <Text accessibilityRole="header" style={[TYPE.screen, display(), { color: colors.ink }]}>{t('Гардероб на устройстве')}</Text>
+      <Text style={[font('regular'), { color: colors.soft, fontSize: 16, lineHeight: 24, marginBottom: 8 }]}>{t('Перенести прежние вещи и образы в аккаунт {login}? Подтверди, только если это твой гардероб.', { login: claim.login })}</Text>
+      <Button label={t('Перенести мой гардероб')} onPress={() => void activate(claim, true)} />
+      <Button variant="secondary" label={t('Начать без переноса')} onPress={() => {
         void startWithoutLegacy(claim.login).then(() => activate(claim)).catch(() => setError(t('Не удалось сохранить выбор. Попробуй ещё раз.')));
       }} />
     </View> : <AuthScreen initialMode={authMode} notice={error} onAuthenticated={next => { setSignedInAt(Date.now()); void activate(next); }} />}
-    {/* Over the cover's paper red can't be read: the sign-in screen says it on its sheet; here the page is white or black. */}
-    {error && claim ? <Text accessibilityRole="alert" style={[font('regular'), { padding: 20, fontSize: 15, lineHeight: 22, color: colors.danger }]}>{error}</Text> : null}
-  </SafeAreaView></StudioBackdrop>;
+    {error && claim ? <Text accessibilityRole="alert" style={[font('regular'), { padding: 20, fontSize: 15, lineHeight: 22, color: colors.accent }]}>{error}</Text> : null}
+  </SafeAreaView></Backdrop>;
 }
 
 const ONBOARDING_SEEN = 'onboardingSeen';
@@ -687,10 +658,11 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
 
   if (!isReady) {
     return (
-      <SafeAreaView style={styles.container} edges={['left', 'right']}>
-        <LoadingScreen />
+      <Backdrop>
+        <View style={[styles.container, { paddingTop: insets.top, paddingBottom: tabBarSpace }]}><ScreenSkeleton label={t('Загружаем твои вещи…')} /></View>
+        <TabBar active={activeTab} bottom={tabBottom} onSelect={setActiveTab} />
         <StatusBar style={isDark ? 'light' : 'dark'} />
-      </SafeAreaView>
+      </Backdrop>
     );
   }
 
@@ -709,12 +681,12 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
       onLateJob={setFirstLookJob} onSupport={onSupport}
       onDone={(exit, jobId) => { setActiveTab(exit === 'recommendations' ? 'daily' : exit); if (jobId) setFirstLookJob(jobId); onFirstLookDone(); }} />
       <HelpPill top={insets.top + 12} onPress={() => onSupport({ screen: 'first-look' })} />
-      {lightsUp ? <HouseLights key={lightsUp} /> : null}</FavoritesProvider></HelpProvider>;
+      {lightsUp ? <ScreenReveal key={lightsUp} /> : null}</FavoritesProvider></HelpProvider>;
   }
 
 
   return (
-    <StudioBackdrop>
+    <Backdrop>
     <HelpProvider>
     <SafeAreaView style={[styles.container, { paddingTop: insets.top }]} edges={['left', 'right']}>
       {/* Try-ons run above every screen; the folded window sits over the fitting room's own button. */}
@@ -723,31 +695,31 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
         onModelChange={uri => { setModelUri(uri); storeProfilePhoto(uri, stored => setModelUri(current => (current === uri ? stored : current))); }}
         onSupport={onSupport}>
       {accountError ? <View style={styles.accountError}>
-        <Text accessibilityRole="alert" style={[font('regular'), { color: colors.danger, flexShrink: 1, fontSize: 14, lineHeight: 20 }]}>{accountError}</Text>
-        <StageButton variant="link" label={t('Написать в поддержку')} onPress={() => onSupport({ screen: activeTab, error: accountError })} />
+        <Text accessibilityRole="alert" style={[TYPE.body, { color: colors.accent, flexShrink: 1 }]}>{accountError}</Text>
+        <Button variant="link" label={t('Написать в поддержку')} onPress={() => onSupport({ screen: activeTab, error: accountError })} />
       </View> : null}
-      <View style={[styles.content, { paddingBottom: tabBarSpace }]}>{screen}</View>
+      <View style={[styles.content, { paddingBottom: tabBarSpace }]}><FadeInView key={activeTab} dy={6} duration={240} style={styles.screen}>{screen}</FadeInView></View>
 
       <TabBar active={activeTab} bottom={tabBottom}
         onSelect={key => { setLooksPart('favorites'); setLooksItemId(undefined); setWardrobeDetailId(undefined); setActiveTab(key); }} />
 
-      {/* «Помощь»: the support window from every tab, always at the top right, level with the screen's title (the
+      {/* «Поддержка»: the support window from every tab, always at the top right, level with the screen's title (the
           screens keep their title rows clear of it: useHelpRoom). Sheets and windows are drawn over it. */}
       <HelpPill top={insets.top + 12} onPress={() => onSupport({ screen: activeTab })} />
 
       {toastMessage ? (
         // The lane spans the screen 24 pt in from each edge and centres the slip: on a phone it fills the lane, on a wide screen it stops at 480 in the middle.
         <View pointerEvents="none" style={[styles.toastLane, { bottom: tabBarSpace + 12 }]}>
-          <StageToast message={toastMessage} tone={/не удал|не читается|ошибк/i.test(toastMessage) ? 'error' : 'info'} progress={toastAnim} />
+          <Toast message={toastMessage} tone={/не удал|не читается|ошибк/i.test(toastMessage) ? 'error' : 'info'} progress={toastAnim} />
         </View>
       ) : null}
       </GenerationDockProvider>
       </FavoritesProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      {lightsUp ? <HouseLights key={lightsUp} /> : null}
+      {lightsUp ? <ScreenReveal key={lightsUp} /> : null}
     </SafeAreaView>
     </HelpProvider>
-    </StudioBackdrop>
+    </Backdrop>
   );
 }
 
@@ -762,54 +734,61 @@ const TAB_ICONS: Record<TabKey, LucideIcon> = {
 };
 
 /**
- * The tab bar: five tabs, each an icon with its name under it (Golos 11–12 pt), a fifth of the width and 52 pt tall. The
- * active one in full ink with the tally dot lit over its icon, the others soft. No capsule. Every tab keeps its role and
- * Russian label for screen readers and the QA harness.
+ * The tab bar: five tabs, each an icon with its name under it, a fifth of the width and 52 pt tall. The active one is in
+ * full ink on a quiet rounded field that fades in. Every tab keeps its role and Russian label for screen readers and the
+ * QA harness.
  */
 function TabBar({ active, onSelect, bottom }: { active: TabKey; onSelect: (key: TabKey) => void; bottom: number }) {
-  const { isDark } = useTheme();
-  const t = useT();
-  const { width } = useWindowDimensions();
-  // A narrow phone: a smaller word, so the longest name fits in every language.
-  const narrow = width < 360;
-  const c = stageColors(isDark);
+  const c = usePalette();
   return (
     <View accessibilityRole="tablist" style={[tabStyles.strip, { height: TAB_STRIP_HEIGHT + bottom, paddingBottom: bottom, backgroundColor: c.ground, borderTopColor: c.line }]}>
-      {TABS.map(tab => {
-        const isActive = tab.key === active;
-        const Icon = TAB_ICONS[tab.key];
-        const ink = isActive ? c.ink : c.soft;
-        return (
-          <AppPressable key={tab.key} haptics="selection" style={tabStyles.tab}
-            accessibilityRole="tab" accessibilityLabel={t(tab.label)} accessibilityState={{ selected: isActive }} onPress={() => onSelect(tab.key)}>
-            <View style={tabStyles.iconBox}>
-              {/* The active tab is the ink and a heavier line, nothing more: a red dot there read as a badge. */}
-              <Icon size={23} strokeWidth={isActive ? 2.1 : 1.5} color={ink} />
-            </View>
-            <Text style={[font(isActive ? 'semibold' : 'medium'), tabStyles.name, narrow && tabStyles.nameNarrow, { color: ink }]} {...fitLines(t(tab.label), 1, 0.8)}>{t(tab.label)}</Text>
-          </AppPressable>
-        );
-      })}
+      {TABS.map(tab => <Tab key={tab.key} tab={tab} active={tab.key === active} onSelect={onSelect} />)}
     </View>
+  );
+}
+
+function Tab({ tab, active, onSelect }: { tab: { key: TabKey; label: string }; active: boolean; onSelect: (key: TabKey) => void }) {
+  const t = useT();
+  const c = usePalette();
+  const reduced = useReducedMotion();
+  // A narrow phone: a smaller word, so the longest name fits in every language.
+  const narrow = useWindowDimensions().width < 360;
+  const on = useRef(new Animated.Value(active ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduced) { on.setValue(active ? 1 : 0); return; }
+    const run = Animated.timing(on, { toValue: active ? 1 : 0, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE_DRIVER });
+    run.start();
+    return () => run.stop();
+  }, [active, reduced, on]);
+  const Icon = TAB_ICONS[tab.key];
+  const ink = active ? c.ink : c.soft;
+  return (
+    <AppPressable haptics="selection" style={tabStyles.tab} accessibilityRole="tab" accessibilityLabel={t(tab.label)} accessibilityState={{ selected: active }}
+      onPress={() => onSelect(tab.key)}>
+      <View style={tabStyles.iconBox}>
+        <Animated.View pointerEvents="none" style={[tabStyles.field, { backgroundColor: c.fill, opacity: on, transform: [{ scaleX: on.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]} />
+        <Icon size={22} strokeWidth={active ? 2 : 1.75} color={ink} />
+      </View>
+      <Text style={[font(active ? 'semibold' : 'medium'), tabStyles.name, narrow && tabStyles.nameNarrow, { color: ink }]} {...fitLines(t(tab.label), 1, 0.8)}>{t(tab.label)}</Text>
+    </AppPressable>
   );
 }
 
 const tabStyles = StyleSheet.create({
   // From the bottom edge of the screen, over the home indicator's room (`bottom`), with a hairline on top.
   strip: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'stretch', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 3 },
-  tab: { flex: 1, minHeight: TAB_TOUCH, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 2 },
-  iconBox: { width: 28, height: 26, alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 12, lineHeight: 15, letterSpacing: 0 },
-  nameNarrow: { fontSize: 11, lineHeight: 14 }
+  tab: { flex: 1, minHeight: TAB_TOUCH, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2 },
+  iconBox: { width: 52, height: 30, alignItems: 'center', justifyContent: 'center' },
+  field: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: RADIUS.tile, borderCurve: 'continuous' },
+  name: { ...TYPE.tab },
+  nameNarrow: { fontSize: 10.5 }
 });
 
 export default function App() {
-  // «Подиум»'s faces: Golos Text for the interface, Inter Tight for exit numbers and display lines, IBM Plex Mono for the
-  // show notes. Shown before they load, every title would jump.
-  const [fontsReady, fontError] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold,
-    InterTight_800ExtraBold, InterTight_900Black, IBMPlexMono_400Regular, IBMPlexMono_500Medium });
+  // Geologica for titles and numbers, Golos Text for everything that is read. Shown before they load, every title would jump.
+  const [fontsReady, fontError] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, Geologica_600SemiBold: require('./assets/fonts/Geologica-600.ttf') });
   const scheme = useColorScheme();
-  if (!fontsReady && !fontError) return <View style={{ flex: 1, backgroundColor: scheme === 'dark' ? STAGE.black : STAGE.cyclorama }} />;
+  if (!fontsReady && !fontError) return <View style={{ flex: 1, backgroundColor: paletteFor(scheme === 'dark').ground }} />;
   return (
     <SafeAreaProvider>
       <ThemeProvider>
@@ -821,8 +800,7 @@ export default function App() {
   );
 }
 
-const makeStyles = (c: ThemeColors) => StyleSheet.create({
-  // The backdrop (StudioBackdrop: the stage in the current light) shows through every screen.
+const makeStyles = (c: Palette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent'
@@ -832,15 +810,8 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12
   },
-  // --- Заставка ---
-  loadingWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32
-  },
+  screen: { flex: 1 },
   accountError: { paddingHorizontal: 16, paddingVertical: 10, gap: 6, alignItems: 'flex-start' },
-  // --- Тост: a slip over the tab bar (StageToast) ---
   toastLane: {
     position: 'absolute',
     left: 24,

@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { FittingRoom } from '../components/FittingRoom';
 import { WardrobeItem } from '../data/mock';
-import { OnSupport } from '../components/runway/support';
+import { OnSupport } from '../components/tryon/support';
 
 type Props = {
   items: WardrobeItem[];

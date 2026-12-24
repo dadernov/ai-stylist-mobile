@@ -2,8 +2,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Check, X } from 'lucide-react-native';
 import { useT } from '../constants/i18n';
-import { useGround } from './studio/PaperBackdrop';
-import { font } from './studio/studio';
+import { usePalette } from './kit/palette';
+import { font } from './kit/text';
 
 // Simple figures, no photos of people: what the try-on can read (fitted clothes, arms a little away
 // from the body, the whole figure in the frame) and what it has to guess at (a bulky coat, a bag).
@@ -29,10 +29,10 @@ function Bulky({ ink, scale }: { ink: string; scale: number }) {
   );
 }
 
-/** The good and the bad try-on photo as two figures, in the ink of whatever they stand on (a paper or the page). */
+/** The good and the bad try-on photo as two figures. */
 export function PhotoGuide({ size = 'md' }: { size?: 'md' | 'lg' }) {
   const t = useT();
-  const { ink, soft } = useGround();
+  const { ink, soft } = usePalette();
   const scale = size === 'lg' ? 1.6 : 1;
   return (
     <View style={[styles.row, size === 'lg' && styles.rowLarge]} accessible accessibilityLabel={t('Хорошее фото: облегающая одежда, полный рост, руки чуть в стороны. Неудачное: объёмная куртка или пальто, сумка в руках.')}>
@@ -60,5 +60,5 @@ const styles = StyleSheet.create({
   rowLarge: { gap: 56, paddingVertical: 12 },
   cell: { alignItems: 'center', gap: 8 },
   caption: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  text: { fontSize: 12, lineHeight: 16 }
+  text: { fontSize: 13, lineHeight: 18 }
 });

@@ -2,7 +2,7 @@ import { Dispatch, SetStateAction, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import type { WardrobeItem } from '../data/mock';
 import { applyTidy, nextToTidy, tidyFailure, tidyKey } from '../domain/cutoutMeta';
-import { isCutout } from '../components/studio/studio';
+import { isCutout } from '../domain/cutout';
 import { tidyGarment } from './ai';
 import { hasAiConsent } from './aiConsent';
 import { isPurged } from './accountStorage';

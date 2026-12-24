@@ -5,7 +5,7 @@ const ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: false }
 }).outputText, filename);
-const { isTap, dragOffset, releaseCloses, startTrack, stepTrack, dragFree, grabOffset, addSample, releaseVelocity, springVelocity, scrollAtTop, isZoomed } = require('../src/components/studio/sheetGesture.ts');
+const { isTap, dragOffset, releaseCloses, startTrack, stepTrack, dragFree, grabOffset, addSample, releaseVelocity, springVelocity, scrollAtTop, isZoomed } = require('../src/components/kit/sheetGesture.ts');
 
 assert.equal(isTap(0, 0, 100), true);
 assert.equal(isTap(4, 3, 200), true);
@@ -76,7 +76,7 @@ assert.equal(isZoomed(1), false);
 assert.equal(isZoomed(undefined), false);
 assert.equal(isZoomed(1.5), true);
 // A flick out of a scrolling list carries the scroll's speed: it closes only after real sheet travel.
-const { HANDOFF_FLICK_TRAVEL, DRAG_SLOP, BODY_DRAG_SLOP } = require('../src/components/studio/sheetGesture.ts');
+const { HANDOFF_FLICK_TRAVEL, DRAG_SLOP, BODY_DRAG_SLOP } = require('../src/components/kit/sheetGesture.ts');
 assert.equal(HANDOFF_FLICK_TRAVEL, 40);
 assert.equal(releaseCloses({ ...base, dy: 12, vy: 3, canDismiss: true, flickTravel: 40 }), false, 'a fast scroll to the top does not close');
 assert.equal(releaseCloses({ ...base, dy: 41, vy: 3, canDismiss: true, flickTravel: 40 }), true, 'a real flick after the handoff does');

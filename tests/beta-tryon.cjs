@@ -44,20 +44,17 @@ assert.equal(fit.startsByItself(v('done', ['arms'])), false, 'a warning is said 
 assert.equal(fit.startsByItself(v('failed')), false, 'never on an unchecked photo by itself');
 assert.equal(fit.startsByItself(v('done', ['arms']), { warningsToo: true }), true);
 assert.equal(fit.startsByItself(v('done', ['small']), { warningsToo: true }), false);
-assert.deepEqual(fit.knownProblems(['feet', 'x', 3]), ['feet']);
 
 // The plan from /auth/me: beta grants, the free daily default, an older server without one.
 const me = { login: 'a', plan: { kind: 'beta', credits: 25, used: 2, remaining: 23, renewsAt: '2027-01-12T00:00:00Z' } };
-const plan = plans.readPlan(me);
+const plan = plans.decodePlan(me.plan);
 assert.deepEqual({ ...plan, renewsAt: undefined }, { kind: 'beta', credits: 25, used: 2, remaining: 23, renewsAt: undefined });
 assert.equal(plan.renewsAt, Date.parse('2027-01-12T00:00:00Z'));
-assert.equal(plans.readPlan({ login: 'a' }), undefined);
-assert.equal(plans.readPlan({ plan: { kind: 'free', credits: null, remaining: null } }), undefined, 'no daily limit: nothing to show');
-assert.equal(plans.readPlan({ kind: 'beta', credits: 25, used: 25, remaining: 0 }).remaining, 0, 'a 429 body carries the plan itself');
-assert.equal(plans.planExhausted(plans.readPlan({ plan: { kind: 'beta', credits: 25, used: 25, remaining: 0 } })), true);
+assert.equal(plans.decodePlan(undefined), null);
+assert.equal(plans.decodePlan({ kind: 'free', credits: null, remaining: null }), null, 'no daily limit: nothing to show');
+assert.equal(plans.decodePlan({ kind: 'beta', credits: 25, used: 25, remaining: 0 }).remaining, 0);
+assert.equal(plans.planExhausted(plans.decodePlan({ kind: 'beta', credits: 25, used: 25, remaining: 0 })), true);
 assert.equal(plans.planExhausted(undefined), false, 'unknown never holds anything back');
-assert.equal(plans.planAfterStart(plan).remaining, 22);
-assert.equal(plans.planTime(1798675200), 1798675200000);
 
 // What a try-on that did not finish needs.
 const k = (status, error, p) => fail.failureKind({ status, error, plan: p });

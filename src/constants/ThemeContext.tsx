@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { darkColors, lightColors, ThemeColors } from './theme';
+import { Palette, PALETTES } from './theme';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -9,7 +9,7 @@ const STORAGE_KEY = 'themeMode';
 type ThemeContextValue = {
   mode: ThemeMode;
   isDark: boolean;
-  colors: ThemeColors;
+  colors: Palette;
   setMode: (mode: ThemeMode) => void;
   toggle: () => void;
 };
@@ -17,7 +17,7 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue>({
   mode: 'light',
   isDark: false,
-  colors: lightColors,
+  colors: PALETTES.light,
   setMode: () => {},
   toggle: () => {}
 });
@@ -45,7 +45,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return {
       mode,
       isDark,
-      colors: isDark ? darkColors : lightColors,
+      colors: isDark ? PALETTES.dark : PALETTES.light,
       setMode,
       toggle: () => setMode(isDark ? 'light' : 'dark')
     };
@@ -59,7 +59,7 @@ export function useTheme() {
 }
 
 // Хелпер: строит StyleSheet из текущей палитры и мемоизирует по цветам.
-export function useThemedStyles<T>(factory: (colors: ThemeColors) => T): T {
+export function useThemedStyles<T>(factory: (colors: Palette) => T): T {
   const { colors } = useTheme();
   return useMemo(() => factory(colors), [colors]);
 }

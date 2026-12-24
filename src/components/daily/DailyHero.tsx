@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Heart, Share2 } from 'lucide-react-native';
+import { AlertCircle, CloudSun, EyeOff, Heart, Share2, Shirt } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
 import { useT } from '../../constants/i18n';
 import { useTheme } from '../../constants/ThemeContext';
@@ -13,26 +13,28 @@ import { AppPressable } from '../AppPressable';
 import { usePlan } from '../beta/PlanContext';
 import { useGenerationDock } from '../GenerationDock';
 import { LookActionRow } from '../LookVote';
-import { Board } from '../lineup/Board';
-import { tryOnLine } from '../runway/statusLine';
-import { useFailureReason } from '../runway/FailureScreen';
+import { Board } from '../board/Board';
+import { tryOnLine } from '../tryon/statusLine';
+import { useFailureReason } from '../tryon/FailureScreen';
 import { useSaveLook } from '../SaveLook';
 import { useShareChoice } from '../SharePoster';
-import { Flash } from '../stage/Flash';
-import { useStageScene } from '../stage/StageBackdrop';
-import { StageButton } from '../stage/StageButton';
-import { StageEmpty } from '../stage/StageEmpty';
-import { SquareButton } from '../stage/SquareButton';
-import { useStageColors } from '../stage/tokens';
+import { Flash } from '../kit/Flash';
+import { Button } from '../kit/Button';
+import { EmptyState } from '../kit/EmptyState';
+import { IconButton } from '../kit/IconButton';
+import { RADIUS, TYPE } from '../../constants/theme';
+import { alpha, usePalette } from '../kit/palette';
+import { PieceStrip, STRIP_H } from '../kit/PieceStrip';
+import { display, fitLines, font } from '../kit/text';
+import { useReducedMotion } from '../kit/motion';
 import { DevelopingImage } from '../studio/DevelopingImage';
-import { display, fitLines, font, useReducedMotion } from '../studio/studio';
 import { useImageAspect } from '../studio/useImageAspect';
 import { DailyHeroInput } from './heroInput';
 import { useDailyTryOn } from './useDailyTryOn';
 
 const NATIVE = Platform.OS !== 'web';
-/** The title block over the hero: «Образ дня» (Inter Tight 800, 28 pt) and the weather line under it. */
-const TITLE_H = 34 + 24;
+/** The title block over the hero: «Образ дня» and the weather line under it. */
+const TITLE_H = 38 + 24;
 /**
  * Under the board (or the try-on running in its place): the name and the line take three lines together (a long name
  * two and the line one, else one and two), then the buttons. The same height either way: nothing moves.
@@ -43,7 +45,6 @@ const BELOW_BOARD = 14 + TEXT_H + 14 + 52 + 14;
 const BELOW_PHOTO = 56 + 4 + 21 + 16 + 52 + 14;
 const OVERLAP = 30;
 /** The strip of the look's pieces laid over the photo's foot, on a phone with the room for it. */
-const STRIP_H = 64;
 const STRIP_FROM = 460;
 /** A name that will not fit one line at 22 pt (Golos semibold runs about half its size a letter): it takes two. */
 const nameLines = (title: string, width: number) => (title.length * 11.6 > width ? 2 : 1);
@@ -64,7 +65,7 @@ const nameLines = (title: string, width: number) => (title.length * 11.6 > width
  */
 export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroInput; login: string; items: WardrobeItem[]; modelUri?: string }) {
   const t = useT();
-  const c = useStageColors();
+  const c = usePalette();
   const { isDark } = useTheme();
   const reduced = useReducedMotion();
   const { width } = useWindowDimensions();
@@ -86,7 +87,6 @@ export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroI
   // A one-line name sits lower, by the line it does not take: the buttons stay where they are.
   const photoTextTop = photoHeight - OVERLAP + (nameLines(input.title, width - 40) > 1 ? 0 : 28);
 
-  useStageScene({ light: phase === 'photo' ? 'none' : 'spot', floor: Math.min(0.9, (stageTop + boardHeight) / Math.max(1, input.viewport + input.topInset)) });
 
   // The board gives way to the running try-on in its place (a cross-fade), and the try-on to the photo under the flash.
   const running = phase === 'generating';
@@ -103,7 +103,7 @@ export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroI
 
   const title = (
     <View style={[styles.titleBlock, { top: titleTop, paddingRight: 20 + input.helpRoom }]} pointerEvents="box-none">
-      <Text accessibilityRole="header" allowFontScaling={false} style={[display(800, t('Образ дня')), styles.title, (width < 360 || input.helpRoom > 0) && width < 400 && styles.titleNarrow, { color: c.ink }]}
+      <Text accessibilityRole="header" allowFontScaling={false} style={[TYPE.screen, display(t('Образ дня')), width < 360 && styles.titleNarrow, { color: c.ink }]}
         {...fitLines(t('Образ дня'), 1, 0.8)}>{t('Образ дня')}</Text>
       {input.weatherLine ? (
         <AppPressable accessibilityRole="button" accessibilityLabel={`${t('Погода и стиль')}: ${input.weatherLine}`} hitSlop={10} onPress={input.onWeather} style={styles.subPress}>
@@ -124,7 +124,7 @@ export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroI
     return frame(input.viewport, <>
       {title}
       <View style={[styles.calm, { top: stageTop }]}>
-        <StageEmpty title={input.state === 'empty' ? t('Добавь вещи в гардероб, чтобы подобрать сочетания.') : t('Чтобы собрать образ, добавь верх и низ — или платье.')}
+        <EmptyState icon={Shirt} title={input.state === 'empty' ? t('Добавь вещи в гардероб, чтобы подобрать сочетания.') : t('Чтобы собрать образ, добавь верх и низ — или платье.')}
           actionLabel={t('К гардеробу')} onAction={input.onWardrobe} />
       </View>
     </>);
@@ -135,7 +135,7 @@ export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroI
     return frame(stageTop + 250, <>
       {title}
       <View style={[styles.calm, { top: stageTop }]}>
-        <StageEmpty title={miss ? t('Сегодня без образа дня') : t('Все образы дня скрыты')} hint={miss ? input.fix : t('Их можно вернуть.')}
+        <EmptyState icon={miss ? CloudSun : EyeOff} title={miss ? t('Сегодня без образа дня') : t('Все образы дня скрыты')} hint={miss ? input.fix : t('Их можно вернуть.')}
           actionLabel={miss ? (input.fixAdds ? t('Добавить') : t('Погода и стиль')) : t('Вернуть')}
           onAction={miss ? (input.fixAdds ? input.onWardrobe : input.onTuning) : input.onRestore} />
       </View>
@@ -145,11 +145,11 @@ export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroI
   if (phase === 'photo' && job?.result) {
     return frame(heroHeight, <>
       <HeroPhoto uri={job.result.imageUri} width={width} height={photoHeight} topInset={input.topInset} onOpen={() => dock.open(job.id)} />
-      {photoHeight >= STRIP_FROM ? <PieceStrip items={input.selection!} width={width - 40} style={{ top: photoTextTop - 14 - STRIP_H }} /> : null}
+      {photoHeight >= STRIP_FROM ? <PieceStrip items={input.selection!} width={width - 40} style={[styles.strip, { top: photoTextTop - 14 - STRIP_H }]} /> : null}
       {title}
       <View style={[styles.below, { top: photoTextTop }]}>
         <AppPressable accessibilityRole="button" feedback={false} accessibilityLabel={`${input.title}. ${input.line}`} accessibilityHint={t('Открыть образ')} onPress={input.onOpen}>
-          <Text style={[font('semibold'), styles.name, { color: c.ink }]} numberOfLines={2}>{input.title}</Text>
+          <Text style={[TYPE.title, display(input.title), { color: c.ink }]} numberOfLines={2}>{input.title}</Text>
           <Text style={[font('regular'), styles.photoLine, { color: c.soft }]} numberOfLines={1}>{input.line || input.selection!.map(item => item.name).join(', ')}</Text>
         </AppPressable>
         <PhotoActions job={job} login={login} title={input.title} items={input.selection!} />
@@ -165,9 +165,9 @@ export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroI
     : input.line;
   return frame(heroHeight, <>
     {title}
-    <View style={[styles.stage, { top: stageTop, height: boardHeight, borderColor: c.line }]}>
+    <View style={[styles.stage, { top: stageTop, height: boardHeight }]}>
       {ready ? <Animated.View pointerEvents={running ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, { opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
-        <Board items={input.selection!} width={width} height={boardHeight} onPiece={() => input.onOpen()} accessibilityLabel={input.title} />
+        <Board items={input.selection!} width={width - 40} height={boardHeight} onPiece={() => input.onOpen()} accessibilityLabel={input.title} />
       </Animated.View> : null}
       {running && job ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]}>
         <DevelopingImage key={job.id} revealKey={job.id} photoUri={job.progress?.previewUrl || job.sourceUri || modelUri || null} resultUri={job.status === 'succeeded' ? job.result?.imageUri || null : null}
@@ -182,19 +182,19 @@ export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroI
       <AppPressable accessibilityRole="button" feedback={false} disabled={!ready} accessibilityLabel={ready ? `${input.title}. ${lineText}` : lineText}
         accessibilityHint={ready ? t('Открыть образ') : undefined} onPress={input.onOpen}>
         <View style={styles.textBlock}>
-          <Text style={[font('semibold'), styles.name, { color: ready ? c.ink : c.faint }]} numberOfLines={twoLines ? 2 : 1}>{ready ? input.title : ' '}</Text>
+          <Text style={[TYPE.title, display(input.title), { color: ready ? c.ink : c.faint }]} numberOfLines={twoLines ? 2 : 1}>{ready ? input.title : ' '}</Text>
           <View style={styles.lineRow}>
-            {phase === 'failed' ? <View style={[styles.dot, { backgroundColor: c.tally }]} /> : null}
+            {phase === 'failed' ? <AlertCircle size={15} strokeWidth={1.75} color={c.accent} /> : null}
             <Text accessibilityLiveRegion={running ? 'polite' : undefined} style={[font('regular'), styles.line, { color: phase === 'failed' ? c.ink : c.soft }]} numberOfLines={twoLines ? 1 : 2}>{lineText}</Text>
           </View>
         </View>
       </AppPressable>
       <View style={styles.actions}>
         {!ready ? null : running && job ? (
-          <StageButton variant="secondary" label={t('Открыть примерку')} onPress={() => dock.open(job.id)} />
+          <Button variant="secondary" label={t('Открыть примерку')} onPress={() => dock.open(job.id)} />
         ) : input.save ? (
           <LookActionRow look={input.save} onAdded={input.onSaved}>
-            <StageButton label={t('Примерить')} onPress={input.onTryOn} />
+            <Button label={t('Примерить')} onPress={input.onTryOn} />
           </LookActionRow>
         ) : null}
       </View>
@@ -215,7 +215,7 @@ function failedLine(job: { status: 'pending' | 'succeeded' | 'failed' | 'retry';
 /** The finished look edge to edge, its top under the status bar; a soft shade at the top for the title and into the stage at its foot. */
 function HeroPhoto({ uri, width, height, topInset, onOpen }: { uri: string; width: number; height: number; topInset: number; onOpen: () => void }) {
   const t = useT();
-  const c = useStageColors();
+  const c = usePalette();
   const aspect = useImageAspect(uri);
   // Covers the box without distortion: the picture's own shape scaled up, the head kept (the crop falls mostly to the feet).
   const rect = useMemo(() => {
@@ -224,8 +224,8 @@ function HeroPhoto({ uri, width, height, topInset, onOpen }: { uri: string; widt
     const w = scale * shape, h = scale;
     return { left: (width - w) / 2, top: -(h - height) * 0.18, width: w, height: h };
   }, [aspect, width, height]);
-  const clear = c.show ? 'rgba(8,8,10,0)' : 'rgba(243,242,239,0)';
-  const veil = c.show ? 'rgba(8,8,10,0.72)' : 'rgba(243,242,239,0.82)';
+  const clear = alpha(c.ground, 0);
+  const veil = alpha(c.ground, 0.8);
   return (
     <View style={[styles.photo, { height }]}>
       <AppPressable feedback={false} accessibilityRole="imagebutton" accessibilityLabel={t('Открыть примерку')} onPress={onOpen} style={StyleSheet.absoluteFill}>
@@ -233,23 +233,6 @@ function HeroPhoto({ uri, width, height, topInset, onOpen }: { uri: string; widt
       </AppPressable>
       <LinearGradient pointerEvents="none" colors={[veil, clear]} style={[styles.shadeTop, { height: topInset + 120 }]} />
       <LinearGradient pointerEvents="none" colors={[clear, c.ground]} locations={[0, 0.92]} style={[styles.shadeBottom, { height: Math.round(height * 0.42) }]} />
-    </View>
-  );
-}
-
-/** The look's pieces in one row of equal cells over the photo's foot (A: «уже на тебе»): each whole, on the stage's ground. */
-function PieceStrip({ items, width, style }: { items: WardrobeItem[]; width: number; style: object }) {
-  const c = useStageColors();
-  const shown = items.filter(item => item.imageUri).slice(0, 5);
-  const cell = Math.floor(Math.min(STRIP_H * 1.3, width / Math.max(4, shown.length)));
-  const pad = 8;
-  return (
-    <View pointerEvents="none" style={[styles.strip, { width: cell * shown.length, borderColor: c.line, backgroundColor: c.show ? 'rgba(8,8,10,0.55)' : 'rgba(243,242,239,0.7)' }, style]}>
-      {shown.map((item, n) => (
-        <View key={item.id} style={[styles.stripCell, { width: cell, borderLeftWidth: n ? StyleSheet.hairlineWidth : 0, borderColor: c.line }]}>
-          <Image source={{ uri: item.imageUri }} resizeMode="contain" resizeMethod="resize" fadeDuration={0} style={{ width: cell - pad * 2, height: STRIP_H - pad * 2 }} />
-        </View>
-      ))}
     </View>
   );
 }
@@ -263,9 +246,9 @@ function PhotoActions({ job, login, title, items }: { job: Parameters<typeof loo
   const uri = job.result?.imageUri;
   return (
     <View style={[styles.actions, styles.photoActions]}>
-      <StageButton label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={Heart} busy={favorite.busy} variant={favorite.saved ? 'secondary' : 'primary'}
+      <Button label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={Heart} busy={favorite.busy} variant={favorite.saved ? 'secondary' : 'primary'}
         onPress={() => { void favorite.toggle(); }} style={styles.grow} />
-      <SquareButton icon={Share2} size={52} label={t('Поделиться')} onPress={() => { if (uri) sharing.offer({ uri, items, title }); }} />
+      <IconButton icon={Share2} size={52} label={t('Поделиться')} onPress={() => { if (uri) sharing.offer({ uri, items, title }); }} />
       {sharing.sheet}
     </View>
   );
@@ -273,17 +256,14 @@ function PhotoActions({ job, login, title, items }: { job: Parameters<typeof loo
 
 const styles = StyleSheet.create({
   titleBlock: { position: 'absolute', left: 20, right: 0, zIndex: 2 },
-  title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
-  titleNarrow: { fontSize: 26, lineHeight: 34 },
+  titleNarrow: { fontSize: 27 },
   subPress: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 24, justifyContent: 'center' },
   sub: { fontSize: 15, lineHeight: 21 },
   link: { textDecorationLine: 'underline' },
   calm: { position: 'absolute', left: 20, right: 20 },
-  stage: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  stage: { position: 'absolute', left: 20, right: 20, borderRadius: RADIUS.card, borderCurve: 'continuous', overflow: 'hidden' },
   below: { position: 'absolute', left: 20, right: 20 },
-  name: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
   lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 4 },
-  dot: { width: 6, height: 6, borderRadius: 3, marginTop: 8 },
   line: { flex: 1, fontSize: 15, lineHeight: 21 },
   photoLine: { fontSize: 15, lineHeight: 21, marginTop: 4 },
   actions: { marginTop: 14, minHeight: 52 },
@@ -292,7 +272,6 @@ const styles = StyleSheet.create({
   photo: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
   shadeTop: { position: 'absolute', left: 0, right: 0, top: 0 },
   shadeBottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  strip: { position: 'absolute', left: 20, height: STRIP_H, flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderRadius: 2, overflow: 'hidden' },
-  stripCell: { height: STRIP_H, alignItems: 'center', justifyContent: 'center' },
+  strip: { position: 'absolute', left: 20 },
   textBlock: { height: TEXT_H },
 });

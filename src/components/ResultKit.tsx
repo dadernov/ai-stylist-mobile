@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Image, Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { Check, Download, Heart, LucideIcon, Share2, Shirt } from 'lucide-react-native';
+import { Animated, Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Check, Download, Heart, Share2 } from 'lucide-react-native';
 import { useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
 import { WardrobeItem } from '../data/mock';
@@ -9,15 +9,14 @@ import { saveTryOnToGallery } from '../services/tryOnExport';
 import { AppPressable } from './AppPressable';
 import { useFavorites, useSaveLook } from './SaveLook';
 import { createDoubleTap } from './studio/doubleTap';
-import { stageColors } from './stage/tokens';
-import { ACTION_GAP, PIECE_SIZE, RESULT_RADIUS } from './studio/resultLayout';
-import { StageButton } from './stage/StageButton';
-import { pictureFit } from './studio/imageFit';
-import { useImageAspect } from './studio/useImageAspect';
-import { FittedFrame } from './ui/FittedFrame';
-import { SheetGestureBlock } from './studio/SheetHandle';
-import { font, glassEdge, glassFill, INK, INK_ON_DARK, isCutout, useReducedMotion, VIEWER_BLACK } from './studio/studio';
-import { SheetStrip } from './ui/FormScrollView';
+import { RADIUS } from '../constants/theme';
+import { alpha, paletteFor, usePalette } from './kit/palette';
+import { IconButton } from './kit/IconButton';
+import { Button } from './kit/Button';
+import { SheetGestureBlock } from './kit/SheetHandle';
+import { font } from './kit/text';
+import { useReducedMotion } from './kit/motion';
+import { ACTION_GAP } from './studio/resultLayout';
 import { ZoomableImage } from './ui/ZoomableImage';
 
 /** The one way to the gallery from a finished look: the state of the button, and an error to say. */
@@ -70,98 +69,34 @@ export function ResultActions({ gallery, save, onAgain, againDisabled, onUnsave 
   return (
     <View style={styles.actions}>
       <View style={styles.row}>
-        <StageButton label={t(save.saved ? 'В избранном' : 'В избранное')} accessibilityLabel={t(save.saved ? 'В избранном' : 'В избранное')}
+        <Button label={t(save.saved ? 'В избранном' : 'В избранное')} accessibilityLabel={t(save.saved ? 'В избранном' : 'В избранное')}
           icon={narrow ? undefined : Heart} busy={save.busy} variant={save.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.cell}
           onPress={() => { if (save.saved && onUnsave) onUnsave(); else void save.toggle(); }} />
-        <StageButton variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} accessibilityLabel={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')}
+        <Button variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} accessibilityLabel={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')}
           icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download} busy={gallery.status === 'saving'} compact={narrow} style={styles.cell}
           onPress={() => { void gallery.save(); }} />
       </View>
-      <StageButton variant="link" label={t('Примерить снова')} disabled={againDisabled} onPress={onAgain} style={styles.again} />
-      {message ? <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: colors.danger }]} numberOfLines={2}>{message}</Text>
-        : gallery.note ? <Text accessibilityLiveRegion="polite" style={[font('regular'), styles.error, { color: colors.muted }]} numberOfLines={2}>{gallery.note}</Text> : null}
+      <Button variant="link" label={t('Примерить снова')} disabled={againDisabled} onPress={onAgain} style={styles.again} />
+      {message ? <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: colors.accent }]} numberOfLines={2}>{message}</Text>
+        : gallery.note ? <Text accessibilityLiveRegion="polite" style={[font('regular'), styles.error, { color: colors.soft }]} numberOfLines={2}>{gallery.note}</Text> : null}
     </View>
   );
 }
 
-/**
- * A piece's little square: the cut-out on its own paper (a photo with a ground as a print in a white border). The paper
- * needs the garment's colour (`item`); a caller that hands only a name and a picture gets the light stage instead. Its
- * name stands beside it in words, so the picture is not read out again.
- */
-function PieceSwatch({ imageUri, item: _item }: { imageUri?: string; item?: WardrobeItem }) {
-  // On the stage's raised ground, the same for every piece (the coloured papers of the older designs are gone).
-  const { isDark } = useTheme();
-  const ground = stageColors(isDark).raised;
-  const quiet = stageColors(isDark).soft;
-  return (
-    <View style={[styles.swatch, { backgroundColor: ground }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {imageUri ? isCutout(imageUri)
-        ? <Image source={{ uri: imageUri }} resizeMode="contain" style={styles.swatchCutout} />
-        : <View style={styles.swatchPrint}><Image source={{ uri: imageUri }} resizeMode="contain" style={styles.fill} /></View>
-        : <Shirt size={18} strokeWidth={1.4} color={quiet} />}
-    </View>
-  );
-}
-
-/** The look's pieces under its cover: each a little square and its name in Jost, scrolled sideways when there are many. */
-export function ResultPieces({ items, onPress }: { items: { id: string; name: string; imageUri?: string; item?: WardrobeItem }[]; onPress?: (id: string) => void }) {
-  const t = useT();
-  const { colors } = useTheme();
-  if (!items.length) return null;
-  return (
-    <SheetStrip showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripRow}>
-      {items.map(piece => {
-        const body = (
-          <View style={styles.piece}>
-            <PieceSwatch imageUri={piece.imageUri} item={piece.item} />
-            <Text style={[font('regular'), styles.pieceName, { color: colors.text }]} numberOfLines={2}>{piece.name}</Text>
-          </View>
-        );
-        return onPress && piece.item
-          ? <AppPressable key={piece.id} haptics="selection" accessibilityRole="button" accessibilityLabel={t('Открыть вещь: {name}', { name: piece.name })} onPress={() => onPress(piece.id)}>{body}</AppPressable>
-          : <View key={piece.id}>{body}</View>;
-      })}
-    </SheetStrip>
-  );
-}
-
-/** A control standing on a photo: a squared slip of the stage's glass fill (over photos only), an icon or a short word. */
-export function PhotoButton({ icon: Icon, label, a11y, onPress, selected }: { icon?: LucideIcon; label?: string; a11y: string; onPress: () => void; selected?: boolean }) {
-  const { isDark } = useTheme();
-  const ink = isDark ? INK_ON_DARK : INK;
-  return (
-    <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={selected === undefined ? undefined : { selected }}
-      onPress={onPress} style={styles.photoButton}>
-      <View style={[styles.photoButtonBody, label ? styles.photoButtonWords : null, { borderColor: glassEdge(isDark) }]}>
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: glassFill(isDark) }]} />
-        {/* In a View: on the web a bare svg would paint under the glass laid out absolutely behind it. */}
-        {Icon ? <View><Icon size={17} strokeWidth={1.8} color={ink} /></View> : null}
-        {label ? <Text style={[font('medium'), styles.photoButtonLabel, { color: ink }]} numberOfLines={1}>{label}</Text> : null}
-      </View>
-    </AppPressable>
-  );
-}
-
-/**
- * «До | После» on the photo: two segments on the glass, the lit one is what the frame shows NOW (never what a tap gives).
- * A tap on the other segment wipes to it.
- */
+/** «До | После» on the photo: the lit part is what the frame shows now (never what a tap gives); a tap on the other wipes to it. */
 export function PhotoCompare({ before, onChange }: { before: boolean; onChange: (before: boolean) => void }) {
   const t = useT();
-  const { isDark } = useTheme();
-  const ink = isDark ? INK_ON_DARK : INK;
+  const c = usePalette();
   const options: { before: boolean; label: string }[] = [{ before: true, label: t('До') }, { before: false, label: t('После') }];
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={t('До и после')} style={[styles.compare, { borderColor: glassEdge(isDark) }]}>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: glassFill(isDark) }]} />
+    <View accessibilityRole="radiogroup" accessibilityLabel={t('До и после')} style={[styles.compare, { backgroundColor: c.veil }]}>
       {options.map(option => {
         const on = option.before === before;
         return (
           <AppPressable key={option.label} haptics="selection" feedback={false} accessibilityRole="radio" accessibilityState={{ checked: on }}
             accessibilityLabel={option.before ? t('Показать исходное фото') : t('Показать результат')} hitSlop={{ top: 4, bottom: 4 }}
-            onPress={() => { if (!on) onChange(option.before); }} style={[styles.compareSegment, on ? { backgroundColor: ink } : null]}>
-            <Text style={[font(on ? 'semibold' : 'medium'), styles.photoButtonLabel, { color: on ? (isDark ? INK : '#FFFFFF') : ink }]} numberOfLines={1}>{option.label}</Text>
+            onPress={() => { if (!on) onChange(option.before); }} style={[styles.compareSegment, on ? { backgroundColor: c.primary } : null]}>
+            <Text style={[font(on ? 'semibold' : 'medium'), styles.compareLabel, { color: on ? c.onPrimary : c.ink }]} numberOfLines={1}>{option.label}</Text>
           </AppPressable>
         );
       })}
@@ -177,23 +112,9 @@ export function ResultPhotoControls({ onShare, compare, children }: { onShare?: 
       {compare ? <PhotoCompare before={compare.before} onChange={compare.onChange} /> : <View />}
       <View style={styles.controlsRight}>
         {children}
-        {onShare ? <PhotoButton icon={Share2} a11y={t('Поделиться')} onPress={onShare} /> : null}
+        {onShare ? <IconButton onPhoto icon={Share2} label={t('Поделиться')} onPress={onShare} /> : null}
       </View>
     </View>
-  );
-}
-
-/** A stored result in its own shape, opening full screen on a tap, its controls on the picture itself. Fills the height left in its column. */
-export function ResultPicture({ uri, onOpen, children }: { uri: string; onOpen: () => void; children?: ReactNode }) {
-  const t = useT();
-  const aspect = useImageAspect(uri);
-  return (
-    <FittedFrame aspect={aspect} radius={RESULT_RADIUS} style={styles.picture}>
-      <AppPressable style={StyleSheet.absoluteFill} accessibilityRole="imagebutton" accessibilityLabel={t('Открыть во весь экран')} onPress={onOpen}>
-        <Image source={{ uri }} resizeMode={pictureFit(aspect)} style={StyleSheet.absoluteFill} />
-      </AppPressable>
-      {children}
-    </FittedFrame>
   );
 }
 
@@ -206,10 +127,7 @@ export function PhotoViewer({ uri, onClose, inSheet }: { uri: string | null; onC
       <Modal transparent animationType="fade" visible={Boolean(uri)} onRequestClose={onClose}>
         <View style={styles.viewer}>
           {uri ? <ZoomableImage uri={uri} style={styles.viewerImage} /> : null}
-          {/* On black in either theme: a squared white button. */}
-          <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Закрыть')} onPress={onClose} style={styles.viewerClose}>
-            <View style={styles.viewerPill}><Text style={[font('medium'), styles.viewerLabel]}>{t('Закрыть')}</Text></View>
-          </AppPressable>
+          <Button tone="dark" variant="secondary" label={t('Закрыть')} onPress={onClose} style={styles.viewerClose} />
         </View>
       </Modal>
     </>
@@ -247,40 +165,24 @@ export function HeartBurst({ shot }: { shot: number }) {
   }, [shot]);
   return (
     <Animated.View pointerEvents="none" style={[styles.burst, { opacity: fade, transform: [{ scale: bloom }] }]}>
-      <Heart size={88} strokeWidth={1.2} color="#FFFFFF" fill="#FFFFFF" />
+      <Heart size={88} strokeWidth={1.4} color={paletteFor(true).accent} fill={paletteFor(true).accent} />
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  picture: { flex: 1, minHeight: 150 },
   actions: { gap: 6 },
   row: { flexDirection: 'row', gap: ACTION_GAP },
   cell: { flex: 1, minWidth: 0 },
   again: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 },
-  compare: { flexDirection: 'row', height: 38, borderRadius: 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, padding: 3, gap: 2 },
-  compareSegment: { minWidth: 52, borderRadius: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  spinner: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  error: { fontSize: 12, lineHeight: 16 },
-  strip: { flexGrow: 0, height: PIECE_SIZE },
-  stripRow: { gap: 16 },
-  piece: { flexDirection: 'row', alignItems: 'center', gap: 8, height: PIECE_SIZE },
-  swatch: { width: PIECE_SIZE, height: PIECE_SIZE, borderRadius: RESULT_RADIUS, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  swatchCutout: { width: '84%', height: '84%' },
-  // A photo with its own ground: a print, whole, on a white border.
-  swatchPrint: { width: '74%', height: '80%', padding: 2, backgroundColor: '#FFFFFF', borderRadius: 2 },
-  fill: { flex: 1 },
-  pieceName: { fontSize: 13, lineHeight: 16, maxWidth: 132 },
-  photoButton: { borderRadius: 2 },
-  photoButtonBody: { minWidth: 38, height: 38, borderRadius: 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
-  photoButtonWords: { paddingHorizontal: 14 },
-  photoButtonLabel: { fontSize: 14, lineHeight: 18 },
-  controls: { position: 'absolute', top: 10, left: 10, right: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', alignItems: 'flex-start' },
+  error: { fontSize: 13, lineHeight: 18 },
+  compare: { flexDirection: 'row', height: 40, borderRadius: RADIUS.tile, borderCurve: 'continuous', padding: 3 },
+  compareSegment: { minWidth: 56, borderRadius: RADIUS.tile - 3, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  compareLabel: { fontSize: 15, lineHeight: 20 },
+  controls: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', alignItems: 'flex-start' },
   controlsRight: { flexDirection: 'row', gap: 8 },
-  viewer: { flex: 1, backgroundColor: VIEWER_BLACK, justifyContent: 'center', padding: 16 },
+  viewer: { flex: 1, backgroundColor: alpha(paletteFor(true).ground, 0.96), justifyContent: 'center', padding: 16 },
   viewerImage: { width: '100%', height: '86%', flex: 0 },
-  viewerClose: { alignSelf: 'center', marginTop: 12, borderRadius: 2 },
-  viewerPill: { minHeight: 44, paddingHorizontal: 22, borderRadius: 2, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  viewerLabel: { color: INK, fontSize: 15, lineHeight: 20 },
+  viewerClose: { alignSelf: 'center', minWidth: 160, marginTop: 12 },
   burst: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', opacity: 0 },
 });

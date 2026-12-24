@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Image } from 'react-native';
 import type { WardrobeItem } from '../../data/mock';
-import { isCutout } from './studio';
-import { CARD_ASPECT, type Aspects } from './lookLayout';
+import { isCutout } from '../../domain/cutout';
+
+/** Width ÷ height of each piece's picture, by item id (a cut-out is cropped to the garment by the server). */
+export type Aspects = Record<string, number | undefined>;
+/** A photo with its own ground is shown as a card of this shape. */
+const CARD_ASPECT = 0.8;
 
 // The server crops a cut-out to the garment (alpha > 32, a 4 % margin), so the picture's own shape is the
 // garment's. Measured once per picture for the whole session.

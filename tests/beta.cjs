@@ -101,11 +101,11 @@ assert.ok(ai.includes("form.append('kind', fields.kind)"), 'the kind field is se
 const welcome = read('src/components/beta/BetaWelcome.tsx');
 assert.ok(welcome.includes('remindedThisLaunch') && !/AppState/.test(welcome), 'once per cold launch, not on every foreground');
 assert.ok(!welcome.includes('Больше не напоминать'), 'no opt-out until the owner asks');
-for (const file of ['src/components/FittingRoom.tsx', 'src/components/GenerationStage.tsx', 'src/components/runway/FailureScreen.tsx', 'src/screens/ProfileScreen.tsx'])
+for (const file of ['src/components/FittingRoom.tsx', 'src/components/GenerationStage.tsx', 'src/components/tryon/FailureScreen.tsx', 'src/screens/ProfileScreen.tsx'])
   assert.ok(read(file).includes('useMoreTryons('), `${file}: the limit asks for more try-ons`);
 assert.ok(appSource.includes('<HelpPill top={insets.top + 12} onPress={() => onSupport({ screen: activeTab })} />'), '«Помощь» on every tab, same place');
 assert.ok(appSource.includes("onSupport({ screen: 'first-look' })"), '«Помощь» on the first run too');
-for (const file of ['src/components/wardrobe/Collection.tsx', 'src/components/FittingRoom.tsx', 'src/screens/RecommendationsScreen.tsx', 'src/components/contact/RollFilter.tsx'])
+for (const file of ['src/components/wardrobe/Collection.tsx', 'src/components/FittingRoom.tsx', 'src/screens/RecommendationsScreen.tsx', 'src/components/looks/LooksHeader.tsx'])
   assert.ok(read(file).includes('useHelpRoom()'), `${file}: the title row keeps clear of «Помощь»`);
 assert.ok(profile.includes("t('Написать в поддержку')"), 'the big support button stays in Profile');
 

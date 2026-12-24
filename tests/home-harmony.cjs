@@ -1,5 +1,5 @@
 // «Образ дня» harmony: Образы in two columns with a gentle parallax and the newest look as the hero; the wardrobe without
-// its giant number, the choice «Примерить · N вещи» and «На тебе»; the full-bleed result; «Советы стилиста».
+// its giant number, the choice «Примерить N вещи» and «На тебе»; the full-bleed result; «Советы стилиста».
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,7 +11,7 @@ const src = path.join(__dirname, '../src');
 const read = file => fs.readFileSync(path.join(src, file), 'utf8');
 
 // --- Образы: the hero, then two columns of one row height; the right column starts lower and rises into line.
-const c = require(path.join(src, 'components/contact/contact.ts'));
+const c = require(path.join(src, 'components/looks/grid.ts'));
 for (const width of [280, 350, 660]) {
   const g = c.gridGeometry(width);
   assert.equal(g.heroWidth, width, `${width}: the hero takes the whole content`);
@@ -22,13 +22,13 @@ for (const width of [280, 350, 660]) {
 }
 assert.deepEqual(c.gridRows(['h', 'a', 'b', 'c']), [['a', 'b'], ['c']], 'the hero leads; pairs after it');
 assert.deepEqual(c.gridRows(['h']), [], 'one look: the hero alone');
-const grid = read('components/contact/LooksGrid.tsx');
+const grid = read('components/looks/LooksGrid.tsx');
 assert.match(grid, /Animated\.event\(\[\{ nativeEvent: \{ contentOffset: \{ y: scrollY \} \} \}\], \{ useNativeDriver: NATIVE \}\)/, 'the scroll drives the parallax natively');
 assert.match(grid, /transform: \[\{ translateY: rise \}\]/, 'only a transform moves');
 assert.match(grid, /getItemLayout/, 'rows of one height');
 
 // --- The stylist's line: only what the look's judgement said; a problem is never hidden behind a compliment.
-const s = require(path.join(src, 'components/stage/stylist.ts'));
+const s = require(path.join(src, 'components/kit/stylist.ts'));
 assert.equal(s.stylistLine(null), null);
 assert.equal(s.stylistLine({ reasons: [], problems: [], tips: [], criteria: [] }), null, 'nothing true to say: nothing');
 assert.equal(s.stylistLine({ reasons: ['Кожанка добавляет слой.'], problems: ['Неполный образ: добавь обувь.'] }), 'Неполный образ: добавь обувь.');
@@ -40,14 +40,14 @@ const facts = s.resultFacts({ reasons: ['Шёлк смягчает деним.']
 assert.deepEqual(facts.problems, [], 'a result does not ask for more pieces');
 assert.ok(!facts.criteria.some(one => one.key === 'set'));
 assert.deepEqual(s.resultFacts({ reasons: [], criteria: [{ key: 'weather', status: 'bad', note: 'Холодно без куртки.' }] }).problems, ['Холодно без куртки.'], 'the weather\'s warning stays');
-const line = read('components/stage/StylistLine.tsx');
+const line = read('components/kit/StylistLine.tsx');
 assert.match(line, /tips\.get\(login\) === true/, 'off until turned on');
 assert.match(line, /accountKey\(login, STYLIST_TIPS_KEY\)/, 'kept per account');
-assert.match(read('components/stage/index.ts'), /export \{ StylistLine, useStylistTips/, 'home-daily takes it from the stage');
+assert.match(read('components/kit/index.ts'), /export \{ StylistLine, useStylistTips/, 'home-daily takes it from the kit');
 assert.match(read('screens/ProfileScreen.tsx'), /t\('Советы стилиста'\)[\s\S]*stylistTips\.setEnabled/, 'the switch in Profile');
 
 // --- The choice for one try-on: the same rules in Примерка and Гардероб.
-const { toggleChoice } = require(path.join(src, 'components/runway/choice.ts'));
+const { toggleChoice } = require(path.join(src, 'components/tryon/choice.ts'));
 const piece = (id, section, category) => ({ id, section, category, name: id, color: '', season: '', pattern: '', tags: [], imageUri: 'x' });
 const W = [piece('shirt', 'Верх', 'Рубашка'), piece('tee', 'Верх', 'Футболка'), piece('jeans', 'Низ', 'Джинсы'), piece('skirt', 'Низ', 'Юбка'),
   piece('dress', 'Верх', 'Платье'), piece('heels', 'Обувь', 'Туфли'), piece('boots', 'Обувь', 'Ботинки')];
@@ -67,7 +67,7 @@ assert.match(wardrobe, /dock\.prepare\(chosen\)/, 'the choice goes to the same t
 const collection = read('components/wardrobe/Collection.tsx');
 assert.ok(!/ExitNumber|formatExit/.test(collection), 'the wardrobe\'s giant number is gone for good');
 assert.match(collection, /onLongPress=\{band\.d === 0 \? holdPlace : undefined\}/, 'a long press on the garment in the light chooses it');
-assert.match(collection, /t\('Сбросить'\)[\s\S]*chooseLabel/, 'the bar: «Сбросить» and «Примерить · N вещи»');
+assert.match(collection, /t\('Сбросить'\)[\s\S]*chooseLabel/, 'the bar: «Сбросить» and «Примерить N вещи»');
 assert.match(read('components/wardrobe/AllItemsSheet.tsx'), /accessibilityRole="checkbox"/, 'a check on each garment of «Все вещи»');
 assert.match(read('components/wardrobe/OnYouStrip.tsx'), /job\.status === 'succeeded' && job\.result\?\.imageUri && job\.itemIds\.includes\(itemId\)/, '«На тебе»: finished try-ons with this garment');
 assert.match(wardrobe, /<OnYouStrip /, 'on the garment\'s card');
@@ -82,12 +82,11 @@ assert.match(room, /<StylistLine facts=\{stylistFacts\}/, 'the stylist\'s line w
 const windowStage = read('components/GenerationStage.tsx');
 assert.match(windowStage, /radius=\{0\}/, 'the window\'s look has no rounded frame');
 assert.match(windowStage, /<StylistLine facts=\{stylist\}/);
-assert.ok(!/<ExitNumber/.test(read('components/contact/FrameStage.tsx').split('const text = bleed')[0]), 'the opened look is full-bleed too');
-assert.match(read('components/contact/LookView.tsx'), /<FrameStage bleed /);
+assert.match(read('components/looks/LookView.tsx'), /<LookPicture picture=/);
 
-// --- One rhythm: every tab's title is StageTitle (28, 26 under 360).
-for (const file of ['components/contact/RollFilter.tsx', 'components/FittingRoom.tsx', 'components/wardrobe/Collection.tsx']) {
-  assert.match(read(file), /<StageTitle /, `${file}: the one title`);
-  assert.ok(!/<StageTitle[^>]*size=\{/.test(read(file)), `${file}: its one size`);
+// --- One rhythm: every tab's title is ScreenTitle, at its one size.
+for (const file of ['components/looks/LooksHeader.tsx', 'components/FittingRoom.tsx', 'components/wardrobe/Collection.tsx', 'screens/ProfileScreen.tsx']) {
+  assert.match(read(file), /<ScreenTitle /, `${file}: the one title`);
+  assert.ok(!/<ScreenTitle[^>]*size=\{/.test(read(file)), `${file}: its one size`);
 }
 console.log('PASS: home harmony — two columns with the hero, the stylist\'s line from data only, one choice rule, no number, the full-bleed result, one title');

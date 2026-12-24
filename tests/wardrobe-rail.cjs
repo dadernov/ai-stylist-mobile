@@ -1,5 +1,4 @@
-// The wardrobe rail's motion: flicks are never lost, ends and small lists hold; the sizes of prints and names. (How the
-// garments hang is tests/room-rail.cjs.)
+// The wardrobe rail's motion: flicks are never lost, ends and small lists hold; the border of a print.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
@@ -36,18 +35,6 @@ assert.ok(snap({ position: 5.1, velocityX: -9 }) >= 7, 'a hard flick travels fur
 assert.equal(m.snapTarget({ position: 1, velocityX: -3, anchor: 1, origin: 1, min: 0, max: 1 }), 1);
 assert.equal(m.snapTarget({ position: 0, velocityX: 3, anchor: 0, origin: 0, min: 0, max: 1 }), 0);
 
-// Lists of every small size.
-assert.deepEqual(m.railWindow(7, 0, 0), []);
-assert.deepEqual(m.railWindow(7, 0, 1), [7]);
-assert.deepEqual(m.railWindow(7, 0, 2), [7, 8]);
-assert.deepEqual(m.railWindow(8, 1, 2), [7, 8]);
-assert.equal(m.railWindow(4, 0, 3).length, 7);
-assert.deepEqual(m.railBounds(4, 1, 2), { min: 3, max: 4 });
-assert.deepEqual(m.railBounds(4, 0, 1), { min: 4, max: 4 });
-assert.equal(m.railBounds(4, 0, 3).max, Infinity);
-assert.equal(m.mod(-1, 5), 4);
-assert.equal(m.mod(3, 0), 0);
-
 // The rubber band follows inside the rail, and gives less than the reach past it.
 assert.equal(m.rubberBand(0.5, 0, 1), 0.5);
 assert.ok(m.rubberBand(3, 0, 1) < 1.22 && m.rubberBand(3, 0, 1) > 1);
@@ -81,22 +68,6 @@ assert.equal(m.neighbourIndex(2, 5), 2);
 assert.equal(m.neighbourIndex(4, 4), 3);
 assert.equal(m.neighbourIndex(0, 0), 0);
 
-// A print's picture is centred in its box.
-const printed = m.printRect({ width: 100, height: 100 });
-assert.ok(Math.abs(printed.x - 8) < 1e-9 && Math.abs(printed.y - 4) < 1e-9 && Math.abs(printed.width - 84) < 1e-9 && Math.abs(printed.height - 92) < 1e-9);
-// A name under a paper: its longest word fits the width, never broken across lines; short names keep the full size.
-assert.equal(m.wordFitSize('Шёлковая рубашка', 134, 17), 17);
-assert.ok(m.wordFitSize('Белая плиссированная юбка миди', 134, 17) < 17, 'a long word sets a long name smaller');
-assert.ok(m.wordFitSize('Белая плиссированная юбка миди', 134, 17) * 0.6 * 'плиссированная'.length <= 134, 'and then it fits');
-assert.equal(m.wordFitSize('Белая плиссированная юбка миди', 169, 17), 17, 'on a wider paper it fits as it is');
-assert.equal(m.wordFitSize('Аааааааааааааааааааааааааааааааа', 134, 17), 13, 'never below the floor');
-assert.equal(m.wordFitSize('', 134, 17), 17);
-assert.equal(m.wordFitSize('Платье', 0, 17), 17);
-// The name over the stage: a long one is set a step smaller, so it still reads as a title on two lines.
-assert.equal(m.stageNameSize('Шёлковая рубашка', 358), 32);
-assert.equal(m.stageNameSize('Шёлковая рубашка', 288), 30, 'a narrow phone');
-assert.ok(m.stageNameSize('Белая плиссированная юбка миди', 358) < 32);
-assert.ok(m.stageNameSize('Белая плиссированная юбка миди', 288) < m.stageNameSize('Белая плиссированная юбка миди', 358));
 // A print's white border: 6 px at stage size, thinner on a small print, never gone.
 assert.equal(m.printBorder(300), 6);
 assert.equal(m.printBorder(150), 6);

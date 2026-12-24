@@ -60,7 +60,3 @@ export const canStartOn = (verdict: PhotoVerdict) => verdict.tier !== 'blocking'
 /** A try-on may start by itself, with nothing said first (the first run, a tap with nothing to choose): a clean photo only. */
 export const startsByItself = (verdict: PhotoVerdict, { warningsToo = false } = {}) =>
   verdict.tier === 'ok' || (warningsToo && verdict.tier === 'warning');
-
-/** The codes the server sent with a 422 refusal (`photoProblems`), kept to the ones the app knows. */
-export const knownProblems = (codes: unknown): string[] =>
-  Array.isArray(codes) ? codes.filter((code): code is string => typeof code === 'string' && (blocking.has(code) || warning.has(code))) : [];

@@ -1,7 +1,8 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, LayoutAnimation, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { fitRect, heldAspect, heldHeight, MeasuredAspect, pictureFit } from '../studio/imageFit';
-import { useReducedMotion } from '../studio/studio';
+import { usePalette } from '../kit/palette';
+import { useReducedMotion } from '../kit/motion';
 import { useImageAspect } from '../studio/useImageAspect';
 
 /** Measuring usually takes less: only a wait that lasts gets a spinner. */
@@ -23,6 +24,7 @@ type FrameProps = {
 
 /** A rounded container exactly the size of the picture on screen, centred in the space, so the corners are the picture's. */
 export function FittedFrame({ aspect, radius, style, holdHeight, fill, children }: FrameProps) {
+  const c = usePalette();
   const reduced = useReducedMotion();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const space = useRef(box);
@@ -64,7 +66,7 @@ export function FittedFrame({ aspect, radius, style, holdHeight, fill, children 
       {shown !== undefined && rect.width ? (
         <View style={{ width: rect.width, height: rect.height, borderRadius: radius, overflow: 'hidden', backgroundColor: fill }}>{children}</View>
       ) : null}
-      {measuring && slow ? <View pointerEvents="none" style={styles.loader}><ActivityIndicator color="#8C8C8C" /></View> : null}
+      {measuring && slow ? <View pointerEvents="none" style={styles.loader}><ActivityIndicator color={c.faint} /></View> : null}
     </View>
   );
 }

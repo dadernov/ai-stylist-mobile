@@ -7,7 +7,8 @@ import {
   StyleSheet
 } from 'react-native';
 import { selectionHaptic, tapHaptic } from '../services/haptics';
-import { useReducedMotion } from './studio/studio';
+import { PALETTES } from '../constants/theme';
+import { useReducedMotion } from './kit/motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -68,7 +69,7 @@ export function AppPressable({
     [animate, onPressOut, scale]
   );
 
-  const ripple = android_ripple ?? (feedback ? { color: 'rgba(0,0,0,0.08)' } : undefined);
+  const ripple = android_ripple ?? (feedback ? { color: PALETTES.light.line } : undefined);
 
   return (
     <AnimatedPressable

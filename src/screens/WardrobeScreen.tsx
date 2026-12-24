@@ -35,7 +35,7 @@ import { AppPressable } from '../components/AppPressable';
 import { isAutoItemName, suggestItemName } from '../domain/itemName';
 import { useAiConsent } from '../components/AiConsentContext';
 import { OverlayOutlet } from '../components/OverlayHost';
-import { RADII, ThemeColors } from '../constants/theme';
+import { PALETTES, Palette, PRINT, RADIUS, shadow, TYPE } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../constants/ThemeContext';
 import { useT } from '../constants/i18n';
 import { WardrobeItem } from '../data/mock';
@@ -44,21 +44,25 @@ import { categoryFitsSection, mergeFlatReading, readingColourName } from '../dom
 import { GarmentLabel } from '../components/GarmentLabel';
 import { Collection } from '../components/wardrobe/Collection';
 import { COLLECTION_SECTIONS, factsLine } from '../components/wardrobe/collection';
-import { ChoicePill, Glass } from '../components/studio/Glass';
+import { Choice } from '../components/kit/Choice';
+import { alpha, usePalette } from '../components/kit/palette';
+import { Segmented } from '../components/kit/Segmented';
+import { TextField } from '../components/kit/TextField';
+import { Backdrop } from '../components/kit/Backdrop';
+import { display, font } from '../components/kit/text';
+import { SHEET_CLOSE_MS, useReducedMotion } from '../components/kit/motion';
+import { Sheet } from '../components/kit/Sheet';
+import { Spot } from '../components/kit/Spot';
+import { Button } from '../components/kit/Button';
+import { IconButton } from '../components/kit/IconButton';
 import { usePieceAspect } from '../components/studio/Garment';
-import { stageNameSize } from '../components/studio/railMotion';
-import { StudioBackdrop } from '../components/studio/StudioBackdrop';
-import { font, hairline, SHEET_CLOSE_MS, useReducedMotion } from '../components/studio/studio';
-import { StudioSheet } from '../components/studio/StudioSheet';
-import { Spot } from '../components/stage/Spot';
-import { StageButton, StageIconButton } from '../components/stage/StageButton';
 import { decodeTraits } from '../domain/garmentTraits';
 import { Check, Pencil, X, ScanLine, History, ChevronRight, Wand2, Undo2 } from 'lucide-react-native';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
 import { useGenerationDock } from '../components/GenerationDock';
 import { canTryOn as canTryOnFirst } from '../components/onboarding/firstLookLogic';
 import { tryOnPiece } from '../domain/accessories';
-import { toggleChoice } from '../components/runway/choice';
+import { toggleChoice } from '../components/tryon/choice';
 import { OnYouStrip, tryOnsWith } from '../components/wardrobe/OnYouStrip';
 
 type WardrobeScreenProps = {
@@ -238,41 +242,7 @@ export const getClosestColorName = (hex: string) => {
   return best.name;
 };
 
-const tagToLabel = (tag: string) => {
-  const hex = normalizeHex(tag);
-  if (hex) return getClosestColorName(hex);
-  return tag;
-};
 
-type AtelierInputProps = {
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder: string;
-};
-
-// Поле ввода «Ателье»: скругление, мягкий фон и золотая рамка в фокусе.
-function AtelierInput({ value, onChangeText, placeholder }: AtelierInputProps) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
-  const [isFocused, setFocused] = useState(false);
-  return (
-    <TextInput
-      style={[styles.modalInput, isFocused && styles.modalInputFocused]}
-      placeholder={placeholder}
-      placeholderTextColor={colors.muted}
-      value={value}
-      multiline
-      scrollEnabled={false}
-      maxLength={240}
-      returnKeyType="done"
-      submitBehavior="blurAndSubmit"
-      onSubmitEditing={Keyboard.dismiss}
-      onChangeText={onChangeText}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-    />
-  );
-}
 
 // Clothes crease; shoes, bags and accessories do not, and are not smoothed.
 /**
@@ -298,8 +268,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
   const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
   // On sheets and cards (white, raised black at night): the theme's text. Text on a paper takes the paper's ink instead.
-  const ink = colors.text;
-  const soft = colors.muted;
+  const ink = colors.ink;
+  const soft = colors.soft;
   const [detailId, setDetailId] = useState<string | null>(initialDetailId || null);
   // «Примерить» opens the try-on window over this screen; the person stays in the wardrobe.
   const dock = useGenerationDock();
@@ -308,7 +278,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
   const detail = items.find(item => item.id === detailId);
   // «На тебе»: the finished try-ons with the garment of the card (the journal, read-only).
   const onYou = useMemo(() => (detailId ? tryOnsWith(jobs, detailId) : []), [jobs, detailId]);
-  // The choice for one try-on (B): garments chosen on the stage or in «Все вещи», sent together by «Примерить · N вещи»
+  // The choice for one try-on (B): garments chosen on the stage or in «Все вещи», sent together by «Примерить N вещи»
   // through the same try-on window as «Примерка» (dock.prepare). The rules of what goes together: runway/choice.
   const [chosenIds, setChosenIds] = useState<string[]>([]);
   const chosen = useMemo(() => chosenIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[], [chosenIds, items]);
@@ -853,7 +823,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
     <OptionPicker options={options} value={selected} onChange={onSelect} label={options === categoryOptions ? t('Тип вещи') : t('Цвет')} swatches={options === colorOptions ? Object.fromEntries(namedColors.map(color => [color.name, color.hex])) : undefined} />
   ) : (
     <View style={styles.choiceRow}>
-      {options.map(option => <ChoicePill key={option} label={t(option)} active={option === selected} onPress={() => onSelect(option)} />)}
+      {options.map(option => <Choice key={option} label={t(option)} active={option === selected} onPress={() => onSelect(option)} />)}
     </View>
   );
 
@@ -878,7 +848,6 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
   const detailFacts = detail ? factsLine([knownFact(detail.category), knownFact(detail.color), knownFact(detail.season)]) : '';
   // The card's name as the stage's: the sheet is at most 600 wide, its content inset by 20 a side.
   // One size for every name of a garment or a look (22 pt, 20 under 360), smaller only where a long one needs it.
-  const detailNameSize = Math.min(width < 360 ? 20 : 22, stageNameSize(detail?.name ?? '', Math.min(width, 600) - 40) - 4);
   const closeDetail = () => { setDetailId(null); };
   // From the card: the window opens once the card has slid away (iOS drops a window opened meanwhile).
   const fromCard = (action: () => void) => { closeDetail(); setTimeout(action, SHEET_CLOSE_MS); };
@@ -903,19 +872,19 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
         chosenIds={chosenIds} onChoose={choose} onClearChoice={() => setChosenIds([])} onTryOnChoice={tryOnChoice} />
 
       {/* The item's card, a stage sheet: the piece in the light with its exit number, its name, what can be done with it, its label. */}
-      <StudioSheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
+      <Sheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
         {detail ? <>
           <StageCover item={detail} light={detailLight} closeLabel={t('Закрыть')} onClose={closeDetail} />
           <View style={styles.detailHead}>
-            <Text style={[font('semibold'), styles.detailTitle, { fontSize: detailNameSize, lineHeight: detailNameSize + 6, color: ink }]}>{detail.name}</Text>
+            <Text style={[TYPE.title, display(detail.name), { color: ink }]}>{detail.name}</Text>
             {detailFacts ? <Text style={[font('regular'), styles.detailLine, { color: soft }]}>{detailFacts}</Text> : null}
           </View>
           {detail.needsReview ? (
             <View style={styles.review}>
               <Text style={[font('regular'), styles.note]}>{t('Мы не уверены, что распознали вещь верно. Проверь категорию ниже.')}</Text>
               <View style={styles.pillRow}>
-                <StageButton size="sm" variant="secondary" icon={Check} label={t('Всё верно')} onPress={() => onItemsChange(latest => latest.map(item => item.id === detail.id ? { ...item, needsReview: undefined } : item))} />
-                <StageButton size="sm" variant="secondary" icon={Pencil} label={t('Изменить')} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
+                <Button size="sm" variant="secondary" icon={Check} label={t('Всё верно')} onPress={() => onItemsChange(latest => latest.map(item => item.id === detail.id ? { ...item, needsReview: undefined } : item))} />
+                <Button size="sm" variant="secondary" icon={Pencil} label={t('Изменить')} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
               </View>
             </View>
           ) : null}
@@ -925,8 +894,8 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
           {/* The try-on window opens over the wardrobe; only for what the try-on can dress. */}
           {canTryOn(detail) || onStyleWith ? (
             <View style={styles.detailMain}>
-              {canTryOn(detail) ? <StageButton label={t('Примерить')} onPress={() => fromCard(() => dock.prepare([detail]))} compact={width < 360} style={styles.detailEven} /> : null}
-              {onStyleWith ? <StageButton variant="secondary" label={t('С чем носить')} onPress={() => { setDetailId(null); onStyleWith(detail); }} compact={width < 360} style={styles.detailEven} /> : null}
+              {canTryOn(detail) ? <Button label={t('Примерить')} onPress={() => fromCard(() => dock.prepare([detail]))} compact={width < 360} style={styles.detailEven} /> : null}
+              {onStyleWith ? <Button variant="secondary" label={t('С чем носить')} onPress={() => { setDetailId(null); onStyleWith(detail); }} compact={width < 360} style={styles.detailEven} /> : null}
             </View>
           ) : null}
           {/* The facts as on the label sewn into the garment; unknown ones are left out. */}
@@ -934,42 +903,42 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
             .map(([name, value]): [string, string] => [t(name), value && value !== 'Не определено' && !value.startsWith('#') ? t(value) : ''])
             .concat([[t('Размер'), detail.size || ''], [t('Материал'), detail.material || ''], [t('Магазин'), detail.store || '']])} />
           {detail.cutoutUri ? (
-            <StageButton variant="secondary" label={t('Вернуть прежнее фото')} icon={Undo2} onPress={() => restoreCutout(detail.id)} />
+            <Button variant="secondary" label={t('Вернуть прежнее фото')} icon={Undo2} onPress={() => restoreCutout(detail.id)} />
           ) : (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? (
-            <StageButton variant="secondary" label={t(flatBusyId === detail.id || flatRunningFor(addQueue.queue, detail.id) ? 'Выравниваем фото…' : 'Выровнять фото')} icon={Wand2}
+            <Button variant="secondary" label={t(flatBusyId === detail.id || flatRunningFor(addQueue.queue, detail.id) ? 'Выравниваем фото…' : 'Выровнять фото')} icon={Wand2}
               disabled={Boolean(flatBusyId) || flatRunningFor(addQueue.queue, detail.id)} onPress={() => { void flattenExisting(detail); }} />
           ) : null}
           {!detail.cutoutUri && flatBusyId !== detail.id && (detail.sourceImageUri || detail.imageUri) && FLAT_SECTIONS.includes(detail.section) ? <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text> : null}
           {flatBusyId === detail.id ? <Text style={[font('regular'), styles.note]}>{t('Около 15 секунд. Для примерки останется исходное фото.')}</Text> : null}
           {/* Looking after the piece: two labelled buttons sharing a row, the history, and deleting last, labelled. */}
           <View style={styles.pillRow}>
-            <StageButton variant="secondary" label={t('Изменить')} style={styles.carePill} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
-            <StageButton variant="secondary" label={t('Заменить фото вещи')} style={styles.carePill}
+            <Button variant="secondary" label={t('Изменить')} style={styles.carePill} onPress={() => { setDetailId(null); handleEditItem(detail); }} />
+            <Button variant="secondary" label={t('Заменить фото вещи')} style={styles.carePill}
               onPress={() => fromCard(() => openPhotoSources({ kind: 'existing', id: detail.id }))} />
           </View>
           <AppPressable accessibilityRole="button" accessibilityLabel={t('Примерки этой вещи: {count}', { count: historyCount })}
-            onPress={() => { setDetailId(null); onOpenHistory(detail); }} style={[styles.historyRow, { borderColor: hairline(isDark) }]}>
-            <History size={19} strokeWidth={1.7} color={ink} />
+            onPress={() => { setDetailId(null); onOpenHistory(detail); }} style={[styles.historyRow, { borderColor: colors.line }]}>
+            <History size={19} strokeWidth={1.75} color={ink} />
             <Text style={[font('medium'), styles.historyText, { color: ink }]}>{t('Примерки этой вещи')}</Text>
             <Text style={[font('regular'), styles.historyCount]}>{historyCount}</Text>
             <ChevronRight size={18} color={soft} />
           </AppPressable>
-          <StageButton variant="secondary" danger label={t('Удалить вещь')} accessibilityLabel={t('Удалить')} onPress={() => handleDeleteItem(detail.id)} style={styles.deleteButton} />
+          <Button variant="secondary" danger label={t('Удалить вещь')} accessibilityLabel={t('Удалить')} onPress={() => handleDeleteItem(detail.id)} style={styles.deleteButton} />
         </> : null}
-      </StudioSheet>
+      </Sheet>
 
       {/* Adding a piece (or reading it again): the photo hanging on a hanger in the room (a print clipped on until it is cut
           out), a beam passing over it while it is read, what was found set around it, and below an ivory slip to name it and
           put it in the wardrobe. */}
       <Modal transparent animationType="slide" visible={isModalVisible} onRequestClose={closeDraft}>
         <SafeAreaProvider>
-        <StudioBackdrop>
+        <Backdrop>
           <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
           <FormScrollView ref={draftScroll} contentContainerStyle={styles.draftContent}>
             <View style={styles.draftHeader}>
-              <StageIconButton icon={X} label={t('Закрыть')} onPress={closeDraft} size={40} />
+              <IconButton icon={X} label={t('Закрыть')} onPress={closeDraft} size={40} />
               <Text style={[font('semibold'), styles.draftTitle, { color: ink }]} numberOfLines={1}>{t(draftExistingId ? 'Анализ вещи' : 'Новая вещь')}</Text>
-              <StageButton variant="link" label={t('Заменить фото вещи')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} />
+              <Button variant="link" label={t('Заменить фото вещи')} onPress={() => openPhotoSources({ kind: 'draft' })} disabled={isPicking} />
             </View>
 
             <View style={[styles.draftStage, { height: draftStageHeight }]}>
@@ -978,35 +947,35 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
               ) : null}
               {isAnalyzing ? <ScanBeam height={draftStageHeight} reduced={reduced} /> : null}
               {!isAnalyzing ? draftTags.filter(tag => tag.label).map(({ key, label, swatch, at }, slot) => (
-                <RevealTag key={`${key}:${label}`} label={label} swatch={swatch} delay={slot * 250} reduced={reduced} ink={ink}
+                <RevealTag key={`${key}:${label}`} label={label} swatch={swatch} delay={slot * 250} reduced={reduced}
                   style={{ left: at.left, right: at.right, top: Math.round(at.top * draftStageHeight) }} />
               )) : null}
               {isAnalyzing ? (
-                <Glass style={styles.draftStatus}>
+                <View style={[styles.draftStatus, { backgroundColor: colors.surface }, shadow(isDark, 'lift')]}>
                   <View accessibilityLiveRegion="polite" style={styles.draftStatusInner}>
                     <ActivityIndicator size="small" color={ink} />
                     <Text style={[font('semibold'), { fontSize: 13, color: ink }]}>{t('Распознаём вещь…')}</Text>
                   </View>
-                </Glass>
+                </View>
               ) : null}
             </View>
 
             <View style={{ flex: 1 }} />
             <View onLayout={event => { draftCardY.current = event.nativeEvent.layout.y; }}>
-              <Glass radius={RADII.sheet}>
+              <View style={[styles.draftPanel, { backgroundColor: colors.surface }, shadow(isDark)]}>
                 <View style={styles.draftCard}>
                   <View style={styles.nameRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={[font('regular'), styles.nameLabel]}>{t('Название')}</Text>
-                      <TextInput style={[font('semibold'), styles.nameInput, { color: ink }]} value={draftName}
+                      <TextInput style={[display(draftName), styles.nameInput, { color: ink }]} value={draftName}
                         placeholder={t('Например, Белая футболка')} placeholderTextColor={soft} accessibilityLabel={t('Название вещи')}
                         // A textarea on the web is two rows high unless told otherwise; native grows with the text.
                         multiline numberOfLines={Platform.OS === 'web' ? 1 : undefined} scrollEnabled={false} maxLength={240} returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss}
                         onChangeText={value => { manualFields.current.add('name'); setDraftName(value); }} />
                     </View>
                     {draftSection ? (
-                      <View style={[styles.sectionBadge, { backgroundColor: colors.surface }]}>
-                        <Text style={[font('medium'), { fontSize: 12, color: ink }]} numberOfLines={1}>{t(draftSection)}</Text>
+                      <View style={[styles.sectionBadge, { backgroundColor: colors.raised }]}>
+                        <Text style={[font('medium'), { fontSize: 13, color: ink }]} numberOfLines={1}>{t(draftSection)}</Text>
                       </View>
                     ) : null}
                   </View>
@@ -1014,7 +983,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
                   {!isAnalyzing && analysisError ? (
                     <View style={styles.cardBlock}>
                       <Text style={[font('regular'), styles.note]}>{analysisError}</Text>
-                      {sourcePhoto ? <StageButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} style={{ alignSelf: 'flex-start' }} /> : null}
+                      {sourcePhoto ? <Button size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} style={{ alignSelf: 'flex-start' }} /> : null}
                     </View>
                   ) : null}
                   {!isAnalyzing && analysis && !categoryConfirmed ? (
@@ -1027,78 +996,68 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
 
                   {/* The card picture: the smoothed one or the original cut-out. */}
                   {draftFlat.busy ? (
-                    <View style={[styles.flatTrack, styles.flatBusy, { backgroundColor: colors.surface }]}>
+                    <View style={[styles.flatBusy, { backgroundColor: colors.fill }]}>
                       <ActivityIndicator size="small" color={soft} />
                       <Text style={[font('medium'), styles.flatBusyText]}>{t('Выравниваем фото…')}</Text>
                     </View>
                   ) : draftFlat.flat && draftFlat.cutout ? (
-                    <View accessibilityRole="tablist" style={[styles.flatTrack, { backgroundColor: colors.surface }]}>
-                      {[[draftFlat.flat, 'Ровное фото'], [draftFlat.cutout, 'Исходное']].map(([uri, label]) => {
-                        const on = draftPhoto === uri;
-                        return (
-                          <AppPressable key={label} haptics="selection" accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setDraftPhoto(uri)}
-                            style={[styles.flatTab, on && { backgroundColor: ink }]}>
-                            {label === 'Ровное фото' ? <Wand2 size={15} strokeWidth={1.8} color={on ? colors.background : soft} /> : null}
-                            <Text style={[font('medium'), { fontSize: 13, color: on ? colors.background : soft }]} numberOfLines={1}>{t(label)}</Text>
-                          </AppPressable>
-                        );
-                      })}
-                    </View>
+                    <Segmented options={[{ value: draftFlat.flat, label: t('Ровное фото') }, { value: draftFlat.cutout, label: t('Исходное') }]}
+                      value={draftPhoto === draftFlat.flat ? draftFlat.flat : draftFlat.cutout} onChange={setDraftPhoto} />
                   ) : !isAnalyzing && (sourcePhoto || draftPhoto) && FLAT_SECTIONS.includes(draftSection) ? (
                     // A new item's flat starts by itself; this is for when it failed, or for an item being re-read.
                     <View style={styles.flatOffer}>
-                      <StageButton size="sm" variant="secondary" icon={Wand2} label={t('Выровнять фото')} onPress={() => { void flattenDraft(); }} style={{ alignSelf: 'flex-start' }} />
+                      <Button size="sm" variant="secondary" icon={Wand2} label={t('Выровнять фото')} onPress={() => { void flattenDraft(); }} style={{ alignSelf: 'flex-start' }} />
                       <Text style={[font('regular'), styles.note]}>{t('Вещь на карточке ляжет ровно и без складок. Для примерки останется исходное фото.')}</Text>
                     </View>
                   ) : null}
 
                   <View style={styles.draftActions}>
-                    <StageButton label={t(draftExistingId ? 'Сохранить' : 'В гардероб')} style={{ flex: 1 }}
+                    <Button label={t(draftExistingId ? 'Сохранить' : 'В гардероб')} style={{ flex: 1 }}
                       onPress={() => handleSaveItem()} disabled={saveDisabled} />
-                    <StageButton variant="secondary" label={t(draftDetailsOpen ? 'Свернуть' : 'Подробнее')} onPress={() => { Keyboard.dismiss(); setDraftDetailsOpen(open => !open); }} />
+                    <Button variant="secondary" label={t(draftDetailsOpen ? 'Свернуть' : 'Подробнее')} onPress={() => { Keyboard.dismiss(); setDraftDetailsOpen(open => !open); }} />
                   </View>
 
                   {draftDetailsOpen ? (
                     <View style={styles.details}>
-                      <StageButton size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} disabled={isAnalyzing || !sourcePhoto} style={{ alignSelf: 'flex-start' }} />
+                      <Button size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} disabled={isAnalyzing || !sourcePhoto} style={{ alignSelf: 'flex-start' }} />
                       {renderField(t('Категория'), renderChips(categoryOptions, draftCategory, handleDraftCategoryChange))}
                       {renderField(t('Цвет'), renderChips(colorOptions, draftColor, handleDraftColorChange))}
                       {renderField(t('Сезон'), renderChips(seasonOptions, draftSeason, manual('season', setDraftSeason)))}
                       {renderField(t('Рисунок'), renderChips(patternOptions, draftPattern, manual('pattern', setDraftPattern)))}
                       {renderField(t('Раздел'), renderChips(sectionOptions, draftSection, manual('section', setDraftSection)))}
-                      {renderField(t('Размер'), <AtelierInput placeholder={t('Например, M')} value={draftSize} onChangeText={setDraftSize} />)}
-                      {renderField(t('Бренд / магазин'), <AtelierInput placeholder={t('Например, Zara')} value={draftStore} onChangeText={setDraftStore} />)}
-                      {renderField(t('Материал'), <AtelierInput placeholder={t('Например, хлопок')} value={draftMaterial} onChangeText={setDraftMaterial} />)}
+                      {renderField(t('Размер'), <TextField label={t('Например, M')} value={draftSize} onChangeText={setDraftSize} />)}
+                      {renderField(t('Бренд / магазин'), <TextField label={t('Например, Zara')} value={draftStore} onChangeText={setDraftStore} />)}
+                      {renderField(t('Материал'), <TextField label={t('Например, хлопок')} value={draftMaterial} onChangeText={setDraftMaterial} />)}
                     </View>
                   ) : null}
                 </View>
-              </Glass>
+              </View>
             </View>
           </FormScrollView>
           </SafeAreaView>
           {isModalVisible && photoSources}
           {isModalVisible && cropModal}
-        </StudioBackdrop>
+        </Backdrop>
         </SafeAreaProvider>
         <OverlayOutlet />
       </Modal>
 
-      <StudioSheet visible={isEditModalVisible} onClose={closeEditor} title={t('Редактировать параметры')} height="88%"
+      <Sheet visible={isEditModalVisible} onClose={closeEditor} title={t('Редактировать параметры')} height="88%"
         dismissOnBackdrop={!editDirty}>
-        {renderField(t('Название вещи'), <AtelierInput placeholder={t('Например, Белая футболка')} value={editName} onChangeText={setEditName} />)}
+        {renderField(t('Название вещи'), <TextField label={t('Например, Белая футболка')} value={editName} onChangeText={setEditName} />)}
         {renderField(t('Категория'), renderChips(categoryOptions, editCategory, handleEditCategoryChange))}
         {renderField(t('Цвет'), renderChips(colorOptions, editColor, setEditColor))}
         {renderField(t('Сезон'), renderChips(seasonOptions, editSeason, setEditSeason))}
         {renderField(t('Рисунок'), renderChips(patternOptions, editPattern, setEditPattern))}
         {renderField(t('Раздел'), renderChips(sectionOptions, editSection, setEditSection))}
-        {renderField(t('Размер'), <AtelierInput placeholder={t('Например, M')} value={editSize} onChangeText={setEditSize} />)}
-        {renderField(t('Бренд / магазин'), <AtelierInput placeholder={t('Например, Zara')} value={editStore} onChangeText={setEditStore} />)}
-        {renderField(t('Материал'), <AtelierInput placeholder={t('Например, хлопок')} value={editMaterial} onChangeText={setEditMaterial} />)}
+        {renderField(t('Размер'), <TextField label={t('Например, M')} value={editSize} onChangeText={setEditSize} />)}
+        {renderField(t('Бренд / магазин'), <TextField label={t('Например, Zara')} value={editStore} onChangeText={setEditStore} />)}
+        {renderField(t('Материал'), <TextField label={t('Например, хлопок')} value={editMaterial} onChangeText={setEditMaterial} />)}
         <View style={[styles.draftActions, { marginTop: 12 }]}>
-          <StageButton label={t('Сохранить')} style={{ flex: 1 }} onPress={handleSaveEdit} />
-          <StageButton variant="secondary" label={t('Отмена')} onPress={closeEditor} />
+          <Button label={t('Сохранить')} style={{ flex: 1 }} onPress={handleSaveEdit} />
+          <Button variant="secondary" label={t('Отмена')} onPress={closeEditor} />
         </View>
-      </StudioSheet>
+      </Sheet>
     </View>
   );
 }
@@ -1129,7 +1088,7 @@ function StageCover({ item, light, closeLabel, onClose }: { item: WardrobeItem; 
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: coverWidth * 0.17, top: 30, opacity: light }}>
         <Spot uri={item.imageUri} aspect={aspect ?? null} width={coverWidth * 0.66} height={spotHeight} />
       </Animated.View>
-      <StageIconButton icon={X} size={40} label={closeLabel} onPress={onClose} style={stageStyles.coverClose} />
+      <IconButton icon={X} size={40} label={closeLabel} onPress={onClose} style={stageStyles.coverClose} />
     </View>
   );
 }
@@ -1167,15 +1126,16 @@ function ScanBeam({ height, reduced }: { height: number; reduced: boolean }) {
   };
   return (
     <Animated.View pointerEvents="none" style={[stageStyles.beam, motion]}>
-      <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.95)', 'rgba(255,255,255,0)']} style={stageStyles.beamBand} />
+      <LinearGradient colors={[alpha(PRINT, 0), alpha(PRINT, 0.8), alpha(PRINT, 0)]} style={stageStyles.beamBand} />
       <View style={stageStyles.beamLine} />
     </Animated.View>
   );
 }
 
 /** One thing the analysis found, set beside the photo: it rises into place after the ones before it. */
-function RevealTag({ label, swatch, delay, reduced, ink, style }: { label: string; swatch?: string; delay: number; reduced: boolean; ink: string;
+function RevealTag({ label, swatch, delay, reduced, style }: { label: string; swatch?: string; delay: number; reduced: boolean; 
   style: { left?: number; right?: number; top: number } }) {
+  const c = usePalette();
   const shown = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => {
     if (reduced) { shown.setValue(1); return; }
@@ -1185,12 +1145,12 @@ function RevealTag({ label, swatch, delay, reduced, ink, style }: { label: strin
     <Animated.View pointerEvents="none" style={[stageStyles.tag, style, { opacity: shown, transform: [
       { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
       { scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>
-      <Glass>
+      <View style={[stageStyles.tagFace, { backgroundColor: c.surface }, shadow(c.isDark)]}>
         <View style={[stageStyles.tagInner, swatch ? { paddingLeft: 8 } : null]}>
           {swatch ? <View style={[stageStyles.tagSwatch, { backgroundColor: swatch }]} /> : null}
-          <Text style={[font('medium'), stageStyles.tagText, { color: ink }]} numberOfLines={1}>{label}</Text>
+          <Text style={[font('medium'), stageStyles.tagText, { color: c.ink }]} numberOfLines={1}>{label}</Text>
         </View>
-      </Glass>
+      </View>
     </Animated.View>
   );
 }
@@ -1198,16 +1158,16 @@ function RevealTag({ label, swatch, delay, reduced, ink, style }: { label: strin
 const stageStyles = StyleSheet.create({
   beam: { position: 'absolute', left: 0, right: 0, top: 0, height: 70 },
   beamBand: { position: 'absolute', left: 30, right: 30, top: 0, height: 70 },
-  beamLine: { position: 'absolute', left: 40, right: 40, top: 34, height: 1.5, backgroundColor: 'rgba(255,255,255,0.95)',
-    shadowColor: '#FFFFFF', shadowOpacity: 0.9, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
+  beamLine: { position: 'absolute', left: 40, right: 40, top: 34, height: 1.5, backgroundColor: PRINT },
   tag: { position: 'absolute', maxWidth: '50%' },
+  tagFace: { borderRadius: RADIUS.tile, borderCurve: 'continuous' },
   tagInner: { height: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tagSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.2)' },
+  tagSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: PALETTES.light.edge },
   tagText: { fontSize: 13, flexShrink: 1 },
   coverClose: { position: 'absolute', top: 10, right: 0 }
 });
 
-const makeStyles = (c: ThemeColors) => StyleSheet.create({
+const makeStyles = (c: Palette) => StyleSheet.create({
   container: {
     flex: 1,
     width: '100%',
@@ -1217,7 +1177,6 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
 
   // The item's card
   detailHead: { gap: 4, marginTop: 2 },
-  detailTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
   detailLine: { fontSize: 15, lineHeight: 20 },
   deleteButton: { marginTop: 8 },
   detailMain: { flexDirection: 'row', gap: 10 },
@@ -1228,47 +1187,31 @@ const makeStyles = (c: ThemeColors) => StyleSheet.create({
   // A plain row between hairlines on the sheet: no card on a card.
   historyRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   historyText: { flex: 1, fontSize: 15, lineHeight: 20 },
-  historyCount: { fontSize: 15, lineHeight: 20, color: c.muted },
-  note: { fontSize: 13, lineHeight: 18, color: c.muted },
+  historyCount: { fontSize: 15, lineHeight: 20, color: c.soft },
+  note: { fontSize: 13, lineHeight: 18, color: c.soft },
 
   // Adding a piece
   draftContent: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, width: '100%', maxWidth: 600, alignSelf: 'center' },
   draftHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4 },
-  draftTitle: { flex: 1, textAlign: 'center', fontSize: 17, lineHeight: 22 },
+  draftTitle: { flex: 1, textAlign: 'center', fontSize: 16, lineHeight: 21 },
   draftStage: { marginTop: 12, marginHorizontal: -16, alignItems: 'center', overflow: 'hidden' },
-  draftStatus: { position: 'absolute', bottom: 6, alignSelf: 'center' },
+  draftStatus: { position: 'absolute', bottom: 6, alignSelf: 'center', borderRadius: RADIUS.tile, borderCurve: 'continuous' },
+  draftPanel: { borderRadius: RADIUS.sheet, borderCurve: 'continuous' },
   draftStatusInner: { height: 38, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
   draftCard: { padding: 16, gap: 12 },
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  nameLabel: { fontSize: 12, color: c.muted },
-  nameInput: { fontSize: 23, lineHeight: 28, letterSpacing: -0.35, marginTop: 2, padding: 0, minHeight: 30, textAlignVertical: 'top' },
-  sectionBadge: { marginTop: 4, height: 30, paddingHorizontal: 12, borderRadius: RADII.sm, justifyContent: 'center', maxWidth: 140 },
+  nameLabel: { fontSize: 13, color: c.soft },
+  nameInput: { fontSize: 22, lineHeight: 28, letterSpacing: -0.35, marginTop: 2, padding: 0, minHeight: 30, textAlignVertical: 'top' },
+  sectionBadge: { marginTop: 4, height: 30, paddingHorizontal: 12, borderRadius: RADIUS.mark, borderCurve: 'continuous', justifyContent: 'center', maxWidth: 140 },
   cardBlock: { gap: 10 },
   flatOffer: { gap: 6 },
-  flatTrack: { flexDirection: 'row', borderRadius: RADII.sm, padding: 3 },
-  flatBusy: { height: 40, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  flatBusyText: { fontSize: 13, color: c.muted },
-  flatTab: { flex: 1, height: 34, borderRadius: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  flatBusy: { height: 44, flexDirection: 'row', borderRadius: RADIUS.control, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  flatBusyText: { fontSize: 13, color: c.soft },
   draftActions: { flexDirection: 'row', gap: 8 },
   details: { gap: 4, paddingTop: 6 },
 
   // Fields, in the draft and in editing
   field: { gap: 8, marginTop: 10 },
-  fieldLabel: { fontSize: 13, color: c.muted },
-  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  modalInput: {
-    ...font('regular'),
-    backgroundColor: c.surface,
-    borderRadius: RADII.sm,
-    borderWidth: 1,
-    borderColor: c.border,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 48,
-    fontSize: 15,
-    color: c.text
-  },
-  modalInputFocused: {
-    borderColor: c.text
-  }
+  fieldLabel: { fontSize: 13, color: c.soft },
+  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });

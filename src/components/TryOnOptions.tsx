@@ -3,10 +3,11 @@ import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { Check, Minus } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
-import { RADII, ThemeColors } from '../constants/theme';
+import { PRINT, RADIUS, Palette } from '../constants/theme';
 import { useThemedStyles, useTheme } from '../constants/ThemeContext';
-import { useStageColors } from './stage/tokens';
-import { font, isCutout } from './studio/studio';
+import { usePalette } from './kit/palette';
+import { font } from './kit/text';
+import { isCutout } from '../domain/cutout';
 import { useT } from '../constants/i18n';
 import { FastenChoice, GarmentOption, GarmentOptions, TuckChoice, wearChoices } from '../domain/garmentOptions';
 import { AppPressable } from './AppPressable';
@@ -53,16 +54,15 @@ export function TryOnOptions({ photoUri, items, options, onChange, onRemove, dis
   const first = setupSizes(height, groups.length, Boolean(onRemove));
   const rows = stripRows(rowWidth, count, Math.round(first.strip * 0.68), gap, onRemove ? 12 : 0);
   const sizes = rows > 1 ? setupSizes(height, groups.length, Boolean(onRemove), rows) : first;
-  const stage = useStageColors();
+  const stage = usePalette();
   const set = (item: WardrobeItem, change: GarmentOption) => onChange({ ...options, [item.id]: { ...options[item.id], ...change } });
   const thumb = { width: Math.round(sizes.strip * 0.68), height: sizes.strip };
-  // Every garment on the stage's raised ground (the coloured papers of the older designs are gone).
   const ground = stage.raised;
   return (
     <View style={styles.list}>
       <View onLayout={event => { const next = Math.round(event.nativeEvent.layout.width); setRowWidth(value => (value === next ? value : next)); }}
         style={[styles.strip, { columnGap: gap }, onRemove ? styles.stripRemovable : null]}>
-        {photoUri ? <FittedImage uri={photoUri} radius={RADII.print} style={thumb} accessibilityLabel={t('Твоё фото')} /> : null}
+        {photoUri ? <FittedImage uri={photoUri} radius={RADIUS.tile} style={thumb} accessibilityLabel={t('Твоё фото')} /> : null}
         {items.map(item => (
           <View key={item.id} style={thumb}>
             <View style={[styles.thumb, thumb, { backgroundColor: ground }]}>
@@ -74,8 +74,8 @@ export function TryOnOptions({ photoUri, items, options, onChange, onRemove, dis
             {onRemove ? (
               <AppPressable haptics="selection" accessibilityRole="button" accessibilityLabel={t('Убрать из примерки')} accessibilityHint={item.name}
                 disabled={disabled} hitSlop={6} onPress={() => onRemove(item.id)}
-                style={[styles.remove, { backgroundColor: stage.primaryFill, borderColor: stage.ground, opacity: disabled ? 0.4 : 1 }]}>
-                <Minus size={16} strokeWidth={2.4} color={stage.primaryInk} />
+                style={[styles.remove, { backgroundColor: stage.primary, borderColor: stage.ground, opacity: disabled ? 0.4 : 1 }]}>
+                <Minus size={16} strokeWidth={2.4} color={stage.onPrimary} />
               </AppPressable>
             ) : null}
           </View>
@@ -122,9 +122,9 @@ function Cards<T extends string>({ label, choices, value, onChange, disabled, si
           <AppPressable key={choice.value} haptics accessibilityRole="radio" accessibilityState={{ checked: active, disabled }}
             aria-checked={active} accessibilityLabel={`${label}: ${t(choice.label)}`} disabled={disabled}
             onPress={() => onChange(choice.value)} style={[styles.card, { height: sizes.card }, active && styles.cardActive]}>
-            <WearArt art={choice.art} size={sizes.art} ink={active ? colors.background : colors.text} />
+            <WearArt art={choice.art} size={sizes.art} ink={active ? colors.ground : colors.ink} />
             <Text style={[styles.cardText, sizes.tight && styles.cardTextTight, active && styles.cardTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(choice.label)}</Text>
-            {active ? <View style={styles.badge}><Check size={10} strokeWidth={3} color={colors.text} /></View> : null}
+            {active ? <View style={styles.badge}><Check size={10} strokeWidth={3} color={colors.ink} /></View> : null}
           </AppPressable>
         );
       })}
@@ -170,28 +170,28 @@ function WearArt({ art, size, ink }: { art: Art; size: number; ink: string }) {
   );
 }
 
-const makeStyles = (c: ThemeColors) => StyleSheet.create({
+const makeStyles = (c: Palette) => StyleSheet.create({
   list: { gap: 12 },
   strip: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 8 },
   // Room over and beside each garment for its «−», which stands over the corner (and over the row above it).
   stripRemovable: { paddingTop: 10, paddingRight: 12, rowGap: 18 },
-  remove: { position: 'absolute', top: -10, right: -10, width: 32, height: 32, borderRadius: 2, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  thumb: { borderRadius: RADII.print, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  remove: { position: 'absolute', top: -10, right: -10, width: 32, height: 32, borderRadius: RADIUS.mark + 3, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  thumb: { borderRadius: RADIUS.tile, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   cutout: { width: '86%', height: '86%' },
   // A photo with its own ground: a print, whole, on a white border.
-  printed: { width: '74%', height: '80%', padding: 2, backgroundColor: '#FFFFFF', borderRadius: 2 },
+  printed: { width: '74%', height: '80%', padding: 2, backgroundColor: PRINT, borderRadius: RADIUS.mark },
   fill: { flex: 1 },
   group: { gap: 6 },
   groupLabel: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  groupKind: { ...font('medium'), color: c.text, fontSize: 13, lineHeight: 18, flexShrink: 0 },
-  groupItem: { ...font('regular'), color: c.muted, fontSize: 13, lineHeight: 18, flexShrink: 1 },
-  muted: { ...font('regular'), color: c.muted, fontSize: 13, lineHeight: 18 },
+  groupKind: { ...font('medium'), color: c.ink, fontSize: 13, lineHeight: 18, flexShrink: 0 },
+  groupItem: { ...font('regular'), color: c.soft, fontSize: 13, lineHeight: 18, flexShrink: 1 },
+  muted: { ...font('regular'), color: c.soft, fontSize: 13, lineHeight: 18 },
   cards: { flexDirection: 'row', gap: 8 },
-  card: { flex: 1, borderRadius: RADII.print, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 4 },
+  card: { flex: 1, borderRadius: RADIUS.tile, backgroundColor: c.fill, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 4 },
   // The chosen one is the one solid thing in its row: the ink.
-  cardActive: { backgroundColor: c.text, borderColor: c.text },
-  cardText: { ...font('medium'), color: c.text, fontSize: 12.5, lineHeight: 16 },
+  cardActive: { backgroundColor: c.primary },
+  cardText: { ...font('medium'), color: c.ink, fontSize: 13, lineHeight: 17 },
   cardTextTight: { fontSize: 11, lineHeight: 14 },
-  cardTextActive: { color: c.background },
-  badge: { position: 'absolute', top: 6, right: 6, width: 16, height: 16, borderRadius: 2, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' },
+  cardTextActive: { color: c.ground },
+  badge: { position: 'absolute', top: 6, right: 6, width: 16, height: 16, borderRadius: RADIUS.mark, backgroundColor: c.ground, alignItems: 'center', justifyContent: 'center' },
 });

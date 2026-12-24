@@ -1,8 +1,5 @@
 /** The pure logic of the generation view's reveal: how long it takes and which reveals are owed. */
 
-/** The ground under the before/after wipe: the dots' own, so the frame keeps its colour. */
-export const placeholderFill = (isDark: boolean) => (isDark ? '#18181A' : '#F1F0EC');
-
 export const REVEAL_TOTAL_MS = 1500;
 /**
  * The generating view holds until the finished picture has been decoded (its probe image loaded): the person's own photo

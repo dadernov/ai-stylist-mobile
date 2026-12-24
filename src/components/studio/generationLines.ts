@@ -1,14 +1,14 @@
 /**
- * The runway while a try-on is made: which part of the show the real server stage is, and the line under the picture
- * that changes every few seconds. What is happening is said once, over the picture (runway/statusLine: «Примеряем»);
+ * While a try-on is made: which part of the work the real server stage is, and the line under the picture
+ * that changes every few seconds. What is happening is said once, over the picture (tryon/statusLine: «Примеряем»);
  * the line in the picture is the stylist's remarks only, which claim nothing, so two status lines never stand together.
  */
 
 /** How long a line stays before the next one. */
 export const LINE_MS = 4500;
 
-/** The part of the show a stage is: the light finds the photo and reads the garments, they go on, the picture develops. */
-export type RunwayPhase = 'reading' | 'dressing' | 'finishing';
+/** The part of the work a stage is: the photo and the garments are read, they go on, the picture develops. */
+export type DressingPhase = 'reading' | 'dressing' | 'finishing';
 /** The stage lines' groups, one per server stage (an older per-garment stage counts as the look going on). */
 export type LineGroup = 'start' | 'upload' | 'queue' | 'outfit' | 'layers' | 'composite';
 
@@ -21,7 +21,7 @@ export function lineGroup(stage: string | null | undefined, percent = 0): LineGr
   return 'outfit';
 }
 
-export function runwayPhase(stage: string | null | undefined, percent = 0): RunwayPhase {
+export function dressingPhase(stage: string | null | undefined, percent = 0): DressingPhase {
   const group = lineGroup(stage, percent);
   if (group === 'composite') return 'finishing';
   if (group === 'outfit' || group === 'layers') return 'dressing';
@@ -31,18 +31,18 @@ export function runwayPhase(stage: string | null | undefined, percent = 0): Runw
 
 /** The stylist's remarks: true whenever they are read (RU keys; ≤ 40 characters). Some are the older tips, shortened. */
 export const STYLIST_LINES = [
-  'Подиум твой. Вещи тоже твои',
+  'Вещи старые, образ новый',
   'Хороший образ стоит минуты',
   'Мода проходит, стиль остаётся',
   'Лучший аксессуар — уверенность',
-  'Плечи расправь: ты на подиуме',
-  'Каждый образ — маленькая премьера',
+  'Плечи расправь: так сядет лучше',
+  'Закатай рукав, и рубашка оживёт',
   'Смотри сначала на образ целиком',
   'Картинка покажет силуэт, не размер',
   'Обувь решает: строго или легко',
   'Один акцент — и образ собран',
   'Монохром вытягивает силуэт',
-  'Подиум любит тех, кто не спешит',
+  'Хорошие вещи сочетаются сами',
 ];
 
 /** No line in the picture says what is happening any more (the status over it does): every step is a remark. */
@@ -57,11 +57,11 @@ export function lineAt(step: number, _group: LineGroup, seed = 0): string {
 /** A new stage moves the remarks on by one at once, so the picture answers the change too. */
 export const nextStageStep = (step: number) => step + 1;
 
-/** The runway's light by phase: how much of the photo the dark (or the studio's white) still hides. */
+/** The light by phase: how much of the photo the dark (or the studio's white) still hides. */
 export const VEIL = { reading: 0.9, dressing: 0.72, finishing: 0.5 } as const;
 
 /** One loop of the runway's clock, per phase: the spot sweeping the photo, the garments going on, the light breathing. */
-export function loopMs(phase: RunwayPhase, garments: number) {
+export function loopMs(phase: DressingPhase, garments: number) {
   if (phase === 'dressing') return Math.max(2600, Math.min(5, garments) * 1500 + 800);
   if (phase === 'finishing') return 2400;
   return 2600;

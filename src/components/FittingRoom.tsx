@@ -2,19 +2,29 @@ import { usePhotoPicker } from './usePhotoPicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Download, Heart, Share2, X } from 'lucide-react-native';
+import { AlertCircle, Check, Download, Heart, Share2, X } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
 import { useTheme } from '../constants/ThemeContext';
 import { localeFor, useLanguage, useT } from '../constants/i18n';
 import { AppPressable } from './AppPressable';
-import { font, useReducedMotion, SHEET_CLOSE_MS } from './studio/studio';
+import { RADIUS, TYPE } from '../constants/theme';
+import { display, font } from './kit/text';
+import { useReducedMotion, SHEET_CLOSE_MS } from './kit/motion';
+import { PhotoShade } from './kit/PhotoShade';
+import { StylistLine, useResultStylist } from './kit/StylistLine';
+import { useConfirmTryOn } from './kit/ConfirmTryOn';
+import { Flash } from './kit/Flash';
+import { Button } from './kit/Button';
+import { IconButton } from './kit/IconButton';
+import { ScreenTitle } from './kit/ScreenTitle';
+import { AppPalette, usePalette } from './kit/palette';
 import { useTryOnJobs } from './TryOnJobsContext';
 import { useGenerationDock } from './GenerationDock';
 import { formatLookDate } from '../domain/lookDate';
-import { tryOnLine } from './runway/statusLine';
-import { FailureScreen, useFailureReason } from './runway/FailureScreen';
-import { resendTryOn } from './runway/resend';
-import { OnSupport, useSupport } from './runway/support';
+import { tryOnLine } from './tryon/statusLine';
+import { FailureScreen, useFailureReason } from './tryon/FailureScreen';
+import { resendTryOn } from './tryon/resend';
+import { OnSupport, useSupport } from './tryon/support';
 import { usePlan } from './beta/PlanContext';
 import { useMoreTryons, useMoreTryonsNote } from './beta/MoreTryons';
 import { useHelpRoom, useHideHelp } from './beta/HelpPill';
@@ -29,27 +39,20 @@ import { revealLedger } from './studio/generationReveal';
 import { successHaptic } from '../services/haptics';
 import { useShareChoice } from './SharePoster';
 import { PhotoSource, PhotoSourcePicker } from './PhotoSourcePicker';
-import { coverLines, PhotoButton, PhotoCompare, PhotoViewer, useGallerySave } from './ResultKit';
+import { coverLines, PhotoCompare, PhotoViewer, useGallerySave } from './ResultKit';
 import { TryOnJob } from '../services/tryOnJobs';
 import { lookFromJob } from '../domain/favorites';
 import { useSaveLook } from './SaveLook';
 import { tryOnSection } from '../domain/accessories';
-import { toggleChoice, UPPER } from './runway/choice';
-import { PhotoShade } from './stage/PhotoShade';
-import { StylistLine, useResultStylist } from './stage/StylistLine';
-import { exitText, jobNumber } from './stage/exits';
-import { useConfirmTryOn } from './stage/ConfirmTryOn';
-import { Flash } from './stage/Flash';
-import { noteJoin } from './stage/ShowNote';
-import { useStageScene } from './stage/StageBackdrop';
-import { StageButton, StageIconButton } from './stage/StageButton';
-import { StageTitle } from './stage/StageTitle';
-import { StageColors, useStageColors } from './stage/tokens';
+import { toggleChoice, UPPER } from './tryon/choice';
 import { COLLECTION_SECTIONS, collectionOrder } from './wardrobe/collection';
 import { plural } from '../domain/plural';
-import { noteLine, openingExit, piecesLine } from './runway/runway';
-import { Chooser, PickItem } from './runway/Chooser';
-import { ExitRow, ExitsSheet } from './runway/ExitsSheet';
+import { openingExit, piecesLine } from './tryon/tryonScreen';
+import { Chooser, PickItem } from './tryon/Chooser';
+import { HistoryRow, HistorySheet } from './tryon/HistorySheet';
+
+/** Short sentences on one line; what is not known is left out. */
+const say = (...parts: Array<string | undefined>) => parts.filter(Boolean).join('. ');
 
 type Props = {
   items: WardrobeItem[];
@@ -153,22 +156,22 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
     return { item, disabled: !(supported && item.imageUri), status: !supported ? t('Примерка недоступна') : !item.imageUri ? t('Нет фото') : undefined };
   }), [collection, t]);
   // «Примерить · 3 вещи»: the button that sends the chosen ones, in the plural the count takes.
-  const tryOnLabel = t(plural(selection.length, lang, { one: 'Примерить · {count} вещь', few: 'Примерить · {count} вещи', many: 'Примерить · {count} вещей' }), { count: selection.length });
+  const tryOnLabel = t(plural(selection.length, lang, { one: 'Примерить {count} вещь', few: 'Примерить {count} вещи', many: 'Примерить {count} вещей' }), { count: selection.length });
   const layersHint = selection.filter(item => UPPER.includes(item.section)).length > 1;
 
   // The last try-ons of the durable journal, for «История» (the sheet «Недавние примерки»).
-  const exitRows = useMemo<ExitRow[]>(() => jobs.slice(0, 12).map(job => {
+  const exitRows = useMemo<HistoryRow[]>(() => jobs.slice(0, 12).map(job => {
     const pieces = job.itemIds.flatMap(id => items.filter(item => item.id === id));
     const state = job.status === 'pending' ? 'running' : job.result ? 'done' : 'failed';
     const said = job.status === 'pending' ? t('В работе') : job.status === 'retry' ? t('Примерка не завершена') : job.result ? '' : t('Не вышло');
     return { id: job.id, title: coverLines(job.name, pieces, t('и'), job.garments).title || job.name,
-      note: noteLine(said, formatLookDate(job.result?.updatedAt ?? job.createdAt, localeFor(lang))), state, pictureUri: job.result?.imageUri, current: job.id === current?.id };
+      note: [said, formatLookDate(job.result?.updatedAt ?? job.createdAt, localeFor(lang))].filter(Boolean).join(', '), state, pictureUri: job.result?.imageUri, current: job.id === current?.id };
   }), [jobs, items, lang, t, current?.id]);
 
   return (
     <View style={styles.room}>
       {current ? (
-        <ExitStage key={current.id} job={current} jobs={jobs} items={items} modelUri={modelUri} visible={visible} onLooked={() => show(current)}
+        <TryOnView key={current.id} job={current} jobs={jobs} items={items} modelUri={modelUri} visible={visible} onLooked={() => show(current)}
           onBack={() => setStageId(null)} plan={plan}
           onSupport={support ? (where, failure) => support({ screen: where, error: failure }) : undefined}
           // «Повторить» and the retry once the network is back: the same look sent again; a new try-on takes the stage.
@@ -203,7 +206,7 @@ export function FittingRoom({ items, modelUri, onProfile, onModelChange, onWardr
           onWardrobe={onWardrobe} onHistory={() => setExitsOpen(true)} />
       )}
 
-      <ExitsSheet visible={exitsOpen} title={t('История примерок')} rows={exitRows} more={Math.max(0, jobs.length - exitRows.length)} onClose={() => setExitsOpen(false)}
+      <HistorySheet visible={exitsOpen} title={t('История примерок')} rows={exitRows} more={Math.max(0, jobs.length - exitRows.length)} onClose={() => setExitsOpen(false)}
         onPick={id => { setExitsOpen(false); const job = jobs.find(one => one.id === id); if (job) show(job); }}
         onAll={onOpenHistory ? () => { setExitsOpen(false); onOpenHistory(); } : undefined} />
       <PhotoSourcePicker visible={sourceOpen} onClose={() => setSourceOpen(false)} onSelect={source => { void pickModel(source); }} />
@@ -227,11 +230,8 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   onWardrobe: () => void; onHistory: () => void;
 }) {
   const t = useT();
-  const c = useStageColors();
-  const dock = useGenerationDock();
+  const c = usePalette();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  // The house lights stay low over the grid, and go down while the try-on window is up.
-  useStageScene({ light: dock.windowUp ? 'none' : 'spot', floor: 0.32 });
 
   const count = selectedIds.length;
   // A narrow phone: the button says the count alone («Примерить · 5»), so it stays one line.
@@ -247,15 +247,15 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   const left = plan ? t('Осталось {left} из {total}', { left: plan.remaining, total: plan.credits }) : '';
   // The one button, and the one plain line over it.
   const action: { label: string; onPress: () => void; hint: string; disabled: boolean; busy?: boolean; icon?: typeof Check } = !modelUri ? { label: t('Добавить фото'), onPress: onAddPhoto, hint: t('Нужно фото в полный рост'), disabled: false }
-    : photoBlocked ? { label: t('Сменить фото'), onPress: onChangePhoto, hint: noteJoin(t('Это фото не подходит'), words.reason(photoBlocked)), disabled: false }
+    : photoBlocked ? { label: t('Сменить фото'), onPress: onChangePhoto, hint: say(t('Это фото не подходит'), words.reason(photoBlocked)), disabled: false }
     : !items.length ? { label: t('Добавить вещи'), onPress: onWardrobe, hint: t('Гардероб пока пуст'), disabled: false }
     : spent && more.status !== 'none' ? { label: asked ? (more.status === 'sent' ? t('Запрос отправлен') : t('Запрос сохранён')) : t('Запросить ещё примерки'),
       onPress: more.request, hint: asked ? moreNote : moreNote || t('На этот месяц примерки закончились'), disabled: asked, busy: more.status === 'sending', icon: asked ? Check : undefined }
     : spent ? { label: beta ? t('Лимит на месяц исчерпан') : t('Лимит на сегодня исчерпан'), onPress: onTryOn,
       hint: beta ? t('Напиши в поддержку, если нужно больше') : t('Новые примерки будут завтра'), disabled: true }
-      : !count ? { label: t('Примерить'), onPress: onTryOn, hint: noteJoin(t('Выбери верх, низ, обувь или сумку'), windowHeight < 700 ? '' : left), disabled: true }
+      : !count ? { label: t('Примерить'), onPress: onTryOn, hint: say(t('Выбери верх, низ, обувь или сумку'), windowHeight < 700 ? '' : left), disabled: true }
         // On a short phone the grid keeps the room the time would take; what to do is always said.
-        : { label: narrowBar ? t('Примерить · {count}', { count }) : tryOnLabel, onPress: onTryOn, hint: noteJoin(layersHint ? t('До четырёх слоёв верха, в естественном порядке') : windowHeight < 700 ? '' : t('≈ 1 минута'), left), disabled: false };
+        : { label: narrowBar ? t('Примерить {count}', { count }) : tryOnLabel, onPress: onTryOn, hint: say(layersHint ? t('До четырёх слоёв верха, в естественном порядке') : windowHeight < 700 ? '' : t('≈ 1 минута'), left), disabled: false };
   // On a narrow phone two links go under the title, so neither is squeezed; one keeps to the title's line. The «Помощь»
   // tag takes the row's right end: the links always go under the title then (as «Все вещи» in the wardrobe).
   const narrow = windowWidth < 360;
@@ -263,14 +263,14 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
   const linksBelow = room ? Boolean(modelUri) || hasHistory : narrow && Boolean(modelUri) && hasHistory;
   const links = (
     <View style={styles.links}>
-      {modelUri ? <StageButton variant="link" label={t('Сменить фото')} onPress={onChangePhoto} /> : null}
-      {hasHistory ? <StageButton variant="link" label={t('История')} accessibilityLabel={t('История примерок')} onPress={onHistory} /> : null}
+      {modelUri ? <Button variant="link" label={t('Сменить фото')} onPress={onChangePhoto} /> : null}
+      {hasHistory ? <Button variant="link" label={t('История')} accessibilityLabel={t('История примерок')} onPress={onHistory} /> : null}
     </View>
   );
   return (
     <View style={[styles.room, styles.gutter]}>
-      {/* The one title of every tab (28 pt, 26 under 360): the links go under it when the row has no room. */}
-      <StageTitle title={t('Примерка')} right={linksBelow ? undefined : links} style={{ paddingRight: room }} />
+      {/* The one title of every tab : the links go under it when the row has no room. */}
+      <ScreenTitle title={t('Примерка')} right={linksBelow ? undefined : links} style={{ paddingRight: room }} />
       {linksBelow ? <View style={styles.linksBelow}>{links}</View> : null}
 
       <Chooser entries={entries} selectedIds={selectedIds} onToggle={onToggle} empty={t('Гардероб пока пуст')}
@@ -278,11 +278,11 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
 
       {/* The bar over the tab bar: what to do, then «Сбросить» and the one button. */}
       <View style={[styles.bar, { borderTopColor: c.line }]}>
-        {error ? <View style={styles.errorLine}><View style={[styles.dot, { backgroundColor: c.tally }]} /><Text style={[font('regular'), styles.errorText, { color: c.ink }]} numberOfLines={2}>{error}</Text></View> : null}
+        {error ? <View style={styles.errorLine}><AlertCircle size={15} strokeWidth={1.75} color={c.accent} /><Text style={[font('regular'), styles.errorText, { color: c.ink }]} numberOfLines={2}>{error}</Text></View> : null}
         {action.hint ? <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={2}>{action.hint}</Text> : null}
         <View style={styles.barRow}>
-          {items.length && !(spent && more.status !== 'none') ? <StageButton variant="secondary" label={t('Сбросить')} disabled={!count} onPress={onClear} compact={narrow} style={styles.clear} /> : null}
-          <StageButton label={action.label} onPress={action.onPress} disabled={action.disabled} busy={action.busy} icon={action.icon} compact={narrow}
+          {items.length && !(spent && more.status !== 'none') ? <Button variant="secondary" label={t('Сбросить')} disabled={!count} onPress={onClear} compact={narrow} style={styles.clear} /> : null}
+          <Button label={action.label} onPress={action.onPress} disabled={action.disabled} busy={action.busy} icon={action.icon} compact={narrow}
             // Asked for more: a state, not a dimmed button (as on the pass and the try-on's limit screen).
             variant={asked && action.icon ? 'secondary' : 'primary'} style={[styles.even, asked && action.icon ? styles.askedButton : null]}
             accessibilityHint={action.disabled ? action.hint : undefined} />
@@ -296,9 +296,9 @@ function Runway({ items, modelUri, entries, selectedIds, tryOnLabel, layersHint,
  * A try-on on the runway. Running (and while its reveal plays) the lights are down: the generation status and the one
  * generation picture, its name under it. Finished, a flash, and it stands full-bleed (no frame, no number): the photo
  * edge to edge, the caption on a soft shade at its foot, then what can be done with it.
- * Not finished, it gives the stage to its own screen (runway/FailureScreen): no internet, the server, the limit, the photo.
+ * Not finished, it gives the stage to its own screen (tryon/FailureScreen): no internet, the server, the limit, the photo.
  */
-function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, onRedo, onLooked, onRetry, onReplacePhoto, onSupport }: {
+function TryOnView({ job, jobs, items, modelUri, visible, plan, onBack, onMore, onRedo, onLooked, onRetry, onReplacePhoto, onSupport }: {
   job: TryOnJob; jobs: TryOnJob[]; items: WardrobeItem[]; modelUri?: string; visible: boolean; plan?: Plan;
   onBack: () => void; onMore: () => void; onRedo: (job: TryOnJob) => void; onLooked: () => void;
   onRetry: (job: TryOnJob) => Promise<void>; onReplacePhoto: (job: TryOnJob) => void;
@@ -307,7 +307,7 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
   const t = useT();
   const { lang } = useLanguage();
   const { isDark } = useTheme();
-  const theme = useStageColors();
+  const theme = usePalette();
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -348,8 +348,7 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
   // A finished look fills the top right with its own controls (before/after, share, save): «Помощь» steps aside.
   useHideHelp(visible && lit && Boolean(result));
   // The house lights: down while it runs and reveals; a finished look stands full-bleed on its own ground (no flash-grey frame).
-  useStageScene({ light: 'none' });
-  const c: StageColors = theme;
+  const c: AppPalette = theme;
   const frame = useFrameAspect(modelUri, result?.imageUri, busy);
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   const [rootHeight, setRootHeight] = useState(0);
@@ -357,22 +356,18 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
   const photoTop = photo && box ? box.height - photo.height : 0;
 
   // Its exit number (stage/exits) is said, never drawn: the result is the photo, no frame and no number on it.
-  const exitNumber = jobNumber(jobs, current.id);
-  const numberText = exitText(exitNumber, jobs);
-  const numbered = exitNumber > 0;
   const title = coverLines(current.name, pieces, t('и'), current.garments).title;
   const count = pieces.length || current.itemIds.length;
   const things = t(plural(count, lang, { one: '{count} вещь', few: '{count} вещи', many: '{count} вещей' }), { count });
   // One plain line under the name: what it is made of, and the day («Рубашка, джинсы · 22 декабря»).
   const day = result ? new Date(result.updatedAt).toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'long' }) : '';
-  const note = phase === 'result' ? noteLine(pieces.length ? piecesLine(pieces.map(item => t(item.category || item.name))) : things, day) : '';
+  const note = phase === 'result' ? [pieces.length ? piecesLine(pieces.map(item => t(item.category || item.name))) : things, day].filter(Boolean).join('. ') : '';
   const narrow = windowWidth < 360;
   const message = gallery.message || (favorite.failed ? t('Не удалось сохранить образ. Проверь интернет и место на устройстве.') : null);
-  const exitWords = numbered ? t('Образ {n}', { n: numberText }) : '';
   // «Примерить снова» is a new try-on: it asks first.
   const confirm = useConfirmTryOn();
   const redo = () => confirm.ask(pieces.map(item => item.name), () => onRedo(current));
-  // A try-on that did not finish: its own screen (runway/FailureScreen), nothing of the run left on it.
+  // A try-on that did not finish: its own screen (tryon/FailureScreen), nothing of the run left on it.
   const reasonOf = useFailureReason();
   const [retrying, setRetrying] = useState(false);
   const kind = phase === 'failed' ? failureKind({ status: current.status, error: current.error, plan }) : null;
@@ -423,40 +418,39 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
           {rect ? <PhotoShade edge="bottom" style={{ top: shadeTop, height: Math.max(60, photoBottom - shadeTop) }} /> : null}
 
           <View pointerEvents="box-none" style={[styles.bleedHead, { top: layerTop }]}>
-            <PhotoButton icon={X} a11y={t('К примерке')} onPress={onBack} />
+            <IconButton onPhoto icon={X} label={t('К примерке')} onPress={onBack} />
             <View style={styles.headRight}>
               {beforeUri ? <PhotoCompare before={!after} onChange={before => compare(!before)} /> : null}
-              <PhotoButton icon={Share2} a11y={t('Поделиться')} onPress={() => sharing.offer({ uri: result.imageUri, items: pieces, title: current.name })} />
+              <IconButton onPhoto icon={Share2} label={t('Поделиться')} onPress={() => sharing.offer({ uri: result.imageUri, items: pieces, title: current.name })} />
             </View>
           </View>
 
           <View style={styles.bleedFoot} onLayout={event => { const next = Math.round(event.nativeEvent.layout.height); setChrome(value => (value === next ? value : next)); }}>
-            <View style={styles.bleedCaption} accessible accessibilityLabel={noteJoin(exitWords, title, note)}>
-              <Text style={[font('semibold'), styles.bleedTitle, narrow && styles.bleedTitleNarrow, { color: c.ink }]} numberOfLines={2}>{title}</Text>
+            <View style={styles.bleedCaption} accessible accessibilityLabel={say(title, note)}>
+              <Text style={[TYPE.title, display(title), narrow && styles.titleNarrow, { color: c.ink }]} numberOfLines={2}>{title}</Text>
               {message || gallery.note ? (
                 <Text accessibilityLiveRegion="polite" style={[font('regular'), styles.bleedLine, { color: message ? c.ink : c.soft }]} numberOfLines={2}>{message || gallery.note}</Text>
               ) : note ? <Text style={[font('regular'), styles.bleedLine, { color: c.soft }]} numberOfLines={1}>{note}</Text> : null}
             </View>
             <StylistLine facts={stylistFacts} style={styles.bleedStylist} />
             <View style={styles.pair}>
-              <StageButton label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={narrow ? undefined : Heart} busy={favorite.busy}
+              <Button label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={narrow ? undefined : Heart} busy={favorite.busy}
                 variant={favorite.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.even}
                 accessibilityLabel={t(favorite.saved ? 'В избранном' : 'В избранное')} onPress={() => { void favorite.toggle(); }} />
-              <StageButton variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download}
+              <Button variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download}
                 busy={gallery.status === 'saving'} compact={narrow} style={styles.even}
                 accessibilityLabel={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} onPress={() => { void gallery.save(); }} />
             </View>
             <View style={styles.bleedLinks}>
-              <StageButton variant="link" label={t('Ещё вещь')} onPress={onMore} />
-              <View style={[styles.linkDot, { backgroundColor: c.faint }]} />
-              <StageButton variant="link" label={t('Примерить снова')} disabled={!pieces.length} onPress={redo} />
+              <Button variant="link" label={t('Ещё вещь')} onPress={onMore} />
+              <Button variant="link" label={t('Примерить снова')} disabled={!pieces.length} onPress={redo} />
             </View>
           </View>
         </Animated.View>
       ) : <>
 
       <View style={styles.exitHead}>
-        <StageIconButton icon={X} label={t('К примерке')} onPress={onBack} />
+        <IconButton icon={X} label={t('К примерке')} onPress={onBack} />
       </View>
 
       {/* The one generation status, over the picture while it runs and while its reveal plays, so the frame stays still. */}
@@ -474,7 +468,7 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
         setBox(value => (value && value.width === width && value.height === height ? value : { width, height }));
       }}>
         {photo ? (
-          <View style={{ position: 'absolute', left: photo.x, top: photoTop, width: photo.width, height: photo.height, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', left: photo.x, top: photoTop, width: photo.width, height: photo.height, overflow: 'hidden', borderRadius: RADIUS.card, borderCurve: 'continuous' }}>
             {modelUri ? <Image source={{ uri: modelUri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')}
               style={{ position: 'absolute', left: 0, top: 0, width: photo.width, height: photo.height }} /> : null}
             {/* The one generation picture, while it runs and until its reveal has played; then the frame's own layers, identical under it. */}
@@ -495,11 +489,11 @@ function ExitStage({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
       </View>
 
       {/* While it runs: only the look's name. */}
-      <View style={styles.caption} accessible accessibilityLabel={noteJoin(exitWords, title)}>
-        <Text style={[font('semibold'), styles.title, narrow && styles.titleNarrow, { color: c.ink }]} numberOfLines={2}>{title}</Text>
+      <View style={styles.caption} accessible accessibilityLabel={title}>
+        <Text style={[TYPE.title, display(title), styles.title, narrow && styles.titleNarrow, { color: c.ink }]} numberOfLines={2}>{title}</Text>
       </View>
 
-      {phase === 'busy' ? <StageButton variant="secondary" label={t('Открыть примерку')} onPress={() => dock.open(current.id)} style={styles.action} /> : null}
+      {phase === 'busy' ? <Button variant="secondary" label={t('Открыть примерку')} onPress={() => dock.open(current.id)} style={styles.action} /> : null}
       </>}
       {error && !kind ? <Text style={[font('regular'), styles.message, { color: c.ink }]} numberOfLines={2}>{t(error)}</Text> : null}
       </>}
@@ -521,7 +515,6 @@ const styles = StyleSheet.create({
   linksBelow: { marginTop: 2, marginBottom: 2 },
   // The stage runs edge to edge; it has a height because it is the one flexible child of a screen of fixed height.
   stage: { flex: 1, minHeight: 170, marginHorizontal: -EDGE, marginTop: 8 },
-  layer: { position: 'absolute', left: 0, top: 0 },
   // The bar over the tab bar: a hairline, one line, «Сбросить» and the one button.
   bar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, paddingBottom: 4 },
   barRow: { flexDirection: 'row', gap: 10 },
@@ -529,28 +522,23 @@ const styles = StyleSheet.create({
   hint: { fontSize: 13, lineHeight: 18, marginBottom: 10 },
   errorLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   errorText: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
-  dot: { width: 6, height: 6, borderRadius: 3, marginTop: 7 },
   exitHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
   headRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   caption: { flexDirection: 'row', marginTop: 0 },
-  title: { fontSize: 20, lineHeight: 25, letterSpacing: -0.3, flexShrink: 1, paddingTop: 8 },
-  titleNarrow: { fontSize: 18, lineHeight: 23 },
+  title: { flexShrink: 1, paddingTop: 8 },
+  titleNarrow: { fontSize: 20, lineHeight: 25 },
   action: { marginTop: 12 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
   pair: { flexDirection: 'row', gap: 10 },
   even: { flex: 1 },
   askedButton: { opacity: 1 },
-  message: { fontSize: 12, lineHeight: 16, marginTop: 6 },
+  message: { fontSize: 13, lineHeight: 18, marginTop: 6 },
   // The full-bleed result: past the content's insets to the screen's edges and top, down to the tab bar.
   bleed: { position: 'absolute', bottom: 0, overflow: 'hidden' },
   bleedHead: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
   bleedFoot: { position: 'absolute', left: 20, right: 20, bottom: 0 },
   bleedCaption: { gap: 4, marginBottom: 14 },
-  bleedTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
-  bleedTitleNarrow: { fontSize: 20, lineHeight: 25 },
   bleedLine: { fontSize: 15, lineHeight: 20 },
   bleedStylist: { marginTop: -6, marginBottom: 14 },
-  bleedLinks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, minHeight: LINK_ROW },
-  linkDot: { width: 3, height: 3, borderRadius: 2 },
-  failure: { flex: 1, marginTop: 8 },
+  bleedLinks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 28, minHeight: LINK_ROW },
+  failure: { flex: 1, marginTop: 8 }
 });

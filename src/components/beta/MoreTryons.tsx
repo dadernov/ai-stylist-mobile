@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { AlertCircle, Check } from 'lucide-react-native';
 import { useT } from '../../constants/i18n';
 import { Session } from '../../services/auth';
 import { accountKey } from '../../services/accountStorage';
@@ -8,9 +8,9 @@ import storage from '../../services/keyValueStorage';
 import { submitSupport, SubmitResult } from '../../services/support';
 import { Plan } from '../../domain/plan';
 import { askedThisPeriod, canAskForMore, decodeAsked, MoreAsked, MORE_TRYONS_KIND, MORE_TRYONS_TEXT, planPeriod } from '../../domain/moreTryons';
-import { StageButton } from '../stage/StageButton';
-import { stageColors, useStageColors } from '../stage/tokens';
-import { font } from '../studio/studio';
+import { Button } from '../kit/Button';
+import { usePalette } from '../kit/palette';
+import { font } from '../kit/text';
 
 /**
  * «Запросить ещё примерки» (the closed beta): on every screen that says the try-ons ran out (the fitting room's bar, the
@@ -85,24 +85,23 @@ export function useMoreTryonsNote(more: MoreTryons) {
  * The button and its one line: «Запросить ещё примерки» (primary), then «Запрос отправлен» with a check and «Обычно
  * отвечаем в течение дня» under it. Nothing for the free plan.
  */
-export function MoreTryonsAction({ more, light, style }: { more: MoreTryons; light?: 'show' | 'studio'; style?: StyleProp<ViewStyle> }) {
+export function MoreTryonsAction({ more, tone, style }: { more: MoreTryons; tone?: 'dark' | 'light'; style?: StyleProp<ViewStyle> }) {
   const t = useT();
-  const theme = useStageColors();
-  const c = light ? stageColors(light === 'show') : theme;
+  const c = usePalette(tone);
   const note = useMoreTryonsNote(more);
   if (more.status === 'none') return null;
   const done = more.status === 'sent' || more.status === 'queued';
   return (
     <View style={[styles.wrap, style]} accessibilityLiveRegion="polite">
       {done ? (
-        <StageButton variant="secondary" icon={Check} light={light} disabled style={styles.done}
+        <Button variant="secondary" icon={Check} tone={tone} disabled style={styles.done}
           label={more.status === 'sent' ? t('Запрос отправлен') : t('Запрос сохранён')} />
       ) : (
-        <StageButton light={light} label={t('Запросить ещё примерки')} busy={more.status === 'sending'} onPress={more.request} />
+        <Button tone={tone} label={t('Запросить ещё примерки')} busy={more.status === 'sending'} onPress={more.request} />
       )}
       {note ? (
         <View style={styles.noteRow} accessibilityRole={more.error && !done ? 'alert' : undefined}>
-          {more.error && !done ? <View style={[styles.dot, { backgroundColor: c.tally, shadowColor: c.tally }]} /> : null}
+          {more.error && !done ? <AlertCircle size={15} strokeWidth={1.75} color={c.accent} /> : null}
           <Text style={[font('regular'), styles.note, { color: more.error && !done ? c.ink : c.soft }]}>{note}</Text>
         </View>
       ) : null}
@@ -116,5 +115,4 @@ const styles = StyleSheet.create({
   done: { opacity: 1 },
   noteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   note: { fontSize: 13, lineHeight: 18, textAlign: 'center', flexShrink: 1 },
-  dot: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.8, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
 });

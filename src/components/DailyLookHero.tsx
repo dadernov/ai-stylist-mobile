@@ -9,7 +9,7 @@ import { GeneratedLook } from '../types/looks';
 import { Gender } from '../types/profile';
 import { LookTaste, LookVote, lookExact } from '../domain/lookTaste';
 import { VoteHandler } from './LookVote';
-import { boardPieces } from './lineup/board';
+import { boardPieces } from './board/board';
 import { useFavoriteColors } from './useFavoriteColors';
 
 // Location can wait on an unanswered permission prompt; the look of the day does not wait for ever.

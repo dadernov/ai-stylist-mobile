@@ -2,25 +2,20 @@ import type { ViewInstance } from 'react-native';
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { Image, PixelRatio, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { WardrobeItem } from '../data/mock';
-import { STAGE } from '../constants/theme';
+import { RADIUS } from '../constants/theme';
 import { useT } from '../constants/i18n';
-import { useTheme } from '../constants/ThemeContext';
 import { decodeDailyLook, isDailyLook, localDay } from '../domain/dailyLook';
 import { accountKey } from '../services/accountStorage';
 import { loadValidated } from '../services/storage';
 import { shareLocalFile, shareTryOn } from '../services/tryOnExport';
 import { coverLines } from './ResultKit';
-import { useTryOnJobs } from './TryOnJobsContext';
 import { fitRect, pictureFit } from './studio/imageFit';
-import { StudioSheet } from './studio/StudioSheet';
+import { Sheet } from './kit/Sheet';
+import { Wordmark } from './kit/Wordmark';
+import { paletteFor, usePalette } from './kit/palette';
+import { display, font } from './kit/text';
+import { Button } from './kit/Button';
 import { useImageAspect } from './studio/useImageAspect';
-import { Wordmark, WORDMARK_RATIO } from './studio/Wordmark';
-import { font } from './studio/studio';
-import { ExitNumber } from './stage/ExitNumber';
-import { exitOfPicture, exitText } from './stage/exits';
-import { STAGE_IMAGES } from './stage/images';
-import { StageButton } from './stage/StageButton';
-import { exitPlacement } from './runway/runway';
 
 /** What can be shared: the finished try-on and the look's garments. */
 export type ShareRequest = { uri: string; items: WardrobeItem[]; title: string; daily?: boolean };
@@ -28,39 +23,30 @@ export type ShareRequest = { uri: string; items: WardrobeItem[]; title: string; 
 const OUTPUT_WIDTH = 1080;
 // iOS does not always report the end of loading a local file: the poster does not wait for it for ever.
 const LOAD_PATIENCE = 2500;
-// In units of a 360-wide card (640 tall): the side margin, the wordmark's top and width, the air under it.
-const EDGE = 20;
-const TOP = 20;
-const MARK = 122;
-const UNDER_MARK = 16;
-// The least the foot keeps for the caption, and the air above and below it there.
-const STRIP_MIN = 96;
-const FOOT_AIR = 16;
-// The tallest the exit number's digits may be on the card.
-const DIGITS = 96;
+// In units of a 360-wide card (640 tall): its margin, the corner of the photo, the wordmark's width, the least the foot keeps.
+const EDGE = 14;
+const CORNER = 20;
+const MARK = 74;
+const FOOT_MIN = 78;
 
 /**
- * The look as a 9:16 show card, the same in either theme: the show's black, the TryLook wordmark in Inter Tight at the
- * top, the try-on as large as the card allows (never cropped, never under a word), its exit number huge at the photo's
- * lower-left edge when the journal knows it, and beside it the look's name. Nothing else: no codes, no dates. Everything
- * scales with `width`: it is shown small and captured at full size.
+ * The look as a 9:16 card, the same in either theme: the try-on as large as the card allows, never cropped, and under it
+ * the look's name beside the TryLook wordmark. Everything scales with `width`: it is shown small and captured at full size.
  */
-export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; width: number; exit?: string; onReady?: () => void }>(function SharePoster({ request, width, exit, onReady }, ref) {
+export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; width: number; onReady?: () => void }>(function SharePoster({ request, width, onReady }, ref) {
   const t = useT();
+  const c = paletteFor(true);
   const s = width / 360;
   const height = width * 16 / 9;
-  const ink = STAGE.text;
-  const cover = coverLines(request.title, request.items, t('и'));
-  const headline = cover.title || t(request.daily ? 'Образ дня' : 'Мой образ');
+  const headline = coverLines(request.title, request.items, t('и')).title || t(request.daily ? 'Образ дня' : 'Мой образ');
   const aspect = useImageAspect(request.uri);
-  // The number, in card units: it rises over the photo's lower edge by a third of its digits; the caption stands beside it.
-  const place = exit ? exitPlacement(exit, 360, DIGITS, 0.3) : null;
   // The caption's words are measured: a long name takes its room from the photo, never from the margin.
   const [words, setWords] = useState(0);
-  const head = TOP * s + MARK * s * WORDMARK_RATIO + UNDER_MARK * s;
-  const foot = Math.max(STRIP_MIN * s, words + FOOT_AIR * 2 * s, place ? (place.below + FOOT_AIR) * s : 0);
-  const photo = fitRect(aspect || 3 / 4, width, height - head - foot);
-  const captionLeft = place ? place.captionLeft * s : EDGE * s;
+  const foot = Math.max(FOOT_MIN * s, words + EDGE * 2.4 * s);
+  const photo = fitRect(aspect || 3 / 4, width - EDGE * 2 * s, height - EDGE * s - foot);
+  // The photo and its caption are one block, centred: a wide photo leaves equal air above and below.
+  const top = Math.max(EDGE * s, (height - photo.height - foot + EDGE * s) / 2);
+  const F = headline.length > 30 ? 18 : 23;
   // Ready once the card is laid out as it will be captured: the photo loaded (or waited for long enough), its shape known
   // (measuring always answers in time) and the caption measured, so the photo has taken its final size.
   const [loaded, setLoaded] = useState(false);
@@ -68,22 +54,15 @@ export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; wid
   const laidOut = loaded && words > 0 && aspect !== undefined;
   const told = useRef(false);
   useEffect(() => { if (laidOut && !told.current) { told.current = true; onReady?.(); } }, [laidOut]);
-  return <View ref={ref} collapsable={false} style={{ width, height, overflow: 'hidden', backgroundColor: STAGE.black }}>
-    <View style={[styles.head, { top: TOP * s, left: EDGE * s, right: EDGE * s }]}>
-      <Wordmark width={MARK * s} color={ink} />
-    </View>
-    <View style={{ position: 'absolute', left: photo.x, top: head, width: photo.width, height: photo.height, overflow: 'hidden' }}>
+  return <View ref={ref} collapsable={false} style={{ width, height, overflow: 'hidden', backgroundColor: c.ground }}>
+    <View style={{ position: 'absolute', left: EDGE * s + photo.x, top, width: photo.width, height: photo.height, borderRadius: CORNER * s, overflow: 'hidden' }}>
       <Image source={{ uri: request.uri }} resizeMode={pictureFit(aspect)} onLoadEnd={() => setLoaded(true)} style={StyleSheet.absoluteFill} />
-      {place ? <Image source={STAGE_IMAGES.shadeCornerBottomLeftDark.source} resizeMode="stretch" fadeDuration={0}
-        style={{ position: 'absolute', left: -photo.x, top: photo.height - place.rise * 3.4 * s, width: place.width * 1.55 * s, height: place.rise * 3.4 * s }} /> : null}
     </View>
-    {place && exit ? <ExitNumber value={exit} height={DIGITS * s} maxWidth={360 * 0.38 * s} roll={false} color={ink}
-      style={{ position: 'absolute', left: place.left * s, top: head + photo.height + place.top * s }} /> : null}
-    <View style={{ position: 'absolute', left: captionLeft, right: EDGE * s, top: head + photo.height + FOOT_AIR * s }}
-      onLayout={event => { const next = Math.ceil(event.nativeEvent.layout.height); setWords(value => value === next ? value : next); }}>
+    <View style={[styles.foot, { left: (EDGE + 6) * s, right: (EDGE + 6) * s, top: top + photo.height + EDGE * s, gap: 16 * s }]}>
       {/* A long name the look was given sets smaller, in three lines at most. */}
-      <Text style={[font('semibold'), { color: ink, letterSpacing: -0.3 * s }, headline.length > 30 ? { fontSize: 19 * s, lineHeight: 23 * s } : { fontSize: 24 * s, lineHeight: 28 * s }]}
-        numberOfLines={3}>{headline}</Text>
+      <Text onLayout={event => { const next = Math.ceil(event.nativeEvent.layout.height); setWords(value => value === next ? value : next); }}
+        style={[display(headline), styles.name, { color: c.ink, fontSize: F * s, lineHeight: F * 1.26 * s, letterSpacing: -0.02 * F * s }]} numberOfLines={3}>{headline}</Text>
+      <Wordmark width={MARK * s} color={c.soft} style={{ marginBottom: 3 * s }} />
     </View>
   </View>;
 });
@@ -91,11 +70,7 @@ export const SharePoster = forwardRef<ViewInstance, { request: ShareRequest; wid
 /** The sheet where the choice is made: nothing leaves the device before one of its buttons is tapped. */
 function ShareChoiceSheet({ request, visible, login, onClose }: { request: ShareRequest; visible: boolean; login: string; onClose: () => void }) {
   const t = useT();
-  const { colors } = useTheme();
-  // The exit this look was, when the journal has its picture: the card carries its number.
-  const { jobs } = useTryOnJobs();
-  const exitAt = exitOfPicture(jobs, request.uri);
-  const exit = exitAt ? exitText(exitAt, jobs) : undefined;
+  const c = usePalette();
   const { height } = useWindowDimensions();
   const poster = useRef<ViewInstance>(null);
   const [ready, setReady] = useState(false);
@@ -127,16 +102,16 @@ function ShareChoiceSheet({ request, visible, login, onClose }: { request: Share
     catch { setBusy(null); setShareFailed(true); return; }
     setBusy(null); onClose();
   };
-  return <StudioSheet visible={visible} title={t('Как поделиться?')} onClose={close} dismissOnBackdrop={!busy}>
-    <Text style={[font('regular'), styles.note, { color: colors.muted }]}>{t('Сначала посмотри: без твоего выбора ничего не отправится.')}</Text>
+  return <Sheet visible={visible} title={t('Как поделиться?')} onClose={close} dismissOnBackdrop={!busy}>
+    <Text style={[font('regular'), styles.note, { color: c.soft }]}>{t('Сначала посмотри: без твоего выбора ничего не отправится.')}</Text>
     <View style={styles.preview}><View style={styles.frame}>
-      <SharePoster ref={poster} request={request} exit={exit} width={Math.min(240, Math.round(height * 0.5 * 9 / 16))} onReady={() => setReady(true)} />
+      <SharePoster ref={poster} request={request} width={Math.min(240, Math.round(height * 0.5 * 9 / 16))} onReady={() => setReady(true)} />
     </View></View>
-    {failed ? <Text style={[font('regular'), styles.note, { color: colors.danger }]}>{t('Обложка не получилась. Попробуй ещё раз или отправь только фото.')}</Text> : null}
-    {shareFailed ? <Text style={[font('regular'), styles.note, { color: colors.danger }]}>{t('Не удалось открыть меню «Поделиться». Попробуй ещё раз или обнови приложение.')}</Text> : null}
-    <StageButton label={t(ready ? 'Сохранить обложку' : 'Собираю обложку…')} disabled={!ready || busy === 'photo'} busy={busy === 'poster'} onPress={() => { void sendPoster(); }} />
-    <StageButton variant="secondary" label={t('Только фото')} disabled={busy === 'poster'} busy={busy === 'photo'} onPress={() => { void sendPhoto(); }} />
-  </StudioSheet>;
+    {failed ? <Text style={[font('regular'), styles.note, { color: c.accent }]}>{t('Обложка не получилась. Попробуй ещё раз или отправь только фото.')}</Text> : null}
+    {shareFailed ? <Text style={[font('regular'), styles.note, { color: c.accent }]}>{t('Не удалось открыть меню «Поделиться». Попробуй ещё раз или обнови приложение.')}</Text> : null}
+    <Button label={t(ready ? 'Сохранить обложку' : 'Собираю обложку…')} disabled={!ready || busy === 'photo'} busy={busy === 'poster'} onPress={() => { void sendPoster(); }} />
+    <Button variant="secondary" label={t('Только фото')} disabled={busy === 'poster'} busy={busy === 'photo'} onPress={() => { void sendPhoto(); }} />
+  </Sheet>;
 }
 
 /**
@@ -159,11 +134,9 @@ export function useShareChoice(login: string) {
 }
 
 const styles = StyleSheet.create({
-  head: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  caps: { textTransform: 'uppercase' },
-  line: { flexDirection: 'row', alignItems: 'center' },
+  foot: { position: 'absolute', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  name: { flex: 1 },
   preview: { alignItems: 'center' },
-  // The card in the sheet: squared, a hairline round it so its black reads on the show's graphite.
-  frame: { borderRadius: 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,240,235,0.2)' },
+  frame: { borderRadius: RADIUS.card, borderCurve: 'continuous', overflow: 'hidden' },
   note: { fontSize: 13, lineHeight: 18 }
 });

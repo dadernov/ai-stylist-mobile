@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useT } from '../constants/i18n';
-import { useTheme } from '../constants/ThemeContext';
+import { TYPE } from '../constants/theme';
 import { formatMorningTime } from '../domain/morningLook';
 import { useAppDialog } from './AppDialog';
 import { SettingsRow } from './SettingsRows';
-import { ChoicePill } from './studio/Glass';
-import { StudioSheet } from './studio/StudioSheet';
-import { font, handleTint, INK, INK_ON_DARK } from './studio/studio';
-import { StageButton } from './stage/StageButton';
+import { Choice } from './kit/Choice';
+import { Sheet } from './kit/Sheet';
+import { usePalette } from './kit/palette';
+import { SettingSwitch } from './StylePreferencesFields';
+import { Button } from './kit/Button';
 import { MorningControl } from './useMorningLook';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -18,7 +19,7 @@ const MINUTES = [0, 15, 30, 45];
 export function MorningLookSettings({ morning }: { morning: MorningControl }) {
   const t = useT();
   const Alert = useAppDialog();
-  const { colors: c, isDark } = useTheme();
+  const c = usePalette();
   const { settings, permissionLost } = morning;
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState({ hour: settings.hour, minute: settings.minute });
@@ -36,26 +37,24 @@ export function MorningLookSettings({ morning }: { morning: MorningControl }) {
   return <>
     <SettingsRow title={t('Образ дня утром')}
       hint={permissionLost && on ? t('Уведомления выключены в настройках телефона, поэтому пока ничего не придёт.') : t('Напоминание с идеей, что надеть. Погоду оно не знает: её покажем в приложении.')}
-      right={<Switch accessibilityLabel={t('Образ дня утром')} value={on} disabled={asking} onValueChange={next => { void toggle(next); }}
-        trackColor={{ false: handleTint(isDark), true: isDark ? INK_ON_DARK : INK }}
-        thumbColor={on && isDark ? INK : '#FFFFFF'} {...{ activeThumbColor: on && isDark ? INK : '#FFFFFF' }} />} />
+      right={<SettingSwitch accessibilityLabel={t('Образ дня утром')} value={on} disabled={asking} onValueChange={next => { void toggle(next); }} />} />
     {on ? <SettingsRow title={t('Время')} value={formatMorningTime(settings)} onPress={() => { setDraft({ hour: settings.hour, minute: settings.minute }); setPicking(true); }} /> : null}
-    <StudioSheet visible={picking} title={t('Время')} onClose={() => setPicking(false)}>
-      <Text style={[font('medium'), styles.label, { color: c.muted }]}>{t('Часы')}</Text>
+    <Sheet visible={picking} title={t('Время')} onClose={() => setPicking(false)}>
+      <Text style={[TYPE.captionMedium, styles.label, { color: c.soft }]}>{t('Часы')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} contentOffset={{ x: Math.max(0, settings.hour - 2) * 58, y: 0 }}>
-        {HOURS.map(hour => <ChoicePill key={hour} label={String(hour)} active={draft.hour === hour} onPress={() => setDraft(previous => ({ ...previous, hour }))} />)}
+        {HOURS.map(hour => <Choice key={hour} label={String(hour)} active={draft.hour === hour} onPress={() => setDraft(previous => ({ ...previous, hour }))} />)}
       </ScrollView>
-      <Text style={[font('medium'), styles.label, { color: c.muted }]}>{t('Минуты')}</Text>
+      <Text style={[TYPE.captionMedium, styles.label, { color: c.soft }]}>{t('Минуты')}</Text>
       <View style={styles.row}>
-        {[...new Set([...MINUTES, draft.minute])].sort((a, b) => a - b).map(minute => <ChoicePill key={minute} label={String(minute).padStart(2, '0')} active={draft.minute === minute} onPress={() => setDraft(previous => ({ ...previous, minute }))} />)}
+        {[...new Set([...MINUTES, draft.minute])].sort((a, b) => a - b).map(minute => <Choice key={minute} label={String(minute).padStart(2, '0')} active={draft.minute === minute} onPress={() => setDraft(previous => ({ ...previous, minute }))} />)}
       </View>
-      <StageButton label={`${t('Готово')}: ${formatMorningTime(draft)}`} style={styles.done} onPress={() => { morning.setTime(draft.hour, draft.minute); setPicking(false); }} />
-    </StudioSheet>
+      <Button label={`${t('Готово')}: ${formatMorningTime(draft)}`} style={styles.done} onPress={() => { morning.setTime(draft.hour, draft.minute); setPicking(false); }} />
+    </Sheet>
   </>;
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 13, lineHeight: 18, marginTop: 10, marginBottom: 8 },
+  label: { marginTop: 10, marginBottom: 8 },
   row: { flexDirection: 'row', gap: 8 },
   done: { marginTop: 16 }
 });

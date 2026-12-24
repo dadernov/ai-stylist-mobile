@@ -19,9 +19,9 @@ for (const file of ['components/AiConsentContext.tsx', 'components/GenerationDoc
 }
 
 // The one bottom sheet holds an outlet inside its modal.
-const sheet = read('components/studio/StudioSheet.tsx');
+const sheet = read('components/kit/Sheet.tsx');
 const sheetModal = sheet.slice(sheet.indexOf('<Modal'), sheet.indexOf('</Modal>'));
-assert.ok(sheetModal.includes('<OverlayOutlet />'), 'StudioSheet holds an OverlayOutlet inside its modal');
+assert.ok(sheetModal.includes('<OverlayOutlet />'), 'Sheet holds an OverlayOutlet inside its modal');
 
 // The blocks of a JSX element, from its opening tag to its matching closing tag.
 const blocks = (source, tag) => {
@@ -51,17 +51,17 @@ for (const file of ['components/FittingRoom.tsx', 'screens/WardrobeScreen.tsx', 
     checked += 1;
     assert.ok(block.includes('<OverlayOutlet />'), `${file}: a sliding modal that starts AI work holds an OverlayOutlet`);
   }
-  checked += blocks(source, 'StudioSheet').length;
+  checked += blocks(source, 'Sheet').length;
 }
 assert.ok(checked >= 4, `the three wardrobe sheets and the favourites sheet were found (${checked})`);
 
 // No window is opened from inside a sheet while it is drawn beside the sheet: a <Modal> outside every
-// <StudioSheet> of its file must not be shown by a setter called from inside one.
+// <Sheet> of its file must not be shown by a setter called from inside one.
 let sheets = 0;
 for (const full of files) {
   const source = fs.readFileSync(full, 'utf8');
   const file = path.relative(src, full);
-  const inside = blocks(source, 'StudioSheet');
+  const inside = blocks(source, 'Sheet');
   if (!inside.length) continue;
   sheets += inside.length;
   const within = index => inside.some(([start, end]) => index > start && index < end);
@@ -73,9 +73,9 @@ for (const full of files) {
     const setter = `set${name[0].toUpperCase()}${name.slice(1)}(`;
     for (const [sheetStart, sheetEnd] of inside) {
       assert.ok(!source.slice(sheetStart, sheetEnd).includes(setter),
-        `${file}: the window shown by ${visible[1]} opens from a StudioSheet, so it must be drawn inside that sheet`);
+        `${file}: the window shown by ${visible[1]} opens from a Sheet, so it must be drawn inside that sheet`);
     }
   }
 }
-assert.ok(sheets >= 8, `every StudioSheet user was checked (${sheets})`);
-console.log(`PASS: app-wide windows open over ${checked} sheets that start AI work; ${sheets} studio sheets draw their windows inside`);
+assert.ok(sheets >= 8, `every Sheet user was checked (${sheets})`);
+console.log(`PASS: app-wide windows open over ${checked} sheets that start AI work; ${sheets} sheets draw their windows inside`);

@@ -1,43 +1,21 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Image, ImageStyle, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { Shirt } from 'lucide-react-native';
-import { RADII, STAGE } from '../../constants/theme';
+import { PRINT, RADIUS } from '../../constants/theme';
 import { WardrobeItem } from '../../data/mock';
+import { usePalette } from '../kit/palette';
 import { fitRect } from './imageFit';
-import { useGround } from './PaperBackdrop';
 import { PRINT_FRAME, printBorder } from './railMotion';
-import { isCutout } from './studio';
+import { isCutout } from '../../domain/cutout';
 import { useAspects } from './useAspects';
 import { useImageAspect } from './useImageAspect';
 
 /** A print's corners: a photo print on the paper, not a card. */
-export const PRINT_RADIUS = RADII.print;
+const PRINT_RADIUS = RADIUS.mark;
 /** The print fills the whole box it is given: for a box already made to the photo's shape. */
 export const FULL_FRAME = { width: 1, height: 1 };
 /** A piece's shape comes in a moment; one still not known after this long stands as unknown (a 3:4 print, a square box). */
 export const SHAPE_WAIT_MS = 800;
-
-/**
- * The soft contact shadow under a floating piece: an ellipse in the paper's own shade (PAPERS[p].shade, a deeper tone of
- * the paper, never grey), strongest in the middle and gone at its edge.
- */
-export function FloorShadow({ width, height = 30, color = '#000000', opacity = 0.3 }: { width: number; height?: number; color?: string; opacity?: number }) {
-  // Its own id: on the web every gradient lives in one document, and a shared id would paint all of them in the first one's colour.
-  const id = `floor${useId().replace(/[^A-Za-z0-9]/g, '')}`;
-  return (
-    <Svg width={width} height={height} pointerEvents="none">
-      <Defs>
-        <RadialGradient id={id} cx="50%" cy="50%" rx="50%" ry="50%">
-          <Stop offset="0" stopColor={color} stopOpacity={opacity} />
-          <Stop offset="0.4" stopColor={color} stopOpacity={opacity * 0.6} />
-          <Stop offset="1" stopColor={color} stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <Ellipse cx={width / 2} cy={height / 2} rx={width / 2} ry={height / 2} fill={`url(#${id})`} />
-    </Svg>
-  );
-}
 
 /**
  * A piece's own shape, width ÷ height: a cut-out's (measured once a session) or a print's photo. `undefined` while it is
@@ -76,7 +54,7 @@ type GarmentImageProps = {
  * Android asks for it here.
  */
 export function GarmentImage({ item, style, blur, print, printRadius = PRINT_RADIUS, printBorder: border, aspect, frame = PRINT_FRAME, onLoadEnd, onError }: GarmentImageProps) {
-  const ground = useGround();
+  const c = usePalette();
   const uri = item?.imageUri;
   const asPrint = Boolean(print && uri && !isCutout(uri));
   const measured = useImageAspect(asPrint && aspect === undefined ? uri : null);
@@ -92,7 +70,7 @@ export function GarmentImage({ item, style, blur, print, printRadius = PRINT_RAD
   const flat = (StyleSheet.flatten(style) || {}) as ViewStyle;
   const fixed = typeof flat.width === 'number' && typeof flat.height === 'number' ? { width: flat.width, height: flat.height } : null;
   const [laid, setLaid] = useState<{ width: number; height: number } | null>(null);
-  if (!uri) return <View style={[style as StyleProp<ViewStyle>, styles.centre]}><Shirt size={48} strokeWidth={1} color={ground.soft} /></View>;
+  if (!uri) return <View style={[style as StyleProp<ViewStyle>, styles.centre]}><Shirt size={48} strokeWidth={1.4} color={c.faint} /></View>;
   if (!asPrint) return <Image source={{ uri }} style={style} resizeMode="contain" resizeMethod="resize" fadeDuration={0} blurRadius={blur} onLoadEnd={onLoadEnd} onError={onError} />;
   const box = fixed || laid;
   // The print waits for the photo's shape (a moment), so its border never stands around empty paper.
@@ -117,6 +95,6 @@ export function GarmentImage({ item, style, blur, print, printRadius = PRINT_RAD
 
 const styles = StyleSheet.create({
   centre: { alignItems: 'center', justifyContent: 'center' },
-  print: { backgroundColor: STAGE.text, overflow: 'hidden' },
+  print: { backgroundColor: PRINT, overflow: 'hidden' },
   photo: { flex: 1, width: '100%' }
 });

@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Lightbulb } from 'lucide-react-native';
+import { AlertCircle, Lightbulb } from 'lucide-react-native';
 import { useT } from '../constants/i18n';
-import { useGround } from './studio/PaperBackdrop';
-import { font } from './studio/studio';
+import { font } from './kit/text';
 import { checkTryOnPhoto, PhotoIssue } from '../services/ai';
 import { onAiConsentChange } from '../services/aiConsent';
 import { useAiConsent } from './AiConsentContext';
 import { isBlockingIssue, PhotoCheckStatus, photoTier, photoVerdict } from '../domain/photoFitness';
-import { STAGE } from '../constants/theme';
+import { usePalette } from './kit/palette';
 
 // One check per photo and session: the answer does not change, and a failed
 // check is simply retried next time instead of showing anything (null: it failed).
@@ -66,10 +65,6 @@ export function usePhotoCheckState(uri?: string | null) {
   return { checked: Boolean(mine?.issues), issues, status, verdict: photoVerdict(status, issues) };
 }
 
-export function usePhotoCheck(uri?: string | null) {
-  return usePhotoCheckState(uri).issues;
-}
-
 /**
  * The words for each problem the check finds: `reason`, the problem itself in a few plain words (the line a try-on screen
  * says: «Не видно стоп»), and `advice`, what to do about it in a sentence or two.
@@ -105,7 +100,7 @@ export function usePhotoWords() {
 }
 
 /** The advice on the try-on photo as sentences, one per issue the check found that has advice, the blocking ones first. */
-export function usePhotoAdvice(uri?: string | null) {
+function usePhotoAdvice(uri?: string | null) {
   const words = usePhotoWords();
   const { checked, issues } = usePhotoCheckState(uri);
   const ordered = [...issues].sort((a, b) => Number(isBlockingIssue(b)) - Number(isBlockingIssue(a)));
@@ -113,19 +108,17 @@ export function usePhotoAdvice(uri?: string | null) {
 }
 
 /**
- * Advice on the try-on photo, before a paid try-on shows what went wrong. A note, not a card: it stands on whatever is
- * under it (the page, a paper, a sheet) in that ground's ink. A photo the try-on cannot use says so plainly, with the
- * tally dot; one that may be improved keeps the lamp.
+ * Advice on the try-on photo, before a paid try-on shows what went wrong. A note, not a card: it stands on
+ * whatever is under it. A photo the try-on cannot use says so plainly; one that may be improved keeps the lamp.
  */
 export function PhotoAdvice({ uri }: { uri?: string | null }) {
   const t = useT();
-  const { ink, soft } = useGround();
+  const { ink, soft, accent } = usePalette();
   const { advice, blocking } = usePhotoAdvice(uri);
   if (!advice.length) return null;
   return (
     <View style={styles.box} accessibilityRole="summary">
-      <View style={styles.icon}>{blocking ? <View style={[styles.dot, { backgroundColor: STAGE.tally, shadowColor: STAGE.tally }]} />
-        : <Lightbulb size={18} strokeWidth={1.6} color={ink} />}</View>
+      <View style={styles.icon}>{blocking ? <AlertCircle size={18} strokeWidth={1.75} color={accent} /> : <Lightbulb size={18} strokeWidth={1.75} color={ink} />}</View>
       <View style={styles.texts}>
         <Text style={[font('medium'), styles.title, { color: ink }]}>{blocking ? t('Это фото не подходит для примерки') : t('Фото можно улучшить')}</Text>
         {advice.map(line => <Text key={line} style={[font('regular'), styles.text, { color: soft }]}>{line}</Text>)}
@@ -137,7 +130,6 @@ export function PhotoAdvice({ uri }: { uri?: string | null }) {
 const styles = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 4 },
   icon: { paddingTop: 1, width: 18, alignItems: 'center' },
-  dot: { width: 6, height: 6, borderRadius: 3, marginTop: 6, shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   texts: { flex: 1, gap: 4 },
   title: { fontSize: 15, lineHeight: 20 },
   text: { fontSize: 13, lineHeight: 18 },

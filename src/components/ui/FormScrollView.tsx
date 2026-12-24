@@ -1,7 +1,7 @@
 import type { ScrollViewInstance } from 'react-native';
 import { forwardRef } from 'react';
 import { FlatList, FlatListProps, Keyboard, Platform, ScrollView, ScrollViewProps } from 'react-native';
-import { useSheetScroller, useSheetScrollLock } from '../studio/SheetHandle';
+import { useSheetScroller, useSheetScrollLock } from '../kit/SheetHandle';
 
 export const FormScrollView = forwardRef<ScrollViewInstance, ScrollViewProps>(function FormScrollView({ onScrollBeginDrag, ...rest }, ref) {
   const props = useSheetScroller(rest, Boolean(rest.horizontal));

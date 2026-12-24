@@ -25,8 +25,6 @@ type Candidate = { id: string; itemIds: string[]; temperature?: number | null };
 const pad = (value: number) => String(value).padStart(2, '0');
 export const localDay = (now = new Date()) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
-export const dayPart = (hour: number): DayPart => hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'day' : hour >= 18 && hour < 23 ? 'evening' : 'night';
-
 /** The name to greet by: the first word of a name the person gave. A login standing in for a name is not one. */
 export function greetingName(displayName: string | undefined, login: string | undefined) {
   const name = (displayName || '').trim();

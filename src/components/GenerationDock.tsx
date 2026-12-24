@@ -5,7 +5,7 @@ import { AlertCircle, Check, X } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
 import { useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
-import { SHADOWS } from '../constants/theme';
+import { RADIUS, shadow } from '../constants/theme';
 import { TryOnJob, tryOnContext } from '../services/tryOnJobs';
 import { TuckMode } from '../services/ai';
 import { GarmentOptions, piecesMissing, wearChoices } from '../domain/garmentOptions';
@@ -24,15 +24,17 @@ import { ReadyBanner } from './ReadyBanner';
 import { useOverlay, useOverlayPlace } from './OverlayHost';
 import { DevelopingImage } from './studio/DevelopingImage';
 import { revealLedger } from './studio/generationReveal';
-import { font, glassEdge, glassFill, useReducedMotion, SHEET_CLOSE_MS } from './studio/studio';
-import { tryOnLine } from './runway/statusLine';
+import { paletteFor } from './kit/palette';
+import { font } from './kit/text';
+import { useReducedMotion, SHEET_CLOSE_MS } from './kit/motion';
+import { tryOnLine } from './tryon/statusLine';
 import { usePhotoCheckState } from './PhotoAdvice';
-import { useFailureReason } from './runway/FailureScreen';
+import { useFailureReason } from './tryon/FailureScreen';
 import { PhotoSource, PhotoSourcePicker } from './PhotoSourcePicker';
 import { usePhotoPicker } from './usePhotoPicker';
 import { usePlan } from './beta/PlanContext';
-import { resendTryOn } from './runway/resend';
-import { OnSupport, useSupport } from './runway/support';
+import { resendTryOn } from './tryon/resend';
+import { OnSupport, useSupport } from './tryon/support';
 import { canStartOn, startsByItself } from '../domain/photoFitness';
 import { planExhausted } from '../domain/plan';
 import { failureKind } from '../domain/tryOnFailure';
@@ -433,7 +435,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
       photoUri: job.progress?.previewUrl || modelUri || null,
       resultUri: resultOf(job),
       error: (job.id === shownId && actionError) || (failed ? t(job.error || 'Примерка не получилась. Попробуй ещё раз.') : null),
-      warning: job.result?.warning ? job.result.warning.split(' · ').map(part => t(part)).join(' · ') : null,
+      warning: job.result?.warning ? job.result.warning.split(' · ').map(part => t(part)).join(' ') : null,
       favorite: job.result && job.status !== 'pending' ? lookFromJob(job) : null,
       onCheck: job.status === 'retry' ? () => { void store.poll(job); } : undefined,
       onShare: () => { const uri = resultOf(job); if (uri) sharing.offer({ uri, title: titleOf(job), items: job.itemIds.flatMap(id => items.filter(item => item.id === id)) }); },
@@ -529,8 +531,8 @@ function GenerationMini({ jobs, items, bottom, modelUri, startedAt, onOpen, onDi
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(Math.round(event.nativeEvent.contentOffset.x / MINI_WIDTH));
   return (
-    <Animated.View style={[styles.mini, SHADOWS.floating, { bottom: offset, backgroundColor: glassFill(isDark), borderColor: glassEdge(isDark), opacity: appear,
-      transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
+    <Animated.View style={[styles.mini, { bottom: offset, backgroundColor: paletteFor(isDark).surface, opacity: appear,
+      transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }, shadow(isDark, 'lift')]}>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32}>
         {jobs.map((job, index) => <MiniPage key={job.id} job={job} items={items} visible={index === page} modelUri={modelUri} startedAt={startedAt[job.id]} onOpen={onOpen} onDismiss={onDismiss} />)}
       </ScrollView>
@@ -572,31 +574,32 @@ function MiniPage({ job, items, visible, modelUri, startedAt, onOpen, onDismiss 
         {result ? <Image source={{ uri: result }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
       </DevelopingImage>
       <View style={styles.footer} pointerEvents="none">
-        {pending ? <ActivityIndicator size={12} color="#FFFFFF" />
-          : result ? <Check size={14} color="#FFFFFF" /> : <AlertCircle size={14} color="#FFFFFF" />}
+        {pending ? <ActivityIndicator size={12} color={ON_PHOTO.ink} />
+          : result ? <Check size={14} color={ON_PHOTO.ink} /> : <AlertCircle size={14} color={ON_PHOTO.ink} />}
         <Text style={styles.footerText} numberOfLines={1}>{label}</Text>
       </View>
       {!pending ? (
         <AppPressable accessibilityRole="button" accessibilityLabel={t('Убрать из списка')} hitSlop={8}
           onPress={() => onDismiss(job.id)} style={[styles.dismiss, failed && styles.dismissFailed]}>
-          <X size={12} color="#FFFFFF" />
+          <X size={12} color={ON_PHOTO.ink} />
         </AppPressable>
       ) : null}
     </AppPressable>
   );
 }
 
+/** What lies on the small window's photograph is the same in both themes. */
+const ON_PHOTO = paletteFor(true);
+
 const styles = StyleSheet.create({
-  // A photo frame of the studio: 24 radius, glass ground and its light edge.
-  mini: { position: 'absolute', right: 16, width: MINI_WIDTH, height: MINI_HEIGHT, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
+  mini: { position: 'absolute', right: 16, width: MINI_WIDTH, height: MINI_HEIGHT, borderRadius: RADIUS.card, borderCurve: 'continuous', overflow: 'hidden' },
   page: { width: MINI_WIDTH, height: MINI_HEIGHT, overflow: 'hidden' },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 10, paddingTop: 16, paddingBottom: 11, backgroundColor: 'rgba(18,20,23,0.5)' },
-  footerText: { ...font('semibold'), color: '#FFFFFF', fontSize: 12, lineHeight: 16, flexShrink: 1 },
-  dismiss: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(18,20,23,0.5)', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.35)' },
-  dismissFailed: { backgroundColor: 'rgba(166,61,47,0.85)' },
+    paddingHorizontal: 10, paddingTop: 9, paddingBottom: 10, backgroundColor: ON_PHOTO.veil },
+  footerText: { ...font('semibold'), color: ON_PHOTO.ink, fontSize: 13, lineHeight: 17, flexShrink: 1 },
+  dismiss: { position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: ON_PHOTO.veil },
+  dismissFailed: { backgroundColor: ON_PHOTO.accent },
   dots: { position: 'absolute', top: 8, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 4 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.55)' },
-  dotActive: { backgroundColor: '#FFFFFF', width: 12 },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ON_PHOTO.faint },
+  dotActive: { backgroundColor: ON_PHOTO.ink, width: 12 },
 });

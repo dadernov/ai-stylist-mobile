@@ -13,33 +13,23 @@ const { DECODE_LIMIT_MS, FLASH_PEAK_MS, REVEAL_TOTAL_MS, REVEAL_WATCHDOG_MS } = 
 const { en } = require(path.join(src, 'constants/translations.en.ts'));
 const { zh } = require(path.join(src, 'constants/translations.ts'));
 
-// The sum of the column is the room it had: nothing is left to scroll.
-const column = (photo, chrome, pieces = true) => chrome + photo + (pieces ? L.PIECE_SIZE + L.RESULT_GAP : 0) + L.RESULT_GAP + L.ACTIONS_HEIGHT + 6 + L.AGAIN_HEIGHT;
-for (const [name, height, top, tabs] of [['SE 2', 667, 20, 100], ['14', 844, 47, 120]]) {
-  const available = L.estimatedViewport(height, top, tabs);
-  for (const pieces of [true, false]) {
-    const photo = L.resultPhotoHeight({ available, pieces });
-    assert.ok(photo > L.MIN_PHOTO, `${name}: the room is real, not the minimum (${photo})`);
-    assert.ok(column(photo, 0, pieces) <= available, `${name}: a result fits its list`);
-  }
-}
-assert.equal(L.resultPhotoHeight({ available: 100 }), L.MIN_PHOTO, 'never less than a picture');
-assert.ok(L.resultPhotoHeight({ available: 500, pieces: false }) > L.resultPhotoHeight({ available: 500 }), 'no pieces, more photo');
-
 // The longest labels at the narrowest phone, in the try-on window (its 20 pt gutters): the stage's 52 pt buttons, compact
 // and without their icons under 360 pt (ResultKit ResultActions, the runway's result).
-const cell = L.actionCellWidth(320 - 20 * 2) - L.ACTION_INSET * 2;
-for (const label of L.RESULT_ACTION_LABELS) {
-  assert.ok(L.labelWidth(label) <= cell, `ru «${label}» in ${cell}`);
+const LABELS = ['В избранное', 'В избранном', 'Скачать', 'Скачано'];
+// A safe overestimate at 15 pt: wide CJK glyphs at full size, the rest at 0.62 em; 8 pt in from each side.
+const labelWidth = text => [...text].reduce((sum, char) => sum + (/[⺀-鿿＀-￯]/.test(char) ? 1 : 0.62) * 15, 0);
+const cell = (320 - 20 * 2 - L.ACTION_GAP) / 2 - 16;
+for (const label of LABELS) {
+  assert.ok(labelWidth(label) <= cell, `ru «${label}» in ${cell}`);
   for (const [lang, dictionary] of [['en', en], ['zh', zh]]) {
     assert.ok(dictionary[label], `${lang}: «${label}» is translated`);
-    assert.ok(L.labelWidth(dictionary[label]) <= cell, `${lang} «${dictionary[label]}» in ${cell}`);
+    assert.ok(labelWidth(dictionary[label]) <= cell, `${lang} «${dictionary[label]}» in ${cell}`);
   }
 }
 
 // Every label of the buttons is that list, in the one component that draws them.
 const kit = read('components/ResultKit.tsx');
-for (const label of L.RESULT_ACTION_LABELS) assert.ok(kit.includes(`'${label}'`), label);
+for (const label of LABELS) assert.ok(kit.includes(`'${label}'`), label);
 
 // --- the double tap -------------------------------------------------------
 const tap = (d, at, x = 100, y = 100, ms = 60) => { d.down(x, y, at); return d.up(x, y, at + ms); };

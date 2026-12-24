@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { ArrowLeftRight, Download, RefreshCw, Shirt } from 'lucide-react-native';
+import { ArrowLeftRight, Download, Images, RefreshCw, Shirt } from 'lucide-react-native';
 import { TRYON_SECTIONS } from '../domain/accessories';
 import { WardrobeItem } from '../data/mock';
 import { formatLookDate } from '../domain/lookDate';
@@ -12,16 +12,18 @@ import { useShareChoice } from './SharePoster';
 import { TryOnJob } from '../services/tryOnJobs';
 import { useTryOnJobs } from './TryOnJobsContext';
 import { localeFor, useLanguage, useT } from '../constants/i18n';
-import { StudioSheet } from './studio/StudioSheet';
-import { SHEET_CLOSE_MS } from './studio/studio';
+import { Sheet } from './kit/Sheet';
+import { SHEET_CLOSE_MS } from './kit/motion';
+import { GridSkeleton } from './kit/Skeleton';
+import { MoreAction, EmptyState, useConfirmTryOn } from './kit';
+import { Button } from './kit/Button';
 import { GarmentOptions } from '../domain/garmentOptions';
-import { exitText as exitLabel, jobNumber, MoreAction, StageButton, StageEmpty, useConfirmTryOn } from './stage';
-import { FrameDetails } from './contact/FrameDetails';
-import { GridLook, LooksGrid } from './contact/LooksGrid';
-import { LookView } from './contact/LookView';
-import { ChoiceSheet, LooksHeader, Roll } from './contact/RollFilter';
-import { RollMessage } from './contact/RollMessage';
-import { lookDay, useShapes } from './contact/useShapes';
+import { LookDetails } from './looks/LookDetails';
+import { GridLook, LooksGrid } from './looks/LooksGrid';
+import { LookView } from './looks/LookView';
+import { ChoiceSheet, LooksHeader, Roll } from './looks/LooksHeader';
+import { LookMessage } from './looks/LookMessage';
+import { lookDay, useShapes } from './looks/useShapes';
 
 type Props = {
   items: WardrobeItem[];
@@ -128,7 +130,6 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
   }), [filtered, shapes, byId, t, lang]);
 
   // A finished try-on has its exit number; a running one the number it will take; a failed one none.
-  const exitNumber = selected ? jobNumber(jobs, selected.id) : 0;
   const readable = uri && shapes(uri) !== null ? uri : null;
   const pictureUri = before && selected?.sourceUri ? selected.sourceUri : readable;
   const warning = selected?.result?.warning;
@@ -142,15 +143,15 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
 
   return <>
     <LooksHeader roll={roll} onRoll={onRoll} onFilter={jobs.length ? () => setFilterOpen(true) : undefined} active={filterName} onReset={() => onFilter(undefined)} />
-    {error ? <View style={styles.alert}><RollMessage error={t(error)} /></View> : null}
+    {error ? <View style={styles.alert}><LookMessage error={t(error)} /></View> : null}
     {filtered.length ? (
       <View style={styles.grid}><LooksGrid data={grid} width={width - 40} onOpen={setSelectedId}
         count={t(plural(grid.length, lang, { one: '{count} примерка', few: '{count} примерки', many: '{count} примерок' }), { count: grid.length })} /></View>
     ) : (
       <View style={styles.empty}>
-        {ready ? <StageEmpty title={t(itemId ? 'С этой вещью пока нет примерок' : 'Пока нет примерок')}
+        {ready ? <EmptyState icon={Images} title={t(itemId ? 'С этой вещью пока нет примерок' : 'Пока нет примерок')}
           actionLabel={t(itemId && byId.has(itemId) ? 'Примерить вещь' : 'К примерке')} onAction={() => onTryOn(itemId && byId.has(itemId) ? [itemId] : [])} />
-          : <StageEmpty title={t('Примерки ещё загружаются.')} />}
+          : <GridSkeleton label={t('Примерки ещё загружаются.')} />}
       </View>
     )}
     <ChoiceSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title={t('Вещь в образе')} value={itemId || ''}
@@ -159,7 +160,6 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
     {/* The opened try-on, full screen; its sheets and viewers are drawn inside it. */}
     <LookView visible={Boolean(current)} onClose={close}
       picture={selected ? { key: `${selected.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: pictureUri && !before ? shapes(pictureUri) : undefined, items: piecesOf(selected), label: nameOf(selected) } : null}
-      number={exitNumber ? exitLabel(exitNumber, jobs) : null}
       name={selected ? nameOf(selected) : ''}
       line={selected ? (selected.status === 'succeeded' ? t('Примерка от {date}', { date: when(selected) }) : [status(selected), selected.error ? t(selected.error) : ''].filter(Boolean).join('. ')) : ''}
       lineAlert={selected ? selected.status === 'failed' || selected.status === 'retry' : false}
@@ -167,18 +167,18 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
       share={selected?.result ? () => sharing.offer({ uri: selected.result!.imageUri, items: pieces.flatMap(piece => piece.item ? [piece.item] : []), title: selected.name }) : null}
       favourite={selected?.result ? { saved: save.saved, busy: save.busy, onPress: () => { void save.toggle(); } } : null}
       more={more}
-      message={selected ? <RollMessage error={gallery.message || (save.failed ? t('Не удалось сохранить образ. Проверь интернет и место на устройстве.') : null)}
-        note={gallery.note || (warning ? warning.split(' · ').map(part => t(part)).join(' · ') : null)} /> : null}
+      message={selected ? <LookMessage error={gallery.message || (save.failed ? t('Не удалось сохранить образ. Проверь интернет и место на устройстве.') : null)}
+        note={gallery.note || (warning ? warning.split(' · ').map(part => t(part)).join(' ') : null)} /> : null}
       onPicture={pictureUri ? () => setExpanded(pictureUri) : () => setDetails(true)}
       pictureHint={t(pictureUri ? 'Открыть во весь экран' : 'Вещи в образе')}>
       {/* The try-on's pieces (each opens in the wardrobe), when it was made, what went wrong, what it needs. */}
-      <StudioSheet visible={details && Boolean(current)} title={selected ? nameOf(selected) : ''} onClose={() => setDetails(false)}>
-        {selected ? <FrameDetails facts={[when(selected), status(selected)].join(', ')} pieces={pieces} onOpenItem={openItem}
+      <Sheet visible={details && Boolean(current)} title={selected ? nameOf(selected) : ''} onClose={() => setDetails(false)}>
+        {selected ? <LookDetails facts={[when(selected), status(selected)].join(', ')} pieces={pieces} onOpenItem={openItem}
           error={selected.error ? t(selected.error) : null} warnings={warning ? warning.split(' · ').map(part => t(part)) : []}>
-          {selected.status === 'retry' ? <StageButton variant="secondary" label={t('Проверить результат')} busy={checkingId === selected.id} onPress={() => check(selected)} /> : null}
-          {canRepeat ? <StageButton label={t('Примерить снова')} onPress={() => again(selected)} /> : null}
-        </FrameDetails> : null}
-      </StudioSheet>
+          {selected.status === 'retry' ? <Button variant="secondary" label={t('Проверить результат')} busy={checkingId === selected.id} onPress={() => check(selected)} /> : null}
+          {canRepeat ? <Button label={t('Примерить снова')} onPress={() => again(selected)} /> : null}
+        </LookDetails> : null}
+      </Sheet>
       <PhotoViewer uri={expanded} onClose={() => setExpanded(null)} />
       {sharing.sheet}
       {confirm.sheet}

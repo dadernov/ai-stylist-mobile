@@ -83,16 +83,13 @@ export function categoryWords<T extends { section?: string }>(items: T[], order:
 }
 
 /**
- * The plain line under a garment's name: what it is, its colour and season, in sentence case («Рубашка · молочный ·
+ * The plain line under a garment's name: what it is, its colour and season, in sentence case («Рубашка, молочный,
  * круглый год»). Empty facts are left out; only the first word keeps its capital.
  */
 export function factsLine(parts: Array<string | null | undefined>) {
   const kept = parts.filter((part): part is string => Boolean(part && part.trim()));
-  return kept.map((part, at) => (at === 0 ? part : part.charAt(0).toLocaleLowerCase() + part.slice(1))).join(' · ');
+  return kept.map((part, at) => (at === 0 ? part : part.charAt(0).toLocaleLowerCase() + part.slice(1))).join(', ');
 }
-
-/** How dim a neighbour at the edge of the light is, in the show and in the studio (its opacity). */
-export const NEIGHBOUR_OPACITY = { show: 0.3, studio: 0.45 } as const;
 
 /**
  * How one place moves with the position, as interpolation ranges (all on the native side): it slides one pitch a place,

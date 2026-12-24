@@ -141,6 +141,5 @@ assert.match(developing, /beforeUri \}\} resizeMode="contain"/, 'the photo befor
 assert.ok(!/resizeMode="cover"/.test(developing), 'nothing in the view is cropped');
 assert.ok(!/resizeMode="contain"/.test(read('onboarding/FirstLook.tsx').split('<GenerationView')[1].split('/>\n    </View>')[0]));
 // «Образы»: the chosen try-on is shown whole in its own rect, and every frame of the film fits its photo whole.
-assert.match(read('contact/FrameStage.tsx'), /<Image source=\{\{ uri: picture\.uri \}\} resizeMode="contain"/);
-assert.match(read('stage/FilmFrame.tsx'), /resizeMode="contain"/);
+assert.match(read('looks/LookPicture.tsx'), /<Image source=\{\{ uri: picture\.uri \}\} resizeMode="contain"/);
 console.log('PASS: image fit — the picture\'s own rect for every aspect, one frame for before and after');

@@ -6,10 +6,10 @@ import { saveAiConsent } from '../../services/aiConsent';
 import { consentPoints, useAiConsent } from '../AiConsentContext';
 import { useAppDialog } from '../AppDialog';
 import { AppPressable } from '../AppPressable';
-import { StageButton } from '../stage/StageButton';
-import { useStageColors } from '../stage/tokens';
-import { StudioSheet } from '../studio/StudioSheet';
-import { font } from '../studio/studio';
+import { Button } from '../kit/Button';
+import { usePalette } from '../kit/palette';
+import { Sheet } from '../kit/Sheet';
+import { font } from '../kit/text';
 
 /**
  * Profile's «Согласие на обработку фото ИИ»: the conditions themselves, in four short parts with a title each, whether
@@ -17,7 +17,7 @@ import { font } from '../studio/studio';
  */
 export function ConsentSheet({ visible, login, onClose }: { visible: boolean; login: string; onClose: () => void }) {
   const t = useT();
-  const c = useStageColors();
+  const c = usePalette();
   const consent = useAiConsent();
   const dialog = useAppDialog();
   const [given, setGiven] = useState<boolean | null>(null);
@@ -35,7 +35,7 @@ export function ConsentSheet({ visible, login, onClose }: { visible: boolean; lo
   const grant = () => { void saveAiConsent(login, true).then(() => setGiven(true)).catch(() => {}); };
 
   return (
-    <StudioSheet visible={visible} title={t('Согласие на обработку фото ИИ')} onClose={onClose}>
+    <Sheet visible={visible} title={t('Согласие на обработку фото ИИ')} onClose={onClose}>
       {given === null ? null : (
         <View style={styles.state}>
           <View style={[styles.dot, given ? { backgroundColor: c.ink } : { borderWidth: 1, borderColor: c.soft }]} />
@@ -52,9 +52,9 @@ export function ConsentSheet({ visible, login, onClose }: { visible: boolean; lo
         <Text style={[font('medium'), styles.link, { color: c.ink }]}>{t('Политика конфиденциальности')}</Text>
       </AppPressable>
       {given === null ? null : given
-        ? <StageButton variant="secondary" danger label={t('Отозвать согласие')} onPress={revoke} />
-        : <StageButton label={t('Даю согласие')} onPress={grant} />}
-    </StudioSheet>
+        ? <Button variant="secondary" danger label={t('Отозвать согласие')} onPress={revoke} />
+        : <Button label={t('Даю согласие')} onPress={grant} />}
+    </Sheet>
   );
 }
 
@@ -64,6 +64,6 @@ const styles = StyleSheet.create({
   stateText: { fontSize: 15, lineHeight: 20 },
   point: { gap: 4 },
   pointTitle: { fontSize: 15, lineHeight: 20 },
-  pointText: { fontSize: 14, lineHeight: 21 },
-  link: { fontSize: 14, lineHeight: 20, paddingVertical: 6, textDecorationLine: 'underline' },
+  pointText: { fontSize: 15, lineHeight: 22 },
+  link: { fontSize: 15, lineHeight: 22, paddingVertical: 6, textDecorationLine: 'underline' },
 });

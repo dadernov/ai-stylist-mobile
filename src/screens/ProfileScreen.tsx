@@ -1,27 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePhotoPicker } from '../components/usePhotoPicker';
 import { PhotoSource, PhotoSourcePicker } from '../components/PhotoSourcePicker';
 import { useTheme } from '../constants/ThemeContext';
 import { LANGUAGES, useLanguage, useT } from '../constants/i18n';
 import { Gender } from '../types/profile';
 import { SettingSwitch, StylePreferencesFields } from '../components/StylePreferencesFields';
-import { ChoiceSheet, SectionTitle, SegmentSwitch, SettingsPanel, SettingsRow } from '../components/SettingsRows';
+import { ChoiceSheet, SectionTitle, SettingsPanel, SettingsRow } from '../components/SettingsRows';
 import { MorningLookSettings } from '../components/MorningLookSettings';
 import { MorningControl } from '../components/useMorningLook';
 import { PhotoAdvice } from '../components/PhotoAdvice';
 import { PhotoGuide } from '../components/PhotoGuide';
 import { ProductHelp } from '../components/ProductHelp';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
-import { BackstagePass } from '../components/profile/BackstagePass';
-import { exitCount } from '../components/stage/exits';
-import { useStageScene } from '../components/stage/StageBackdrop';
-import { useStageColors } from '../components/stage/tokens';
-import { font } from '../components/studio/studio';
-import { StageButton } from '../components/stage/StageButton';
-import { useStylistTips } from '../components/stage/StylistLine';
+import { ProfileCard } from '../components/profile/ProfileCard';
+import { finishedLooks } from '../domain/finishedLooks';
+import { ScreenTitle } from '../components/kit/ScreenTitle';
+import { Segmented } from '../components/kit/Segmented';
+import { usePalette } from '../components/kit/palette';
+import { useHelpRoom } from '../components/beta/HelpPill';
+import { font } from '../components/kit/text';
+import { Button } from '../components/kit/Button';
+import { useStylistTips } from '../components/kit/StylistLine';
 import { ConsentSheet } from '../components/profile/ConsentSheet';
 import { usePlan } from '../components/beta/PlanContext';
 import { planExhausted, planLines } from '../domain/plan';
@@ -33,7 +34,7 @@ type ProfileScreenProps = {
   displayName: string;
   contact: string;
   authMethod: string;
-  /** Kept for the sync; the pass shows the try-on photo, which an old account may have only as its avatar. */
+  /** Kept for the sync; the card shows the try-on photo, which an old account may have only as its avatar. */
   avatarUri?: string;
   modelUri?: string;
   favoritesCount: number;
@@ -52,18 +53,10 @@ type ProfileScreenProps = {
   morning: MorningControl;
 };
 
-// App lays the screens out 16 pt in from the sides and 12 below the status bar; the pass hangs from above both.
-const SCREEN_SIDE = 16;
-const SCREEN_TOP = 12;
-const NATIVE = Platform.OS !== 'web';
-/** How much of the lanyard shows between the status bar and the clip. */
-const STRAP_SHOWN = 34;
-
 /**
- * «Профиль» = the backstage pass, kept calm. The pass hangs on its lanyard from the top of the screen (BackstagePass): the
- * try-on photo as its portrait, the name, how many try-ons in words. Under it a plain list on hairlines: the photo, the
- * theme («Тёмная / Светлая»), the language, the style settings, the help and the data; signing out and deleting the account
- * at the very bottom as labelled rows (deleting with the tally dot and App's confirmation).
+ * «Профиль»: who this is and the try-ons left (ProfileCard), the way to the support window, then the settings in groups:
+ * the photo, the theme and the language; what the ideas take into account; how to take the photo; the help and the data;
+ * signing out and deleting the account at the very bottom (deleting with App's confirmation).
  */
 export function ProfileScreen({
   displayName,
@@ -85,15 +78,14 @@ export function ProfileScreen({
 }: ProfileScreenProps) {
   const t = useT();
   const { mode, setMode, isDark } = useTheme();
-  const c = useStageColors();
+  const c = usePalette();
   const { lang, setLang } = useLanguage();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const helpRoom = useHelpRoom();
   const [languageOpen, setLanguageOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
-  // The try-ons left: asked again each time Profile opens, so the pass is never a try-on behind.
+  // The try-ons left: asked again each time Profile opens, so the card is never a try-on behind.
   const { plan, refresh } = usePlan();
   useEffect(() => { refresh(); }, [refresh]);
   const allowance = useMemo(() => (plan ? planLines(plan, t, localeFor(lang)) : null), [plan, t, lang]);
@@ -102,30 +94,19 @@ export function ProfileScreen({
   const asking = more.status !== 'none';
   const { pickPhoto, cropModal } = usePhotoPicker();
   const stylistTips = useStylistTips();
-  // The pass hangs in the cone of light; the list stands in the dark under it.
-  useStageScene({ light: 'spot', floor: 0.6 });
-
   // Camera or gallery, then the cropper: the person's photo keeps its framing step.
   const handlePickModel = async (source: PhotoSource) => {
     const uri = await pickPhoto(source);
     if (uri) onModelChange(uri);
   };
 
-  // Every finished try-on is an exit onto the runway: the journal's own count (none until it has been read).
+  // How many try-ons are finished, by the journal (none until it has been read).
   const { jobs, ready } = useTryOnJobs();
-  // The pass's big number is the latest exit's (stage/exits: the finished try-ons with their picture).
-  const exits = useMemo(() => (ready ? exitCount(jobs) : null), [jobs, ready]);
+  const made = useMemo(() => (ready ? finishedLooks(jobs) : null), [jobs, ready]);
 
   const name = t(displayName) || contact;
-  // One photo of the person: the try-on photo is also the pass's portrait (no separate avatar to pick).
+  // One photo of the person: the try-on photo is also the portrait (no separate avatar to pick).
   const portrait = modelUri || avatarUri;
-
-  // The pass hangs from under the clock. Once the list scrolls up there, the stage's ground comes back behind the
-  // status bar so the rows do not run under it.
-  const pull = insets.top + SCREEN_TOP;
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const [passBottom, setPassBottom] = useState(0);
-  const scrim = scrollY.interpolate({ inputRange: [Math.max(0, passBottom - insets.top - 40), Math.max(1, passBottom - insets.top)], outputRange: [0, 1], extrapolate: 'clamp' });
 
   return (
     <View style={styles.container}>
@@ -137,20 +118,13 @@ export function ProfileScreen({
       {cropModal}
       <ConsentSheet visible={consentOpen} login={contact} onClose={() => setConsentOpen(false)} />
 
-      <Animated.ScrollView style={{ marginTop: -pull, marginHorizontal: -SCREEN_SIDE }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16} onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: NATIVE })}>
-        {/* A length of strap shows under the clock, so the pass reads as hanging from it. */}
-        <View style={{ paddingTop: insets.top + STRAP_SHOWN }} onLayout={event => setPassBottom(event.nativeEvent.layout.height)}>
-          {/* The portrait is only a picture (a tap does nothing): the photo is changed in «Фото для примерки» below. */}
-          <BackstagePass name={name} portraitUri={portrait}
-            tryOns={exits} topInset={insets.top + STRAP_SHOWN} screenWidth={width} show={isDark} allowance={allowance} />
-        </View>
-
-        <View style={styles.page}>
-          {/* The closed beta: the one filled button of the screen, right under the pass (the request for more try-ons
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
+          <ScreenTitle title={t('Профиль')} style={{ paddingRight: helpRoom }} />
+          <ProfileCard name={name} photoUri={portrait} tryOns={made} allowance={plan && allowance ? { plan, ...allowance } : null} />
+          {/* The closed beta: the one filled button of the screen, right under the card (the request for more try-ons
               takes its place once they ran out). */}
           {asking ? <MoreTryonsAction more={more} /> : null}
-          <StageButton icon={MessageCircle} variant={asking ? 'secondary' : 'primary'} label={t('Написать в поддержку')} onPress={onSupport}
+          <Button icon={MessageCircle} variant={asking ? 'secondary' : 'primary'} label={t('Написать в поддержку')} onPress={onSupport}
             style={asking ? styles.afterRequest : undefined} />
 
           <SettingsPanel>
@@ -158,7 +132,7 @@ export function ProfileScreen({
               accessibilityLabel={t(modelUri ? 'Сменить фото' : 'Добавить фото')} />
             {modelUri ? <PhotoAdvice uri={modelUri} /> : null}
             <SettingsRow title={t('Тема')} right={
-              <SegmentSwitch accessibilityLabel={t('Тема')} value={mode} onChange={setMode}
+              <Segmented role="radio" size="sm" accessibilityLabel={t('Тема')} value={mode} onChange={setMode}
                 options={[{ value: 'dark', label: t('Тёмная') }, { value: 'light', label: t('Светлая') }]} />
             } />
             <SettingsRow title={t('Язык')} value={LANGUAGES.find(item => item.code === lang)?.label} onPress={() => setLanguageOpen(true)} />
@@ -192,28 +166,24 @@ export function ProfileScreen({
             <SettingsRow title={t('Согласие на обработку фото ИИ')} hint={t('Посмотреть условия или отозвать разрешение')} onPress={() => setConsentOpen(true)} />
           </SettingsPanel>
 
-          {/* At the very bottom, labelled rows. «Выход» alone would read as an exit onto the runway: the row says what it does. */}
+          {/* At the very bottom, labelled rows. */}
           <SettingsPanel>
             <SettingsRow title={t('Выйти из аккаунта')} chevron={false} onPress={onLogout} />
             <SettingsRow danger title={t('Удалить аккаунт')} hint={t('Удалит аккаунт и все данные без возможности восстановления')} onPress={onDeleteAccount} />
           </SettingsPanel>
-        </View>
-      </Animated.ScrollView>
-      {insets.top > 0 ? (
-        <Animated.View pointerEvents="none" style={[styles.scrim, { top: -pull, height: insets.top, left: -SCREEN_SIDE, right: -SCREEN_SIDE, backgroundColor: c.ground, opacity: scrim }]} />
-      ) : null}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingBottom: 28 },
-  page: { paddingHorizontal: 20, paddingTop: 28, gap: 26 },
+  // The app's side margin is 16; a card's own shadow needs the scroll view to run edge to edge.
+  scroll: { flex: 1, marginHorizontal: -16 },
+  page: { paddingHorizontal: 20, paddingBottom: 28, gap: 24 },
   // Under «Запросить ещё примерки»: the two buttons read as one group.
-  afterRequest: { marginTop: -14 },
+  afterRequest: { marginTop: -12 },
   section: { gap: 10 },
   note: { fontSize: 13, lineHeight: 18 },
-  guide: { paddingVertical: 6 },
-  scrim: { position: 'absolute' }
+  guide: { paddingVertical: 6 }
 });

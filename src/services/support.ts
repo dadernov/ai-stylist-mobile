@@ -49,7 +49,6 @@ function changeQueue(login: string, change: (queue: SupportDraft[]) => SupportDr
   return run;
 }
 
-export const queuedSupport = (login: string) => readQueue(login);
 
 /** A blob: URL (the web picker) does not outlive the page: kept as a data URL. */
 async function webDataUrl(uri: string) {

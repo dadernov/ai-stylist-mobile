@@ -6,7 +6,7 @@ const ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: false }
 }).outputText, filename);
-const { decodeDailyLook, dayPart, greetingName, localDay, pickDailyLook, skipDailyLook } = require('../src/domain/dailyLook.ts');
+const { decodeDailyLook, greetingName, localDay, pickDailyLook, skipDailyLook } = require('../src/domain/dailyLook.ts');
 const { lookCore } = require('../src/domain/outfits.ts');
 const item = (id, section) => ({ id, name: id, category: id, section, color: 'Белый', pattern: 'Однотонный', season: 'Круглый год', tags: [], imageUri: 'photo' });
 const items = [item('a', 'Верх'), item('b', 'Верх'), item('c', 'Верх'), item('d', 'Верх'), item('j', 'Низ'), item('s', 'Обувь')];
@@ -16,7 +16,6 @@ const day = '2026-11-01';
 const dates = Array.from({ length: 28 }, (_, d) => `2026-11-${String(d + 1).padStart(2, '0')}`);
 
 assert.equal(localDay(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
-assert.deepEqual([4, 5, 11, 12, 17, 18, 22, 23].map(dayPart), ['night', 'morning', 'morning', 'day', 'day', 'evening', 'evening', 'night']);
 assert.equal(greetingName('Анна Петрова', 'anna'), 'Анна');
 assert.equal(greetingName('anna', 'anna'), '');
 assert.equal(greetingName('a@b.c', 'x'), '');
@@ -75,23 +74,12 @@ assert.match(hero, /return \{ state, now, settled, look, info, selection: shown,
 assert.match(fs.readFileSync(path.join(__dirname, '../src/screens/RecommendationsScreen.tsx'), 'utf8'), /daily\.tryOn\(\)/, 'and the screen\'s «Примерить выход 01» uses it');
 console.log('daily-look ok');
 
-// «Обложка»: the look of the day is the cover of the Ideas screen.
+// The look of the day leads the home screen.
 {
-  const { factSize, formatDegrees, FACT_GAP, FACT_MIN, FACT_MAX } = require('../src/components/studio/coverFacts.ts');
+  const { formatDegrees } = require('../src/domain/degrees.ts');
   assert.equal(formatDegrees(12), '+12°');
-  assert.equal(formatDegrees(-3), '–3°', 'the face has no minus sign: an en dash stands in');
+  assert.equal(formatDegrees(-3), '–3°');
   assert.equal(formatDegrees(0), '0°');
-  // The two facts stay on one line from the narrowest phone up, in every language: checked against the font's own
-  // advance widths (Noto Serif Display Light, measured with fontTools) of the widest dates and temperatures.
-  const measured = { '10 ноября': 4.843, '30 сентября': 5.791, 'November 10': 6.194, 'September 30': 6.277, '12月31日': 4.236, '+28°': 2.077, '–28°': 2.018 };
-  for (const width of [288, 320, 343, 358, 398, 688]) for (const date of ['10 ноября', '30 сентября', 'November 10', 'September 30', '12月31日']) for (const degrees of ['+28°', '–28°']) {
-    const size = factSize(width, [date, degrees]);
-    assert.ok(size >= FACT_MIN && size <= FACT_MAX, `${size}`);
-    assert.ok(size * (measured[date] + measured[degrees]) + FACT_GAP <= width, `«${date}» and «${degrees}» at ${size}px overflow ${width}px`);
-  }
-  assert.ok(factSize(358, ['10 ноября', '+12°']) >= 40, 'large on a usual phone');
-  assert.ok(factSize(288, ['10 ноября']) <= 38, 'never larger than about the title on a narrow phone');
-  assert.ok(factSize(358, ['10 ноября']) >= factSize(358, ['10 ноября', '+12°']), 'the date alone is no smaller');
 
   // The owner (2026-12-22): «давай действительно делать на главной странице красиво образ дня». The look of the day is
   // the home's hero (DailyHero, drawn from what the ideas know of it); the feed under it is the occasion's other ideas.
@@ -102,7 +90,7 @@ console.log('daily-look ok');
   assert.match(screen, /<LookActionRow /);
   assert.match(screen, /Погоду пока не вижу, так что образ на любой день/);
   assert.ok(!/useStudioPaper|useStudioTint|studioTint|paperForLook/.test(screen + hero), 'no papers or tints left');
-  console.log('PASS: the look of the day — facts on one line in every language, the home\'s hero, the row');
+  console.log('PASS: the look of the day — temperatures, the home\'s hero, the row');
 }
 
 {

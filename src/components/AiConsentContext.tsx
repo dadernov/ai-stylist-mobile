@@ -1,13 +1,14 @@
 import { createContext, ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Linking, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ChevronDown, ShieldCheck } from 'lucide-react-native';
-import { SHADOWS } from '../constants/theme';
-import { useTheme } from '../constants/ThemeContext';
+import { Check, ChevronDown, ShieldCheck } from 'lucide-react-native';
+import { RADIUS, shadow, TYPE } from '../constants/theme';
 import { useT } from '../constants/i18n';
 import { privacyUrl } from '../constants/ai';
 import { hasAiConsent, saveAiConsent } from '../services/aiConsent';
-import { StageButton } from './stage/StageButton';
-import { backdropDim, font, glassEdge, INK, INK_ON_DARK, inkSoft, sheetFill, useReducedMotion } from './studio/studio';
+import { Button } from './kit/Button';
+import { usePalette } from './kit/palette';
+import { display, font } from './kit/text';
+import { useReducedMotion } from './kit/motion';
 import { AppPressable } from './AppPressable';
 import { useOverlay } from './OverlayHost';
 
@@ -16,9 +17,8 @@ const Context = createContext<Api | null>(null);
 const CONSENT_SHOW_PATIENCE = 2500;
 
 export function AiConsentProvider({ login, children }: { login: string; children: ReactNode }) {
-  const { isDark } = useTheme();
+  const c = usePalette();
   const reduced = useReducedMotion();
-  const ink = isDark ? INK_ON_DARK : INK;
   const t = useT();
   const [open, setOpen] = useState(false);
   // «Подробнее» opens the full conditions under the three short lines; «Не сейчас» turns the card into one plain line.
@@ -53,48 +53,47 @@ export function AiConsentProvider({ login, children }: { login: string; children
   const value = useMemo(() => ({ ensure, revoke, allowed }), [ensure, revoke, allowed]);
   const points = consentPoints(t).map(point => point.text);
   const lines = consentLines(t);
-  const soft = inkSoft(isDark);
   // Consent is asked from inside sheets (try-on, item editor): the window is
   // drawn in the topmost one, or iOS would never show it (OverlayHost).
   const prompt = open ? <Modal transparent visible animationType={reduced ? 'none' : 'fade'} onRequestClose={() => void answer(false)}
       onShow={() => { if (shownWatch.current) clearTimeout(shownWatch.current); shownWatch.current = null; }}>
       <View style={styles.backdrop}>
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: backdropDim(isDark) }]} />
-        <View style={[styles.card, SHADOWS.floating, { backgroundColor: sheetFill(isDark), borderWidth: StyleSheet.hairlineWidth * 2, borderColor: glassEdge(isDark) }]} accessibilityViewIsModal>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.dim }]} />
+        <View style={[styles.card, { backgroundColor: c.surface }, shadow(c.isDark, 'lift')]} accessibilityViewIsModal>
           {declined ? (
             // «Не сейчас»: nothing is sent, and the one thing to know is where to turn it on later.
             <View style={styles.body} accessibilityLiveRegion="polite">
-              <Text accessibilityRole="alert" style={[font('medium'), styles.declined, { color: ink }]}>
+              <Text accessibilityRole="alert" style={[TYPE.heading, display(), styles.declined, { color: c.ink }]}>
                 {t('Без согласия примерка и распознавание вещей не работают; включить можно в Профиле')}</Text>
               <View style={styles.actionsInline}>
-                <StageButton label={t('Понятно')} onPress={() => void answer(false)} />
+                <Button label={t('Понятно')} onPress={() => void answer(false)} />
               </View>
             </View>
           ) : <>
           <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={more}>
-            <ShieldCheck size={28} color={ink} strokeWidth={1.6} />
-            <Text accessibilityRole="header" style={[font('semibold'), styles.title, { color: ink }]}>{t('Твои фото и примерка')}</Text>
+            <ShieldCheck size={28} color={c.ink} strokeWidth={1.75} />
+            <Text accessibilityRole="header" style={[TYPE.title, display(), { color: c.ink }]}>{t('Твои фото и примерка')}</Text>
             {/* Three short lines first: what goes where, how long it stays, how to take it back. */}
             {lines.map(line => (
               <View key={line} style={styles.lineRow}>
-                <View style={[styles.lineDot, { backgroundColor: ink }]} />
-                <Text style={[font('regular'), styles.line, { color: ink }]}>{line}</Text>
+                <Check size={18} strokeWidth={2} color={c.accent} style={styles.lineMark} />
+                <Text style={[font('regular'), styles.line, { color: c.ink }]}>{line}</Text>
               </View>
             ))}
             <AppPressable haptics="selection" accessibilityRole="button" accessibilityState={{ expanded: more }} onPress={() => setMore(value => !value)} style={styles.moreRow}>
-              <Text style={[font('medium'), styles.moreText, { color: ink }]}>{t(more ? 'Свернуть' : 'Подробнее')}</Text>
-              <View style={{ transform: [{ rotate: more ? '180deg' : '0deg' }] }}><ChevronDown size={16} strokeWidth={1.8} color={ink} /></View>
+              <Text style={[font('medium'), styles.moreText, { color: c.ink }]}>{t(more ? 'Свернуть' : 'Подробнее')}</Text>
+              <View style={{ transform: [{ rotate: more ? '180deg' : '0deg' }] }}><ChevronDown size={16} strokeWidth={1.75} color={c.ink} /></View>
             </AppPressable>
             {more ? <>
-              {points.map(point => <Text key={point} style={[font('regular'), styles.point, { color: soft }]}>{point}</Text>)}
+              {points.map(point => <Text key={point} style={[font('regular'), styles.point, { color: c.soft }]}>{point}</Text>)}
               <AppPressable accessibilityRole="link" onPress={() => { void Linking.openURL(privacyUrl()).catch(() => {}); }}>
-                <Text style={[font('semibold'), styles.link, { color: ink }]}>{t('Политика конфиденциальности')}</Text>
+                <Text style={[font('semibold'), styles.link, { color: c.ink }]}>{t('Политика конфиденциальности')}</Text>
               </AppPressable>
             </> : null}
           </ScrollView>
           <View style={styles.actions}>
-            <StageButton label={t('Даю согласие')} onPress={() => void answer(true)} />
-            <StageButton variant="secondary" label={t('Не сейчас')} onPress={() => setDeclined(true)} />
+            <Button label={t('Даю согласие')} onPress={() => void answer(true)} />
+            <Button variant="secondary" label={t('Не сейчас')} onPress={() => setDeclined(true)} />
           </View>
           </>}
         </View>
@@ -138,17 +137,16 @@ export function consentPoints(t: (key: string) => string) {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', padding: 16 },
-  card: { width: '100%', maxWidth: 520, alignSelf: 'center', borderRadius: 2, maxHeight: '88%', overflow: 'hidden' },
+  card: { width: '100%', maxWidth: 520, alignSelf: 'center', borderRadius: RADIUS.sheet, borderCurve: 'continuous', maxHeight: '88%', overflow: 'hidden' },
   body: { gap: 14, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 8 },
-  title: { fontSize: 22, lineHeight: 28, letterSpacing: -0.6 },
-  point: { fontSize: 14, lineHeight: 21 },
+  point: { fontSize: 15, lineHeight: 22 },
   lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  lineDot: { width: 5, height: 5, borderRadius: 3, marginTop: 9 },
+  lineMark: { marginTop: 2, flexShrink: 0 },
   line: { fontSize: 16, lineHeight: 22, flexShrink: 1 },
   moreRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
   moreText: { fontSize: 15, lineHeight: 20, textDecorationLine: 'underline' },
-  declined: { fontSize: 18, lineHeight: 25, paddingTop: 6 },
+  declined: { paddingTop: 6 },
   actionsInline: { gap: 10, paddingTop: 8, paddingBottom: 12 },
-  link: { fontSize: 14, paddingVertical: 4, textDecorationLine: 'underline' },
+  link: { fontSize: 15, paddingVertical: 4, textDecorationLine: 'underline' },
   actions: { gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 },
 });
