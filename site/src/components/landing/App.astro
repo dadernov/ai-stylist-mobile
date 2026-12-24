@@ -3,9 +3,11 @@
  * «Это и есть приложение»: the app's own screens as the proof, in slim CSS phones. Wide screens: three
  * phones side by side, the middle one a step forward; with a mouse they drift against each other by their
  * depth (a gentle parallax, mouse only). Phones and tablets: a horizontal row that snaps phone by phone
- * (the browser's own scroll). The screens are the app's UI with the AI-made photo in them.
+ * (the browser's own scroll), with three dots that say which is in view and a «Листай» that goes once the
+ * row has moved. The screens are the app's UI with the AI-made photo in them.
  */
 import Lines from '../Lines.astro';
+import Arrow from '../Arrow.astro';
 import Device from '../Device.astro';
 import wardrobe from '../../assets/app/wardrobe.png';
 import result from '../../assets/app/result.png';
@@ -43,7 +45,7 @@ const screens = [
     <p class="lede" data-rv style="--d:200">Спокойное чёрное приложение, где главное&nbsp;— ты и&nbsp;твои вещи. Никакой ленты чужих людей и&nbsp;рекламы.</p>
   </div>
 
-  <div class="rail">
+  <div class="rail" data-rail>
     <ul class="phones" data-rv-stagger style="--d:150" aria-label="Экраны приложения">
       {screens.map((s, i) => (
         <li class={`ph ph-${i + 1}`}>
@@ -54,6 +56,13 @@ const screens = [
         </li>
       ))}
     </ul>
+  </div>
+  <!-- phones and tablets: which of the three is in view, and that the row moves -->
+  <div class="wrap rail-foot">
+    <div class="dots" data-rail-dots>
+      {screens.map((s, i) => <button type="button" class:list={['dot', { on: i === 0 }]} data-rail-to={i} aria-label={`${i + 1} из ${screens.length}: ${s.tab}`} aria-pressed={i === 0 ? 'true' : 'false'}></button>)}
+    </div>
+    <p class="swipe mono soft" data-rail-hint>Листай<Arrow /></p>
   </div>
   <p class="wrap ai-note credit">Экраны приложения TryLook. Фото в&nbsp;них создано ИИ</p>
 </section>
@@ -79,13 +88,22 @@ const screens = [
     -webkit-overflow-scrolling: touch;
   }
   .rail::-webkit-scrollbar { display: none; }
-  .phones { list-style: none; margin: 0; padding: 12px var(--gutter) 40px; display: flex; gap: clamp(16px, 4vw, 32px); width: max-content; }
-  .ph { scroll-snap-align: start; width: min(64vw, 300px); display: grid; gap: 22px; align-content: start; }
+  .phones { list-style: none; margin: 0; padding: 12px var(--gutter) 28px; display: flex; gap: clamp(16px, 4vw, 32px); width: max-content; }
+  /* a phone and a good part of the next: the row reads as a row */
+  .ph { scroll-snap-align: start; width: min(60vw, 280px); display: grid; gap: 22px; align-content: start; }
   .ph :global(.phone) { width: 100%; }
   .cap { display: grid; gap: 6px; max-width: 18em; }
   .cap .mono { color: var(--fg); }
   .cap-l { font-size: 0.9375rem; line-height: 1.45; color: var(--fg-body); }
   .credit { position: relative; z-index: 1; margin-top: 4px; }
+  .rail-foot { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+  .dots { display: flex; gap: 2px; margin-left: -11px; }
+  .dot { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+  .dot::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--fg); opacity: 0.3; transition: opacity 0.3s ease, transform 0.5s var(--spring); }
+  .dot.on::before { opacity: 1; transform: scale(1.34); }
+  .swipe { display: inline-flex; align-items: center; gap: 8px; transition: opacity 0.4s ease; }
+  .swipe :global(.arr) { width: 14px; height: 14px; }
+  .swipe.off { opacity: 0; }
 
   /* ---------------------------------------------- wide: three side by side, the middle a step forward */
   @media (min-width: 900px) {
@@ -100,6 +118,7 @@ const screens = [
     .ph-1,
     .ph-3 { margin-top: clamp(40px, 5vw, 80px); }
     .rail { pointer-events: auto; }
+    .rail-foot { display: none; }
     .credit { text-align: center; }
   }
 </style>

@@ -251,4 +251,10 @@ const menu = [...nav, { href: '/support', label: 'Поддержка' }];
   @media (min-width: 760px) {
     .dock { display: none; }
   }
+  /* a finger: the header stands still (no 14 px settle that would bob with the rubber band), the dock comes up quickly */
+  @media (hover: none) and (pointer: coarse) {
+    .site-header { transform: none; transition: none; }
+    :global(html.js) .dock { transition: transform 0.4s var(--ease-out), visibility 0s linear 0.4s; }
+    :global(html.js.dock-on) .dock { transition: transform 0.4s var(--ease-out), visibility 0s; }
+  }
 </style>

@@ -574,6 +574,19 @@ button { font: inherit; color: inherit; }
 /* the header row is hidden on phones only where :has() works; elsewhere it simply stays */
 
 
+/*
+ * A finger, not a mouse (phones, tablets): the same reveals, but short and quick, with small delays,
+ * so nothing goes on drifting into place after the thumb has stopped the page.
+ */
+@media (hover: none) and (pointer: coarse) {
+  .motion [data-rv] { transform: translate3d(0, 12px, 0); transition-duration: 0.45s, 0.55s; transition-delay: calc(var(--d, 0) * 0.4ms); }
+  .motion [data-rv-lines] .ln-i { transition-duration: 0.6s; transition-delay: calc(var(--d, 0) * 0.4ms + var(--i, 0) * 50ms); }
+  .motion [data-rv-words] .w { transform: translate3d(0, 0.25em, 0); transition-duration: 0.4s, 0.5s; transition-delay: calc(var(--d, 0) * 0.4ms + var(--wi, 0) * 8ms); }
+  .motion [data-rv-mask]::after { transition-duration: 0.7s; transition-delay: calc(var(--d, 0) * 0.4ms); }
+  .motion [data-rv-mask] .mask-img { transform: scale(1.04); transition-duration: 0.9s; transition-delay: calc(var(--d, 0) * 0.4ms); }
+  .motion [data-rv-stagger] > * { transform: translate3d(0, 12px, 0); transition-duration: 0.45s, 0.55s; transition-delay: calc(var(--d, 0) * 0.4ms + var(--si, 0) * 45ms); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html:focus-within { scroll-behavior: auto; }
   *,

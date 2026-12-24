@@ -5,8 +5,8 @@
  * in exactly those things; only garments whose try-on exists are used. Switching the occasion cross-fades
  * the board (cells one after another, a spring) and the photo together. Radio inputs: it switches without
  * scripts and from the keyboard. With a mouse a cell lifts and leans toward the pointer. Wide screens:
- * the occasions and the stylist's note left, the board, the photo; phones: the occasions as a row that
- * scrolls, the photo, the board under it. The weather is an example.
+ * the occasions and the stylist's note left, the board, the photo; phones: the occasions as a segmented
+ * control (as in the app), the photo, the board under it. The weather is an example.
  */
 import { getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
@@ -163,32 +163,33 @@ const looks = await Promise.all(
   .pick { border: 0; margin: clamp(36px, 5vw, 72px) 0 0; padding: 0; min-width: 0; display: grid; gap: 22px; }
   .pick-in { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 
-  /* ---------------------------------------------- the occasions: plain words; a row that scrolls on phones */
-  .tabs {
-    display: flex;
-    gap: 28px;
-    margin-inline: calc(-1 * var(--gutter));
-    padding: 0 var(--gutter);
-    overflow-x: auto;
-    scrollbar-width: none;
-    border-bottom: 1px solid var(--rule);
+  /* ---------------------------------------------- the occasions: on phones a segmented control (as in the app), on wide screens plain words */
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; border: 1px solid var(--rule-strong); border-radius: 2px; }
+  .tab {
+    position: relative;
+    display: grid;
+    gap: 3px;
+    justify-items: center;
+    min-height: 48px;
+    padding: 7px 6px;
+    border-radius: 1px;
+    text-align: center;
+    color: var(--fg-soft);
+    cursor: pointer;
+    transition: color 0.3s ease, background-color 0.3s ease;
   }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tab { position: relative; flex: none; display: grid; gap: 4px; padding: 6px 0 14px; color: var(--fg-soft); cursor: pointer; transition: color 0.3s ease; }
-  .tab-l { font: 800 clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem)/1 var(--disp); letter-spacing: -0.035em; text-transform: uppercase; }
-  .tab-what { font-size: 0.8125rem; white-space: nowrap; }
-  /* the chosen: ink, a 3 px line under it that springs out, a tally dot */
-  .tab::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--ink); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.7s var(--spring-soft); }
-  .tab:hover { color: var(--fg); }
+  .tab-l { font: 800 1rem/1 var(--disp); letter-spacing: -0.01em; text-transform: uppercase; }
+  .tab-what { display: none; max-width: 100%; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.85; }
   #look-meeting:checked ~ .tabs .tab-meeting,
   #look-office:checked ~ .tabs .tab-office,
-  #look-evening:checked ~ .tabs .tab-evening { color: var(--fg); }
-  #look-meeting:checked ~ .tabs .tab-meeting::after,
-  #look-office:checked ~ .tabs .tab-office::after,
-  #look-evening:checked ~ .tabs .tab-evening::after { transform: none; }
+  #look-evening:checked ~ .tabs .tab-evening { color: var(--paper); background: var(--ink); }
   #look-meeting:focus-visible ~ .tabs .tab-meeting,
   #look-office:focus-visible ~ .tabs .tab-office,
-  #look-evening:focus-visible ~ .tabs .tab-evening { outline: 2px solid var(--fg); outline-offset: 4px; }
+  #look-evening:focus-visible ~ .tabs .tab-evening { outline: 2px solid var(--fg); outline-offset: 2px; }
+  @media (min-width: 560px) {
+    .tab { min-height: 58px; }
+    .tab-what { display: block; }
+  }
 
   /* ---------------------------------------------- the stylist's line, one per look */
   .notes { display: grid; gap: 10px; align-content: start; }
@@ -264,9 +265,13 @@ const looks = await Promise.all(
   .foot { display: grid; gap: 10px; margin-top: 28px; }
   .permit { max-width: 40em; font-size: var(--t-small); line-height: 1.5; color: var(--fg-soft); }
 
+  /* phones: the cells are small, so a name may take two lines rather than an ellipsis */
+  @media (max-width: 559px) {
+    .cell figcaption { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 0.6875rem; padding: 0 8px 7px; }
+  }
   @media (max-width: 359px) {
-    .cell figcaption { font-size: 0.6875rem; padding: 0 7px 6px; }
-    .tabs { gap: 20px; }
+    .cell figcaption { padding: 0 7px 6px; }
+    .tab-l { font-size: 0.875rem; }
   }
 
   /* ---------------------------------------------- from tablets: the board as a column of three equal cells beside the photo, the same height */
@@ -285,11 +290,22 @@ const looks = await Promise.all(
     .title { font-size: min(7rem, (var(--content) - 48px) * 7 / 12 / 6.5); }
     .lede { justify-self: end; }
     .pick { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); grid-template-rows: auto 1fr; column-gap: clamp(32px, 5vw, 88px); row-gap: 40px; align-items: start; }
-    .tabs { grid-column: 1; grid-row: 1; flex-direction: column; gap: 0; margin: 0; padding: 0; overflow: visible; border-top: 1px solid var(--rule); border-bottom: 0; }
-    .tab { padding: 18px 0 18px 22px; border-bottom: 1px solid var(--rule); }
-    .tab-l { font-size: clamp(1.75rem, 0.9rem + 1.9vw, 3rem); }
-    .tab::after { left: 0; right: auto; top: 18px; bottom: 18px; width: 3px; height: auto; transform: scaleY(0); transform-origin: 50% 0; }
-    .tab-l { transition: transform 0.6s var(--spring); }
+    .tabs { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 0; padding: 0; border: 0; border-top: 1px solid var(--rule); border-radius: 0; }
+    .tab { display: grid; gap: 4px; justify-items: start; min-height: 0; padding: 18px 0 18px 22px; border-radius: 0; border-bottom: 1px solid var(--rule); text-align: left; background: none; }
+    .tab:hover { color: var(--fg); }
+    .tab-l { font-size: clamp(1.75rem, 0.9rem + 1.9vw, 3rem); letter-spacing: -0.035em; transition: transform 0.6s var(--spring); }
+    .tab-what { display: block; font-size: 0.8125rem; opacity: 1; }
+    /* the chosen: ink, a 3 px line beside it that springs out */
+    .tab::after { content: ''; position: absolute; left: 0; top: 18px; bottom: 18px; width: 3px; background: var(--ink); transform: scaleY(0); transform-origin: 50% 0; transition: transform 0.7s var(--spring-soft); }
+    #look-meeting:checked ~ .tabs .tab-meeting,
+    #look-office:checked ~ .tabs .tab-office,
+    #look-evening:checked ~ .tabs .tab-evening { color: var(--fg); background: none; }
+    #look-meeting:checked ~ .tabs .tab-meeting::after,
+    #look-office:checked ~ .tabs .tab-office::after,
+    #look-evening:checked ~ .tabs .tab-evening::after { transform: none; }
+    #look-meeting:focus-visible ~ .tabs .tab-meeting,
+    #look-office:focus-visible ~ .tabs .tab-office,
+    #look-evening:focus-visible ~ .tabs .tab-evening { outline-offset: 4px; }
     #look-meeting:checked ~ .tabs .tab-meeting .tab-l,
     #look-office:checked ~ .tabs .tab-office .tab-l,
     #look-evening:checked ~ .tabs .tab-evening .tab-l { transform: translateX(6px); }

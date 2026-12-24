@@ -2,8 +2,8 @@
  * The site's one script: reveals, the header, the dock, the menu, the before/after, the timer and, for
  * a mouse only, the cursor, the magnets, the tilt and the light that follows. Everything moves by
  * transform and opacity; the pointer-driven things are real springs integrated per frame; nothing is
- * bound to the scroll position and nothing takes the scroll over. Without this script the page is
- * complete and static (global.css styles html.motion only once the inline head script allows motion).
+ * bound to the page's scroll position (the dots under the row of app screens read that row's own
+ * scroll) and nothing takes the scroll over. Without this script the page is complete and static (global.css styles html.motion only once the inline head script allows motion).
  */
 
 declare global {
@@ -240,15 +240,39 @@ function compare() {
     paint();
     const fromX = (x: number) => ((x - frame.getBoundingClientRect().left) / frame.clientWidth) * 100;
     let dragging = false;
+    // a finger: the line must not jump to a thumb that is only scrolling the page past the frame. It waits
+    // to see which way the finger goes: across (≥ 6 px, more than down) takes the line; down leaves the
+    // page to the browser (touch-action: pan-y); a tap that does not move sets the line where it was.
+    let finger = -1, fx = 0, fy = 0, decided = false;
     frame.addEventListener('pointerdown', (e) => {
-      dragging = true;
-      frame.setPointerCapture(e.pointerId);
-      set(fromX(e.clientX));
+      if (e.pointerType === 'mouse') {
+        dragging = true;
+        frame.setPointerCapture(e.pointerId);
+        set(fromX(e.clientX));
+        return;
+      }
+      finger = e.pointerId; fx = e.clientX; fy = e.clientY; decided = false; dragging = false;
     });
     frame.addEventListener('pointermove', (e) => {
-      if (dragging || (fine && e.pointerType === 'mouse')) set(fromX(e.clientX));
+      if (e.pointerType === 'mouse') {
+        if (dragging || fine) set(fromX(e.clientX));
+        return;
+      }
+      if (e.pointerId !== finger) return;
+      if (!decided) {
+        const dx = Math.abs(e.clientX - fx), dy = Math.abs(e.clientY - fy);
+        if (dx < 6 && dy < 6) return;
+        decided = true;
+        if (dx <= dy) return;
+        dragging = true;
+        frame.setPointerCapture(e.pointerId);
+      }
+      if (dragging) set(fromX(e.clientX));
     });
-    const stop = () => (dragging = false);
+    const stop = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' && e.pointerId === finger && !decided && e.type === 'pointerup') set(fromX(e.clientX));
+      dragging = false; finger = -1; decided = false;
+    };
     frame.addEventListener('pointerup', stop);
     frame.addEventListener('pointercancel', stop);
     handle.addEventListener('keydown', (e) => {
@@ -270,6 +294,38 @@ function compare() {
       }, { threshold: 0.5 });
       io.observe(frame);
     }
+  }
+}
+
+/* ------------------------------------------------------------------ the row of app screens (phones, tablets) */
+
+/** Three dots say which screen is in view (the rail's own scroll, read on a frame); a dot scrolls to its screen;
+ *  the «Листай» hint goes once the row has moved. */
+function rail() {
+  for (const r of $$('[data-rail]')) {
+    const slides = Array.from(r.firstElementChild?.children ?? []) as HTMLElement[];
+    const foot = r.parentElement;
+    const dots = foot ? $$<HTMLButtonElement>('[data-rail-to]', foot) : [];
+    const hint = foot?.querySelector<HTMLElement>('[data-rail-hint]') ?? null;
+    if (!slides.length || !dots.length) continue;
+    let cur = 0;
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const base = slides[0].offsetLeft;
+      let best = 0, bd = Infinity;
+      slides.forEach((sl, i) => {
+        const d = Math.abs(sl.offsetLeft - base - r.scrollLeft);
+        if (d < bd) { bd = d; best = i; }
+      });
+      if (best !== cur) {
+        cur = best;
+        dots.forEach((d, i) => { d.classList.toggle('on', i === cur); d.setAttribute('aria-pressed', String(i === cur)); });
+      }
+      if (r.scrollLeft > 24) hint?.classList.add('off');
+    };
+    r.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    dots.forEach((d, i) => d.addEventListener('click', () => r.scrollTo({ left: slides[i].offsetLeft - slides[0].offsetLeft, behavior: motion ? 'smooth' : 'auto' })));
   }
 }
 
@@ -427,6 +483,7 @@ const start = () => {
   menu();
   timer();
   compare();
+  rail();
   pointer();
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
