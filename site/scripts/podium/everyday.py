@@ -7,7 +7,7 @@ hero    the two opening photographs, re-cropped tighter from podium-assets/raw2/
 frames  «До» and «После» (and the three looks of «3 образа на сегодня») from the pixel-aligned looks/*-full.jpg with
         ONE geometry and ONE treatment: the same crop box, the same scale, the same tone, the same grain
 today   the garments of the three boards, tidied with the server's cutout_tidy (as the app's board does)
-app     the app's own screenshots (390x844 @2x), copied as they are
+app     the app's own screenshots (390x844 @2x, app-shots-2026-12/v2), copied as they are
 
 Writes into site/src/assets/.
 """
@@ -198,11 +198,11 @@ def today():
 
 # ---------------------------------------------------------------- app: the app's own screens, as they are
 
-APP = {
-    'd390-photo-hero.png': 'home.png',          # «Образ дня»: the look already on her photo
-    'wardrobe-d390-1-stage.png': 'wardrobe.png',
-    'result-d390-tips-1-result.png': 'result.png',
-    'looks12-d390-1-favs.png': 'looks.png',
+APP = {  # v2: one seeded account, every title, picture and thumbnail of the same look (app-shots-2026-12/v2/tools)
+    'v2/01-home-obraz-dnya-emerald.png': 'home.png',     # «Образ дня»: the look already on her photo
+    'v2/03-wardrobe-stage-blouse.png': 'wardrobe.png',
+    'v2/05-tryon-result-emerald.png': 'result.png',
+    'v2/06-looks-favourites.png': 'looks.png',
 }
 
 
