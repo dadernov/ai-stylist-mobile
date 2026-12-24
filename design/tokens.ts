@@ -33,7 +33,7 @@ export const PALETTES: { light: Palette; dark: Palette } = {
     dim: 'rgba(21,21,22,0.38)', veil: 'rgba(255,255,255,0.86)'
   },
   dark: {
-    ground: '#101011', surface: '#1A1A1C', raised: '#262629', high: '#333337', fill: 'rgba(255,255,255,0.1)', tile: ['#3B3B40', '#2A2A2E'],
+    ground: '#101011', surface: '#1A1A1C', raised: '#262629', high: '#333337', fill: 'rgba(255,255,255,0.1)', tile: ['#57575D', '#3B3B40'],
     ink: '#F5F5F4', soft: '#A6A6A9', faint: '#77777B',
     line: 'rgba(255,255,255,0.08)', edge: 'rgba(255,255,255,0.18)',
     accent: '#F2506F', onAccent: '#FFFFFF', primary: '#F5F5F4', onPrimary: '#101011',

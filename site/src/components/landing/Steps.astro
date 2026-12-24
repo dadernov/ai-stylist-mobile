@@ -1,0 +1,76 @@
+---
+/**
+ * «Как это работает»: your photo in the phone, a garment on its tile, you in it. The three objects are exactly one height
+ * (--oh) and stand on one line, joined by a quiet arrow.
+ */
+import you from '../../assets/looks/before.jpg';
+import look from '../../assets/looks/look-emerald.jpg';
+import dress from '../../assets/looks/dress-emerald.webp';
+import Device from '../Device.astro';
+import Icon from '../Icon.astro';
+import Pic from '../Pic.astro';
+---
+
+<section id="how" class="section steps-section" aria-labelledby="how-title">
+  <div class="wrap">
+    <h2 id="how-title" class="disp h2">Три шага до&nbsp;примерки</h2>
+    <ol class="steps card" data-rv="set">
+      <li class="step">
+        <div class="obj"><Device src={you} class="phone" sizes="(min-width: 900px) 180px, 25vw" alt="Твоё фото на телефоне: девушка в белой футболке и голубых джинсах в полный рост (пример, создано ИИ)" /></div>
+        <div class="say">
+          <h3 class="h3">Загрузи своё фото</h3>
+          <p class="soft">Один раз, в&nbsp;полный рост, обычным телефоном. Если кадр не&nbsp;подойдёт, приложение подскажет, что поправить.</p>
+        </div>
+      </li>
+      <li class="join" aria-hidden="true"><Icon name="arrow" size={28} /></li>
+      <li class="step">
+        <div class="obj"><div class="tile thing"><Pic src={dress} sizes="(min-width: 900px) 160px, 90px" widths={[160, 245]} alt="Изумрудное шёлковое платье, вырезанное из фото (пример, создано ИИ)" /></div></div>
+        <div class="say">
+          <h3 class="h3">Добавь вещь</h3>
+          <p class="soft">Сфотографируй свою или сохрани картинку из&nbsp;магазина. Фон мы уберём сами.</p>
+        </div>
+      </li>
+      <li class="join" aria-hidden="true"><Icon name="arrow" size={28} /></li>
+      <li class="step">
+        <div class="obj"><div class="result"><Pic src={look} sizes="(min-width: 900px) 300px, 42vw" alt="Та же девушка в той же позе в изумрудном платье, с чёрной сумкой (пример, создано ИИ)" /></div></div>
+        <div class="say">
+          <h3 class="h3">Смотри на&nbsp;себе</h3>
+          <p class="soft">Через полминуты ты в&nbsp;этой вещи. Лицо, фигура и&nbsp;поза остаются твоими.</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<style>
+  .steps {
+    --oh: min(52vw, 260px);
+    display: grid;
+    gap: 16px;
+    margin-top: clamp(28px, 4vw, 56px);
+    padding: clamp(18px, 4vw, 56px);
+    border-radius: var(--r-sheet);
+  }
+  .step { display: grid; grid-template-columns: calc(var(--oh) * 0.75) minmax(0, 1fr); align-items: center; gap: 18px; }
+  .obj { height: var(--oh); display: flex; justify-content: center; }
+  .obj :global(.phone) { width: calc(var(--oh) * 390 / 891); }
+  .thing,
+  .result { width: calc(var(--oh) * 0.75); height: 100%; border-radius: var(--r-card); overflow: hidden; }
+  .thing { padding: 9% 0; box-shadow: inset 0 0 0 1px var(--line); }
+  .thing :global(picture),
+  .result :global(picture) { height: 100%; }
+  .thing :global(img) { width: 100%; height: 100%; object-fit: contain; }
+  .result :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  .say { display: grid; gap: 6px; }
+  .say p { font-size: var(--t-small); }
+  .join { display: grid; place-items: center; width: calc(var(--oh) * 0.75); color: var(--faint); }
+  .join :global(svg) { rotate: 90deg; }
+
+  @media (min-width: 900px) {
+    .steps { --oh: clamp(300px, 29vw, 400px); grid-template-columns: auto minmax(28px, 1fr) auto minmax(28px, 1fr) auto; gap: 0 clamp(12px, 2vw, 32px); }
+    .step { grid-template-columns: none; grid-template-rows: var(--oh) auto; align-items: start; gap: 28px; width: calc(var(--oh) * 0.75); }
+    .obj { justify-content: flex-start; }
+    .join { width: auto; height: var(--oh); }
+    .join :global(svg) { rotate: none; }
+  }
+</style>

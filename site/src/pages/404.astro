@@ -1,45 +1,19 @@
 ---
-/** 404: there is no such page. The dark of the site, the big number, the way home. */
+/** 404: there is no such page, and the ways on. */
 import Base from '../layouts/Base.astro';
-import Lines from '../components/Lines.astro';
 import Button from '../components/Button.astro';
 ---
 
-<Base title="Страница не найдена — TryLook" noindex>
-  <section class="nf show grain" aria-labelledby="nf-title" data-zone data-follow-light>
-    <p class="num disp" aria-hidden="true">404</p>
-    <div class="words wrap">
-      <p class="mono"><span class="tally">Ошибка 404</span></p>
-      <h1 id="nf-title" class="disp title" data-rv-lines><Lines lines={['Такой', 'страницы нет']} /></h1>
-      <p class="lede">Такой страницы нет: она переехала или её никогда не&nbsp;было.</p>
-      <Button href="/" arrow class="home">На главную</Button>
-    </div>
+<Base title="Страница не найдена. TryLook" noindex>
+  <section class="wrap nf" aria-labelledby="nf-title">
+    <h1 id="nf-title" class="disp">Такой страницы нет</h1>
+    <p class="lede">Она переехала, или в&nbsp;адресе опечатка.</p>
+    <div class="ways" data-dock-hide><Button href="/">На главную</Button><Button href="/support" quiet>Написать в&nbsp;поддержку</Button></div>
   </section>
 </Base>
 
 <style>
-  .nf { position: relative; isolation: isolate; overflow: hidden; min-height: 100vh; min-height: 100svh; display: flex; align-items: flex-end; background: var(--black); }
-  .num {
-    position: absolute;
-    z-index: -1;
-    right: var(--gutter);
-    top: 50%;
-    transform: translateY(-62%);
-    /* «404» is 1.94 em wide: it stays inside the gutters */
-    font-size: min((100vw - 2 * var(--gutter)) / 2.05, 62vh);
-    line-height: 0.8;
-    color: #1e1c19;
-    letter-spacing: -0.07em;
-  }
-  .words { display: grid; gap: 16px; justify-items: start; padding-bottom: max(48px, env(safe-area-inset-bottom)); }
-  /* «СТРАНИЦЫ» is 5.59 em wide (measured); «страницы нет» may break between its words */
-  .title { font-size: min(7rem, (100vw - 2 * var(--gutter)) / 5.75); }
-  .lede { max-width: 26em; color: var(--fg-body); }
-  .words :global(.home) { margin-top: 6px; }
-  .words { position: relative; z-index: 6; }
-  @media (min-width: 900px) {
-    .nf { align-items: center; }
-    .words { padding-bottom: 0; }
-    .title { font-size: min(7rem, 7vw); }
-  }
+  .nf { display: grid; gap: 20px; align-content: center; justify-items: start; min-height: 82svh; padding-block: calc(var(--header-h) + 24px) 48px; }
+  h1 { max-width: 8em; font-size: var(--t-hero); }
+  .ways { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

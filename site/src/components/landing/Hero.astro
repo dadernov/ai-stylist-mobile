@@ -1,0 +1,153 @@
+---
+/**
+ * The first screen is the product itself: her own photo, and three outfits beside it. Choosing one puts it on her (radio
+ * inputs: it works without scripts and from the keyboard). At load her photo in a T-shirt gives way to the first outfit
+ * once. With a mouse the photo drifts a little. Phones: the headline, the photo with the outfits under it, then the words.
+ */
+import type { ImageMetadata } from 'astro';
+import { plans } from '../../data/pricing';
+import Button from '../Button.astro';
+import Pic from '../Pic.astro';
+import before from '../../assets/looks/before.jpg';
+import emerald from '../../assets/looks/look-emerald.jpg';
+import blazer from '../../assets/looks/look-blazer.jpg';
+import cobalt from '../../assets/looks/look-cobalt.jpg';
+import dressEmerald from '../../assets/looks/dress-emerald.webp';
+import bagBlack from '../../assets/looks/bag-black.webp';
+import heelsBlack from '../../assets/looks/heels-black.webp';
+import blazerButter from '../../assets/looks/blazer-butter.webp';
+import jeansBlue from '../../assets/looks/jeans-blue.webp';
+import blouseCobalt from '../../assets/looks/blouse-cobalt.webp';
+import skirtWhite from '../../assets/looks/skirt-white.webp';
+import sandalsGold from '../../assets/looks/sandals-gold.webp';
+
+const looks: { id: string; name: string; what: string; photo: ImageMetadata; alt: string; items: ImageMetadata[] }[] = [
+  { id: 'evening', name: 'На вечер', what: 'изумрудное платье, сумка, лодочки', photo: emerald, items: [dressEmerald, bagBlack, heelsBlack],
+    alt: 'Девушка в изумрудном шёлковом платье, с чёрной сумкой и в чёрных лодочках (пример, создано ИИ)' },
+  { id: 'meeting', name: 'На встречу', what: 'жёлтый пиджак, джинсы, лодочки', photo: blazer, items: [blazerButter, jeansBlue, heelsBlack],
+    alt: 'Та же девушка в жёлтом пиджаке, голубых джинсах и чёрных лодочках (пример, создано ИИ)' },
+  { id: 'office', name: 'В офис', what: 'синяя блуза, белая юбка, босоножки', photo: cobalt, items: [blouseCobalt, skirtWhite, sandalsGold],
+    alt: 'Та же девушка в синей шёлковой блузе, белой плиссированной юбке и золотых босоножках (пример, создано ИИ)' },
+];
+const PHOTO = '(min-width: 900px) min(39vw, 560px), calc(100vw - 32px)';
+// «3 примерки бесплатно»: the free plan's allowance, from pricing.ts.
+const free = `${plans.find((p) => p.monthly === 0)?.features[0] ?? ''} бесплатно`;
+---
+
+<section class="hero" aria-labelledby="hero-title" data-zone>
+  <div class="wrap grid">
+    <div class="title-box"><h1 id="hero-title" class="disp title">Примерь до&nbsp;того, как&nbsp;купить</h1></div>
+
+    <fieldset class="fit">
+      <legend class="sr-only">Выбери образ, чтобы увидеть его на девушке</legend>
+      {looks.map((l, i) => <input class="sr-only" type="radio" name="look" id={`look-${l.id}`} value={l.id} checked={i === 0} />)}
+      <div class="photo frame">
+        <div class="drift" data-depth="-7">
+          {looks.map((l, i) => <div class={`shot shot-${l.id}`}><Pic src={l.photo} alt={l.alt} sizes={PHOTO} eager={i === 0} /></div>)}
+          <div class="shot first" aria-hidden="true"><Pic src={before} alt="" sizes={PHOTO} eager /></div>
+        </div>
+      </div>
+      <div class="picks">
+        {looks.map((l) => (
+          <label for={`look-${l.id}`} class={`pick pick-${l.id}`}>
+            <span class="pieces" aria-hidden="true">
+              {l.items.map((src) => <span class="tile"><Pic src={src} alt="" sizes="(min-width: 900px) 64px, 90px" widths={[128, 200]} /></span>)}
+            </span>
+            <span class="pick-name">{l.name}</span>
+            <span class="sr-only">: {l.what}</span>
+          </label>
+        ))}
+      </div>
+      <p class="note credit">Пример: фото и&nbsp;вещи созданы ИИ</p>
+    </fieldset>
+
+    <div class="words">
+      <p class="lede">Сфотографируй вещь дома или сохрани картинку из&nbsp;магазина. Через полминуты она на&nbsp;тебе, на&nbsp;твоём фото в&nbsp;полный рост.</p>
+      <div class="cta" data-dock-hide>
+        <Button href="#download">Скачать для iPhone</Button>
+        <Button href="/pricing" quiet>Оплатить подписку</Button>
+      </div>
+      <p class="note">{free}. Скоро в&nbsp;App Store.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero { padding-top: calc(var(--header-h) + env(safe-area-inset-top) + 20px); }
+  .grid { display: grid; gap: 24px; }
+  .title { font-size: var(--t-hero); line-height: 1; max-width: 6.4em; text-wrap: wrap; }
+
+  .fit { display: grid; gap: 12px; }
+  .frame { position: relative; aspect-ratio: 3 / 4; }
+  .drift { position: absolute; inset: -10px; }
+  .shot { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s ease; }
+  .shot :global(picture) { height: 100%; }
+  #look-evening:checked ~ .frame .shot-evening,
+  #look-meeting:checked ~ .frame .shot-meeting,
+  #look-office:checked ~ .frame .shot-office { opacity: 1; z-index: 1; }
+  /* once, at load: her own photo first, then the outfit comes up on it */
+  .first { z-index: 2; visibility: hidden; }
+  :global(html.motion) .first { animation: dress 1s ease 0.9s both; }
+  @keyframes dress { from { opacity: 1; visibility: visible; } to { opacity: 0; visibility: hidden; } }
+
+  .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .pick {
+    display: grid;
+    gap: 8px;
+    padding: 8px 8px 10px;
+    border-radius: var(--r-card);
+    background: var(--fill);
+    cursor: pointer;
+    transition: transform 0.35s var(--spring), background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .pick:active { transform: scale(0.97); }
+  .pick-name { font-weight: 600; font-size: 0.875rem; text-align: center; }
+  .pieces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .tile { display: grid; place-items: center; aspect-ratio: 3 / 4; padding: 12%; border-radius: 10px; }
+  .tile :global(img) { width: 100%; height: 100%; object-fit: contain; }
+  .tile :global(picture) { width: 100%; height: 100%; min-height: 0; }
+  #look-evening:checked ~ .picks .pick-evening,
+  #look-meeting:checked ~ .picks .pick-meeting,
+  #look-office:checked ~ .picks .pick-office { background: var(--surface); box-shadow: 0 0 0 2px var(--ink), var(--sh-card); }
+  #look-evening:focus-visible ~ .picks .pick-evening,
+  #look-meeting:focus-visible ~ .picks .pick-meeting,
+  #look-office:focus-visible ~ .picks .pick-office { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+  .words { display: grid; gap: 20px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 559px) {
+    /* a phone: the outfits stand beside the photo, so she is seen whole on the first screen;
+       one garment stands for the outfit */
+    .fit { grid-template: 'photo picks' auto 'credit credit' auto / minmax(0, 1fr) 86px; gap: 8px; }
+    .frame { grid-area: photo; }
+    .credit { grid-area: credit; }
+    .picks { grid-area: picks; grid-template: repeat(3, minmax(0, 1fr)) / 1fr; height: 0; min-height: 100%; /* never taller than the photo */ }
+    .pick { grid-template-rows: minmax(0, 1fr) auto; gap: 5px; padding: 6px 6px 7px; min-height: 0; }
+    .pick-name { font-size: 0.75rem; line-height: 1.2; white-space: nowrap; }
+    .pieces { grid-template-columns: 1fr; min-height: 0; }
+    .pieces .tile { aspect-ratio: auto; min-height: 0; height: 100%; padding: 6px; }
+    .pieces .tile:not(:first-child) { display: none; }
+    .cta { display: grid; }
+  }
+
+  @media (min-width: 900px) {
+    .grid {
+      --photo: min(560px, 39vw, (100svh - var(--header-h) - 96px) * 0.75);
+      grid-template: 'title fit' 1fr 'words fit' auto / minmax(0, 1fr) auto;
+      column-gap: clamp(28px, 3.4vw, 52px);
+      min-height: min(100svh - var(--header-h) - 40px, 820px);
+    }
+    /* «как купить» is 5.2 em wide: the size follows its column, so it never reaches the photo */
+    .title-box { grid-area: title; align-self: end; container-type: inline-size; }
+    .title { font-size: min(6.5rem, 18.6cqw); }
+    .words { grid-area: words; align-self: end; padding-bottom: 34px; }
+    .fit { grid-area: fit; grid-template: 'photo picks' auto 'credit credit' auto / var(--photo) clamp(140px, 13vw, 180px); align-self: center; }
+    .frame { grid-area: photo; }
+    .picks { grid-area: picks; grid-template-columns: 1fr; align-content: end; }
+    .credit { grid-area: credit; }
+    .pick { padding: 10px 10px 12px; }
+    .pick-name { text-align: left; padding-left: 4px; font-size: var(--t-small); }
+  }
+  @media (hover: none) { .drift { inset: 0; } }
+  @media (hover: hover) { .pick:hover { background: var(--surface); } }
+</style>

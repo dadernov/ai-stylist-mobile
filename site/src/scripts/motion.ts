@@ -1,9 +1,8 @@
 /**
- * The site's one script: reveals, the header, the dock, the menu, the before/after, the timer and, for
- * a mouse only, the cursor, the magnets, the tilt and the light that follows. Everything moves by
- * transform and opacity; the pointer-driven things are real springs integrated per frame; nothing is
- * bound to the page's scroll position (the dots under the row of app screens read that row's own
- * scroll) and nothing takes the scroll over. Without this script the page is complete and static (global.css styles html.motion only once the inline head script allows motion).
+ * The site's one script: reveals, the header, the dock, the menu, the theme, the before/after, the row of app screens and,
+ * for a mouse only, a light drift and tilt. Everything moves by transform and opacity; nothing is bound to the page's
+ * scroll position. Without this script the page is complete and static (global.css styles html.motion only once the
+ * inline head script allows motion).
  */
 
 declare global {
@@ -55,88 +54,30 @@ const wake = (b: Body) => {
 
 /* ------------------------------------------------------------------ reveals */
 
-/** Wrap every word of the element's text in .w (keeps &nbsp;-joined words together, keeps markup). */
-function splitWords(el: HTMLElement) {
-  let i = 0;
-  const walk = (node: Node) => {
-    for (const child of Array.from(node.childNodes)) {
-      if (child.nodeType === 3) {
-        const parts = (child.textContent ?? '').split(/([ \t\n\r]+)/);
-        const frag = document.createDocumentFragment();
-        for (const part of parts) {
-          if (!part) continue;
-          if (/^[ \t\n\r]+$/.test(part)) { frag.append(' '); continue; }
-          const w = document.createElement('span');
-          w.className = 'w';
-          w.style.setProperty('--wi', String(Math.min(i++, 48)));
-          w.textContent = part;
-          frag.append(w);
-        }
-        child.replaceWith(frag);
-      } else if (child.nodeType === 1 && !(child as Element).matches('.sr-only')) {
-        walk(child);
-      }
-    }
-  };
-  walk(el);
-  el.classList.add('split');
-}
-
+/** A block marked data-rv comes up once, when it first comes into view; data-rv="set": its children one after another. */
 function reveals() {
-  const sel = '[data-rv], [data-rv-lines], [data-rv-words], [data-rv-mask], [data-rv-stagger]';
-  const els = $$(sel);
+  const els = $$('[data-rv]');
   for (const el of els) {
-    if (el.hasAttribute('data-rv-words')) splitWords(el);
-    if (el.hasAttribute('data-rv-stagger')) Array.from(el.children).forEach((c, i) => (c as HTMLElement).style.setProperty('--si', String(i)));
+    if (el.dataset.rv === 'set') Array.from(el.children).forEach((c, i) => (c as HTMLElement).style.setProperty('--si', String(i)));
   }
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        const el = e.target as HTMLElement;
-        io.unobserve(el);
-        el.classList.add('in');
-        if (el.hasAttribute('data-rv-lines')) {
-          const n = el.querySelectorAll('.ln').length;
-          const d = parseFloat(getComputedStyle(el).getPropertyValue('--d')) || 0;
-          window.setTimeout(() => el.classList.add('done'), 1300 + d + n * 85);
-        }
-        el.dispatchEvent(new CustomEvent('reveal'));
-      }
-    },
-    { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
-  );
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      io.unobserve(e.target);
+      e.target.classList.add('in');
+    }
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
   for (const el of els) io.observe(el);
 }
 
-/* ------------------------------------------------------------------ the header and the dock */
+/* ------------------------------------------------------------------ the header, the dock, the menu, the theme */
 
+/** The bar shows once the page has moved: a mark at the top of the page tells, no scroll listener. */
 function header() {
   const head = document.querySelector<HTMLElement>('[data-header]');
-  if (!head) return;
-  const surfaces = $$('main [data-light], main .show, main .studio, .site-footer').filter((el) => !el.closest('[data-header], [data-menu], [data-dock]'));
-  const lightOf = (el: Element) => (el.getAttribute('data-light') ?? (el.classList.contains('studio') ? 'studio' : 'show')) as 'show' | 'studio';
-  let ticking = false;
-  const update = () => {
-    ticking = false;
-    head.classList.toggle('is-scrolled', window.scrollY > 8);
-    if (html.classList.contains('menu-open')) { head.dataset.light = 'show'; return; }
-    const y = head.offsetHeight / 2;
-    let light: 'show' | 'studio' | null = null;
-    // the innermost surface under the header's middle line wins
-    for (const s of surfaces) {
-      const r = s.getBoundingClientRect();
-      if (r.top <= y && r.bottom > y) light = lightOf(s);
-    }
-    if (light && head.dataset.light !== light) head.dataset.light = light;
-  };
-  const onScroll = () => {
-    if (!ticking) { ticking = true; requestAnimationFrame(update); }
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll, { passive: true });
-  update();
-  (window as unknown as { __headerUpdate: () => void }).__headerUpdate = update;
+  const top = document.querySelector('[data-top]');
+  if (!head || !top) return;
+  new IntersectionObserver(([e]) => head.classList.toggle('is-scrolled', !e.isIntersecting)).observe(top);
 }
 
 /** The dock waits below the screen while any of the page's own action rows is in view. */
@@ -165,7 +106,6 @@ function menu() {
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.add('open')));
     panel.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
-    (window as unknown as { __headerUpdate?: () => void }).__headerUpdate?.();
   };
   const close = (focusBack = true) => {
     panel.classList.remove('open');
@@ -175,7 +115,6 @@ function menu() {
     document.body.style.overflow = '';
     closing = window.setTimeout(() => (panel.hidden = true), motion ? 420 : 0);
     if (focusBack) btn.focus({ preventScroll: true });
-    (window as unknown as { __headerUpdate?: () => void }).__headerUpdate?.();
   };
   btn.addEventListener('click', () => (panel.classList.contains('open') ? close() : open()));
   panel.addEventListener('click', (e) => {
@@ -192,24 +131,28 @@ function menu() {
       items[next].focus();
     }
   });
-  window.matchMedia('(min-width: 1040px)').addEventListener('change', (m) => m.matches && panel.classList.contains('open') && close(false));
+  window.matchMedia('(min-width: 1000px)').addEventListener('change', (m) => m.matches && panel.classList.contains('open') && close(false));
 }
 
-/* ------------------------------------------------------------------ the first screen's timer */
-
-function timer() {
-  const el = document.querySelector<HTMLElement>('[data-count-time]');
-  if (!el || !motion) return;
-  const end = 30;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const t0 = performance.now() + 350;
-  el.textContent = '00:00:00';
-  const step = (now: number) => {
-    const t = Math.min(1, Math.max(0, (now - t0) / 1500));
-    el.textContent = `00:00:${pad(Math.round(end * (1 - Math.pow(1 - t, 3))))}`;
-    if (t < 1) requestAnimationFrame(step);
+/** Light or dark: the system's until the switch is used, then the choice is kept on this device. */
+function theme() {
+  const system = window.matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => (html.dataset.theme ? html.dataset.theme === 'dark' : system.matches);
+  const buttons = $$<HTMLButtonElement>('[data-theme-switch]');
+  const say = () => {
+    for (const b of buttons) b.setAttribute('aria-label', isDark() ? 'Включить светлую тему' : 'Включить тёмную тему');
+    const color = getComputedStyle(html).getPropertyValue('--ground').trim();
+    for (const m of $$('meta[name="theme-color"]')) m.setAttribute('content', color);
   };
-  requestAnimationFrame(step);
+  for (const b of buttons) {
+    b.addEventListener('click', () => {
+      html.dataset.theme = isDark() ? 'light' : 'dark';
+      try { localStorage.setItem('theme', html.dataset.theme); } catch { /* private mode: the choice lasts for this page */ }
+      say();
+    });
+  }
+  system.addEventListener('change', say);
+  say();
 }
 
 /* ------------------------------------------------------------------ before / after */
@@ -329,118 +272,17 @@ function rail() {
   }
 }
 
-/* ------------------------------------------------------------------ the mouse: cursor, magnets, tilt, light */
+/* ------------------------------------------------------------------ the mouse: a light drift and tilt */
 
+/** Inside a data-zone, data-depth="px" layers drift against the pointer and data-tilt="deg" ones lean to it. */
 function pointer() {
   if (!fine) return;
-  const cur = document.querySelector<HTMLElement>('[data-cursor]');
-  if (cur) {
-    html.classList.add('has-cursor');
-    const ring = cur.querySelector<HTMLElement>('.cursor-ring')!;
-    const dot = cur.querySelector<HTMLElement>('.cursor-dot')!;
-    const label = cur.querySelector<HTMLElement>('.cursor-label')!;
-    const rx = new Spring(-100, 260, 30, 0.05), ry = new Spring(-100, 260, 30, 0.05);
-    const dx = new Spring(-100, 1400, 75, 0.05), dy = new Spring(-100, 1400, 75, 0.05);
-    const body: Body = (dt) => {
-      const busy = [rx.step(dt), ry.step(dt), dx.step(dt), dy.step(dt)].some(Boolean);
-      ring.style.transform = `translate3d(${rx.x}px,${ry.x}px,0)`;
-      dot.style.transform = `translate3d(${dx.x}px,${dy.x}px,0)`;
-      label.style.transform = `translate3d(${rx.x + 18}px,${ry.x - 5}px,0)`;
-      return busy;
-    };
-    let first = true;
-    let lastTarget: Element | null = null;
-    window.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      if (first) { rx.x = dx.x = e.clientX; ry.x = dy.x = e.clientY; first = false; }
-      rx.target = dx.target = e.clientX;
-      ry.target = dy.target = e.clientY;
-      cur.classList.add('on');
-      wake(body);
-      const t = e.target as Element;
-      if (t === lastTarget) return;
-      lastTarget = t;
-      const drag = t.closest<HTMLElement>('[data-cursor-label]');
-      const link = t.closest('a, button, summary, label, [role="slider"], [role="tab"]');
-      cur.classList.toggle('is-drag', !!drag);
-      cur.classList.toggle('is-link', !drag && !!link);
-      label.textContent = drag?.dataset.cursorLabel ?? '';
-      const surf = t.closest('[data-light], .show, .studio');
-      cur.dataset.light = surf ? (surf.getAttribute('data-light') ?? (surf.classList.contains('studio') ? 'studio' : 'show')) : 'show';
-    }, { passive: true });
-    document.addEventListener('pointerdown', () => cur.classList.add('is-down'));
-    document.addEventListener('pointerup', () => cur.classList.remove('is-down'));
-    document.documentElement.addEventListener('mouseleave', () => cur.classList.remove('on'));
-    document.documentElement.addEventListener('mouseenter', () => cur.classList.add('on'));
-  }
-
-  // magnets: the button leans toward the pointer, its label a little further
-  for (const el of $$('[data-magnetic]')) {
-    const inner = el.querySelector<HTMLElement>('.btn-in');
-    el.classList.add('mag');
-    const x = new Spring(0, 200, 16, 0.02), y = new Spring(0, 200, 16, 0.02);
-    const body: Body = (dt) => {
-      const a = x.step(dt);
-      const b = y.step(dt);
-      el.style.transform = `translate3d(${x.x * 0.16}px,${y.x * 0.22}px,0)`;
-      if (inner) inner.style.transform = `translate3d(${x.x * 0.08}px,${y.x * 0.1}px,0)`;
-      return a || b;
-    };
-    el.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      const r = el.getBoundingClientRect();
-      x.target = e.clientX - (r.left + r.width / 2);
-      y.target = e.clientY - (r.top + r.height / 2);
-      el.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`);
-      el.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`);
-      wake(body);
-    });
-    el.addEventListener('pointerleave', () => {
-      x.target = 0;
-      y.target = 0;
-      wake(body);
-    });
-  }
-
-  // board cells: the cell lifts and leans toward the pointer (its inner layer, so the reveal keeps its own)
-  for (const el of $$('[data-lift]')) {
-    const inner = el.firstElementChild as HTMLElement | null;
-    if (!inner) continue;
-    const rx = new Spring(0, 220, 20, 0.002), ry = new Spring(0, 220, 20, 0.002), lift = new Spring(0, 260, 22, 0.01);
-    const body: Body = (dt) => {
-      const busy = [rx.step(dt), ry.step(dt), lift.step(dt)].some(Boolean);
-      inner.style.transform = `perspective(700px) translate3d(0,${(-lift.x).toFixed(2)}px,0) rotateX(${rx.x.toFixed(3)}deg) rotateY(${ry.x.toFixed(3)}deg)`;
-      return busy;
-    };
-    el.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      const r = el.getBoundingClientRect();
-      ry.target = (((e.clientX - r.left) / r.width) * 2 - 1) * 7;
-      rx.target = -(((e.clientY - r.top) / r.height) * 2 - 1) * 7;
-      lift.target = 6;
-      wake(body);
-    });
-    el.addEventListener('pointerleave', () => {
-      rx.target = ry.target = lift.target = 0;
-      wake(body);
-    });
-  }
-
-  // zones: tilt (data-tilt="deg"), parallax by depth (data-depth="px") and the following light
   for (const zone of $$('[data-zone]')) {
     const tilts = $$('[data-tilt]', zone);
     const layers = $$('[data-depth]', zone);
-    let light: HTMLElement | null = null;
-    if (zone.hasAttribute('data-follow-light')) {
-      light = document.createElement('span');
-      light.className = 'follow-light';
-      light.setAttribute('aria-hidden', 'true');
-      zone.prepend(light);
-    }
     const nx = new Spring(0, 60, 14, 0.001), ny = new Spring(0, 60, 14, 0.001);
-    const lx = new Spring(0, 90, 18, 0.1), ly = new Spring(0, 90, 18, 0.1);
     const body: Body = (dt) => {
-      const busy = [nx.step(dt), ny.step(dt), lx.step(dt), ly.step(dt)].some(Boolean);
+      const busy = [nx.step(dt), ny.step(dt)].some(Boolean);
       for (const t of tilts) {
         const deg = parseFloat(t.dataset.tilt || '4');
         t.style.transform = `perspective(1100px) rotateX(${(-ny.x * deg).toFixed(3)}deg) rotateY(${(nx.x * deg).toFixed(3)}deg)`;
@@ -449,28 +291,16 @@ function pointer() {
         const d = parseFloat(l.dataset.depth || '8');
         l.style.transform = `translate3d(${(nx.x * d).toFixed(2)}px,${(ny.x * d).toFixed(2)}px,0)`;
       }
-      if (light) light.style.transform = `translate3d(${lx.x}px,${ly.x}px,0)`;
       return busy;
     };
-    let entered = false;
     zone.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
       const r = zone.getBoundingClientRect();
       nx.target = ((e.clientX - r.left) / r.width) * 2 - 1;
       ny.target = ((e.clientY - r.top) / r.height) * 2 - 1;
-      lx.target = e.clientX - r.left;
-      ly.target = e.clientY - r.top;
-      if (!entered) { lx.x = lx.target; ly.x = ly.target; entered = true; }
-      light?.classList.add('on');
       wake(body);
     });
-    zone.addEventListener('pointerleave', () => {
-      nx.target = 0;
-      ny.target = 0;
-      entered = false;
-      light?.classList.remove('on');
-      wake(body);
-    });
+    zone.addEventListener('pointerleave', () => { nx.target = ny.target = 0; wake(body); });
   }
 }
 
@@ -481,7 +311,7 @@ const start = () => {
   header();
   dock();
   menu();
-  timer();
+  theme();
   compare();
   rail();
   pointer();

@@ -1,191 +1,113 @@
 ---
 /**
- * The top of every page, fixed: the wordmark, the links (wide screens), «Скачать» and «Оплатить
- * подписку» (from 760 px), the menu (below 1040 px). Over the first screen it lies on the photograph
- * with no bar; once the page moves, a bar of the surface's own light comes up under it and it settles
- * 14 px higher (transform only). It takes the light of the section under it (show or studio).
- * On phones the two actions live in the first screen and then in the dock pinned to the bottom, so
- * «Оплатить подписку» is always one tap away.
+ * The top of every page, fixed: the wordmark, the links (from 1000 px), the theme switch, «Скачать» and «Оплатить подписку»
+ * (from 760 px), the menu (below 1000 px). A translucent bar comes up under it once the page has moved. On phones the two
+ * actions stand in a dock at the bottom whenever the page's own ones are out of view.
  */
 import Button from './Button.astro';
-import Arrow from './Arrow.astro';
+import Icon from './Icon.astro';
 
 interface Props {
-  light: 'show' | 'studio';
-  /** where «Оплатить подписку» leads (on /pricing itself: to the plans) */
   payHref?: string;
 }
-const { light, payHref = '/pricing' } = Astro.props;
+const { payHref = '/pricing' } = Astro.props;
 
 const nav = [
   { href: '/#how', label: 'Как это работает' },
   { href: '/#daily', label: 'Образ дня' },
-  { href: '/#today', label: 'Образы' },
+  { href: '/#app', label: 'Приложение' },
   { href: '/pricing', label: 'Тарифы' },
   { href: '/#faq', label: 'Вопросы' },
 ];
 const menu = [...nav, { href: '/support', label: 'Поддержка' }];
 ---
 
-<header class="site-header" data-light={light} data-header>
-  <span class="bg bg-show" aria-hidden="true"></span>
-  <span class="bg bg-studio" aria-hidden="true"></span>
-  <div class="bar">
-    <a class="wordmark" href="/" aria-label="TryLook, на главную">TryLook<span class="wm-dot" aria-hidden="true"></span></a>
+<header class="site-header" data-header>
+  <span class="bg" aria-hidden="true"></span>
+  <div class="bar wrap">
+    <a class="wordmark" href="/" aria-label="TryLook, на главную">TryLook</a>
     <nav class="nav" aria-label="Основная навигация">
-      {nav.map((n) => <a href={n.href}><span>{n.label}</span></a>)}
+      {nav.map((n) => <a href={n.href}>{n.label}</a>)}
     </nav>
     <div class="actions">
-      <Button href="/#download" line small class="dl">Скачать</Button>
-      <Button href={payHref} small class="pay">Оплатить подписку</Button>
-      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-btn>
-        <span class="menu-word">Меню</span>
-        <span class="burger" aria-hidden="true"><i></i><i></i></span>
-      </button>
+      <button class="icon-btn theme" type="button" aria-label="Сменить тему" data-theme-switch><Icon name="moon" class="to-dark" /><Icon name="sun" class="to-light" /></button>
+      <Button href="/#download" quiet small class="wide">Скачать</Button>
+      <Button href={payHref} small class="wide">Оплатить подписку</Button>
+      <button class="icon-btn menu-btn" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="site-menu" data-menu-btn><Icon name="menu" size={22} class="i-open" /><Icon name="close" size={22} class="i-close" /></button>
     </div>
   </div>
 </header>
 
-<div id="site-menu" class="menu show grain" data-light="show" data-menu hidden>
-  <nav class="menu-nav" aria-label="Меню">
-    <ol>
-      {menu.map((n, i) => (
-        <li style={`--si:${i}`}><a href={n.href}><span class="mi-n mono" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><span class="mi-l">{n.label}</span><Arrow /></a></li>
-      ))}
-    </ol>
+<div id="site-menu" class="menu" data-menu hidden>
+  <nav aria-label="Меню">
+    <ul>
+      {menu.map((n) => <li><a class="disp" href={n.href}>{n.label}</a></li>)}
+    </ul>
   </nav>
   <div class="menu-foot">
-    <Button href="/#download" line>Скачать</Button>
-    <Button href={payHref} arrow>Оплатить подписку</Button>
-    <p class="mono soft">Скоро в&nbsp;App Store · только для iPhone</p>
+    <Button href={payHref}>Оплатить подписку</Button>
+    <Button href="/#download" quiet>Скачать</Button>
+    <p class="note">Скоро в&nbsp;App Store, только для iPhone</p>
   </div>
 </div>
 
-<div class="dock show" data-dock>
-  <Button href="/#download" line class="d-dl">Скачать</Button>
-  <Button href={payHref} class="d-pay" arrow>Оплатить подписку</Button>
+<div class="dock" data-dock>
+  <Button href="/#download" quiet>Скачать</Button>
+  <Button href={payHref}>Оплатить подписку</Button>
 </div>
 
 <style>
-  .site-header {
-    position: fixed;
-    z-index: 60;
-    top: 0;
-    left: 0;
-    right: 0;
-    padding-top: env(safe-area-inset-top);
-    color: var(--fg);
-    transform: translate3d(0, 14px, 0);
-    transition: transform 0.8s var(--spring-soft);
-  }
-  /* the bar's two lights, crossfaded (opacity only) */
-  .bg { position: absolute; inset: 0; opacity: 0; transition: opacity 0.45s var(--ease-out); pointer-events: none; }
-  .bg-show { background: rgba(12, 11, 9, 0.8); box-shadow: inset 0 -1px 0 var(--hair-d); }
-  .bg-studio { background: rgba(241, 238, 232, 0.86); box-shadow: inset 0 -1px 0 var(--hair-l); }
-  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    .bg { -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
-    .bg-show { background: rgba(12, 11, 9, 0.66); }
-    .bg-studio { background: rgba(241, 238, 232, 0.74); }
-  }
-  .site-header.is-scrolled { transform: none; }
-  .site-header.is-scrolled[data-light='show'] .bg-show,
-  .site-header.is-scrolled[data-light='studio'] .bg-studio { opacity: 1; }
-  /* without scripts there is no «moved» signal: the bar is always there, in the show's light */
-  :global(html:not(.js)) .site-header { transform: none; }
-  :global(html:not(.js)) .site-header .bg-show { opacity: 1; }
-
-  .bar {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: clamp(16px, 3vw, 48px);
-    height: var(--header-h);
-    padding: 0 var(--gutter);
-    max-width: calc(var(--max) + 2 * var(--gutter));
-    margin-inline: auto;
-  }
-  .wordmark {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin-right: auto;
-    font: 800 clamp(1.3125rem, 1.2rem + 0.4vw, 1.5rem)/1 var(--disp);
-    letter-spacing: -0.04em;
-    color: var(--fg);
-    text-decoration: none;
-  }
-  .wm-dot { width: 5px; height: 5px; margin: 0 0 -0.5em 3px; border-radius: 50%; background: var(--tally); box-shadow: 0 0 8px 1px rgba(255, 59, 47, 0.6); align-self: center; transform: translateY(5px); }
-  .nav { display: none; gap: clamp(22px, 2.2vw, 36px); margin-right: auto; }
-  .nav a {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    font: 500 0.875rem/1 var(--text);
-    color: var(--fg);
-    text-decoration: none;
-  }
-  .nav a span { opacity: 0.74; transition: opacity 0.3s ease; }
-  .nav a::after {
-    content: '';
+  .site-header { position: fixed; z-index: 60; inset: 0 0 auto; padding-top: env(safe-area-inset-top); }
+  .bg {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 11px;
-    height: 1px;
-    background: currentColor;
-    transform: scaleX(0);
-    transform-origin: 0 50%;
-    transition: transform 0.6s var(--spring-soft);
+    inset: 0;
+    background: color-mix(in srgb, var(--ground) 84%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: inset 0 -1px 0 var(--line);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
   }
-  .nav a:hover span { opacity: 1; }
-  .nav a:hover::after { transform: scaleX(1); }
-  .actions { display: flex; align-items: center; gap: 10px; }
-  .actions :global(.dl),
-  .actions :global(.pay) { display: none; }
-  [data-light='show'] .wordmark,
-  [data-light='show'] .nav a { text-shadow: 0 1px 14px rgba(0, 0, 0, 0.45); }
+  .site-header.is-scrolled .bg,
+  :global(html:not(.js)) .bg { opacity: 1; }
+  :global(html.menu-open) .site-header .bg { opacity: 0; }
 
-  .menu-btn {
-    display: none;
-    align-items: center;
-    gap: 10px;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 4px 0 12px;
-    border: 0;
-    border-radius: 3px;
-    background: transparent;
-    font: 500 0.75rem/1 var(--mono);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--fg);
-    cursor: pointer;
+  .bar { position: relative; display: flex; align-items: center; gap: clamp(16px, 3vw, 40px); height: var(--header-h); }
+  .wordmark { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; font: 600 1.4375rem/1 var(--disp); letter-spacing: -0.045em; text-decoration: none; }
+  .nav { display: none; gap: 4px; margin-right: auto; }
+  .nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: var(--r-tile); font-weight: 500; font-size: var(--t-small); color: var(--soft); text-decoration: none; transition: color 0.2s ease; }
+  .nav a:hover { color: var(--ink); }
+  .actions { display: flex; align-items: center; gap: 8px; }
+  .actions :global(.wide) { display: none; }
+
+  .icon-btn { display: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r-tile); background: transparent; cursor: pointer; transition: transform 0.35s var(--spring); }
+  .icon-btn:active { transform: scale(0.92); }
+  :global(html.js) .icon-btn { display: grid; }
+  @media (hover: hover) { .icon-btn:hover { background: var(--fill); } }
+  .theme :global(.to-light) { display: none; }
+  @media (prefers-color-scheme: dark) {
+    :global(html:not([data-theme='light'])) .theme :global(.to-light) { display: block; }
+    :global(html:not([data-theme='light'])) .theme :global(.to-dark) { display: none; }
   }
-  :global(html.js) .menu-btn { display: inline-flex; }
-  .burger { position: relative; width: 22px; height: 12px; }
-  .burger i { position: absolute; left: 0; right: 0; height: 1.5px; background: currentColor; transition: transform 0.6s var(--spring); }
-  .burger i:first-child { top: 2px; }
-  .burger i:last-child { bottom: 2px; }
-  :global(html.menu-open) .burger i:first-child { transform: translateY(3.25px) rotate(45deg); }
-  :global(html.menu-open) .burger i:last-child { transform: translateY(-3.25px) rotate(-45deg); }
-  :global(html.menu-open) .site-header { transform: none; }
+  :global(html[data-theme='dark']) .theme :global(.to-light) { display: block; }
+  :global(html[data-theme='dark']) .theme :global(.to-dark) { display: none; }
+  .menu-btn { margin-right: -10px; }
+  .i-close,
+  .menu-btn :global(.i-close) { display: none; }
+  :global(html.menu-open) .menu-btn :global(.i-open) { display: none; }
+  :global(html.menu-open) .menu-btn :global(.i-close) { display: block; }
 
   @media (min-width: 760px) {
-    .actions :global(.dl),
-    .actions :global(.pay) { display: inline-flex; }
+    .actions :global(.wide) { display: inline-flex; }
   }
-  @media (min-width: 1040px) {
+  @media (min-width: 1000px) {
     .nav { display: flex; }
     .wordmark { margin-right: 0; }
     :global(html.js) .menu-btn { display: none; }
   }
-  @media (max-width: 379px) {
-    .menu-word { display: none; }
-  }
 
-  /* ---------------------------------------------- the menu: the panel comes up, the lines rise one by one */
+  /* ---------------------------------------------- the menu */
   .menu {
     position: fixed;
     inset: 0;
@@ -194,67 +116,39 @@ const menu = [...nav, { href: '/support', label: 'Поддержка' }];
     flex-direction: column;
     justify-content: space-between;
     gap: 32px;
-    padding: calc(var(--header-h) + env(safe-area-inset-top) + 24px) var(--gutter) max(24px, env(safe-area-inset-bottom));
-    background: var(--night);
+    padding: calc(var(--header-h) + env(safe-area-inset-top) + 20px) var(--gutter) max(20px, env(safe-area-inset-bottom));
+    background: var(--ground);
     overflow-y: auto;
     overscroll-behavior: contain;
     opacity: 0;
-    transition: opacity 0.4s var(--ease-out);
+    transition: opacity 0.25s ease;
   }
   .menu[hidden] { display: none; }
   .menu.open { opacity: 1; }
-  .menu-nav ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-  .menu-nav li { border-bottom: 1px solid var(--rule); opacity: 0; transform: translate3d(0, 24px, 0); transition: opacity 0.5s var(--ease-out), transform 0.8s var(--spring-soft); transition-delay: calc(var(--si) * 45ms + 60ms); }
-  .menu.open .menu-nav li { opacity: 1; transform: none; }
-  .menu-nav a { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; text-decoration: none; color: var(--fg); }
-  .mi-n { color: var(--fg-soft); }
-  .mi-l { font: 800 clamp(1.625rem, 1rem + 4vw, 2.75rem)/1 var(--disp); letter-spacing: -0.035em; text-transform: uppercase; }
-  .menu-nav :global(.arr) { width: 20px; height: 20px; opacity: 0.5; transition: transform 0.55s var(--spring), opacity 0.3s ease; }
-  .menu-nav a:hover :global(.arr) { transform: translateX(4px); opacity: 1; }
-  .menu-foot { display: grid; gap: 10px; opacity: 0; transform: translate3d(0, 20px, 0); transition: opacity 0.5s var(--ease-out) 0.25s, transform 0.8s var(--spring-soft) 0.25s; }
-  .menu.open .menu-foot { opacity: 1; transform: none; }
-  .menu-foot :global(.btn) { width: 100%; }
-  .menu-foot .mono { margin-top: 6px; }
-  @media (min-width: 600px) {
-    .menu-foot { grid-template-columns: 1fr 1fr; }
-    .menu-foot .mono { grid-column: 1 / -1; }
-  }
+  .menu nav { transform: translate3d(0, -10px, 0); transition: transform 0.45s var(--ease-out); }
+  .menu.open nav { transform: none; }
+  .menu li a { display: flex; align-items: center; min-height: 58px; font-size: clamp(1.75rem, 1.2rem + 2.6vw, 2.5rem); text-decoration: none; }
+  .menu-foot { display: grid; gap: 8px; }
+  .menu-foot .note { margin-top: 8px; }
 
-  /* ---------------------------------------------- the dock: phones only, pinned to the bottom */
+  /* ---------------------------------------------- the dock: phones only */
   .dock {
     position: fixed;
     z-index: 50;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: auto 0 0;
     display: grid;
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
     gap: 8px;
     padding: 10px var(--gutter) max(10px, env(safe-area-inset-bottom));
-    background: rgba(12, 11, 9, 0.9);
-    box-shadow: inset 0 1px 0 var(--hair-d), 0 -20px 40px -20px rgba(0, 0, 0, 0.5);
-    transform: translate3d(0, 0, 0);
-    transition: transform 0.7s var(--spring-soft);
+    background: color-mix(in srgb, var(--ground) 88%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: inset 0 1px 0 var(--line);
   }
-  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    .dock { background: rgba(12, 11, 9, 0.72); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
-  }
-  .dock :global(.btn) { min-height: 50px; padding: 0 12px; }
-  @media (max-width: 359px) {
-    .dock :global(.btn) { font-size: 0.875rem; }
-    .dock :global(.arr) { display: none; }
-  }
-  /* with scripts, it waits below the screen while the page's own buttons are in view */
-  :global(html.js) .dock { transform: translate3d(0, 115%, 0); visibility: hidden; transition: transform 0.7s var(--spring-soft), visibility 0s linear 0.7s; }
-  :global(html.js.dock-on) .dock { transform: none; visibility: visible; transition: transform 0.7s var(--spring-soft), visibility 0s; }
+  .dock :global(.btn) { min-height: 50px; padding: 0 10px; }
+  @media (max-width: 359px) { .dock :global(.btn) { font-size: 0.9375rem; } }
+  :global(html.js) .dock { transform: translate3d(0, 115%, 0); visibility: hidden; transition: transform 0.4s var(--ease-out), visibility 0s linear 0.4s; }
+  :global(html.js.dock-on) .dock { transform: none; visibility: visible; transition: transform 0.4s var(--ease-out), visibility 0s; }
   :global(html.js.menu-open) .dock { transform: translate3d(0, 115%, 0); visibility: hidden; }
-  @media (min-width: 760px) {
-    .dock { display: none; }
-  }
-  /* a finger: the header stands still (no 14 px settle that would bob with the rubber band), the dock comes up quickly */
-  @media (hover: none) and (pointer: coarse) {
-    .site-header { transform: none; transition: none; }
-    :global(html.js) .dock { transition: transform 0.4s var(--ease-out), visibility 0s linear 0.4s; }
-    :global(html.js.dock-on) .dock { transition: transform 0.4s var(--ease-out), visibility 0s; }
-  }
+  @media (min-width: 760px) { .dock { display: none; } }
 </style>

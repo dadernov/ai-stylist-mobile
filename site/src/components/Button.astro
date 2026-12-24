@@ -1,20 +1,13 @@
 ---
-/**
- * A link styled as a button: solid (the surface's text colour) or hairline. The label sits in .btn-in
- * so the magnet can pull it a step further than the button; the arrow is optional.
- */
-import Arrow from './Arrow.astro';
-
+/** A link that looks like the app's button: primary, or quiet (a translucent fill). */
 interface Props {
   href: string;
-  line?: boolean;
+  quiet?: boolean;
   small?: boolean;
-  arrow?: boolean;
-  magnetic?: boolean;
   class?: string;
   [key: string]: unknown;
 }
-const { href, line = false, small = false, arrow = false, magnetic = true, class: cls, ...rest } = Astro.props;
+const { href, quiet = false, small = false, class: cls, ...rest } = Astro.props;
 ---
 
-<a href={href} class:list={['btn', { 'btn-line': line, 'btn-sm': small }, cls]} data-magnetic={magnetic ? '' : undefined} {...rest}><span class="btn-in"><slot />{arrow && <Arrow />}</span></a>
+<a href={href} class:list={['btn', { 'btn-quiet': quiet, 'btn-sm': small }, cls]} {...rest}><slot /></a>

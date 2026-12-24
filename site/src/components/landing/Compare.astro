@@ -1,0 +1,115 @@
+---
+/**
+ * «До и после»: two photographs of one geometry in one frame, the line between them under your hand (drag it, move the
+ * mouse across, arrows from the keyboard). It rests in the middle and nudges once when it first comes into view. Without
+ * scripts the two stand side by side. The knob sits low, clear of the face.
+ */
+import before from '../../assets/looks/before.jpg';
+import after from '../../assets/looks/look-emerald.jpg';
+import Icon from '../Icon.astro';
+import Pic from '../Pic.astro';
+
+const SIZES = '(min-width: 900px) min(44vw, 600px), calc(100vw - 32px)';
+---
+
+<section id="same" class="section" aria-labelledby="same-title">
+  <div class="wrap grid">
+    <div class="compare" data-compare>
+      <div class="cmp-frame">
+        <figure class="cmp-before">
+          <Pic src={before} sizes={SIZES} alt="До: девушка в белой футболке и голубых джинсах в полный рост (пример, создано ИИ)" />
+          <figcaption class="tag tag-b">До</figcaption>
+        </figure>
+        <figure class="cmp-after">
+          <div class="cmp-clip"><div class="cmp-inner"><Pic src={after} sizes={SIZES} alt="После: та же девушка в той же позе в изумрудном шёлковом платье, с чёрной сумкой (пример, создано ИИ)" /></div></div>
+          <figcaption class="tag tag-a">После</figcaption>
+        </figure>
+        <div class="cmp-handle" role="slider" tabindex="0" aria-label="Граница между «До» и «После»" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="50%">
+          <span class="cmp-line" aria-hidden="true"></span>
+          <span class="cmp-knob" aria-hidden="true"><Icon name="drag" size={24} /></span>
+        </div>
+      </div>
+    </div>
+    <div class="words">
+      <h2 id="same-title" class="disp h2">Это всё ещё&nbsp;ты</h2>
+      <p class="lede">Лицо, причёска и&nbsp;поза остаются твоими. Меняется только одежда.</p>
+      <p class="note">Пример: фото и&nbsp;вещи созданы ИИ</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .grid { display: grid; gap: 28px; }
+  .words { display: grid; gap: 16px; align-content: end; }
+
+  /* ---------------------------------------------- without scripts: two frames side by side */
+  .compare { position: relative; width: min(100%, 560px, 78svh * 0.75); }
+  .compare:not(:global(.is-live)) { width: 100%; max-width: 720px; }
+  .cmp-frame { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cmp-frame figure { position: relative; margin: 0; }
+  .cmp-frame :global(img) { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+  .tag { position: absolute; top: 14px; padding: 7px 13px; border-radius: 10px; background: var(--veil); color: var(--ink); font-weight: 600; font-size: var(--t-small); }
+  .tag-b { left: 14px; }
+  .tag-a { left: 14px; }
+  .cmp-handle { display: none; }
+
+  /* ---------------------------------------------- with scripts: one frame, the line between */
+  .compare:global(.is-live) .cmp-frame {
+    display: block;
+    position: relative;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    border-radius: var(--r-sheet);
+    box-shadow: var(--sh-lift);
+    touch-action: pan-y;
+    cursor: ew-resize;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .compare:global(.is-live) .cmp-before,
+  .compare:global(.is-live) .cmp-after,
+  .compare:global(.is-live) .cmp-clip,
+  .compare:global(.is-live) .cmp-inner { position: absolute; inset: 0; }
+  .compare:global(.is-live) .cmp-clip { overflow: hidden; will-change: transform; transform: translate3d(50%, 0, 0); }
+  .compare:global(.is-live) .cmp-inner { will-change: transform; transform: translate3d(-50%, 0, 0); }
+  .compare:global(.is-live) .cmp-frame :global(:is(picture, img)) { height: 100%; }
+  .compare:global(.is-live) .tag-a { left: auto; right: 14px; }
+  .compare:global(.is-live) .cmp-handle {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    z-index: 3;
+    will-change: transform;
+    outline: none;
+  }
+  .cmp-line { position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: #fff; box-shadow: 0 0 14px rgba(0, 0, 0, 0.25); }
+  .cmp-knob {
+    position: absolute;
+    left: -28px;
+    /* low, at the knees: never over the face */
+    top: 70%;
+    width: 56px;
+    height: 56px;
+    margin-top: -28px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #fff;
+    color: #151516;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 30px -6px rgba(0, 0, 0, 0.55);
+    transition: transform 0.5s var(--spring);
+  }
+  .cmp-frame:hover .cmp-knob { transform: scale(1.08); }
+  .cmp-frame:active .cmp-knob { transform: scale(0.94); }
+  .cmp-handle:focus-visible .cmp-knob { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+  @media (max-width: 899px) { .words { order: -1; } }
+  @media (min-width: 900px) {
+    .grid { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: clamp(40px, 7vw, 112px); }
+    .compare { width: min(100%, 600px, 84vh * 0.75); }
+    .words { padding-bottom: 24px; }
+  }
+</style>

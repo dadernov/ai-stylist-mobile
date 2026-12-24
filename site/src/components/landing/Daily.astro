@@ -1,88 +1,46 @@
 ---
-/**
- * «Образ дня», the feature to headline: one full-length photo, and every morning TryLook puts together a
- * look from your own things for the weather and shows it already on you. The real home screen of the app
- * stands large in a slim phone (with a mouse it leans a little toward the pointer); beside it the three
- * plain beats of the morning. No pricing claims: it is «в приложении».
- */
-import Lines from '../Lines.astro';
+/** «Образ дня», the feature to headline: one dark panel, the app's home screen rising from its foot. */
 import Button from '../Button.astro';
 import Device from '../Device.astro';
 import home from '../../assets/app/home.png';
 
 const beats = [
-  { k: 'Одно фото', t: 'В полный рост, один раз. Первая примерка&nbsp;— через полминуты.' },
-  { k: 'Каждое утро', t: 'TryLook смотрит прогноз и&nbsp;собирает образ из&nbsp;вещей, которые есть в&nbsp;твоём гардеробе.' },
-  { k: 'Уже на&nbsp;тебе', t: 'Образ сразу надет на&nbsp;твоё фото: открываешь приложение&nbsp;— и&nbsp;видно, что надеть сегодня.' },
+  { k: 'Одно фото.', t: 'В полный рост, один раз.' },
+  { k: 'Каждое утро.', t: 'TryLook смотрит прогноз и&nbsp;собирает образ из&nbsp;вещей, которые у&nbsp;тебя уже есть.' },
+  { k: 'Сразу на&nbsp;тебе.', t: 'Открываешь приложение и&nbsp;видишь, что надеть сегодня.' },
 ];
 ---
 
-<section id="daily" class="daily grain" data-light="show" aria-labelledby="daily-title" data-zone data-follow-light>
-  <div class="wrap grid">
-    <div class="words">
-      <p class="kicker mono" data-rv><span class="tally">Образ дня</span><span>Новое в&nbsp;приложении</span></p>
-      <h2 id="daily-title" class="disp title" data-rv-lines><Lines lines={['Каждое утро', 'уже на&nbsp;тебе']} /></h2>
-      <p class="lede" data-rv-words style="--d:200">Загрузи одно фото в&nbsp;полный рост&nbsp;— и&nbsp;каждое утро TryLook сам собирает образ из&nbsp;твоих вещей под погоду и&nbsp;показывает его уже на&nbsp;тебе.</p>
-      <ol class="beats" data-rv-stagger style="--d:300">
-        {beats.map((b, i) => (
-          <li>
-            <span class="mono soft n" aria-hidden="true">{i + 1}</span>
-            <p><strong set:html={b.k} /> <span set:html={b.t} /></p>
-          </li>
-        ))}
-      </ol>
-      <div class="act" data-rv style="--d:400">
-        <Button href="#download" arrow>Скачать для iPhone</Button>
+<section id="daily" class="section" aria-labelledby="daily-title" data-zone>
+  <div class="wrap">
+    <div class="panel on-dark">
+      <div class="words">
+        <h2 id="daily-title" class="disp h2">Каждое&nbsp;утро образ&nbsp;дня уже&nbsp;на&nbsp;тебе</h2>
+        <ul class="beats">
+          {beats.map((b) => <li><strong set:html={b.k} /> <span set:html={b.t} /></li>)}
+        </ul>
+        <Button href="#download" class="go">Скачать для iPhone</Button>
+        <p class="note">Экран приложения. Фото в&nbsp;нём создано ИИ</p>
+      </div>
+      <div class="phone-box" data-rv>
+        <div data-tilt="3"><Device src={home} dark class="phone" sizes="(min-width: 900px) 380px, 74vw" alt="Экран «Образ дня»: погода +20°, облачно; девушка на своём фото уже в образе «Изумрудное платье», под фото три вещи образа и кнопка «В избранном» (пример, создано ИИ)" /></div>
       </div>
     </div>
-
-    <figure class="phone-wrap" data-rv style="--d:120">
-      <div class="phone-lean" data-tilt="3">
-        <Device src={home} class="phone" sizes="(min-width: 900px) 380px, 70vw" alt="Экран «Образ дня» в приложении TryLook: погода «+20°, облачно», девушка на своём фото уже в образе «Изумрудное платье»: изумрудное шёлковое платье, чёрные лодочки и чёрная сумка; под фото эти три вещи и кнопка «В избранном»" />
-      </div>
-      <figcaption class="ai-note">Экран приложения. Фото в&nbsp;нём создано ИИ</figcaption>
-    </figure>
   </div>
 </section>
 
 <style>
-  .daily { background: var(--black); padding-block: var(--section); overflow: hidden; }
-  .daily :global(.follow-light) { z-index: 0; }
-  .grid { position: relative; z-index: 1; display: grid; gap: clamp(48px, 6vw, 88px); align-items: center; }
-  .words { display: grid; gap: 22px; align-content: start; }
-  /* «КАЖДОЕ УТРО» is 7.16 em wide (measured) */
-  .title { font-size: min(7.5rem, (100vw - 2 * var(--gutter)) / 7.35); }
-  .lede { max-width: 26em; font-size: var(--t-lede); line-height: 1.42; color: var(--fg-body); }
-  .beats { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--rule); max-width: 36em; }
-  .beats li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: 8px; padding: 16px 0 17px; border-bottom: 1px solid var(--rule); }
-  .beats .n { padding-top: 0.2em; }
-  .beats p { font-size: 0.9375rem; line-height: 1.5; color: #b9b4ac; }
-  .beats strong { font-weight: 600; color: var(--fg); }
-  .act { margin-top: 6px; }
-
-  .phone-wrap { position: relative; margin: 0; justify-self: center; display: grid; justify-items: center; gap: 18px; }
-  /* a soft pool of light under the phone, drawn once */
-  .phone-wrap::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    left: 50%;
-    top: 46%;
-    width: 150%;
-    aspect-ratio: 1;
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    background: radial-gradient(closest-side, rgba(255, 236, 214, 0.09), rgba(255, 236, 214, 0.03) 50%, transparent 72%);
-    pointer-events: none;
-  }
-  .phone-lean { will-change: transform; }
-  /* never taller than the screen under the header */
-  .phone-wrap :global(.phone) { width: min(78vw, 360px, 70svh * 390 / 891); }
-
+  .panel { display: grid; overflow: hidden; border-radius: clamp(28px, 3.4vw, 44px); background: var(--surface); color: var(--ink); }
+  .words { display: grid; gap: 24px; align-content: center; justify-items: start; padding: clamp(28px, 5vw, 72px); padding-bottom: 32px; }
+  .beats { display: grid; gap: 12px; max-width: 28em; font-size: var(--t-lede); line-height: 1.5; color: var(--soft); }
+  .beats strong { font-weight: 600; color: var(--ink); }
+  /* the phone stands on the panel's foot, its lower part out of sight */
+  .phone-box { height: min(118vw, 560px); padding: 12px 0 0; display: grid; justify-content: center; }
+  .phone-box :global(.phone) { width: min(66vw, 320px); }
   @media (min-width: 900px) {
-    .grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-    /* the words' column: 7/12 of the content after the gap */
-    .title { font-size: min(7.5rem, (var(--content) - clamp(48px, 6vw, 88px)) * 7 / 12 / 7.4); }
-    .phone-wrap :global(.phone) { width: min(28vw, 380px, 70vh * 390 / 891); }
+    .panel { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+    .words { padding-bottom: clamp(28px, 5vw, 72px); }
+    .phone-box { height: clamp(520px, 50vw, 680px); padding-top: clamp(40px, 5vw, 72px); }
+    .phone-box :global(.phone) { width: clamp(290px, 28vw, 370px); }
   }
 </style>

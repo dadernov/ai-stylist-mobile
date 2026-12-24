@@ -1,10 +1,7 @@
 ---
-/**
- * Questions and answers as plain <details>: they open without scripts and from the keyboard (Tab to a
- * question, Enter or Space). The mark beside a question turns from a plus into a minus on a spring;
- * the answer rises in when it opens (opacity and transform only; the height simply opens).
- */
+/** Questions and answers as plain <details>: they open without scripts and from the keyboard. */
 import type { FaqItem } from '../data/faq';
+import Icon from './Icon.astro';
 
 interface Props {
   items: FaqItem[];
@@ -13,13 +10,9 @@ const { items } = Astro.props;
 ---
 
 <div class="faq">
-  {items.map((item, i) => (
+  {items.map((item) => (
     <details>
-      <summary>
-        <span class="n mono" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-        <span class="q">{item.q}</span>
-        <span class="mark" aria-hidden="true"></span>
-      </summary>
+      <summary><span>{item.q}</span><Icon name="plus" size={22} class="mark" /></summary>
       <div class="a">
         {item.list && (
           <ul class="list" aria-label={item.listLabel}>
@@ -27,48 +20,34 @@ const { items } = Astro.props;
           </ul>
         )}
         <p>{item.a}</p>
-        {item.link && <p class="more"><a href={item.link.href}>{item.link.label}</a></p>}
+        {item.link && <p><a class="link" href={item.link.href}>{item.link.label}</a></p>}
       </div>
     </details>
   ))}
 </div>
 
 <style>
-  .faq { border-top: 1px solid var(--rule); }
-  details { border-bottom: 1px solid var(--rule); }
+  .faq { display: grid; gap: 8px; }
+  details { border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-card); }
   summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 68px;
+    padding: 18px 22px;
+    border-radius: inherit;
+    font: 600 clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem)/1.35 var(--text);
     list-style: none;
-    display: grid;
-    grid-template-columns: 2.6em minmax(0, 1fr) 18px;
-    align-items: baseline;
-    gap: 12px;
-    padding: 22px 0;
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
   summary::-webkit-details-marker { display: none; }
-  .n { color: var(--fg-soft); }
-  .q { font-weight: 600; font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); line-height: 1.3; letter-spacing: -0.01em; }
-  .q { transition: transform 0.6s var(--spring); }
-  summary:hover .q { transform: translateX(6px); }
-  summary:hover .n { color: var(--fg); }
-  .n { transition: color 0.25s ease; }
-  .mark { position: relative; width: 16px; height: 16px; align-self: center; }
-  .mark::before,
-  .mark::after { content: ''; position: absolute; left: 0; top: 50%; width: 100%; height: 2px; margin-top: -1px; background: currentColor; }
-  .mark { transition: transform 0.7s var(--spring); }
-  .mark::after { transform: rotate(90deg); transition: transform 0.6s var(--spring); }
-  details[open] .mark { transform: rotate(180deg); }
-  details[open] .mark::after { transform: rotate(180deg) scaleX(0); }
-  :global(.motion) details[open] .a { animation: answer 0.7s var(--spring-soft) both; }
-  @keyframes answer { from { opacity: 0; transform: translate3d(0, -8px, 0); } to { opacity: 1; transform: none; } }
-  .a { display: grid; gap: 12px; max-width: 42em; padding: 0 30px 26px calc(2.6em + 12px); color: var(--fg-body); }
-  .a p { font-size: 1.0625rem; line-height: 1.6; }
-  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  .list li { padding: 5px 11px; box-shadow: inset 0 0 0 1px var(--rule-strong); border-radius: 2px; color: var(--fg); font-size: 0.875rem; }
-  .more a { color: var(--fg); font-weight: 600; }
-  @media (max-width: 599px) {
-    summary { grid-template-columns: 2.2em minmax(0, 1fr) 16px; }
-    .a { padding: 0 0 24px; }
-  }
+  summary :global(.mark) { flex: none; color: var(--soft); transition: transform 0.35s var(--spring); }
+  details[open] summary :global(.mark) { transform: rotate(45deg); }
+  summary:hover :global(.mark) { color: var(--ink); }
+  .a { display: grid; gap: 14px; max-width: 44em; padding: 0 22px 24px; color: var(--soft); line-height: 1.6; }
+  :global(.motion) details[open] .a { animation: answer 0.35s var(--ease-out) both; }
+  @keyframes answer { from { opacity: 0; transform: translate3d(0, -6px, 0); } }
+  .list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .list li { padding: 6px 12px; border-radius: 10px; background: var(--fill); color: var(--ink); font-size: var(--t-small); }
 </style>

@@ -1,0 +1,37 @@
+---
+/** «Твой гардероб — только твой»: three promises, true to the privacy policy. */
+import Icon from '../Icon.astro';
+
+const promises = [
+  { icon: 'hand', title: 'Ничего без твоего согласия', text: 'Фото уходят на&nbsp;примерку, только когда ты разрешишь.' },
+  { icon: 'lock', title: 'Видишь только ты', text: 'Гардероб хранится зашифрованным. Никакой рекламы и&nbsp;трекеров.' },
+  { icon: 'trash', title: 'Удаляется сразу', text: 'Удаляешь аккаунт, и&nbsp;фото, вещи, примерки стираются в&nbsp;ту же секунду.' },
+] as const;
+---
+
+<section id="private" class="section" aria-labelledby="private-title">
+  <div class="wrap grid">
+    <div class="head">
+      <h2 id="private-title" class="disp h2">Твой гардероб&nbsp;— только твой</h2>
+      <a class="link" href="/privacy">Политика конфиденциальности</a>
+    </div>
+    <ul class="list" data-rv="set">
+      {promises.map((p) => (
+        <li>
+          <span class="mark"><Icon name={p.icon} size={24} /></span>
+          <div><h3 class="h3">{p.title}</h3><p class="soft" set:html={p.text} /></div>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .grid { display: grid; gap: 40px; }
+  .head { display: grid; gap: 20px; align-content: start; justify-items: start; }
+  .list { display: grid; gap: clamp(28px, 3vw, 40px); }
+  .list li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--sh-card); }
+  .list p { max-width: 30em; margin-top: 4px; font-size: var(--t-lede); line-height: 1.5; }
+  @media (min-width: 900px) { .grid { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: 64px; } }
+</style>

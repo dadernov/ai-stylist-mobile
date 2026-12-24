@@ -1,12 +1,9 @@
 ---
-/**
- * One plan as a column of a price list (no card): the name and its line, the price as the big number
- * (digits in Inter Tight, the ruble sign in Golos, thousands split by a fixed-width gap), the yearly
- * price under it, what it includes, and the action. The featured plan is the lit one: the only dark
- * panel among the light, with the tally dot. Prices come only from data/pricing.ts, never animated.
- */
+/** One plan as a card: its name, the price as the big number, the yearly price, what it includes, the action. The
+ *  featured one is dark in the light theme and light in the dark one. Prices come only from data/pricing.ts. */
 import type { Plan } from '../data/pricing';
 import { formatRub, yearlyPer } from '../data/pricing';
+import Icon from './Icon.astro';
 
 interface Props {
   plan: Plan;
@@ -20,60 +17,45 @@ const Title = level === 2 ? 'h2' : 'h3';
 /** «4 490 ₽» → [«4», «490»]: the digit groups, formatted once in pricing.ts. */
 const groupsOf = (value: number) => formatRub(value).replace(/\s*₽$/, '').split(/\s+/);
 const yearly = period === 'year' && plan.yearly !== null;
-const figure = yearly ? (plan.yearly as number) : plan.monthly;
-const groups = groupsOf(figure);
+const groups = groupsOf(yearly ? (plan.yearly as number) : plan.monthly);
 const per = plan.monthly === 0 ? 'навсегда' : yearly ? 'в год' : 'в месяц';
 const underGroups = plan.yearly !== null && !yearly ? groupsOf(plan.yearly) : null;
 const underText = plan.yearly === null ? '' : yearly ? yearlyPer(plan).replace(/^в год, /, '') : yearlyPer(plan);
 ---
 
-<article class:list={['plan', { featured }]} data-light={featured ? 'show' : 'studio'}>
-  <div class="top">
-    <Title class="name">{featured && <span class="lit" aria-hidden="true"></span>}{plan.name}</Title>
+<article class:list={['plan', { featured }]}>
+  <div>
+    <Title class="h3">{plan.name}</Title>
     <p class="tagline">{plan.tagline}</p>
   </div>
-  <p class="price">
-    <span class="fig">{groups.map((g, i) => (i ? <><span class="th" aria-hidden="true"></span>{g}</> : g))}</span><span class="rub">₽</span>
-    <span class="per">{per}</span>
-  </p>
-  <p class="under">
-    {underGroups && <span class="sum">{underGroups.map((g, i) => (i ? <><span class="th" aria-hidden="true"></span>{g}</> : g))}{' '}₽</span>}
-    {underGroups ? ` ${underText}` : underText}
-  </p>
+  <div>
+    <p class="price"><span class="fig disp">{groups.map((g, i) => (i ? <><span class="th" aria-hidden="true"></span>{g}</> : g))}<span class="rub">&nbsp;₽</span></span> <span class="per">{per}</span></p>
+    <p class="under">
+      {underGroups && <span class="sum">{underGroups.map((g, i) => (i ? <><span class="th" aria-hidden="true"></span>{g}</> : g))}&nbsp;₽</span>}
+      {underGroups ? ` ${underText}` : underText}
+    </p>
+  </div>
   <ul class="features">
-    {plan.features.map((f) => <li>{f}</li>)}
+    {plan.features.map((f) => <li><Icon name="check" size={18} /><span>{f}</span></li>)}
   </ul>
   <div class="action"><slot /></div>
 </article>
 
 <style>
-  .plan {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    padding: clamp(24px, 2.6vw, 36px) clamp(20px, 2.4vw, 32px) clamp(22px, 2.4vw, 30px);
-    color: var(--fg);
-  }
-  .featured {
-    background: radial-gradient(130% 70% at 50% 0, #26221e 0, var(--ink) 62%);
-    border-radius: 4px;
-    box-shadow: 0 1px 0 rgba(255, 248, 235, 0.06) inset, var(--sh-l-up);
-  }
-  .top { display: grid; gap: 6px; }
-  .name { display: flex; align-items: center; gap: 10px; font: 800 clamp(1.5rem, 1.2rem + 1vw, 2rem)/1 var(--disp); text-transform: uppercase; letter-spacing: -0.035em; }
-  .lit { width: 7px; height: 7px; border-radius: 50%; background: var(--tally); box-shadow: var(--tally-glow); }
-  .tagline { font-size: 0.9375rem; color: var(--fg-soft); }
-  .price { margin-top: clamp(28px, 3vw, 44px); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
-  .fig { font: 800 clamp(4rem, 2.8rem + 4vw, 6.5rem)/0.82 var(--disp); letter-spacing: -0.055em; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .price .rub { font-size: clamp(1.5rem, 1.2rem + 1vw, 2.25rem); margin-left: -2px; }
-  .per { font-size: 0.9375rem; color: var(--fg-soft); }
-  .under { margin-top: 12px; min-height: 1.4em; font-size: 0.875rem; color: var(--fg-soft); font-variant-numeric: tabular-nums; }
+  .plan { --p-soft: var(--soft); display: grid; grid-template-rows: auto auto 1fr auto; gap: 24px; height: 100%; padding: clamp(22px, 2.4vw, 30px); border-radius: var(--r-sheet); background: var(--surface); box-shadow: var(--sh-card); }
+  .featured { --p-soft: color-mix(in srgb, var(--on-primary) 70%, var(--primary)); background: var(--primary); color: var(--on-primary); box-shadow: var(--sh-lift); }
+  .tagline,
+  .per,
+  .under { font-size: var(--t-small); color: var(--p-soft); }
+  .tagline { margin-top: 4px; }
+  .price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .fig { font-size: clamp(2.5rem, 2rem + 1.7vw, 3.5rem); font-variant-numeric: tabular-nums; }
+  .rub { font-size: 0.62em; font-weight: 500; }
+  .under { min-height: 1.5em; margin-top: 4px; }
   .sum { white-space: nowrap; }
-  .under .th { width: 0.22em; }
-  .features { list-style: none; margin: 24px 0 0; padding: 0; border-top: 1px solid var(--rule); }
-  .features li { position: relative; padding: 12px 0 12px 20px; font-size: 0.9375rem; border-bottom: 1px solid var(--rule); }
-  .features li::before { content: ''; position: absolute; left: 2px; top: 50%; width: 8px; height: 1.5px; background: currentColor; opacity: 0.55; }
-  .action { margin-top: auto; padding-top: 26px; display: grid; }
+  .features { display: grid; gap: 10px; align-content: start; }
+  .features li { display: flex; gap: 10px; align-items: flex-start; }
+  .features :global(svg) { flex: none; margin-top: 3px; }
   .action :global(.btn) { width: 100%; }
+  .featured .action :global(.btn) { background: var(--on-primary); color: var(--primary); }
 </style>

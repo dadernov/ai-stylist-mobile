@@ -1,7 +1,6 @@
 ---
-/** 7. Questions. Plain: the house lights are up, the studio is white, one column of answers. */
+/** The usual questions: the heading at the left, the answers beside it. */
 import FaqList from '../FaqList.astro';
-import Lines from '../Lines.astro';
 import type { FaqItem } from '../../data/faq';
 import { plans, formatRub, appStoreNote, yearlyNote } from '../../data/pricing';
 
@@ -37,26 +36,14 @@ const faq: FaqItem[] = [
 ];
 ---
 
-<section id="faq" class="questions" data-light="studio" aria-labelledby="faq-title">
-  <div class="wrap inner">
-    <div class="head">
-      <p class="kicker mono" data-rv>Коротко о&nbsp;главном</p>
-      <h2 id="faq-title" class="disp title" data-rv-lines><Lines lines={['Вопросы']} /></h2>
-    </div>
-    <div data-rv style="--d:150"><FaqList items={faq} /></div>
+<section id="faq" class="section" aria-labelledby="faq-title">
+  <div class="wrap grid">
+    <h2 id="faq-title" class="disp h2">Частые вопросы</h2>
+    <FaqList items={faq} />
   </div>
 </section>
 
 <style>
-  .questions { background: var(--cyc); padding-block: clamp(72px, 9vw, 136px) var(--section); border-top: 1px solid var(--hair-l); }
-  .inner { display: grid; gap: clamp(28px, 4vw, 48px); }
-  .head { display: grid; gap: 14px; }
-  /* «ВОПРОСЫ» is 5.04 em wide (measured) */
-  .title { font-size: min(6.75rem, (100vw - 2 * var(--gutter)) / 5.2); }
-  @media (min-width: 900px) {
-    .inner { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); align-items: start; column-gap: clamp(32px, 5vw, 80px); }
-    /* the heading column is 4/11 of at most 1328 px: «ВОПРОСЫ» (4.92 em) stays inside it */
-    .title { font-size: min(5.5rem, 6vw); }
-    .head { position: sticky; top: calc(var(--header-h) + 24px); }
-  }
+  .grid { display: grid; gap: 28px; }
+  @media (min-width: 900px) { .grid { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: 48px; } }
 </style>

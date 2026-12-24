@@ -8,5 +8,7 @@ export default defineConfig({
   site: process.env.SITE_URL || 'https://trylook.ru',
   output: 'static',
   trailingSlash: 'ignore',
+  // The design tokens live beside the app: ../design/tokens.ts.
+  vite: { server: { fs: { allow: ['..'] } } },
   integrations: index ? [sitemap({ filter: (page) => !page.endsWith('/404') && !page.endsWith('/404/') })] : [],
 });

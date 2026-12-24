@@ -1,38 +1,24 @@
 ---
-/**
- * The landing, for an ordinary person: the first screen, how it works (three plain steps), the app
- * itself (its real screens), «Образ дня» (the feature to headline), today's three looks (board and
- * photo), the same you (before / after), the price, privacy, the price list, the questions, the finale.
- */
+/** The landing: the try-on itself, how it works, «Образ дня», before and after, the app, privacy, plans, questions, download. */
 import Base from '../layouts/Base.astro';
-import Opening from '../components/landing/Opening.astro';
-import How from '../components/landing/How.astro';
-import App from '../components/landing/App.astro';
+import Hero from '../components/landing/Hero.astro';
+import Steps from '../components/landing/Steps.astro';
 import Daily from '../components/landing/Daily.astro';
-import Sheet from '../components/landing/Sheet.astro';
-import PriceLine from '../components/landing/PriceLine.astro';
-import Closed from '../components/landing/Closed.astro';
-import Today from '../components/landing/Today.astro';
+import Compare from '../components/landing/Compare.astro';
+import App from '../components/landing/App.astro';
+import Privacy from '../components/landing/Privacy.astro';
 import Plans from '../components/landing/Plans.astro';
 import Questions from '../components/landing/Questions.astro';
 import Finale from '../components/landing/Finale.astro';
-import { WIDE, SIZES_HERO, heroImages } from '../data/stage';
-
-// The largest paint is the opening photograph: preload the AVIF the screen will use.
-const hero = await heroImages();
 ---
 
-<Base light="show">
-  <link slot="head" rel="preload" as="image" type="image/avif" media={WIDE} imagesrcset={hero.lAvif.srcSet.attribute} imagesizes={SIZES_HERO} fetchpriority="high" />
-  <link slot="head" rel="preload" as="image" type="image/avif" media={`not all and ${WIDE}`} imagesrcset={hero.pAvif.srcSet.attribute} imagesizes="100vw" fetchpriority="high" />
-  <Opening />
-  <How />
-  <App />
+<Base>
+  <Hero />
+  <Steps />
   <Daily />
-  <Today />
-  <Sheet />
-  <PriceLine />
-  <Closed />
+  <Compare />
+  <App />
+  <Privacy />
   <Plans />
   <Questions />
   <Finale />

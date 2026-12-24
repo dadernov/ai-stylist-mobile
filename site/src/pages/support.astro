@@ -1,13 +1,12 @@
 ---
-/**
- * Поддержка. Its staging: backstage, the call sheet: who to write to, how soon we answer, then the
- * usual questions as a quiet list.
- */
+/** Поддержка: who to write to, how soon we answer, the usual questions. */
 import Base from '../layouts/Base.astro';
-import Lines from '../components/Lines.astro';
+import Button from '../components/Button.astro';
+import FaqList from '../components/FaqList.astro';
+import type { FaqItem } from '../data/faq';
 
-const items = [
-  { q: 'Как удалить аккаунт?', a: 'В приложении: Профиль → «Удалить аккаунт». Сразу удаляются учётная запись, гардероб с фото и результаты примерок на сервере, а также данные приложения на устройстве.', link: { href: '/privacy', label: 'Что мы храним и как долго' } },
+const items: FaqItem[] = [
+  { q: 'Как удалить аккаунт?', a: 'В приложении: Профиль, «Удалить аккаунт». Сразу удаляются учётная запись, гардероб с фото и результаты примерок на сервере, а также данные приложения на устройстве.', link: { href: '/privacy', label: 'Что мы храним и как долго' } },
   { q: 'Сколько стоит и как оплатить?', a: 'Тарифы и условия — на странице тарифов. Оплата на сайте картой или СБП появится после запуска.', link: { href: '/pricing', label: 'Тарифы' } },
   { q: 'Что будет с моими фото?', a: 'Фото передаются сервису генерации только в момент генерации. Подробности — в политике конфиденциальности.', link: { href: '/privacy', label: 'Политика конфиденциальности' } },
   { q: 'Есть ли приложение для Android?', a: 'Пока только для iPhone. Приложение скоро появится в App Store.', link: { href: '/#download', label: 'Скачать' } },
@@ -15,55 +14,24 @@ const items = [
 ];
 ---
 
-<Base title="Поддержка — TryLook" description="Напиши нам: support@trylook.ru. Ответы на частые вопросы и как удалить аккаунт.">
-  <section class="call show grain" aria-labelledby="support-title" data-zone data-follow-light>
-    <div class="wrap">
-      <p class="mono soft">Поддержка</p>
-      <h1 id="support-title" class="disp title" data-rv-lines><Lines lines={['Мы на&nbsp;связи']} /></h1>
-      <dl class="sheet" data-rv-stagger style="--d:200">
-        <div><dt class="mono soft">Почта</dt><dd><a class="mail" href="mailto:support@trylook.ru">support@trylook.ru</a></dd></div>
-        <div><dt class="mono soft">Ответ</dt><dd>В&nbsp;течение 1–2 рабочих дней</dd></div>
-        <div><dt class="mono soft">Приложение</dt><dd>TryLook для iPhone, скоро в&nbsp;App Store</dd></div>
-      </dl>
+<Base title="Поддержка. TryLook" description="Напиши нам: support@trylook.ru. Ответы на частые вопросы и как удалить аккаунт.">
+  <section class="wrap page-top grid" aria-labelledby="support-title">
+    <div class="words">
+      <h1 id="support-title" class="disp">Мы на&nbsp;связи</h1>
+      <p class="lede">Напиши, что случилось или чего не&nbsp;хватает. Отвечаем в&nbsp;течение 1–2 рабочих дней.</p>
+      <Button href="mailto:support@trylook.ru">support@trylook.ru</Button>
+      <p class="note">Из приложения быстрее: кнопка «Поддержка» есть на&nbsp;каждом экране.</p>
     </div>
-  </section>
-
-  <section class="list show" aria-label="Частые вопросы">
-    <ol class="wrap items" data-rv-stagger>
-      {items.map((i, n) => (
-        <li>
-          <span class="n mono soft" aria-hidden="true">{String(n + 1).padStart(2, '0')}</span>
-          <div>
-            <h2>{i.q}</h2>
-            <p>{i.a}</p>
-            <p class="more"><a href={i.link.href}>{i.link.label}</a></p>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <div>
+      <h2 class="sr-only">Частые вопросы</h2>
+      <FaqList items={items} />
+    </div>
   </section>
 </Base>
 
 <style>
-  .call { background: var(--black); padding: clamp(110px, 13vw, 170px) 0 clamp(48px, 6vw, 80px); }
-  /* «МЫ НА СВЯЗИ» is 6.85 em wide (measured; «на связи» is one unit) */
-  .title { position: relative; z-index: 6; margin-top: 16px; font-size: min(8rem, (100vw - 2 * var(--gutter)) / 7.05); }
-  .call .wrap { position: relative; z-index: 6; }
-  .sheet { margin-top: clamp(36px, 5vw, 56px); border-top: 1px solid var(--rule); max-width: 860px; }
-  .sheet > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 4px 20px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--rule); }
-  .sheet dd { font-size: 1.0625rem; color: var(--fg-body); }
-  .mail { font: 800 clamp(1.375rem, 1rem + 2vw, 2.5rem)/1.1 var(--disp); letter-spacing: -0.03em; color: var(--fg); overflow-wrap: anywhere; }
-  .list { background: var(--black); padding-bottom: clamp(64px, 9vw, 120px); }
-  .items { list-style: none; max-width: calc(860px + 2 * var(--gutter)); margin-inline: auto 0; padding-top: 8px; }
-  .items li { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 12px; padding: 24px 0 26px; border-bottom: 1px solid var(--rule); }
-  .items h2 { font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); letter-spacing: -0.01em; }
-  .items p { margin-top: 8px; max-width: 40em; font-size: 1.0625rem; line-height: 1.6; color: var(--fg-body); }
-  .more a { color: var(--fg); font-weight: 600; }
-  @media (max-width: 599px) {
-    .sheet > div { grid-template-columns: minmax(0, 1fr); }
-    .items li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  }
-  @media (min-width: 900px) {
-    .items { margin-inline: 0; }
-  }
+  .grid { display: grid; gap: 40px; padding-bottom: var(--section); }
+  .words { display: grid; gap: 20px; align-content: start; justify-items: start; }
+  h1 { font-size: clamp(2.375rem, 1.5rem + 3.9vw, 4.75rem); }
+  @media (min-width: 900px) { .grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 64px; } }
 </style>
