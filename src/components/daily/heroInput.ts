@@ -21,7 +21,7 @@ export type DailyHeroInput = {
   weatherLoading: boolean;
   onWeather: () => void;
   onEnableWeather: () => void;
-  /** The room the «Помощь» tag takes at the right of the title row. */
+  /** The room the «Поддержка» tag takes at the right of the title row. */
   helpRoom: number;
   /** The height the home has on screen (above the tab bar), and the safe area over it. */
   viewport: number;

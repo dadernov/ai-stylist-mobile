@@ -16,7 +16,7 @@ import { font } from '../kit/text';
 const HELP_HEIGHT = 40;
 /** The gap between the button and what a title row keeps at its right. */
 const GAP = 10;
-/** Its width before it has been measured (Russian «Помощь»). */
+/** Its width before it has been measured (Russian «Поддержка»). */
 const GUESS: Record<string, number> = { ru: 124, en: 96, zh: 80 };
 
 type Api = { room: number; hidden: boolean; setWidth: (width: number) => void; hide: (id: string, hidden: boolean) => void };

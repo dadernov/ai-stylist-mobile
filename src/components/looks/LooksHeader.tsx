@@ -25,7 +25,7 @@ export function LooksHeader({ roll, onRoll, onFilter, active, onReset }: {
 }) {
   const t = useT();
   const c = usePalette();
-  // The «Помощь» tag takes the title row's right end: the filter stands left of it. The title is every tab's (ScreenTitle).
+  // The «Поддержка» tag takes the title row's right end: the filter stands left of it. The title is every tab's (ScreenTitle).
   // A narrow phone with the tag: the title keeps its line whole, the filter goes down beside the switch.
   const helpRoom = useHelpRoom();
   const narrow = useWindowDimensions().width < 360;

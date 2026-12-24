@@ -70,7 +70,7 @@ export function ResultActions({ gallery, save, onAgain, againDisabled, onUnsave 
     <View style={styles.actions}>
       <View style={styles.row}>
         <Button label={t(save.saved ? 'В избранном' : 'В избранное')} accessibilityLabel={t(save.saved ? 'В избранном' : 'В избранное')}
-          icon={narrow ? undefined : Heart} busy={save.busy} variant={save.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.cell}
+          icon={narrow ? undefined : Heart} marked={save.saved} busy={save.busy} variant={save.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.cell}
           onPress={() => { if (save.saved && onUnsave) onUnsave(); else void save.toggle(); }} />
         <Button variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} accessibilityLabel={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')}
           icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download} busy={gallery.status === 'saving'} compact={narrow} style={styles.cell}

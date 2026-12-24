@@ -370,7 +370,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const stageLabel = item ? t('Открыть {name}', { name: item.name }) : t('Добавить вещь');
   const placeText = item ? t('{n} из {count}', { n: index + 1, count: list.length }) : '';
   const words = useMemo(() => categoryWords(collection, sections), [collection, sections]);
-  // The «Помощь» tag takes the title row's right end: ＋ stays beside the title, «Все вещи» moves under it, after the count.
+  // The «Поддержка» tag takes the title row's right end: ＋ stays beside the title, «Все вещи» moves under it, after the count.
   const helpRoom = useHelpRoom();
   const allItems = !empty ? <Button variant="link" label={t('Все вещи')} onPress={() => setLineupOpen(true)} /> : null;
   const plus = <IconButton icon={Plus} size={40} label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} />;
@@ -395,7 +395,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
       {/* The title and how many; at the right «Все вещи» and ＋. */}
       {/* A narrow phone with the «Поддержка» tag: the title keeps its line whole, ＋ goes down beside «Все вещи». */}
       <ScreenTitle title={t('Гардероб')} subtitle={empty ? undefined : countText} style={{ paddingRight: crowded ? 0 : helpRoom }}
-        aside={helpRoom ? (crowded ? <View style={styles.headerRight}>{allItems}{plus}</View> : allItems) : undefined}
+        aside={helpRoom ? (crowded ? <View style={[styles.headerRight, styles.headerUnder]}>{allItems}{plus}</View> : allItems) : undefined}
         // Crowded: only the title's own line keeps clear of the tag; the line under it takes the whole width.
         right={crowded ? <View style={{ width: Math.max(0, helpRoom - 12) }} /> : (
         <View style={styles.headerRight}>
@@ -487,6 +487,8 @@ const styles = StyleSheet.create({
   // 20 pt gutters: the App's 16 and 4 more here.
   screen: { flex: 1, paddingHorizontal: GUTTER - 16 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  // Clear of the «Поддержка» tag above it.
+  headerUnder: { marginTop: 10 },
   // The category words run edge to edge (a long one scrolls off rather than being cut at the margin).
   wordList: { marginTop: 10 },
   wordGap: { height: 12 },

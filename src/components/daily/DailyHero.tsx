@@ -246,7 +246,7 @@ function PhotoActions({ job, login, title, items }: { job: Parameters<typeof loo
   const uri = job.result?.imageUri;
   return (
     <View style={[styles.actions, styles.photoActions]}>
-      <Button label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={Heart} busy={favorite.busy} variant={favorite.saved ? 'secondary' : 'primary'}
+      <Button label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={Heart} marked={favorite.saved} busy={favorite.busy} variant={favorite.saved ? 'secondary' : 'primary'}
         onPress={() => { void favorite.toggle(); }} style={styles.grow} />
       <IconButton icon={Share2} size={52} label={t('Поделиться')} onPress={() => { if (uri) sharing.offer({ uri, items, title }); }} />
       {sharing.sheet}

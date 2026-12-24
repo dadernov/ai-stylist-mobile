@@ -256,7 +256,7 @@ function FittingStart({ items, modelUri, entries, selectedIds, tryOnLabel, layer
       : !count ? { label: t('Примерить'), onPress: onTryOn, hint: say(t('Выбери верх, низ, обувь или сумку'), windowHeight < 700 ? '' : left), disabled: true }
         // On a short phone the grid keeps the room the time would take; what to do is always said.
         : { label: narrowBar ? t('Примерить {count}', { count }) : tryOnLabel, onPress: onTryOn, hint: say(layersHint ? t('До четырёх слоёв верха, в естественном порядке') : windowHeight < 700 ? '' : t('≈ 1 минута'), left), disabled: false };
-  // On a narrow phone two links go under the title, so neither is squeezed; one keeps to the title's line. The «Помощь»
+  // On a narrow phone two links go under the title, so neither is squeezed; one keeps to the title's line. The «Поддержка»
   // tag takes the row's right end: the links always go under the title then (as «Все вещи» in the wardrobe).
   const narrow = windowWidth < 360;
   const room = useHelpRoom();
@@ -345,7 +345,7 @@ function TryOnView({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
   const [flashShot, setFlashShot] = useState(0);
   const phase: 'busy' | 'result' | 'failed' = busy || fieldOwed ? 'busy' : result ? 'result' : 'failed';
   const lit = phase === 'result';
-  // A finished look fills the top right with its own controls (before/after, share, save): «Помощь» steps aside.
+  // A finished look fills the top right with its own controls (before/after, share, save): «Поддержка» steps aside.
   useHideHelp(visible && lit && Boolean(result));
   // The house lights: down while it runs and reveals; a finished look stands full-bleed on its own ground (no flash-grey frame).
   const c: AppPalette = theme;
@@ -434,7 +434,7 @@ function TryOnView({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
             </View>
             <StylistLine facts={stylistFacts} style={styles.bleedStylist} />
             <View style={styles.pair}>
-              <Button label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={narrow ? undefined : Heart} busy={favorite.busy}
+              <Button label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={narrow ? undefined : Heart} marked={favorite.saved} busy={favorite.busy}
                 variant={favorite.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.even}
                 accessibilityLabel={t(favorite.saved ? 'В избранном' : 'В избранное')} onPress={() => { void favorite.toggle(); }} />
               <Button variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download}

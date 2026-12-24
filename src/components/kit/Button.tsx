@@ -11,6 +11,8 @@ export type ButtonProps = {
   /** primary: the screen's one main action; secondary: a quiet fill; link: words alone, a way somewhere («Все вещи»). */
   variant?: 'primary' | 'secondary' | 'link';
   icon?: LucideIcon;
+  /** The icon filled in the accent: a kept look's heart. */
+  marked?: boolean;
   /** md 52 high (default), sm 40. */
   size?: 'md' | 'sm';
   /** Work under way: a spinner beside the label, presses ignored, announced as busy. */
@@ -30,7 +32,7 @@ export type ButtonProps = {
 };
 
 /** The app's button. The label says what happens; a long one wraps at a space or shrinks to its line, never cut. */
-export function Button({ label, onPress, variant = 'primary', icon: Icon, size = 'md', busy, disabled, tone, onPhoto, danger, compact, style, accessibilityLabel, accessibilityHint }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', icon: Icon, marked, size = 'md', busy, disabled, tone, onPhoto, danger, compact, style, accessibilityLabel, accessibilityHint }: ButtonProps) {
   const c = usePalette(tone);
   const md = size === 'md';
   const off = Boolean(disabled || busy);
@@ -49,7 +51,7 @@ export function Button({ label, onPress, variant = 'primary', icon: Icon, size =
     <AppPressable haptics="selection" {...press} hitSlop={md ? undefined : { top: 2, bottom: 2 }} style={[styles.press, disabled ? styles.off : null, style]}>
       <View style={[styles.face, md ? styles.md : styles.sm, compact ? styles.compact : null,
         { backgroundColor: primary ? c.primary : onPhoto ? c.veil : c.fill }]}>
-        {busy ? <ActivityIndicator size="small" color={ink} /> : Icon ? <Icon size={md ? 19 : 17} strokeWidth={1.75} color={ink} /> : null}
+        {busy ? <ActivityIndicator size="small" color={ink} /> : Icon ? <Icon size={md ? 19 : 17} strokeWidth={1.75} color={marked ? c.accent : ink} fill={marked ? c.accent : 'none'} /> : null}
         <Text style={[md ? TYPE.control : styles.labelSm, styles.label, { color: ink }]} {...fitLines(label, 2)}>{label}</Text>
       </View>
     </AppPressable>

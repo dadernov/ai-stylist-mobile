@@ -82,7 +82,7 @@ export function BetaWelcome({ visible, plan, variant = 'full', onDone }: { visib
 }
 
 /**
- * The reminder at every later launch: the app stays in view under a dimmed stage (the «Помощь» tag in its corner, the
+ * The reminder at every later launch: the app stays in view under a dimmed stage (the «Поддержка» tag in its corner, the
  * one the line points to), and a short card at the bottom: «Это бета», where to write, how many try-ons are left, and
  * «Понятно». A tap outside closes it too.
  */

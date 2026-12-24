@@ -125,7 +125,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const c = usePalette();
   const { width: windowWidth } = useWindowDimensions();
   const narrow = windowWidth < 360;
-  // The «Помощь» tag takes the title row's right end (the hero's title keeps clear of it).
+  // The «Поддержка» tag takes the title row's right end (the hero's title keeps clear of it).
   const helpRoom = useHelpRoom();
   const { height: windowHeight } = useWindowDimensions();
   // The card's figure: large, yet the name and Примерить still show under it on a small phone.
