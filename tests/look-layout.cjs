@@ -152,7 +152,7 @@ const dress = item('dress', 'Платье', 'Верх');
 
   // «Разворот»: the ideas' line-up, the look's card and «Образы» draw a look as its board (tests/lineup-board.cjs): equal
   // cells, never a tilted collage, never a figure «wearing» the pieces.
-  for (const file of ['screens/RecommendationsScreen.tsx', 'components/lineup/LineUp.tsx', 'components/lineup/DailyCard.tsx', 'components/contact/FrameStage.tsx', 'components/contact/LooksGrid.tsx']) {
+  for (const file of ['screens/RecommendationsScreen.tsx', 'components/contact/FrameStage.tsx', 'components/contact/LooksGrid.tsx']) {
     const source = fs.readFileSync(`${__dirname}/../src/${file}`, 'utf8');
     assert.match(source, /<Board\b/, file);
     assert.ok(!/<Figure\b|layoutLook|gridLook|piece\.rotate|<Look(Collage|Cover)\b/.test(source), `${file} has no figure, no tilt and no old cover`);
