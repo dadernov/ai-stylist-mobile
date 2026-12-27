@@ -18,6 +18,7 @@ import { font } from './kit/text';
 import { useReducedMotion } from './kit/motion';
 import { ACTION_GAP } from './studio/resultLayout';
 import { ZoomableImage } from './ui/ZoomableImage';
+import { SupportLink } from './beta/SupportLink';
 
 /** The one way to the gallery from a finished look: the state of the button, and an error to say. */
 export function useGallerySave(uri: string | null | undefined, draft?: boolean) {
@@ -79,6 +80,7 @@ export function ResultActions({ gallery, save, onAgain, againDisabled, onUnsave 
       <Button variant="link" label={t('Примерить снова')} disabled={againDisabled} onPress={onAgain} style={styles.again} />
       {message ? <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: colors.accent }]} numberOfLines={2}>{message}</Text>
         : gallery.note ? <Text accessibilityLiveRegion="polite" style={[font('regular'), styles.error, { color: colors.soft }]} numberOfLines={2}>{gallery.note}</Text> : null}
+      {message ? <SupportLink error={message} style={{ alignSelf: 'center' }} /> : null}
     </View>
   );
 }

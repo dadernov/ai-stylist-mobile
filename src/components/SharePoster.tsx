@@ -16,6 +16,7 @@ import { paletteFor, usePalette } from './kit/palette';
 import { display, font } from './kit/text';
 import { Button } from './kit/Button';
 import { useImageAspect } from './studio/useImageAspect';
+import { SupportLink } from './beta/SupportLink';
 
 /** What can be shared: the finished try-on and the look's garments. */
 export type ShareRequest = { uri: string; items: WardrobeItem[]; title: string; daily?: boolean };
@@ -109,6 +110,7 @@ function ShareChoiceSheet({ request, visible, login, onClose }: { request: Share
     </View></View>
     {failed ? <Text style={[font('regular'), styles.note, { color: c.accent }]}>{t('Обложка не получилась. Попробуй ещё раз или отправь только фото.')}</Text> : null}
     {shareFailed ? <Text style={[font('regular'), styles.note, { color: c.accent }]}>{t('Не удалось открыть меню «Поделиться». Попробуй ещё раз или обнови приложение.')}</Text> : null}
+    {failed || shareFailed ? <SupportLink error={failed ? t('Обложка не получилась. Попробуй ещё раз или отправь только фото.') : t('Не удалось открыть меню «Поделиться». Попробуй ещё раз или обнови приложение.')} /> : null}
     <Button label={t(ready ? 'Сохранить обложку' : 'Собираю обложку…')} disabled={!ready || busy === 'photo'} busy={busy === 'poster'} onPress={() => { void sendPoster(); }} />
     <Button variant="secondary" label={t('Только фото')} disabled={busy === 'poster'} busy={busy === 'photo'} onPress={() => { void sendPhoto(); }} />
   </Sheet>;

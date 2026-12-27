@@ -8,6 +8,7 @@ import { usePalette } from '../kit/palette';
 import { font } from '../kit/text';
 import { Tile } from '../kit/Tile';
 import { GarmentImage } from '../studio/Garment';
+import { SupportLink } from '../beta/SupportLink';
 
 /** A piece of a frame's look: the garment if it is still in the wardrobe, else only its name. */
 export type LookPiece = { id: string; name: string; item?: WardrobeItem };
@@ -25,6 +26,7 @@ export function LookDetails({ facts, pieces, onOpenItem, warnings, error, beauty
   return <>
     {facts ? <Text style={[font('regular'), styles.facts, { color: c.soft }]}>{facts}</Text> : null}
     {error ? <View style={styles.said}><AlertCircle size={15} strokeWidth={1.75} color={c.accent} /><Text accessibilityRole="alert" style={[font('regular'), styles.text, { color: c.ink }]}>{error}</Text></View> : null}
+    {error ? <SupportLink error={error} screen="favorites" /> : null}
     {children}
     {pieces.length ? <View>
       <Text accessibilityRole="header" style={[font('semibold'), styles.heading, { color: c.ink }]}>{t('Вещи в образе')}</Text>

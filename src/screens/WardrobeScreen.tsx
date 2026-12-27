@@ -64,6 +64,7 @@ import { canTryOn as canTryOnFirst } from '../components/onboarding/firstLookLog
 import { tryOnPiece } from '../domain/accessories';
 import { toggleChoice } from '../components/tryon/choice';
 import { OnYouStrip, tryOnsWith } from '../components/wardrobe/OnYouStrip';
+import { SupportLink } from '../components/beta/SupportLink';
 
 type WardrobeScreenProps = {
   addQueue: AddQueueControl;
@@ -363,11 +364,11 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
       // Only the picture changes: what the item was saved as stays the person's.
       const flat = await flattenGarment(photo, item.section);
       // Not compared with the photo (the server's recognition was down or busy): it never replaces a card unseen.
-      if (!flat.checked) { Alert.alert(t('Не удалось выровнять фото'), t('Не получилось проверить, что на ровном фото та же вещь, поэтому оставили прежнее. Попробуй позже.')); return; }
+      if (!flat.checked) { Alert.failed(t('Не удалось выровнять фото'), t('Не получилось проверить, что на ровном фото та же вещь, поэтому оставили прежнее. Попробуй позже.')); return; }
       forgetFlat(item.id);
       await putFlat(item.id, flat.image, flat.cutoutMeta);
     } catch (error: any) {
-      Alert.alert(t('Не удалось выровнять фото'), t(String(error?.message || 'Попробуй ещё раз.')));
+      Alert.failed(t('Не удалось выровнять фото'), t(String(error?.message || 'Попробуй ещё раз.')));
     } finally {
       flatsInFlight.release(photo);
       setFlatBusyId(null);
@@ -457,7 +458,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
         if (result.canceled || !result.assets.length) return;
         const dropped = await addQueue.add(result.assets.map(asset => asset.uri));
         if (dropped) Alert.alert(t('Взяли не все фото'), t('Не вошло в очередь: {count}. За раз можно добавить до {max} фото.', { count: dropped, max: MAX_BATCH }));
-      } catch { Alert.alert(t('Не удалось открыть фото'), t('Попробуй выбрать изображение ещё раз.')); }
+      } catch { Alert.failed(t('Не удалось открыть фото'), t('Попробуй выбрать изображение ещё раз.')); }
     } finally { adding.current = false; setAdding(false); }
   };
   const retryConsent = async () => { if (await aiConsent.ensure()) addQueue.retryConsent(); };
@@ -637,7 +638,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
       flatTargets.current.delete(requestId);
       if (flatRequestRef.current !== requestId) return;
       setDraftFlat({ flat: null, cutout, busy: false });
-      if (!quiet) Alert.alert(t('Не удалось выровнять фото'), t(String(error?.message || 'Попробуй ещё раз.')));
+      if (!quiet) Alert.failed(t('Не удалось выровнять фото'), t(String(error?.message || 'Попробуй ещё раз.')));
     } finally {
       flatsInFlight.release(photo);
     }
@@ -983,6 +984,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
                   {!isAnalyzing && analysisError ? (
                     <View style={styles.cardBlock}>
                       <Text style={[font('regular'), styles.note]}>{analysisError}</Text>
+                      <SupportLink error={analysisError} screen="wardrobe" />
                       {sourcePhoto ? <Button size="sm" variant="secondary" icon={ScanLine} label={t('Распознать')} onPress={handleAnalyze} style={{ alignSelf: 'flex-start' }} /> : null}
                     </View>
                   ) : null}

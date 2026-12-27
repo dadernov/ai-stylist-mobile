@@ -12,6 +12,8 @@ import { Button } from './kit/Button';
 import { IconButton } from './kit/IconButton';
 import { display, font } from './kit/text';
 import { useReducedMotion } from './kit/motion';
+import { SupportLink } from './beta/SupportLink';
+import { OverlayOutlet } from './OverlayHost';
 
 export type CropPhoto = { uri: string; width: number; height: number };
 const full: CropRect = { x: 0, y: 0, width: 1, height: 1 };
@@ -89,15 +91,18 @@ export function PhotoCropper({ photo, visible, onDismiss, onClose, onDone }: { p
             {imageError ? <AppPressable accessibilityRole="button" accessibilityLabel={t('Повторить загрузку фото')}
               onPress={() => { setImageError(false); setImageAttempt(value => value + 1); }} style={{ padding: 20, gap: 12, alignItems: 'center' }}>
               <Text style={[font('medium'), styles.error]}>{t('Не удалось загрузить фото')}</Text><RotateCcw color={C.ink} size={24} />
+              <SupportLink tone="dark" error={t('Не удалось загрузить фото')} style={{ alignSelf: 'center' }} />
             </AppPressable> : <ActivityIndicator color={C.ink} />}
           </View>}
         </View>
         <View style={styles.footer}>
           {error ? <Text style={[font('medium'), styles.error]}>{error}</Text> : null}
+          {error ? <SupportLink tone="dark" error={error} style={{ alignSelf: 'center' }} /> : null}
           <Button tone="dark" icon={Check} label={t('Готово')} busy={busy} disabled={!imageReady} onPress={() => { void save(); }} />
         </View>
       </SafeAreaView>
     </SafeAreaProvider>
+    <OverlayOutlet />
   </Modal>;
 }
 

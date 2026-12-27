@@ -11,7 +11,7 @@ type Translate = (source: string, vars?: Record<string, string | number>) => str
 export function tryOnLine(key: string | undefined, progress: TryOnProgress | undefined, t: Translate) {
   const state = key ? lineLedger.advance(key, progress?.stage, progress?.position) : { step: lineStep(progress?.stage), position: progress?.position };
   switch (state.step) {
-    case SENDING: return t('Отправляем фото');
+    case SENDING: return progress?.attempt ? t('Связь слабая, отправляем ещё раз') : t('Отправляем фото');
     case QUEUED: return state.position && state.position > 1 ? t('В очереди: {position}', { position: state.position }) : t('Почти твоя очередь');
     case FINISHING: return t('Последние штрихи');
     case DRESSING:

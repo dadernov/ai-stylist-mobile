@@ -1,4 +1,4 @@
-import { createContext, Fragment, ReactNode, useContext, useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useId, useState, useSyncExternalStore } from 'react';
 
 /**
  * Windows the whole app opens — the AI consent, the generation window — must
@@ -8,10 +8,15 @@ import { createContext, Fragment, ReactNode, useContext, useEffect, useId, useSt
  * busy with the sheet). So every sheet that can lead to such a window holds an
  * <OverlayOutlet/>, and these windows are drawn in the topmost one, or at the
  * root when no sheet is open.
+ *
+ * An app-wide window is itself such a screen: «Написать в поддержку» on a failed
+ * try-on, opened beside the try-on window, was never seen. So these windows hold
+ * an outlet too, and what opens later is drawn inside the one opened before it.
  */
 class OverlayStore {
   private overlays = new Map<string, ReactNode>();
-  private outlets: string[] = [];
+  // `owner`: the app-wide window the outlet is in; null for a sheet or a window of a screen.
+  private outlets: { id: string; owner: string | null }[] = [];
   private listeners = new Set<() => void>();
   private version = 0;
   private emit() { this.version += 1; this.listeners.forEach(listener => listener()); }
@@ -24,21 +29,28 @@ class OverlayStore {
     } else this.overlays.set(key, node);
     this.emit();
   }
-  register(id: string) {
-    this.outlets.push(id);
+  register(id: string, owner: string | null) {
+    this.outlets.push({ id, owner });
     this.emit();
-    return () => { this.outlets = this.outlets.filter(outlet => outlet !== id); this.emit(); };
+    return () => { this.outlets = this.outlets.filter(outlet => outlet.id !== id); this.emit(); };
   }
-  top() { return this.outlets[this.outlets.length - 1] ?? null; }
+  /** Where a window is drawn: over the last app-wide window opened before it, else over the topmost sheet, else at the root (null). */
+  place(key: string) {
+    const opened = [...this.overlays.keys()];
+    const under = this.outlets.filter(outlet => outlet.owner !== null && opened.includes(outlet.owner) && opened.indexOf(outlet.owner) < opened.indexOf(key));
+    const top = under.length ? under : this.outlets.filter(outlet => outlet.owner === null);
+    return top[top.length - 1]?.id ?? null;
+  }
   nodes() { return [...this.overlays.entries()]; }
 }
 
 const StoreContext = createContext<OverlayStore | null>(null);
 // Where a window is drawn: over the screens at the app root, or over a sheet.
 const PlaceContext = createContext<'root' | 'sheet'>('root');
-// Set by an outlet around what it draws. A sheet inside a window must not take the window's place: its outlet would
-// become the topmost, the outlet drawing that window would then draw nothing and unmount it with the sheet, over and over.
-const InsideOverlayContext = createContext(false);
+// Set by an outlet around each window it draws: that window's key. A sheet inside the window must not take the window's own
+// place (the outlet drawing it would then draw nothing and unmount it with the sheet, over and over), so its outlet takes
+// only what was opened after that window.
+const InsideOverlayContext = createContext<string | null>(null);
 
 /** 'sheet' when drawn inside a sheet's outlet: a floating window then sits at the sheet's own bottom. */
 export const useOverlayPlace = () => useContext(PlaceContext);
@@ -59,19 +71,20 @@ export function useOverlay(key: string, node: ReactNode) {
   return !store;
 }
 
-/** Put inside a sheet's modal: app-wide windows opened while it is on top appear in it. */
+/** Put inside the modal of every sheet and app-wide window: windows opened while it is on top appear in it. */
 export function OverlayOutlet() {
   const store = useContext(StoreContext);
-  const inside = useContext(InsideOverlayContext);
+  const owner = useContext(InsideOverlayContext);
   const id = useId();
-  useEffect(() => inside ? undefined : store?.register(id), [store, id, inside]);
-  return store && !inside ? <Outlet store={store} id={id} /> : null;
+  useEffect(() => store?.register(id, owner), [store, id, owner]);
+  return store ? <Outlet store={store} id={id} /> : null;
 }
 
 function Outlet({ store, id }: { store: OverlayStore; id: string | null }) {
   useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion);
-  if (store.top() !== id) return null;
-  return <InsideOverlayContext.Provider value><PlaceContext.Provider value={id === null ? 'root' : 'sheet'}>
-    {store.nodes().map(([key, node]) => <Fragment key={key}>{node}</Fragment>)}
-  </PlaceContext.Provider></InsideOverlayContext.Provider>;
+  const nodes = store.nodes().filter(([key]) => store.place(key) === id);
+  if (!nodes.length) return null;
+  return <PlaceContext.Provider value={id === null ? 'root' : 'sheet'}>
+    {nodes.map(([key, node]) => <InsideOverlayContext.Provider key={key} value={key}>{node}</InsideOverlayContext.Provider>)}
+  </PlaceContext.Provider>;
 }

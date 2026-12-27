@@ -17,9 +17,9 @@ import { font } from '../kit/text';
  * Telegram chat as every message) as «Сброс пароля для логина …», the owner runs `manage.py password <login>` and sends
  * the new one. Signed out, POST /support takes only this kind (ai-server: password_reset, no pictures).
  */
-export async function requestPasswordReset(login: string, contact: string) {
+export async function requestPasswordReset(login: string, contact: string, trouble = '') {
   const form = new FormData();
-  const text = [resetMessage(login), contact.trim() ? `Связь: ${contact.trim()}` : ''].filter(Boolean).join('\n');
+  const text = [resetMessage(login), trouble, contact.trim() ? `Связь: ${contact.trim()}` : ''].filter(Boolean).join('\n');
   form.append('kind', 'password_reset');
   form.append('login', login.trim().toLowerCase());
   form.append('text', text);
@@ -32,7 +32,8 @@ export async function requestPasswordReset(login: string, contact: string) {
 
 type Phase = 'edit' | 'sending' | 'sent';
 
-export function ForgotPasswordSheet({ visible, login: formLogin, onClose }: { visible: boolean; login: string; onClose: () => void }) {
+/** `trouble`: what went wrong when it is not a forgotten password («Не получается войти: …»): the same letter, in other words. */
+export function ForgotPasswordSheet({ visible, login: formLogin, trouble, onClose }: { visible: boolean; login: string; trouble?: string; onClose: () => void }) {
   const t = useT();
   const c = usePalette();
   const [login, setLogin] = useState(formLogin);
@@ -48,7 +49,7 @@ export function ForgotPasswordSheet({ visible, login: formLogin, onClose }: { vi
     setError('');
     setPhase('sending');
     try {
-      await requestPasswordReset(login, contact);
+      await requestPasswordReset(login, contact, trouble);
       setPhase('sent');
     } catch (failure: any) {
       setPhase('edit');
@@ -62,7 +63,7 @@ export function ForgotPasswordSheet({ visible, login: formLogin, onClose }: { vi
   );
 
   return (
-    <Sheet visible={visible} title={t('Забыл пароль?')} onClose={onClose}>
+    <Sheet visible={visible} title={trouble ? t('Написать в поддержку') : t('Забыл пароль?')} onClose={onClose}>
       {phase === 'sent' ? (
         <View style={styles.body} accessibilityLiveRegion="polite">
           <View style={styles.head}>
@@ -70,13 +71,13 @@ export function ForgotPasswordSheet({ visible, login: formLogin, onClose }: { vi
             <Text style={[font('semibold'), styles.title, { color: c.ink }]}>{t('Запрос отправлен')}</Text>
           </View>
           <Text style={[font('regular'), styles.text, { color: c.soft }]}>
-            {t('Пришлём новый пароль, обычно в течение дня. Старый тогда перестанет работать.')}</Text>
+            {trouble ? t('Ответим, обычно в течение дня.') : t('Пришлём новый пароль, обычно в течение дня. Старый тогда перестанет работать.')}</Text>
           <Button label={t('Понятно')} onPress={onClose} style={styles.button} />
         </View>
       ) : (
         <View style={styles.body}>
           <Text style={[font('regular'), styles.text, { color: c.soft }]}>
-            {t('В бете пароль меняем вручную: отправь запрос в поддержку, и мы пришлём новый.')}</Text>
+            {trouble ? t('Напиши свой логин и как с тобой связаться, мы поможем войти.') : t('В бете пароль меняем вручную: отправь запрос в поддержку, и мы пришлём новый.')}</Text>
           {field(login, setLogin, t('Логин'), t('Логин'), { textContentType: 'username', returnKeyType: 'next' })}
           <View style={styles.labelled}>
             <Text style={[font('regular'), styles.label, { color: c.soft }]}>{t('Как с тобой связаться — по желанию')}</Text>
@@ -85,7 +86,7 @@ export function ForgotPasswordSheet({ visible, login: formLogin, onClose }: { vi
           {/* The message as support will read it. */}
           <View style={[styles.quote, { borderLeftColor: c.line }]}>
             <Text style={[font('regular'), styles.quoteText, { color: c.soft }]} numberOfLines={2}>
-              {t('Сброс пароля для логина {login}', { login: login.trim().toLowerCase() || '…' })}</Text>
+              {trouble || t('Сброс пароля для логина {login}', { login: login.trim().toLowerCase() || '…' })}</Text>
           </View>
           {error ? (
             <View accessibilityRole="alert" style={styles.head}>
@@ -100,7 +101,18 @@ export function ForgotPasswordSheet({ visible, login: formLogin, onClose }: { vi
   );
 }
 
+/** Under an error while signed out: the same sheet, with the error in the letter. */
+export function SignedOutHelp({ login, trouble }: { login: string; trouble: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return <>
+    <Button variant="link" label={t('Написать в поддержку')} onPress={() => setOpen(true)} style={styles.help} />
+    <ForgotPasswordSheet visible={open} login={login} trouble={trouble} onClose={() => setOpen(false)} />
+  </>;
+}
+
 const styles = StyleSheet.create({
+  help: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' },
   body: { gap: 12, paddingBottom: 4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   title: { fontSize: 18, lineHeight: 24, flexShrink: 1 },

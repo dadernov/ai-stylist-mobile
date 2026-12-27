@@ -22,7 +22,7 @@ import { RADIUS, TYPE } from '../constants/theme';
 import { registerAccount, signIn, Session } from '../services/auth';
 import { privacyUrl } from '../constants/ai';
 import { checkCredentials, CredentialField } from '../domain/credentials';
-import { ForgotPasswordSheet } from '../components/auth/ForgotPassword';
+import { ForgotPasswordSheet, SignedOutHelp } from '../components/auth/ForgotPassword';
 
 // A few garments as the wardrobe shows them (made by AI for the app), so the first screen says what it is about.
 const SAMPLE = [require('../../assets/sample/blazer-butter.webp'), require('../../assets/sample/jeans-blue.webp'), require('../../assets/sample/heels-black.webp')];
@@ -153,6 +153,8 @@ export function AuthScreen({ onAuthenticated, initialMode = 'register', returnin
             : <Button variant="link" label={t('Забыл пароль?')} onPress={() => setForgotOpen(true)} style={styles.forgot} />}
         </View>
         {problem ? <Notice style={styles.problem}>{problem}</Notice> : null}
+        {/* Not the form's own rules: the server or the network. */}
+        {error && !wrong ? <View style={styles.problem}><SignedOutHelp login={login} trouble={`${t(register ? 'Не получается создать аккаунт' : 'Не получается войти')}: ${error}`} /></View> : null}
         <Button label={t(register ? 'Создать аккаунт' : 'Войти')} onPress={submit} busy={busy} />
         <View pointerEvents={register ? 'auto' : 'none'} style={{ opacity: register ? 1 : 0 }} accessibilityElementsHidden={!register}
           importantForAccessibility={register ? 'auto' : 'no-hide-descendants'}>

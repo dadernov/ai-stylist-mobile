@@ -31,7 +31,7 @@ export function MorningLookSettings({ morning }: { morning: MorningControl }) {
     setAsking(false);
     if (answer === 'denied') Alert.alert(t('Уведомления выключены'), t('Разреши уведомления в настройках телефона, и образ дня будет приходить утром.'), [
       { text: t('Отмена'), style: 'cancel' }, { text: t('Открыть настройки'), onPress: () => { void Linking.openSettings().catch(() => {}); } }]);
-    else if (answer === 'unavailable') Alert.alert(t('Уведомления недоступны'), t('На этом устройстве не получается включить уведомления.'));
+    else if (answer === 'unavailable') Alert.failed(t('Уведомления недоступны'), t('На этом устройстве не получается включить уведомления.'));
   };
   const on = settings.enabled;
   return <>

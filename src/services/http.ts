@@ -28,6 +28,8 @@ export async function fetchJson<T = any>(url: string, init: RequestInit = {}, ti
     return data as T;
   } catch (error: any) {
     if (error?.name === 'AbortError') throw new ApiError('Сервер не ответил вовремя. Проверь соединение и попробуй ещё раз.');
+    // The engine's own words («Failed to fetch», «Network request failed») say nothing to a person.
+    if (!(error instanceof ApiError) && /failed to fetch|network request failed|load failed|networkerror|fetch failed/i.test(String(error?.message))) throw new ApiError('Нет сети. Проверь интернет и попробуй ещё раз.');
     throw error;
   } finally { clearTimeout(timer); caller?.removeEventListener('abort', onAbort); }
 }

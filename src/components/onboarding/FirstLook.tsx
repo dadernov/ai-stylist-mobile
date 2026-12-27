@@ -45,6 +45,7 @@ import { SHEET_CLOSE_MS, useReducedMotion } from '../kit/motion';
 import { SaveLookButton } from '../SaveLook';
 import { lookFromJob } from '../../domain/favorites';
 import { canTryOn, firstLookDecision, FirstLookStep, magicView, nextStep, QUESTIONS, QuestionId } from './firstLookLogic';
+import { SupportLink } from '../beta/SupportLink';
 
 export type FirstLookExit = 'wardrobe' | 'recommendations';
 type Source = 'camera' | 'gallery';
@@ -320,6 +321,7 @@ function GarmentStep({ hasPhoto, garment, onAddItem, onNext, onSkip }: {
     <FirstGarment item={garment?.imageUri ? garment : null} />
     {busy ? <Button variant="secondary" busy label={t('Разглядываем вещь…')} /> : null}
     {note ? <Notice>{note}</Notice> : null}
+    {note ? <SupportLink error={note} screen="first-look" /> : null}
     {!busy ? <SourceButtons onPick={source => void add(source)} disabled={isPicking} secondary={Boolean(garment)} /> : null}
     {/* With a garment that cannot be tried on yet, the way on is the app; with none, a quiet skip. */}
     {garment ? <Button label={t('В приложение')} onPress={leave} /> : <TextAction label={t('Сейчас нечего снять, пойдём дальше')} onPress={leave} />}

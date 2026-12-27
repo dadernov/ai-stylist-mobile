@@ -5,6 +5,7 @@ import { GeneratedLook, SavedLook, TryOnHistoryItem } from '../types/looks';
 import { Session } from './auth';
 import { analyzeTryOnGenerateLook, getTryOnJob, TryOnGenerateResult, TryOnProgress, TryOnQualityMode, TuckMode } from './ai';
 import { ApiError } from './http';
+import { SUBMIT_FAILED } from './submit';
 import { accountKey, isPurged } from './accountStorage';
 import { loadValidated, saveJson } from './storage';
 import { reanchorPhoto } from './photos';
@@ -33,10 +34,9 @@ type Inputs = { modelUri: string; items: WardrobeItem[]; context: string; tuckMo
   options?: GarmentOptions;
   // The name given to the look; without one, its garments name it.
   name?: string };
-// Preparing and sending the photos never takes this long on a working connection;
+// Preparing the photos and every try at sending them (services/submit) fit in this;
 // past it the job says so instead of spinning with no request on the server.
-export const SUBMIT_TIMEOUT_MS = 150000;
-const SUBMIT_TIMEOUT_ERROR = 'Не удалось отправить фото. Проверь интернет и попробуй ещё раз.';
+export const SUBMIT_TIMEOUT_MS = 230000;
 const withTimeout = <T,>(promise: Promise<T>, ms: number, message: string) => new Promise<T>((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error(message)), ms);
   promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
@@ -201,8 +201,9 @@ export class TryOnJobStore {
         { top2Uri: uriOf(top2), top2Category: top2?.category, outer2Uri: uriOf(outer2), outer2Category: outer2?.category,
           top3Uri: uriOf(top3), top3Category: top3?.category, top4Uri: uriOf(top4), top4Category: top4?.category,
           legwearUri: uriOf(legwear), hatUri: uriOf(accessory('hat')), scarfUri: uriOf(accessory('scarf')),
-          glovesUri: uriOf(accessory('gloves')), bagUri: uriOf(bag), bagCategory: bag?.category }, slotOptions),
-        SUBMIT_TIMEOUT_MS, SUBMIT_TIMEOUT_ERROR);
+          glovesUri: uriOf(accessory('gloves')), bagUri: uriOf(bag), bagCategory: bag?.category }, slotOptions,
+        attempt => this.setProgress(job.id, { done: [], pending: [], stage: 'upload', total: 1, attempt })),
+        SUBMIT_TIMEOUT_MS, SUBMIT_FAILED);
       if (await this.complete(job, response)) return;
     } catch (error: any) {
       if (error instanceof ApiError && error.status && error.status < 500) {
@@ -215,6 +216,9 @@ export class TryOnJobStore {
   async poll(job: TryOnJob) {
     if (this.working.has(job.id) || !this.active) return;
     this.working.add(job.id);
+    // Why it is being asked about: a look that never left keeps its own reason, whatever the server says of an id it never saw.
+    const waiting = this.snapshot.jobs.find(current => current.id === job.id);
+    const unsent = waiting?.status === 'retry' ? waiting.error : undefined;
     let failures = 0;
     const deadline = Date.now() + 20 * 60 * 1000;
     try {
@@ -230,7 +234,8 @@ export class TryOnJobStore {
             await this.update(job.id, { status: 'failed', error: error.message }); return;
           }
           if (++failures >= 3 || (error instanceof ApiError && error.status === 401)) {
-            await this.update(job.id, { status: 'retry', error: error?.message || 'Проверь соединение и повтори загрузку результата.' }); return;
+            const lost = error instanceof ApiError && error.status === 404 && unsent;
+            await this.update(job.id, { status: 'retry', error: lost || error?.message || 'Проверь соединение и повтори загрузку результата.' }); return;
           }
         }
         await new Promise(resolve => setTimeout(resolve, 2500));

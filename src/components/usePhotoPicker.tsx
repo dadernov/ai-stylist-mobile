@@ -49,7 +49,7 @@ export function usePhotoPicker() {
       if (cropPhoto.width <= 0 || cropPhoto.height <= 0) throw new Error('Invalid photo dimensions');
       if (!crop) { stopPicking(); return cropPhoto.uri; }
       return await new Promise<string | null>(done => { resolve.current = done; setPhoto(cropPhoto); setVisible(true); });
-    } catch { stopPicking(); Alert.alert(translate('Не удалось открыть фото'), translate('Попробуй выбрать изображение ещё раз.')); return null; }
+    } catch { stopPicking(); Alert.failed(translate('Не удалось открыть фото'), translate('Попробуй выбрать изображение ещё раз.')); return null; }
   };
   return { pickPhoto, isPicking, cropModal: photo ? <PhotoCropper key={photo.uri} photo={photo} visible={visible} onDismiss={() => { if (Platform.OS === 'ios') complete(); }} onClose={() => finish(null)} onDone={finish} /> : null };
 }

@@ -25,12 +25,14 @@ import { RESULT_GAP } from './studio/resultLayout';
 import { tapHaptic } from '../services/haptics';
 import { GarmentOptions } from '../domain/garmentOptions';
 import { ZoomableImage } from './ui/ZoomableImage';
+import { OverlayOutlet } from './OverlayHost';
 import { FormScrollView } from './ui/FormScrollView';
 import { PhotoVerdict } from '../domain/photoFitness';
 import { Plan, planExhausted } from '../domain/plan';
 import { usePhotoWords } from './PhotoAdvice';
 import { FailureScreen, FailureScreenProps } from './tryon/FailureScreen';
 import { MoreTryonsAction, useMoreTryons } from './beta/MoreTryons';
+import { SupportLink } from './beta/SupportLink';
 
 /** Before the try-on: how each garment is worn, and the button that starts it. */
 export type StageSetup = {
@@ -192,7 +194,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
                 <FormScrollView style={{ flex: 1 }} contentContainerStyle={styles.setup} showsVerticalScrollIndicator>
                   <TryOnOptions photoUri={setup.photoUri} items={setup.items} options={setup.options} onChange={setup.onOptions} onRemove={setup.onRemove} disabled={setup.starting} />
                   {setup.warnings.map(warning => <Text key={warning} style={[styles.note, { color: c.soft }]}>{warning}</Text>)}
-                  {setup.error ? <Text style={[styles.note, { color: c.accent }]}>{setup.error}</Text> : null}
+                  {setup.error ? <><Text style={[styles.note, { color: c.accent }]}>{setup.error}</Text><SupportLink error={setup.error} screen="tryon-sheet" /></> : null}
                 </FormScrollView>
                 <SetupGate setup={setup} />
               </> : (
@@ -215,6 +217,8 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
           </Animated.View>
           {banner}
         </View>
+        {/* Support, opened from a failed try-on, shows over this window. */}
+        <OverlayOutlet />
       </SafeAreaProvider>
     </Modal>
   );
@@ -351,7 +355,7 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
 
       {!busy && (error || (warning && done)) ? (
         <View style={styles.status}>
-          {error ? <Text style={[styles.note, { color: c.accent }]} numberOfLines={3}>{error}</Text> : null}
+          {error ? <><Text style={[styles.note, { color: c.accent }]} numberOfLines={3}>{error}</Text><SupportLink error={error} screen="tryon-window" /></> : null}
           {warning && done ? <Text style={[styles.note, { color: c.soft }]} numberOfLines={2}>{warning}</Text> : null}
         </View>
       ) : null}

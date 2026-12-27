@@ -187,7 +187,7 @@ assert.match(screen, /if \(fresh\.length && !batchFocused\.current\) \{ batchFoc
   assert.ok(!/onSelectMany/.test(screen), 'one gallery row: several photos or one go the same way');
   assert.match(screen, /setModalVisible\(true\); void applyAi\(photo, undefined, false\)/);
   assert.match(screen, /result\.bgRemovedBase64 \|\| photoUri, result, true\)/);
-  assert.match(screen, /if \(!quiet\) Alert\.alert/);
+  assert.match(screen, /if \(!quiet\) Alert\.failed/);
   assert.match(screen, /onPress=\{\(\) => \{ void flattenExisting\(detail\); \}\}/);
 }
 

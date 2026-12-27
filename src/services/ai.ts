@@ -6,6 +6,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { readStoredSession, Session } from './auth';
 import { GarmentProfile, GarmentTraits, WardrobeItem } from '../data/mock';
 import { fetchJson } from './http';
+import { sendUntilHeard } from './submit';
 import { decodeGarmentProfile, decodeStyleVec } from '../domain/garmentTraits';
 import { translate } from '../constants/i18n';
 import { readFlatResponse } from '../domain/flatReading';
@@ -61,6 +62,8 @@ export type TryOnProgress = {
   pending: string[];
   stage?: string | null;
   total: number;
+  // Set while the photos are being sent again after a stall (2, 3).
+  attempt?: number;
   previewUrl?: string;
   // The place in the server's queue, from 1.
   position?: number;
@@ -344,7 +347,9 @@ export async function analyzeTryOnGenerateLook(
     // One hat, scarf, pair of gloves and bag; a bag's category tells a backpack or a clutch from a shoulder bag.
     hatUri?: string; scarfUri?: string; glovesUri?: string; bagUri?: string; bagCategory?: string } = {},
   // How each garment is worn, by upload slot: { top: { tuck: 'tucked' }, outer: { fasten: 'closed' } }.
-  garmentOptions: Record<string, { tuck?: string; fasten?: string }> = {}
+  garmentOptions: Record<string, { tuck?: string; fasten?: string }> = {},
+  // Told when a try that stalled is sent again (2, 3).
+  onRetry?: (attempt: number) => void
 ): Promise<TryOnGenerateResult> {
   const form = new FormData();
   // All photos are prepared at once rather than one after another; the server
@@ -372,16 +377,12 @@ export async function analyzeTryOnGenerateLook(
     form.append('compare_mode', 'true');
   }
 
-  const timeoutMs = 1080000;
-  return fetchJson(
-    AI_BASE_URL + '/tryon-generate-look',
-    {
-      method: 'POST',
-      headers: await authHeaders(owner),
-      body: form
-    },
-    requestId ? 90000 : timeoutMs
-  );
+  const headers = await authHeaders(owner);
+  const send = (timeoutMs: number): Promise<TryOnGenerateResult> => fetchJson(AI_BASE_URL + '/tryon-generate-look', { method: 'POST', headers, body: form }, timeoutMs);
+  if (!requestId) return send(1080000);
+  // The server only takes the photos and answers at once: a send that stalls is given up early and tried again.
+  return sendUntilHeard({ send, onRetry,
+    check: () => fetchJson<TryOnGenerateResult>(AI_BASE_URL + '/tryon-jobs/' + encodeURIComponent(requestId), { headers }, 6000) });
 }
 
 export async function getTryOnJob(id: string, owner: Session): Promise<TryOnGenerateResult> {

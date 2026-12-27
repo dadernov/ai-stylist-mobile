@@ -46,7 +46,8 @@ const stubs = {
 const originalLoad = Module._load;
 Module._load = (request, parent, main) => {
   if (request === './ai' && parent.filename.endsWith('tryOnJobs.ts')) return {
-    analyzeTryOnGenerateLook: (...args) => submit(...args), getTryOnJob: (...args) => poll(...args)
+    // The last argument is the "sent again" callback; the checks below count the look's own from the end.
+    analyzeTryOnGenerateLook: (...args) => submit(...args.slice(0, -1)), getTryOnJob: (...args) => poll(...args)
   };
   return request in stubs ? stubs[request] : originalLoad(request, parent, main);
 };
@@ -299,6 +300,22 @@ async function run() {
     } finally { global.setTimeout = originalTimeout; }
     assert.equal(store.getSnapshot().jobs[0].status, 'succeeded');
     assert.equal(store.getSnapshot().jobs[0].progress, undefined, 'a finished job carries no stale progress');
+    store.deactivate();
+  });
+  await test('a look that never reached the server keeps saying so, not that the server lost it', async () => {
+    submit = async () => { throw new Error('Не удалось отправить фото. Проверь интернет и попробуй ещё раз.'); };
+    poll = async () => { throw new ApiError('Примерка не найдена.', 404); };
+    const store = new TryOnJobStore(alice);
+    await store.activate(alice);
+    const originalTimeout = global.setTimeout;
+    global.setTimeout = (fn, ms, ...rest) => originalTimeout(fn, ms >= 1000 && ms < 10000 ? 0 : ms, ...rest);
+    try {
+      await store.start({ modelUri: 'person', items: [item], context: 'ctx', tuckMode: 'auto' });
+      for (let i = 0; i < 20; i++) { await settle(); await new Promise(resolve => originalTimeout(resolve, 1)); }
+    } finally { global.setTimeout = originalTimeout; }
+    const job = store.getSnapshot().jobs[0];
+    assert.equal(job.status, 'retry');
+    assert.match(job.error, /Проверь интернет/);
     store.deactivate();
   });
   await test('reload resumes a persisted pending job without resubmitting', async () => {

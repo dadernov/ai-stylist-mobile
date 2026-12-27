@@ -11,6 +11,7 @@ import { Button } from './kit/Button';
 import { usePalette } from './kit/palette';
 import { font } from './kit/text';
 import { useReducedMotion } from './kit/motion';
+import { SupportLink } from './beta/SupportLink';
 
 /**
  * A word about a look for the ideas' order. The thumbs are gone: the heart that saves a look says 'like', «Не предлагать»
@@ -88,6 +89,7 @@ export function LookActionRow({ look, onAdded, skipLabel, skipHint, onSkip, chil
           <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: c.ink }]}>{t('Не удалось сохранить образ. Проверь интернет и место на устройстве.')}</Text>
         </View>
       ) : null}
+      {failed ? <SupportLink error={t('Не удалось сохранить образ. Проверь интернет и место на устройстве.')} /> : null}
     </View>
   );
 }

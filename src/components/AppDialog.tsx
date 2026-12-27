@@ -9,9 +9,12 @@ import { IconButton } from './kit/IconButton';
 import { display } from './kit/text';
 import { usePalette } from './kit/palette';
 import { useReducedMotion } from './kit/motion';
+import { supportDoor } from '../domain/supportDoor';
 
 type Dialog = { title: string; message?: string; buttons: AlertButton[] };
-type DialogApi = { alert: (title: string, message?: string, buttons?: AlertButton[]) => void; visible: boolean };
+type DialogApi = { alert: (title: string, message?: string, buttons?: AlertButton[]) => void;
+  /** Something went wrong: the same dialog with «Написать в поддержку» beside «Понятно». */
+  failed: (title: string, message?: string) => void; visible: boolean };
 const Context = createContext<DialogApi | null>(null);
 
 export function AppDialogProvider({ children }: { children: ReactNode }) {
@@ -30,7 +33,11 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
     }
     setQueue(previous => [...previous, { title, message, buttons: buttons?.length ? buttons : [{ text: t('Понятно') }] }]);
   }, [t]);
-  const value = useMemo(() => ({ alert, visible: nativeVisible || queue.length > 0 }), [alert, queue.length, nativeVisible]);
+  const failed = useCallback((title: string, message?: string) => alert(title, message, supportDoor.ready ? [
+    // The support window comes once the dialog has gone: iOS shows one window at a time.
+    { text: t('Написать в поддержку'), onPress: () => { setTimeout(() => supportDoor.open({ error: [title, message].filter(Boolean).join('. ') }), 350); } },
+    { text: t('Понятно'), style: 'cancel' }] : undefined), [alert, t]);
+  const value = useMemo(() => ({ alert, failed, visible: nativeVisible || queue.length > 0 }), [alert, failed, queue.length, nativeVisible]);
   const current = queue[0];
   const close = (button?: AlertButton) => { setQueue(previous => previous.slice(1)); button?.onPress?.(); };
   const cancel = () => close(current?.buttons.find(button => button.style === 'cancel'));

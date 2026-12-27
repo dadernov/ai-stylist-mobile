@@ -50,6 +50,7 @@ import { plural } from '../domain/plural';
 import { openingExit, piecesLine } from './tryon/tryonScreen';
 import { Chooser, PickItem } from './tryon/Chooser';
 import { HistoryRow, HistorySheet } from './tryon/HistorySheet';
+import { SupportLink } from './beta/SupportLink';
 
 /** Short sentences on one line; what is not known is left out. */
 const say = (...parts: Array<string | undefined>) => parts.filter(Boolean).join('. ');
@@ -279,6 +280,7 @@ function FittingStart({ items, modelUri, entries, selectedIds, tryOnLabel, layer
       {/* The bar over the tab bar: what to do, then «Сбросить» and the one button. */}
       <View style={[styles.bar, { borderTopColor: c.line }]}>
         {error ? <View style={styles.errorLine}><AlertCircle size={15} strokeWidth={1.75} color={c.accent} /><Text style={[font('regular'), styles.errorText, { color: c.ink }]} numberOfLines={2}>{error}</Text></View> : null}
+        {error ? <SupportLink error={error} screen="tryon-tab" /> : null}
         {action.hint ? <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={2}>{action.hint}</Text> : null}
         <View style={styles.barRow}>
           {items.length && !(spent && more.status !== 'none') ? <Button variant="secondary" label={t('Сбросить')} disabled={!count} onPress={onClear} compact={narrow} style={styles.clear} /> : null}
@@ -432,7 +434,7 @@ function TryOnView({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
                 <Text accessibilityLiveRegion="polite" style={[font('regular'), styles.bleedLine, { color: message ? c.ink : c.soft }]} numberOfLines={2}>{message || gallery.note}</Text>
               ) : note ? <Text style={[font('regular'), styles.bleedLine, { color: c.soft }]} numberOfLines={1}>{note}</Text> : null}
             </View>
-            <StylistLine facts={stylistFacts} style={styles.bleedStylist} />
+            {message ? <SupportLink error={message} screen="tryon-tab" style={styles.bleedStylist} /> : <StylistLine facts={stylistFacts} style={styles.bleedStylist} />}
             <View style={styles.pair}>
               <Button label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={narrow ? undefined : Heart} marked={favorite.saved} busy={favorite.busy}
                 variant={favorite.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.even}
@@ -496,6 +498,7 @@ function TryOnView({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
       {phase === 'busy' ? <Button variant="secondary" label={t('Открыть примерку')} onPress={() => dock.open(current.id)} style={styles.action} /> : null}
       </>}
       {error && !kind ? <Text style={[font('regular'), styles.message, { color: c.ink }]} numberOfLines={2}>{t(error)}</Text> : null}
+      {error && !kind ? <SupportLink error={t(error)} screen="tryon-tab" /> : null}
       </>}
 
       <PhotoViewer uri={viewer && result ? result.imageUri : null} onClose={() => setViewer(false)} />

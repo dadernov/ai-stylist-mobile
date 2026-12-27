@@ -62,6 +62,7 @@ import { PlanProvider, usePlan } from './src/components/beta/PlanContext';
 import { SupportProvider, useSupport, useSupportScreen } from './src/components/beta/Support';
 import { BetaWelcome, useBetaWelcome } from './src/components/beta/BetaWelcome';
 import { HelpPill, HelpProvider } from './src/components/beta/HelpPill';
+import { SignedOutHelp } from './src/components/auth/ForgotPassword';
 // The closed beta's support window, for every screen: `useSupport()` gives onSupport({ screen, error? }) (see Support.tsx).
 export type { OnSupport, SupportContext } from './src/components/beta/Support';
 
@@ -218,6 +219,7 @@ function SessionGate() {
       }} />
     </View> : <AuthScreen initialMode={authMode} notice={error} onAuthenticated={next => { setSignedInAt(Date.now()); void activate(next); }} />}
     {error && claim ? <Text accessibilityRole="alert" style={[font('regular'), { padding: 20, fontSize: 15, lineHeight: 22, color: colors.accent }]}>{error}</Text> : null}
+    {error && claim ? <View style={{ paddingHorizontal: 20 }}><SignedOutHelp login={claim.login} trouble={error} /></View> : null}
   </SafeAreaView></Backdrop>;
 }
 

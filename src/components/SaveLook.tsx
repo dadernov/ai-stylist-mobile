@@ -11,6 +11,7 @@ import { AppPressable } from './AppPressable';
 import { usePalette } from './kit/palette';
 import { font, fitLines } from './kit/text';
 import { useReducedMotion } from './kit/motion';
+import { SupportLink } from './beta/SupportLink';
 
 type FavoritesApi = {
   favorites: GeneratedLook[];
@@ -121,6 +122,7 @@ export function SaveLookButton({ look, variant = 'secondary', compact, iconOnly,
         </View>
       </AppPressable>
       {failed ? <Text accessibilityRole="alert" style={[font('regular'), styles.error, { color: c.accent }]}>{t('Не удалось сохранить образ. Проверь интернет и место на устройстве.')}</Text> : null}
+      {failed ? <SupportLink error={t('Не удалось сохранить образ. Проверь интернет и место на устройстве.')} /> : null}
     </View>
   );
 }

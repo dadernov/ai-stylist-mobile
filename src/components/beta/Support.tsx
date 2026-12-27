@@ -18,6 +18,7 @@ import { usePalette } from '../kit/palette';
 import { Sheet } from '../kit/Sheet';
 import { MORE_TRYONS_TEXT } from '../../domain/moreTryons';
 import { useMoreTryonsSender } from './MoreTryons';
+import { supportDoor } from '../../domain/supportDoor';
 
 /**
  * The support window of the closed beta. `onSupport({ screen, error? })` opens it from anywhere under the provider:
@@ -86,6 +87,8 @@ export function SupportProvider({ session, children }: { session: Session; child
   }, [loadHistory, session.token]);
   const setScreen = useCallback((value: string) => { screen.current = value; }, []);
   const api = useMemo(() => ({ onSupport, setScreen }), [onSupport, setScreen]);
+  // For the system dialogs and the windows drawn above this provider.
+  useEffect(() => supportDoor.set(({ screen: at, error: said }) => onSupport({ screen: at || screen.current, error: said })), [onSupport]);
 
   const close = () => {
     setOpen(false);

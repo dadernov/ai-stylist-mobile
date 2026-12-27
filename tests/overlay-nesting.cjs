@@ -94,3 +94,48 @@ reset();
   console.log('PASS: a window over a sheet keeps its own nested sheet');
 }
 console.error = originalError;
+
+// «Написать в поддержку» on a failed try-on: iOS shows a window only from the one on top, so a window opened while the
+// try-on window is up must be drawn inside it. Drawn beside it, it was asked for (seven taps in the log) and never seen.
+const Window = counted('window', ({ children }) => h('window', null, children, h(OverlayOutlet)));
+const Support = counted('support', () => h('support', null, h(OverlayOutlet)));
+function App({ stage, share, support, late }) {
+  const node = stage ? h(Window, null, share ? h(Sheet) : null) : null;
+  useOverlay('generation-stage', node);
+  useOverlay('support', support ? h(Support) : null);
+  useOverlay('late', late ? h('late') : null);
+  return null;
+}
+reset();
+{
+  const tree = props => h(OverlayProvider, null, h(App, props));
+  const root = render(tree({ stage: true }));
+  act(() => root.update(tree({ stage: true, support: true })));
+  assert.equal(root.root.findByType('window').findAllByType('support').length, 1, 'support opens inside the try-on window, not beside it');
+  assert.equal(has(root, 'support'), 1, 'and only once');
+  assert.equal(mounts.window, 1, 'the try-on window under it is not remounted');
+  act(() => root.update(tree({ stage: true, support: true, late: true })));
+  assert.equal(root.root.findByType('support').findAllByType('late').length, 1, 'a third window opens over the second');
+  act(() => root.update(tree({ stage: true })));
+  assert.equal(has(root, 'window'), 1, 'closing support leaves the try-on window');
+  assert.equal(mounts.window, 1);
+  act(() => root.update(tree({ stage: true, share: true })));
+  act(() => root.update(tree({ stage: true, share: true, support: true })));
+  assert.equal(root.root.findByType('sheet').findAllByType('support').length, 1, 'over the share sheet of that window too');
+  act(() => root.update(tree({ support: true })));
+  assert.equal(has(root, 'support'), 1, 'the try-on window gone, support stays');
+  assert.deepEqual(errors, []);
+  act(() => root.unmount());
+  console.log('PASS: a window opened over an app-wide window is drawn inside it');
+}
+reset();
+{
+  // Support first, the try-on window after it: each in its turn, never in a circle.
+  const tree = props => h(OverlayProvider, null, h(App, props));
+  const root = render(tree({ support: true }));
+  act(() => root.update(tree({ support: true, stage: true })));
+  assert.equal(root.root.findByType('support').findAllByType('window').length, 1);
+  assert.deepEqual(errors, []);
+  act(() => root.unmount());
+  console.log('PASS: windows stack in the order they were opened');
+}
