@@ -18,7 +18,7 @@ h1{left:64px;bottom:60px;font:600 82px/1.02 G;letter-spacing:-.035em}
 img{top:40px;width:290px;height:550px;border-radius:28px;object-fit:cover}
 span{right:44px;bottom:10px;font:400 14px G;color:#5E5E61}</style>
 <b>TryLook</b><h1>Примерь<br>до того,<br>как купить</h1>
-<img style="left:560px" src="${src('looks/look-blazer.jpg')}"><img style="left:866px" src="${src('looks/look-emerald.jpg')}">
+<img style="left:560px" src="${src('looks/look-weekend.jpg')}"><img style="left:866px" src="${src('looks/look-evening.jpg')}">
 <span>Пример: фото созданы ИИ</span>`;
 
 try {

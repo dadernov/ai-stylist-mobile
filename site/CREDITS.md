@@ -1,6 +1,6 @@
 # Image and font credits
 
-All photos on the site are **AI-generated for illustration** on fal.ai (2026-11-08 to 2026-11-16). The woman in them is not a real person, and the garments are not real products or brands. No stock photos and no user photos are used, and only AI-made images or text prompts were sent to fal. Wherever she appears, an AI label is shown («Пример: фото создано ИИ», «Пример: фото и вещи созданы ИИ», or, under the app's screens, «Экраны приложения TryLook. Фото в них создано ИИ»). Do not present her as a user, a customer or a reviewer.
+All photos on the site are **AI-generated for illustration** on fal.ai (2026-11-08 to 2026-12-27). The woman in them is not a real person, and the garments are not real products or brands. No stock photos and no user photos are used, and only AI-made images or text prompts were sent to fal. Wherever she appears, an AI label is shown («Пример: фото создано ИИ», «Пример: фото и вещи созданы ИИ», or, under the app's screens, «Экраны приложения TryLook. Фото в них создано ИИ»). Do not present her as a user, a customer or a reviewer.
 
 ## Sources
 
@@ -11,6 +11,8 @@ All photos on the site are **AI-generated for illustration** on fal.ai (2026-11-
 | `podium-assets/raw2/hero-B-l-nbp.jpg` (5504×3072), `hero-B-p-nbp2.jpg` (3072×5504) | Nano Banana Pro edit (`fal-ai/nano-banana-pro/edit`, 4K), 2026-11-16; references: `raw2/hero-B-p.jpg` (itself a Seedream 5.0 Lite edit of `looks/emerald-full.jpg`, 2304×4096), then `raw2/hero-B-l-nbp.jpg`, each together with `looks/emerald-full.jpg` for her face | The same woman on a black runway at night under one spotlight, in a brown leather trench coat over a cream knit dress, belted, with knee boots |
 | `podium-assets/raw2/g-*.jpg` (2048×2560 or 2560×2048) | Seedream 5.0 Lite text-to-image, 2026-11-16 | Eleven garment and accessory product shots on white (below) |
 | `podium-assets/garments2/*.png` | Cut out of `raw2/g-*.jpg`: the bag with BiRefNet v2 on fal; the other ten locally (`podium-assets/tools-site2/matte_local.py`: U²-Net on the CPU for the object, the distance from the white backdrop for the edge), after fal stopped taking requests | The cut-outs the line-up is composed from |
+| `podium-assets/looks3/<look>__seedream-5-lite2.jpg` (evening, office, weekend, meeting) | Seedream 5.0 Lite edit of the same base photo with TryLook's try-on prompt, aligned and face-restored the way the app does, 2026-12-27 | The same woman in the four outfits of the site and of the app's screens |
+| `podium-assets/looks3/` skirt-silver, fur-choco, boots-burgundy, coat-camel, trousers-wide `.png` | Product shots by Seedream 5.0 Lite text-to-image (the coat and the trousers are `raw2/g-*.jpg`), cut out with BiRefNet v2 | The garments added on 2026-12-27 |
 
 Paths are under `/root/ai-stylist-keep/`. Every prompt is stored word for word beside its image (`raw2/<id>.txt`), and every call with its price is in `podium-assets/spend.jsonl` (purposes starting `site2`). Earlier runway photographs (`raw/site-hero-*.jpg`, 2026-11-10) are no longer used; the other candidates of 2026-11-16 (`raw2/hero-A-*`, `hero-B-l`, `hero-B-l2`, `hero-B-l3`, `hero-B-p`, `hero-B-p2`, `hero-B-p3`, `hero-A-l-nbp`, `hero-B-p-nbp`) were generated and not used; `raw2/cmp-old-hero-p-seedvr2x.jpg` is a SeedVR2 upscale of the old photograph, made only to compare sharpness.
 
@@ -53,8 +55,8 @@ Paths are under `/root/ai-stylist-keep/`. Every prompt is stored word for word b
 | File | Used for | How |
 |---|---|---|
 | `src/assets/night/hero-l.jpg` (2880×1620), `hero-p.jpg` (1620×2880) | «Скоро в App Store» | Crops of `hero-B-l-nbp.jpg` and `hero-B-p-nbp2.jpg`; everything around her pressed into the dark; no retouching of the face |
-| `src/assets/looks/before.jpg`, `look-emerald.jpg`, `look-blazer.jpg`, `look-cobalt.jpg` (900×1200) | The first screen, the steps, «До / После» | `looks/*-full.jpg`, pixel-aligned, all with one geometry, one light and one grain |
-| `src/assets/looks/*.webp` | The garments of the three outfits | `redesign-assets/garments/*.png`, tidied with the server's `cutout_tidy.tidy_cutout`; every outfit lists only garments its photo wears |
+| `src/assets/looks/before.jpg`, `look-evening.jpg`, `look-office.jpg`, `look-weekend.jpg` (900×1200) | The first screen, the steps, «До / После» | `before.jpg` from `redesign-assets/looks/base-full.jpg`, the looks from `looks3/<look>__seedream-5-lite2.jpg`, aligned to it (`looks3/align.py`, `site_files.py`) |
+| `src/assets/looks/*.webp` | The garments of the three outfits | `redesign-assets/garments/`, `podium-assets/garments2/` and `podium-assets/looks3/`, tidied with the server's `cutout_tidy.tidy_cutout`; every outfit lists only garments its photo wears |
 | `src/assets/app/*.png` (780×1688) | «Образ дня», «Приложение» | Screenshots of the app itself with a demo wardrobe and a mocked API, unchanged |
 | `public/og.jpg` | Link previews | `scripts/make-og.mjs` |
 | `public/favicon.svg`, `public/apple-touch-icon.png`, the app's `assets/icon.png`, `adaptive-icon.png`, `splash-icon.png` | Icons | `scripts/make-icons.mjs` from `design/icon.svg` |

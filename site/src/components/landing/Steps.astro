@@ -4,8 +4,8 @@
  * (--oh) and stand on one line, joined by a quiet arrow.
  */
 import you from '../../assets/looks/before.jpg';
-import look from '../../assets/looks/look-emerald.jpg';
-import dress from '../../assets/looks/dress-emerald.webp';
+import look from '../../assets/looks/look-weekend.jpg';
+import thing from '../../assets/looks/skirt-silver.webp';
 import Device from '../Device.astro';
 import Icon from '../Icon.astro';
 import Pic from '../Pic.astro';
@@ -24,7 +24,7 @@ import Pic from '../Pic.astro';
       </li>
       <li class="join" aria-hidden="true"><Icon name="arrow" size={28} /></li>
       <li class="step">
-        <div class="obj"><div class="tile thing"><Pic src={dress} sizes="(min-width: 900px) 160px, 90px" widths={[160, 245]} alt="Изумрудное шёлковое платье, вырезанное из фото (пример, создано ИИ)" /></div></div>
+        <div class="obj"><div class="tile thing"><Pic src={thing} sizes="(min-width: 900px) 160px, 90px" widths={[160, 320]} alt="Серебряная юбка плиссе, вырезанная из фото (пример, создано ИИ)" /></div></div>
         <div class="say">
           <h3 class="h3">Добавь вещь</h3>
           <p class="soft">Сфотографируй свою или сохрани картинку из&nbsp;магазина. Фон мы уберём сами.</p>
@@ -32,7 +32,7 @@ import Pic from '../Pic.astro';
       </li>
       <li class="join" aria-hidden="true"><Icon name="arrow" size={28} /></li>
       <li class="step">
-        <div class="obj"><div class="result"><Pic src={look} sizes="(min-width: 900px) 300px, 42vw" alt="Та же девушка в той же позе в изумрудном платье, с чёрной сумкой (пример, создано ИИ)" /></div></div>
+        <div class="obj"><div class="result"><Pic src={look} sizes="(min-width: 900px) 300px, 42vw" alt="Та же девушка в этой серебряной юбке, с красным свитером, шубкой и грубыми ботинками (пример, создано ИИ)" /></div></div>
         <div class="say">
           <h3 class="h3">Смотри на&nbsp;себе</h3>
           <p class="soft">Через полминуты ты в&nbsp;этой вещи. Лицо, фигура и&nbsp;поза остаются твоими.</p>

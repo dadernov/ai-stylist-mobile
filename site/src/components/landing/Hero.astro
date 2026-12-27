@@ -9,25 +9,29 @@ import { plans } from '../../data/pricing';
 import Button from '../Button.astro';
 import Pic from '../Pic.astro';
 import before from '../../assets/looks/before.jpg';
-import emerald from '../../assets/looks/look-emerald.jpg';
-import blazer from '../../assets/looks/look-blazer.jpg';
-import cobalt from '../../assets/looks/look-cobalt.jpg';
+import evening from '../../assets/looks/look-evening.jpg';
+import office from '../../assets/looks/look-office.jpg';
+import weekend from '../../assets/looks/look-weekend.jpg';
 import dressEmerald from '../../assets/looks/dress-emerald.webp';
-import bagBlack from '../../assets/looks/bag-black.webp';
-import heelsBlack from '../../assets/looks/heels-black.webp';
-import blazerButter from '../../assets/looks/blazer-butter.webp';
-import jeansBlue from '../../assets/looks/jeans-blue.webp';
-import blouseCobalt from '../../assets/looks/blouse-cobalt.webp';
-import skirtWhite from '../../assets/looks/skirt-white.webp';
+import trenchBlack from '../../assets/looks/trench-black.webp';
 import sandalsGold from '../../assets/looks/sandals-gold.webp';
+import bagBurgundy from '../../assets/looks/bag-burgundy.webp';
+import blousePrint from '../../assets/looks/blouse-print.webp';
+import skirtCobalt from '../../assets/looks/skirt-cobalt.webp';
+import bootsBurgundy from '../../assets/looks/boots-burgundy.webp';
+import bagBlack from '../../assets/looks/bag-black.webp';
+import furChoco from '../../assets/looks/fur-choco.webp';
+import knitRed from '../../assets/looks/knit-red.webp';
+import skirtSilver from '../../assets/looks/skirt-silver.webp';
+import bootsChunky from '../../assets/looks/boots-chunky.webp';
 
 const looks: { id: string; name: string; what: string; photo: ImageMetadata; alt: string; items: ImageMetadata[] }[] = [
-  { id: 'evening', name: 'На вечер', what: 'изумрудное платье, сумка, лодочки', photo: emerald, items: [dressEmerald, bagBlack, heelsBlack],
-    alt: 'Девушка в изумрудном шёлковом платье, с чёрной сумкой и в чёрных лодочках (пример, создано ИИ)' },
-  { id: 'meeting', name: 'На встречу', what: 'жёлтый пиджак, джинсы, лодочки', photo: blazer, items: [blazerButter, jeansBlue, heelsBlack],
-    alt: 'Та же девушка в жёлтом пиджаке, голубых джинсах и чёрных лодочках (пример, создано ИИ)' },
-  { id: 'office', name: 'В офис', what: 'синяя блуза, белая юбка, босоножки', photo: cobalt, items: [blouseCobalt, skirtWhite, sandalsGold],
-    alt: 'Та же девушка в синей шёлковой блузе, белой плиссированной юбке и золотых босоножках (пример, создано ИИ)' },
+  { id: 'evening', name: 'На вечер', what: 'изумрудное платье, кожаный тренч, золотые босоножки, бордовая сумка', photo: evening, items: [dressEmerald, trenchBlack, sandalsGold, bagBurgundy],
+    alt: 'Девушка в изумрудном шёлковом платье и чёрном кожаном тренче, в золотых босоножках и с бордовой сумкой (пример, создано ИИ)' },
+  { id: 'office', name: 'В офис', what: 'блуза с принтом, синяя юбка плиссе, бордовые сапоги, чёрная сумка', photo: office, items: [blousePrint, skirtCobalt, bootsBurgundy, bagBlack],
+    alt: 'Та же девушка в блузе с крупными мазками, синей плиссированной юбке, бордовых сапогах и с чёрной сумкой (пример, создано ИИ)' },
+  { id: 'weekend', name: 'На выходные', what: 'шубка, красный свитер, серебряная юбка, грубые ботинки', photo: weekend, items: [furChoco, knitRed, skirtSilver, bootsChunky],
+    alt: 'Та же девушка в шоколадной шубке, красном вязаном свитере, серебряной юбке плиссе и грубых ботинках (пример, создано ИИ)' },
 ];
 const PHOTO = '(min-width: 900px) min(39vw, 560px), calc(100vw - 32px)';
 // «3 примерки бесплатно»: the free plan's allowance, from pricing.ts.
@@ -83,7 +87,7 @@ const free = `${plans.find((p) => p.monthly === 0)?.features[0] ?? ''} бесп�
   .shot { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s ease; }
   .shot :global(picture) { height: 100%; }
   #look-evening:checked ~ .frame .shot-evening,
-  #look-meeting:checked ~ .frame .shot-meeting,
+  #look-weekend:checked ~ .frame .shot-weekend,
   #look-office:checked ~ .frame .shot-office { opacity: 1; z-index: 1; }
   /* once, at load: her own photo first, then the outfit comes up on it */
   .first { z-index: 2; visibility: hidden; }
@@ -102,15 +106,15 @@ const free = `${plans.find((p) => p.monthly === 0)?.features[0] ?? ''} бесп�
   }
   .pick:active { transform: scale(0.97); }
   .pick-name { font-weight: 600; font-size: 0.875rem; text-align: center; }
-  .pieces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .tile { display: grid; place-items: center; aspect-ratio: 3 / 4; padding: 12%; border-radius: 10px; }
+  .pieces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .tile { display: grid; place-items: center; aspect-ratio: 1; padding: 8%; border-radius: 10px; min-width: 0; min-height: 0; }
   .tile :global(img) { width: 100%; height: 100%; object-fit: contain; }
   .tile :global(picture) { width: 100%; height: 100%; min-height: 0; }
   #look-evening:checked ~ .picks .pick-evening,
-  #look-meeting:checked ~ .picks .pick-meeting,
+  #look-weekend:checked ~ .picks .pick-weekend,
   #look-office:checked ~ .picks .pick-office { background: var(--surface); box-shadow: 0 0 0 2px var(--ink), var(--sh-card); }
   #look-evening:focus-visible ~ .picks .pick-evening,
-  #look-meeting:focus-visible ~ .picks .pick-meeting,
+  #look-weekend:focus-visible ~ .picks .pick-weekend,
   #look-office:focus-visible ~ .picks .pick-office { outline: 2px solid var(--accent); outline-offset: 4px; }
 
   .words { display: grid; gap: 20px; }
