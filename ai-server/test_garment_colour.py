@@ -208,9 +208,9 @@ class MeasuredColourVeto(UsingHead):
 
 
 class AppColourNames(unittest.TestCase):
-    def test_every_name_has_a_studio_tint(self):
-        source = (Path(__file__).parent.parent / 'src/components/studio/studio.ts').read_text()
-        block = source.split('const NAMED: Record<string, string> = {')[1].split('};')[0]
+    def test_every_name_has_a_tint_in_the_app(self):
+        source = (Path(__file__).parent.parent / 'src/domain/outfits.ts').read_text()
+        block = source.split('const colors: Record<string, string> = {')[1].split('};')[0]
         tinted = set(re.findall(r"'?([А-Яа-яЁё][А-Яа-яЁё ]*)'?: '#", block))
         self.assertEqual(set(gc.NAMES) - tinted, set())
 

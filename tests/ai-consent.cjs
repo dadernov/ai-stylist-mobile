@@ -62,6 +62,14 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   assert.match(sheet, /saveAiConsent\(login, true\)/);
   assert.match(sheet, /label=\{t\('Отозвать согласие'\)\}/);
 
+  // Whose model draws the try-on is part of what is agreed to: since 2026-12-28 Google's, with ByteDance's for flat cards and as the stand-in.
+  assert.ok(consent.AI_CONSENT_VERSION >= '2026-12-28', 'photos go to another company: everyone is asked again');
+  for (const file of ['src/components/AiConsentContext.tsx', 'src/data/help.ts', 'src/data/help.en.ts', 'src/data/help.zh.ts', 'src/constants/translations.ts', 'src/constants/translations.en.ts']) {
+    assert.match(read(file), /Nano Banana/, file);
+    assert.match(read(file), /Google|谷歌/, file);
+    assert.match(read(file), /Seedream/, file);
+  }
+
   // FASHN is gone from what the user agrees to and from the policy.
   for (const file of ['src/components/AiConsentContext.tsx', 'ai-server/deploy/privacy.html', 'ai-server/deploy/privacy-en.html', 'ai-server/deploy/privacy-zh.html']) assert.ok(!/FASHN/i.test(read(file)), file);
   for (const file of ['src/constants/translations.ts', 'src/constants/translations.en.ts']) {

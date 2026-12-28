@@ -834,8 +834,10 @@ FAL_JPEG_QUALITY = 92
 
 
 async def _run_fal_look(client, model, person_content, garments, top_category, outer_category, tuck, seed, categories=None, options=None,
-                        traits=None, before_submit=None, race=None):
+                        traits=None, before_submit=None, race=None, deadline=None):
     """One call for the whole look: the photo first, then each garment (`race`: fal_tryon.generate).
+
+    `deadline`: seconds the editor may queue, and then run, when another one stands by (fal_tryon.fallback_seconds).
 
     `before_submit` is called once the request is ready to go, right before
     it is sent: local work started there runs while the editor works.
@@ -855,9 +857,10 @@ async def _run_fal_look(client, model, person_content, garments, top_category, o
         prompt = tryon_policy.look_prompt(slots, top_category, outer_category, tuck, _CATEGORY_NOUNS, categories, options, traits)
     if before_submit is not None:
         before_submit()
-    if race:
-        return await fal_tryon.generate(client, model, person_url, garment_urls, prompt, seed, frame_size=frame_size, race=race)
-    return await fal_tryon.generate(client, model, person_url, garment_urls, prompt, seed, frame_size=frame_size)
+    limits = {'race': race} if race else {}
+    if deadline:
+        limits.update(max_wait_seconds=deadline, max_queue_seconds=deadline)
+    return await fal_tryon.generate(client, model, person_url, garment_urls, prompt, seed, frame_size=frame_size, **limits)
 
 
 UPPER_SLOTS = ('top', 'top2', 'top3', 'top4', 'outer', 'outer2')
@@ -2296,6 +2299,7 @@ async def tryon_generate_look(
             last_frame = None
             # The editor whose frame is shown: another one after a pose retry (_retry_if_drifted).
             look_used = look_model_name
+            editor = fal_model
 
             async def publish(done, stage=None, preview_url=None):
                 # Progress is best effort: a failed write never fails the paid work.
@@ -2315,18 +2319,26 @@ async def tryon_generate_look(
                 await publish([], stage='outfit')
                 jobs.attempt(device, job_id, fal_tryon.units())
                 step_started = time.monotonic()
+                worn = {slot: value for slot, value in garments.items() if slot not in upper}
+                stand_in = fal_tryon.fallback_model(fal_model, len(garments))
                 try:
-                    result = await _run_fal_look(client, fal_model, person_content,
-                                                 {slot: value for slot, value in garments.items() if slot not in upper},
-                                                 top_category.strip(), outer_category.strip(), tuck_mode_normalized, seed, slot_categories,
-                                                 slot_options, garment_traits, before_submit=start_identity)
+                    result = await _run_fal_look(client, fal_model, person_content, worn, top_category.strip(), outer_category.strip(),
+                                                 tuck_mode_normalized, seed, slot_categories, slot_options, garment_traits,
+                                                 before_submit=start_identity, deadline=fal_tryon.fallback_seconds() if stand_in else None)
+                    # An empty balance is the same for every editor, and a photo one of them refused is not taken to another.
+                    if stand_in and not result.get('outputUrl') and not result.get('balance') and not result.get('blocked'):
+                        print(f'Try-on stand-in: model={fal_model.key}; seconds={time.monotonic() - step_started:.1f}; '
+                              f'error={result.get("error")}; now={stand_in.key}', flush=True)
+                        editor, look_used = stand_in, f'fal:{stand_in.key}'
+                        result = await _run_fal_look(client, stand_in, person_content, worn, top_category.strip(), outer_category.strip(),
+                                                     tuck_mode_normalized, seed, slot_categories, slot_options, garment_traits)
                 except Exception:
                     # No look came: it costs the person nothing, whatever the provider bills us.
                     jobs.refund_attempt(device, job_id, fal_tryon.units())
                     raise
                 elapsed = round(time.monotonic() - step_started, 2)
                 steps.append({'step': 'outfit', 'result': result, 'durationSeconds': elapsed})
-                print(f'Try-on timing: stage=outfit; model={fal_model.key}; seconds={elapsed}; '
+                print(f'Try-on timing: stage=outfit; model={editor.key}; seconds={elapsed}; '
                       f'fal_queue={result.get("queueSeconds")}; fal_run={result.get("runSeconds")}; raced={result.get("raced", 1)}; '
                       f'usd={result.get("costUsd")}; error={result.get("error")}; '
                       f'layers={",".join(f"{slot}:{slot_categories.get(slot) or slot}" for slot in fal_tryon.LOOK_ORDER if slot in garments)}; '
@@ -2342,11 +2354,11 @@ async def tryon_generate_look(
                     except Exception as exc:
                         # The look is paid for: it is shown as the editor made it, with a note (below).
                         print(f'Try-on photo protection failed after the call: {type(exc).__name__}', flush=True)
-                retry_model = fal_tryon.drift_retry_model(fal_model, len(garments)) \
+                retry_model = fal_tryon.drift_retry_model(editor, len(garments)) \
                     if not upper and prepared_identity is not None else None
                 if retry_model is not None:
                     current_model, last_frame, used_model = await _retry_if_drifted(
-                        client, fal_model, retry_model, current_model, prepared_identity, timings,
+                        client, editor, retry_model, current_model, prepared_identity, timings,
                         lambda: _run_fal_look(client, retry_model, person_content, garments, top_category.strip(), outer_category.strip(),
                                               tuck_mode_normalized, seed, slot_categories, slot_options, garment_traits, race=1))
                     look_used = f'fal:{used_model.key}'
@@ -2364,7 +2376,7 @@ async def tryon_generate_look(
                     jobs.attempt(device, job_id, fal_tryon.units())
                     step_started = time.monotonic()
                     try:
-                        layered = await _run_fal_layers(client, fal_model, current_model, garments, upper, slot_categories, seed,
+                        layered = await _run_fal_layers(client, editor, current_model, garments, upper, slot_categories, seed,
                                                         base_frame.size if base_frame is not None else None, garment_traits, slot_options)
                     except Exception as exc:
                         # The base look is paid for and stays; only this call failed.
@@ -2372,7 +2384,7 @@ async def tryon_generate_look(
                         layered = {'error': type(exc).__name__}
                     elapsed = round(time.monotonic() - step_started, 2)
                     steps.append({'step': 'layers', 'result': layered, 'durationSeconds': elapsed})
-                    print(f'Try-on timing: stage=layers; model={fal_model.key}; seconds={elapsed}; '
+                    print(f'Try-on timing: stage=layers; model={editor.key}; seconds={elapsed}; '
                           f'usd={layered.get("costUsd")}; error={layered.get("error")}', flush=True)
                     if layered.get('outputUrl'):
                         current_model = layered['outputUrl']

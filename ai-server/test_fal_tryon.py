@@ -181,6 +181,35 @@ class FalClient(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('seed', sent)
         self.assertEqual((sent['image_size'], len(sent['image_urls'])), ('auto_2K', 3))
 
+    async def test_nano_banana_3_gets_its_own_fields_and_reports_its_real_price(self):
+        inline = 'data:image/jpeg;base64,' + 'A' * 64
+        client, calls = queue([{'status': 'COMPLETED'}], {'images': [{'url': inline}], 'description': '', 'usage': {'cost': 0.0547}})
+        result = await fal_tryon.generate(client, fal_tryon.MODELS['nano-banana-3'], 'data:image/jpeg;base64,person',
+                                          ['data:image/jpeg;base64,top'], 'dress the person', 7, poll_seconds=0, frame_size=(756, 1344))
+        self.assertEqual((result['status'], result['outputUrl'], result['costUsd']), ('succeeded', inline, 0.0547), result)
+        self.assertEqual(calls[0][1], 'https://queue.fal.run/google/nano-banana-3/edit')
+        sent = json.loads(calls[0][2])
+        self.assertNotIn('image_size', sent, 'an exact size near one megapixel is billed as 2K')
+        self.assertEqual(sent, {'prompt': 'dress the person', 'image_urls': ['data:image/jpeg;base64,person', 'data:image/jpeg;base64,top'],
+                                'num_images': 1, 'resolution': '1K', 'thinking_level': 'minimal', 'output_format': 'jpeg', 'sync_mode': True})
+
+    async def test_a_photo_the_editor_refuses_is_said_to_be_refused(self):
+        refusal = {'detail': [{'loc': ['body'], 'msg': 'The content could not be processed', 'type': 'content_policy_violation'}]}
+        client, _ = queue([{'status': 'COMPLETED'}], refusal, result_status=422)
+        result = await self.run_look(client, model='nano-banana-3')
+        self.assertTrue(result.get('blocked'), result)
+        self.assertEqual(fal_tryon.user_error(result), fal_tryon.BLOCKED_ERROR)
+        client, _ = queue([{'status': 'COMPLETED', 'error': 'refused', 'error_type': 'content_policy_violation'}])
+        self.assertTrue((await self.run_look(client, model='nano-banana-3')).get('blocked'))
+
+    async def test_a_deadline_holds_in_the_queue_too(self):
+        client, calls = queue([{'status': 'IN_QUEUE'}])
+        with patch.object(fal_tryon, '_now', side_effect=[0, 61]):
+            result = await fal_tryon.generate(client, fal_tryon.MODELS['nano-banana-3'], 'data:image/jpeg;base64,person', [], 'x', 7,
+                                              poll_seconds=0, max_wait_seconds=60, max_queue_seconds=60)
+        self.assertTrue(result.get('timeout'), result)
+        self.assertEqual(calls[-1][0], 'PUT', 'cancelled while still in the queue, so it is not billed')
+
     async def test_seedreams_image_comes_inside_its_result(self):
         inline = 'data:image/jpeg;base64,' + 'A' * 64
         client, calls = queue([{'status': 'COMPLETED'}], {'images': [{'url': inline, 'content_type': 'image/jpeg'}]})
@@ -379,6 +408,15 @@ class Choice(unittest.TestCase):
             self.assertEqual(fal_tryon.model_for('final', 2).key, 'seedream-4.5')
         with patch.dict(os.environ, {'TRYON_FAL_MODEL': 'unknown-model'}):
             self.assertEqual(fal_tryon.model_for('draft', 2).key, fal_tryon.DEFAULT_MODEL)
+
+    def test_another_editor_stands_in_only_when_named_different_and_large_enough(self):
+        banana = fal_tryon.MODELS['nano-banana-3']
+        self.assertIsNone(fal_tryon.fallback_model(banana, 3), 'off unless named')
+        with patch.dict(os.environ, {'TRYON_FAL_FALLBACK_MODEL': 'seedream-5-flash'}):
+            self.assertEqual(fal_tryon.fallback_model(banana, 9).key, 'seedream-5-flash')
+            self.assertIsNone(fal_tryon.fallback_model(fal_tryon.MODELS['seedream-5-flash'], 3))
+        with patch.dict(os.environ, {'TRYON_FAL_FALLBACK_MODEL': 'bria-tryon'}):
+            self.assertIsNone(fal_tryon.fallback_model(banana, 4), 'it must take every garment')
 
     def test_every_editor_stays_within_five_rubles_a_look(self):
         # 5 RUB at 84 RUB/$ is $0.059. The per-megapixel models are priced for
@@ -782,6 +820,42 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
     async def test_an_unknown_drift_is_no_reason_to_pay_again(self):
         await self.drifting_look([None])
         self.assertEqual(self.generate.await_count, 1)
+
+    async def look_with_a_stand_in(self, answers, request='request_000000000001'):
+        self.generate.side_effect = answers
+        with patch.dict(os.environ, {'TRYON_FAL_MODEL': 'nano-banana-3', 'TRYON_FAL_FALLBACK_MODEL': 'seedream-5-flash'}):
+            return await self.look(request=request)
+
+    async def test_when_the_editor_fails_another_makes_the_look_for_the_same_charge(self):
+        made = dict(self.generate.return_value)
+        for number, failure in enumerate(({'error': 'fal timeout', 'timeout': True}, {'error': 'fal result failed (500)'}), start=1):
+            with self.subTest(failure=failure):
+                self.generate.reset_mock()
+                result = await self.look_with_a_stand_in([failure, made], request=f'request_00000000001{number}')
+                self.assertEqual(result['status'], 'succeeded', result)
+                first, second = self.generate.await_args_list
+                self.assertEqual((first.args[1].key, second.args[1].key), ('nano-banana-3', 'seedream-5-flash'))
+                self.assertEqual(first.args[2:5], second.args[2:5], 'the same photo, garments and prompt')
+                self.assertEqual((first.kwargs['max_wait_seconds'], first.kwargs['max_queue_seconds']), (60, 60),
+                                 'the first one is not waited for as long as when there is no other')
+                self.assertEqual(result['modelUsed'], 'fal:seedream-5-flash')
+                self.assertEqual(result['creditsCharged'], 1)
+                self.assertEqual(access.spent_today('masha'), number)
+
+    async def test_an_empty_balance_or_a_refused_photo_goes_to_no_other_editor(self):
+        for number, (flag, message) in enumerate((('balance', fal_tryon.BALANCE_ERROR), ('blocked', fal_tryon.BLOCKED_ERROR)), start=1):
+            with self.subTest(flag=flag):
+                self.generate.reset_mock()
+                result = await self.look_with_a_stand_in([{'error': 'no', flag: True}], request=f'request_00000000002{number}')
+                self.assertEqual((result['status'], result['error']), ('failed', message))
+                self.assertEqual(self.generate.await_count, 1)
+                self.assertEqual(access.spent_today('masha'), 0)
+
+    async def test_when_both_editors_fail_the_look_costs_nothing(self):
+        result = await self.look_with_a_stand_in([{'error': 'down'}, {'error': 'down too'}])
+        self.assertEqual((result['status'], result['error']), ('failed', fal_tryon.FAILED_ERROR))
+        self.assertEqual(self.generate.await_count, 2)
+        self.assertEqual(access.spent_today('masha'), 0)
 
     async def layered_look(self, **extra):
         return await app.tryon_generate_look(

@@ -4,6 +4,8 @@ The editors below
 take the photo and every garment in one request for a few cents per look:
 
     key             model on fal                           price per look
+    nano-banana-3   Google Nano Banana 3 edit, 1K          $0.055-0.063 by tokens, up to 9 garments
+    seedream-5-flash ByteDance Seedream 5.0 Flash edit     $0.027 flat, up to 9 garments
     seedream-5-lite ByteDance Seedream 5.0 Lite edit       $0.035 flat, up to 9 garments
     bria-tryon      Bria FIBO-Edit 1.5 virtual try-on      $0.04 flat, up to 3 garments
     seedream-4.5    ByteDance Seedream 4.5 edit            $0.04 flat, up to 9 garments
@@ -61,6 +63,9 @@ MODELS = {model.key: model for model in (
     Model('seedream-5-lite', 'fal-ai/bytedance/seedream/v5/lite/edit', 'seedream', 9, flat_usd=0.035, seeded=False),
     # Measured 2026-10-06: 20-25 s against Lite's 40-110 s; not yet compared for quality across looks.
     Model('seedream-5-flash', 'bytedance/seedream/v5/flash/edit', 'seedream', 9, flat_usd=0.027, seeded=False),
+    # Measured 2026-12-26: 10-18 s, the pose kept on 12 looks of 12 (Flash 14 of 17). Billed by tokens: a look at 1K
+    # cost $0.055-0.063, at 2K $0.078-0.083, and on an iPhone's screen the two look alike.
+    Model('nano-banana-3', 'google/nano-banana-3/edit', 'gemini', 9, flat_usd=0.058, seeded=False),
     Model('bria-tryon', 'bria/fibo-edit-1.5/virtual-try-on', 'bria', 3, flat_usd=0.04),
     Model('seedream-4.5', 'fal-ai/bytedance/seedream/v4.5/edit', 'seedream', 9, flat_usd=0.04),
     Model('seedream-4', 'fal-ai/bytedance/seedream/v4/edit', 'seedream', 9, flat_usd=0.03),
@@ -120,6 +125,28 @@ def drift_retry_model(model, garment_count):
     if retry is None or retry.key == model.key or garment_count > retry.max_garments:
         return None
     return retry
+
+
+def fallback_model(model, garment_count):
+    """The editor that makes the look when `model` could not (TRYON_FAL_FALLBACK_MODEL, off unless named), or None.
+
+    One provider's bad hour does not close the fitting room. Never the same editor, and it must take every garment.
+    """
+    stand_in = MODELS.get(os.getenv('TRYON_FAL_FALLBACK_MODEL', '').strip().lower())
+    if stand_in is None or stand_in.key == model.key or garment_count > stand_in.max_garments:
+        return None
+    return stand_in
+
+
+def fallback_seconds():
+    """How long an editor with a stand-in may queue, and then run, before the look goes to the other one (TRYON_FAL_FALLBACK_SECONDS).
+
+    Nano Banana 3 took 10-18 s: at a minute something is wrong, and the user should not wait three.
+    """
+    try:
+        return max(20, int(os.getenv('TRYON_FAL_FALLBACK_SECONDS', '60')))
+    except ValueError:
+        return 60
 
 
 def drift_limit():
@@ -228,6 +255,14 @@ def payload(model, person_url, garment_urls, prompt, seed, frame_size=None):
         if prompt:
             body['instruction'] = prompt
         return body
+    if model.family == 'gemini':
+        # 1K keeps the photo's own shape, a tall phone screenshot's too; an exact `image_size` of 768x1360 was
+        # billed as 2K ($0.075 against $0.055). Its safety settings stay at fal's default.
+        body = {'prompt': prompt, 'image_urls': [person_url, *garment_urls], 'num_images': 1, 'resolution': '1K',
+                'thinking_level': 'minimal', 'output_format': 'jpeg'}
+        if inline_result():
+            body['sync_mode'] = True
+        return body
     body = {'prompt': prompt, 'image_urls': [person_url, *garment_urls], 'num_images': 1,
             'enable_safety_checker': safety}
     if model.seeded:
@@ -245,7 +280,7 @@ def payload(model, person_url, garment_urls, prompt, seed, frame_size=None):
 
 
 def inline_result():
-    """Seedream's image comes inside its result as a data URI (`sync_mode`), TRYON_FAL_INLINE=off for a file URL.
+    """The image of Seedream and Nano Banana comes inside its result as a data URI (`sync_mode`), TRYON_FAL_INLINE=off for a file URL.
 
     The file was a second request to fal's CDN on a fresh connection after the
     result, 0.4-0.6 s before its first byte; inline, the same image comes with
@@ -253,6 +288,13 @@ def inline_result():
     output in its request history.
     """
     return os.getenv('TRYON_FAL_INLINE', 'on').strip().lower() not in ('0', 'off', 'false', 'no')
+
+
+def _billed_usd(output):
+    """What a model billed by tokens says the look cost, or None."""
+    usage = output.get('usage')
+    cost = usage.get('cost') if isinstance(usage, dict) else None
+    return round(cost, 4) if isinstance(cost, (int, float)) and cost > 0 else None
 
 
 def _image_url(output):
@@ -267,12 +309,18 @@ def _image_url(output):
     return None
 
 
+# fal's error type for a photo or a prompt the model's own filter refused.
+REFUSED = 'content_policy_violation'
+
+
 def _failure(response, stage):
     text = response.text[:400]
     lowered = text.lower()
     result = {'error': f'fal {stage} failed ({response.status_code})', 'detail': text}
     if response.status_code in (402, 403) and ('balance' in lowered or 'locked' in lowered):
         result['balance'] = True
+    if REFUSED in lowered:
+        result['blocked'] = True
     return result
 
 
@@ -306,7 +354,7 @@ def hedge_seconds():
 
 
 async def generate(client, model, person_url, garment_urls, prompt, seed, max_wait_seconds=None, poll_seconds=1.0,
-                   frame_size=None, race=None):
+                   frame_size=None, race=None, max_queue_seconds=None):
     """One look from the first of several identical requests to come back.
 
     Seedream 5.0 Lite's own run time spread from 40 to 110 seconds on the same
@@ -320,7 +368,7 @@ async def generate(client, model, person_url, garment_urls, prompt, seed, max_wa
     # `race` fixes the number of requests and sends no hedge: a retry of our own is one request.
     count, hedge = (race, 0.) if race else (race_size(), hedge_seconds())
     run = lambda: asyncio.ensure_future(_generate_one(client, model, person_url, garment_urls, prompt, seed, max_wait_seconds,
-                                                      poll_seconds, frame_size))
+                                                      poll_seconds, frame_size, max_queue_seconds=max_queue_seconds))
     if count == 1 and not hedge:
         return await run()
     started = _now()
@@ -456,7 +504,7 @@ async def _timed_out(client, queued, headers, last_state):
 
 
 async def _generate_one(client, model, person_url, garment_urls, prompt, seed, max_wait_seconds=None, poll_seconds=1.0,
-                        frame_size=None, image_size=None):
+                        frame_size=None, image_size=None, max_queue_seconds=None):
     """Submit one look to the fal queue and wait for its image URL.
 
     Returns {'status': 'succeeded', 'outputUrl', 'costUsd', 'model'} or
@@ -464,7 +512,7 @@ async def _generate_one(client, model, person_url, garment_urls, prompt, seed, m
     """
     max_wait_seconds = max_wait_seconds or int(os.getenv('TRYON_FAL_MAX_WAIT_SECONDS', '180'))
     # Time in fal's own queue is not the model being slow: it has its own, longer limit.
-    max_queue_seconds = max(max_wait_seconds, int(os.getenv('TRYON_FAL_MAX_QUEUE_SECONDS', '600')))
+    max_queue_seconds = max_queue_seconds or max(max_wait_seconds, int(os.getenv('TRYON_FAL_MAX_QUEUE_SECONDS', '600')))
     headers = {'Authorization': f'Key {api_key()}', 'Content-Type': 'application/json'}
     body = payload(model, person_url, garment_urls, prompt, seed, frame_size)
     if image_size:
@@ -512,7 +560,8 @@ async def _generate_one(client, model, person_url, garment_urls, prompt, seed, m
         if state.get('status') == 'COMPLETED':
             final = state
     if final.get('error'):
-        return {'error': f'fal {final.get("error_type") or "model"} error', 'detail': str(final['error'])[:400]}
+        return {'error': f'fal {final.get("error_type") or "model"} error', 'detail': str(final['error'])[:400],
+                **({'blocked': True} if final.get('error_type') == REFUSED else {})}
     # The image is paid for by now: a dropped connection or a fal 5xx is asked once more.
     for attempt in range(2):
         try:
@@ -537,7 +586,7 @@ async def _generate_one(client, model, person_url, garment_urls, prompt, seed, m
     # Waiting in fal's queue and the model's own work, apart: a slow look is one or the other.
     queue_seconds = round((started_at if started_at is not None else done_at) - submitted_at, 1)
     return {'status': 'succeeded', 'outputUrl': url, 'model': model.key,
-            'costUsd': estimate_usd(model, len(garment_urls)), 'requestId': queued.get('request_id'),
+            'costUsd': _billed_usd(output) or estimate_usd(model, len(garment_urls)), 'requestId': queued.get('request_id'),
             'queueSeconds': queue_seconds, 'runSeconds': round(done_at - submitted_at - queue_seconds, 1)}
 
 
