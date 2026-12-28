@@ -340,7 +340,7 @@ function colorAdvice(items: WardrobeItem[], tips: Tip[], warnings: string[], rea
     push(tips, 5, t('Спокойные нейтральные цвета. Захочешь ярче, добавь одну цветную вещь.'));
   }
   if (accents.length === 1) {
-    push(tips, 4, t('{item} — единственный яркий акцент, остальное спокойное.', { item: named(accents[0].item, t) }));
+    push(tips, 4, t('{item} — яркий акцент образа.', { item: named(accents[0].item, t) }));
   }
   if (accents.length === 2) {
     const distance = hueDistance(accents[0].info.hue, accents[1].info.hue);
@@ -368,7 +368,7 @@ function formalityAdvice(items: WardrobeItem[], context: OutfitContext, tips: Ti
   if (spread >= 3) {
     warnings.push(t('{high} и {low} из разных регистров: одна вещь строгая, другая подчёркнуто простая. Подтяни {low} к остальному образу.', { high: named(highest, t), low: named(lowest, t) }));
   } else if (spread === 2) {
-    push(tips, 3, t('{item} — расслабленная нота: образ не выглядит слишком строгим.', { item: named(lowest, t) }));
+    push(tips, 3, t('{item} — расслабленная нота.', { item: named(lowest, t) }));
   }
   const target = targetFormality(context);
   const average = wearables.reduce((sum, item) => sum + describe(item).formality, 0) / wearables.length;

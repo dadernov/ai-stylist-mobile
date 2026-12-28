@@ -56,8 +56,8 @@ export const planLeft = (plan: Pick<Plan, 'remaining' | 'credits'>, t: T, lang: 
   one: 'Осталась {left} примерка из {total}', few: 'Осталось {left} примерки из {total}', many: 'Осталось {left} примерок из {total}' }), { left: plan.remaining, total: plan.credits });
 
 /**
- * The two lines Profile shows: the headline («Осталось 23 примерки из 25») and when it renews («до 12 января»; for the daily
- * default «на сегодня»). When none is left the headline says so and the second line says when they come back.
+ * The two lines Profile shows: the headline («Осталось 23 примерки») and of how many, until when («из 25, до 12 января»; for
+ * the daily default «из 5 на сегодня»). When none is left the headline says so and the second line says when they come back.
  */
 export function planLines(plan: Plan, t: T, locale: string, now = Date.now()): { headline: string; detail: string } {
   const date = plan.renewsAt ? renewDate(plan.renewsAt, locale, now) : '';
@@ -69,8 +69,8 @@ export function planLines(plan: Plan, t: T, locale: string, now = Date.now()): {
   }
   return {
     // The server's numbers as they are; that a look of several layers takes two is said where the limit is explained.
-    headline: planLeft(plan, t, locale.slice(0, 2)),
-    detail: plan.kind === 'free' ? t('на сегодня') : date ? t('до {date}', { date }) : t('на месяц'),
+    headline: t(plural(plan.remaining, locale.slice(0, 2), { one: 'Осталась {left} примерка', few: 'Осталось {left} примерки', many: 'Осталось {left} примерок' }), { left: plan.remaining }),
+    detail: plan.kind === 'free' ? t('из {total} на сегодня', { total: plan.credits }) : date ? t('из {total}, до {date}', { total: plan.credits, date }) : t('из {total} на месяц', { total: plan.credits }),
   };
 }
 

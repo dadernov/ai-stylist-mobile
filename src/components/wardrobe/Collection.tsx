@@ -386,7 +386,8 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   // The «Поддержка» tag takes the title row's right end: ＋ stays beside the title, «Все вещи» moves under it, after the count.
   const helpRoom = useHelpRoom();
   const allItems = !empty ? <Button variant="link" icon={LayoutGrid} label={t('Все вещи')} onPress={() => setLineupOpen(true)} /> : null;
-  const plus = <IconButton icon={Plus} size={40} label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} />;
+  // An empty wardrobe has its own big «Добавить вещь»: the small ＋ would only squeeze the title.
+  const plus = empty && helpRoom ? null : <IconButton icon={Plus} size={40} label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} />;
   const crowded = Boolean(helpRoom) && width < 390 && !empty;
 
   // The ruler: the list on screen (a section, or the whole collection with its sections' starts as taller ticks); its

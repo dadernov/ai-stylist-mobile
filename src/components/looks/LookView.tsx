@@ -1,7 +1,7 @@
 import { ReactNode, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlertCircle, Heart, Share, X } from 'lucide-react-native';
+import { AlertCircle, Check, Download, Heart, Share, X } from 'lucide-react-native';
 import { PhotoShade } from '../kit/PhotoShade';
 import { PieceStrip, STRIP_H } from '../kit/PieceStrip';
 import { MoreAction, MoreSheet } from '../kit/MoreSheet';
@@ -17,6 +17,7 @@ import { OverlayOutlet } from '../OverlayHost';
 import { AppPressable } from '../AppPressable';
 import { FRAME_ASPECT } from './grid';
 import { LookPicture, StagePicture } from './LookPicture';
+import { PhotoCompare } from '../ResultKit';
 
 export type LookViewProps = {
   visible: boolean;
@@ -29,7 +30,11 @@ export type LookViewProps = {
   lineAlert?: boolean;
   /** Said under the actions: a save's note, an error in words. */
   message?: ReactNode;
-  /** The one main action: «Примерить снова» / «Примерить». */
+  /** «Скачать»: with a photograph, the main action; the try-on again stands beside it. */
+  download?: { saved: boolean; busy: boolean; onPress: () => void } | null;
+  /** «До | После» over the name, when the photo the look was made from is on record. */
+  compare?: { before: boolean; onChange: (before: boolean) => void } | null;
+  /** «Примерить снова» / «Примерить»: the main action of a look with no photograph. */
   primary?: { label: string; onPress: () => void; disabled?: boolean } | null;
   share?: (() => void) | null;
   /** The heart: kept in the favourites (filled) or not. */
@@ -44,7 +49,8 @@ export type LookViewProps = {
 };
 
 /**
- * An opened look, full screen: the photograph large, the name, one plain line, then one primary action, and a row of share, the heart and «Ещё» (every other action as a labelled row).
+ * An opened look, full screen: the photograph large, the name, one plain line, then «Скачать» and «Примерить снова»
+ * as on a fresh result (a look with no photograph: «Примерить»), and a row of share, the heart and «Ещё» (every other action as a labelled row).
  */
 export function LookView(props: LookViewProps) {
   const reduced = useReducedMotion();
@@ -68,7 +74,7 @@ export function LookView(props: LookViewProps) {
 /** Under the picture: the primary, the row of share / heart / «Ещё», and their gaps. */
 const ACTIONS_ROOM = 18 + 52 + 8 + 52 + 20;
 
-function Body({ onClose, picture, name, line, lineAlert, message, primary, share, favourite, more, onPicture, pictureHint }: LookViewProps) {
+function Body({ onClose, picture, name, line, lineAlert, message, download, compare, primary, share, favourite, more, onPicture, pictureHint }: LookViewProps) {
   const t = useT();
   const c = usePalette();
   const { width, height } = useWindowDimensions();
@@ -81,9 +87,11 @@ function Body({ onClose, picture, name, line, lineAlert, message, primary, share
   // A board is no photograph: it stands under the close button, not under the status bar.
   const boardTop = picture && !picture.uri ? insets.top + 58 : 0;
   const pictureHeight = Math.round(Math.min(wide / aspect, room - boardTop));
+  // With room to spare the photo stands lower, so the head clears the status bar; a tall photo keeps to the top.
+  const drop = picture?.uri ? Math.max(0, Math.min(insets.top, room - pictureHeight)) : 0;
   // On a tall phone the photo leaves room under the actions: the look's pieces stand there, a tap opens their list.
   const details = more.find(action => action.key === 'details');
-  const pieces = picture?.uri && details && picture.items.length && room - pictureHeight >= STRIP_H + 24 ? picture.items : null;
+  const pieces = picture?.uri && details && picture.items.length && room - pictureHeight - drop >= STRIP_H + 24 ? picture.items : null;
   const caption = (
     <View style={styles.caption} accessible accessibilityLabel={[name, line].filter(Boolean).join('. ')}>
       <Text accessibilityRole="header" style={[TYPE.title, display(name), { color: c.ink }]} numberOfLines={2}>{name}</Text>
@@ -98,20 +106,27 @@ function Body({ onClose, picture, name, line, lineAlert, message, primary, share
   return <>
     <ScrollView style={styles.fill} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       {picture ? (
-        <View style={{ width: wide, height: pictureHeight, alignSelf: 'center', marginTop: boardTop }}>
+        <View style={{ width: wide, height: pictureHeight, alignSelf: 'center', marginTop: boardTop + drop }}>
           <LookPicture picture={picture} width={wide} height={pictureHeight} onPress={onPicture} accessibilityHint={pictureHint} />
           {/* The status bar over a light photo, and the name on a soft shade at its foot. */}
           {picture.uri ? <>
-            <PhotoShade edge="top" style={{ top: 0, height: insets.top + 64 }} />
+            {drop ? <PhotoShade edge="top" strength={1.67} style={{ top: 0, height: 40 }} /> : <PhotoShade edge="top" style={{ top: 0, height: insets.top + 64 }} />}
             <PhotoShade edge="bottom" style={{ bottom: 0, height: Math.min(220, Math.round(pictureHeight * 0.42)) }} />
-            <View pointerEvents="none" style={styles.onFoot}>{caption}</View>
+            <View pointerEvents="box-none" style={styles.onFoot}>
+              {compare ? <View style={styles.compare}><PhotoCompare before={compare.before} onChange={compare.onChange} /></View> : null}
+              {caption}
+            </View>
           </> : null}
         </View>
       ) : null}
       {/* A look without a photograph: its board above, the name under it. */}
       {!picture ? <View style={[styles.gutters, { paddingTop: insets.top + 60 }]}>{caption}</View> : !picture.uri ? <View style={[styles.gutters, styles.under]}>{caption}</View> : null}
       <View style={styles.gutters}>
-        {primary ? <Button label={primary.label} onPress={primary.onPress} disabled={primary.disabled} style={styles.primary} /> : null}
+        <View style={[styles.row, styles.primary]}>
+          {download ? <Button label={t(download.saved ? 'Скачано' : 'Скачать')} icon={width < 360 ? undefined : download.saved ? Check : Download} busy={download.busy} onPress={download.onPress}
+            compact={width < 390} style={styles.grow} /> : null}
+          {primary ? <Button variant={download ? 'secondary' : 'primary'} label={primary.label} onPress={primary.onPress} disabled={primary.disabled} compact={Boolean(download)} style={styles.grow} /> : null}
+        </View>
         <View style={styles.row}>
           {share ? <IconButton icon={Share} size={52} label={t('Поделиться')} onPress={share} /> : null}
           {favourite ? <IconButton icon={Heart} size={52} label={t(favourite.saved ? 'В избранном' : 'В избранное')} selected={favourite.saved} busy={favourite.busy}
@@ -139,6 +154,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 24, width: '100%', maxWidth: 700, alignSelf: 'center' },
   gutters: { paddingHorizontal: 20 },
   under: { paddingTop: 16 },
+  compare: { alignSelf: 'flex-start', marginBottom: 10 },
   onFoot: { position: 'absolute', left: 20, right: 20, bottom: 14 },
   caption: { gap: 4 },
   lineRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

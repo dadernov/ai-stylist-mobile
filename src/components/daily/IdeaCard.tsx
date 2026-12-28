@@ -13,8 +13,8 @@ import { display, font } from '../kit/text';
 
 /** The board's height on a phone of this width: nearly square, never taller than a usual phone's half. */
 export const ideaBoardHeight = (width: number) => Math.round(Math.min(width * 0.94, 440));
-/** Under the board: the gap, the name (one line), the line (two lines, always the same height), the buttons, the gap to the next card. */
-const TEXT = 14 + 28 + 4 + 42;
+/** Under the board: the gap, then the name on two lines and the line on one, or the name on one and the line on two, the buttons, the gap to the next card. */
+const TEXT = 14 + 56 + 4 + 22;
 const ACTIONS = 14 + 52;
 const GAP = 40;
 /** A card's whole height: fixed, so the feed lays out without measuring (FlatList getItemLayout). */

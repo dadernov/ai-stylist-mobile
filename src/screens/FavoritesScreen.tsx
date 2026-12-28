@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Download, Heart, Pencil, PersonStanding, Shirt, Trash2 } from 'lucide-react-native';
+import { Heart, Pencil, PersonStanding, Shirt, Trash2 } from 'lucide-react-native';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTryOnJobs } from '../components/TryOnJobsContext';
@@ -198,10 +198,8 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
 
   const pictureUri = before && beforeUri ? beforeUri : openTryOn;
   const more: MoreAction[] = open ? [
-    ...(openTryOn ? [{ key: 'download', icon: Download, label: t(gallery.status === 'saved' ? 'Скачано' : 'Скачать'), disabled: gallery.status === 'saving', onPress: () => { void gallery.save(); } }] : []),
     { key: 'edit', icon: Pencil, label: t('Изменить'), onPress: () => setEditing(true) },
     { key: 'details', icon: Shirt, label: t('Вещи и советы'), onPress: () => setDetails(true) },
-    ...(beforeUri && openTryOn ? [{ key: 'compare', icon: ArrowLeftRight, label: t(before ? 'Показать примерку' : 'Показать фото до'), onPress: () => setBefore(value => !value) }] : []),
     { key: 'remove', icon: Trash2, label: t(open.joined ? 'Убрать примерку' : 'Удалить'), danger: true, onPress: () => handleRemove(open.id) }
   ] : [];
   const width20 = width - 40;
@@ -234,6 +232,8 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
         picture={open ? { key: `${open.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: before ? undefined : pictureUri ? shapes(pictureUri) : null, items: openItems, label: lookTitle(open, openItems, t) } : null}
         name={open ? lookTitle(open, openItems, t) : ''}
         line={open ? (openTryOn && openAt ? t('Примерка от {date}', { date: formatLookDate(openAt, localeFor(lang)) }) : openTryOn ? '' : `${t('Без примерки')}. ${t('Вещей: {count}', { count: openItems.length })}`) : ''}
+        download={openTryOn ? { saved: gallery.status === 'saved', busy: gallery.status === 'saving', onPress: () => { void gallery.save(); } } : null}
+        compare={beforeUri && openTryOn ? { before, onChange: setBefore } : null}
         primary={open && openTryable ? { label: t(openTryOn ? 'Примерить снова' : 'Примерить'), onPress: () => confirm.ask(openItems.map(item => item.name), () => tryOnLook(open), !openTryOn) } : null}
         share={open && openTryOn ? () => sharing.offer({ uri: openTryOn, items: openItems, title: open.title }) : null}
         favourite={open ? { saved: true, onPress: () => handleRemove(open.id) } : null}

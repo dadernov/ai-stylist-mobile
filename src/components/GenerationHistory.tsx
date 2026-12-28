@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { ArrowLeftRight, Download, Images, RefreshCw, Shirt } from 'lucide-react-native';
+import { Images, RefreshCw, Shirt } from 'lucide-react-native';
 import { TRYON_SECTIONS } from '../domain/accessories';
 import { WardrobeItem } from '../data/mock';
 import { formatLookDate } from '../domain/lookDate';
@@ -134,9 +134,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
   const pictureUri = before && selected?.sourceUri ? selected.sourceUri : readable;
   const warning = selected?.result?.warning;
   const more: MoreAction[] = selected ? [
-    ...(selected.result ? [{ key: 'download', icon: Download, label: t(gallery.status === 'saved' ? 'Скачано' : 'Скачать'), disabled: gallery.status === 'saving', onPress: () => { void gallery.save(); } }] : []),
     { key: 'details', icon: Shirt, label: t('Вещи и советы'), onPress: () => setDetails(true) },
-    ...(selected.result && selected.sourceUri ? [{ key: 'compare', icon: ArrowLeftRight, label: t(before ? 'Показать примерку' : 'Показать фото до'), onPress: () => setBefore(value => !value) }] : []),
     ...(selected.status === 'retry' ? [{ key: 'check', icon: RefreshCw, label: t('Проверить результат'), disabled: checkingId === selected.id, onPress: () => check(selected) }] : [])
   ] : [];
   const filterName = itemId ? `${t('Вещь в образе')}: ${labels[itemId] || ''}` : null;
@@ -163,6 +161,8 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
       name={selected ? nameOf(selected) : ''}
       line={selected ? (selected.status === 'succeeded' ? t('Примерка от {date}', { date: when(selected) }) : [status(selected), selected.error ? t(selected.error) : ''].filter(Boolean).join('. ')) : ''}
       lineAlert={selected ? selected.status === 'failed' || selected.status === 'retry' : false}
+      download={selected?.result ? { saved: gallery.status === 'saved', busy: gallery.status === 'saving', onPress: () => { void gallery.save(); } } : null}
+      compare={selected?.result && selected.sourceUri ? { before, onChange: setBefore } : null}
       primary={selected ? { label: t('Примерить снова'), disabled: !canRepeat, onPress: () => confirm.ask(pieces.map(piece => piece.name), () => again(selected)) } : null}
       share={selected?.result ? () => sharing.offer({ uri: selected.result!.imageUri, items: pieces.flatMap(piece => piece.item ? [piece.item] : []), title: selected.name }) : null}
       favourite={selected?.result ? { saved: save.saved, busy: save.busy, onPress: () => { void save.toggle(); } } : null}

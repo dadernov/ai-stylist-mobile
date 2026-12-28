@@ -32,8 +32,9 @@ assert.match(read('components/looks/LooksGrid.tsx'), /getItemLayout/, 'rows of o
 assert.match(read('components/looks/LookView.tsx'), /<MoreSheet /, '«Ещё» holds the rest');
 assert.match(read('components/looks/LookView.tsx'), /<OverlayOutlet \/>/, 'app-wide windows show over the opened look');
 // Every action that was on the frame's tools is somewhere: the primary, share and the heart on the look, the rest in «Ещё».
-for (const key of ["'download'", "'edit'", "'details'", "'compare'", "'remove'"]) assert.ok(screen.includes(`key: ${key}`), `favourites: ${key}`);
-for (const key of ["'download'", "'details'", "'compare'", "'check'"]) assert.ok(history.includes(`key: ${key}`), `try-ons: ${key}`);
+for (const key of ["'edit'", "'details'", "'remove'"]) assert.ok(screen.includes(`key: ${key}`), `favourites: ${key}`);
+for (const source of [screen, history]) { assert.match(source, /download=\{/, '«Скачать» in sight'); assert.match(source, /compare=\{/, '«До | После» on the photo'); }
+for (const key of ["'details'", "'check'"]) assert.ok(history.includes(`key: ${key}`), `try-ons: ${key}`);
 assert.match(screen, /key: 'remove'[^}]*danger: true/, 'deleting is labelled and marked');
 assert.match(screen, /handleRemove\(/, 'delete asks first');
 assert.match(screen, /<LookEditor/, 'rename and change the pieces');
