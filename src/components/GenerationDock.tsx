@@ -84,6 +84,9 @@ const fits = (item: WardrobeItem) => Boolean(item.imageUri) && tryOnSection(item
 const resultOf = (job?: TryOnJob) => job?.status === 'succeeded' && job.result ? reanchorTryOnUri(job.result.imageUri) || job.result.imageUri : null;
 const garmentsName = (items: { name: string }[]) => items.map(item => item.name).join(' + ');
 const titleOf = (job: TryOnJob) => job.name || garmentsName(job.garments || []);
+/** The look's name in words, as every screen says it: «Блуза и юбка», never «Блуза + Юбка». */
+const lookTitle = (job: TryOnJob, items: WardrobeItem[], and: string) =>
+  coverLines(job.name, items.filter(item => job.itemIds.includes(item.id)), and, job.garments).title || titleOf(job);
 
 /**
  * Try-ons live above every screen: "Try on" opens the big window, the cross
@@ -245,7 +248,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
       void notifyLookReady(t('Образ готов'), t('Загляни посмотреть, как получилось.'));
       // It is revealing right there on the screen: nothing lands on top of that moment.
       if (inlineRef.current === job.id) continue;
-      const show = () => setReady({ id: job.id, title: titleOf(job), uri, at: Date.now() });
+      const show = () => setReady({ id: job.id, title: lookTitle(job, items, t('и')), uri, at: Date.now() });
       if (isRemoteUri(uri)) void Image.prefetch(uri).catch(() => false).then(show); else show();
     }
   }, [jobs]);
@@ -561,7 +564,7 @@ function RunningStrip({ jobs, items, bottom, modelUri, startedAt, onOpen, onDism
   const elapsed = Math.max(0, (now - (startedAt[job.id] || job.createdAt)) / 1000);
   // The same number as on the big window's picture: one ledger for the try-on, it never goes back.
   const percent = pending ? progressText(progressLedger.advance(job.id, progressTarget(elapsed, job.progress?.stage), now), false) : 100;
-  const name = coverLines(job.name, items.filter(item => job.itemIds.includes(item.id)), t('и'), job.garments).title || titleOf(job);
+  const name = lookTitle(job, items, t('и'));
   const others = jobs.length - 1;
   const line = pending ? `${tryOnLine(job.id, job.progress, t)}, ${percent} %` : result ? t('Нажми, чтобы посмотреть') : t('Нажми, чтобы узнать почему');
   const head = pending ? name : result ? t('Образ готов') : t('Не получилось примерить');

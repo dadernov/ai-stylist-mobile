@@ -776,7 +776,6 @@ export const en: Record<string, string> = {
   'Монохром вытягивает силуэт': 'Monochrome lengthens the silhouette',
   'Открыть образ': 'Open the look',
   'Без примерки': 'Not tried on',
-  'Стилист подбирает образы для «{event}»…': 'The stylist is putting looks together for “{event}”…',
   'Советы': 'Tips',
   'Фото вещей и твоё фото': 'Photos of your clothes and of you',
   'Чьи фото можно загружать': 'Whose photos you may upload',
@@ -1086,4 +1085,5 @@ export const en: Record<string, string> = {
   'из {total} на сегодня': 'of {total} for today',
   'из {total}, до {date}': 'of {total}, until {date}',
   'из {total} на месяц': 'of {total} for the month',
+  'Стилист подбирает образы…': 'The stylist is putting looks together…',
 };

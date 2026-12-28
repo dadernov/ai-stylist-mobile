@@ -157,7 +157,7 @@ export function GenerationHistory({ items, itemId, onFilter, onOpenItem, onTryOn
 
     {/* The opened try-on, full screen; its sheets and viewers are drawn inside it. */}
     <LookView visible={Boolean(current)} onClose={close}
-      picture={selected ? { key: `${selected.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: pictureUri && !before ? shapes(pictureUri) : undefined, items: piecesOf(selected), label: nameOf(selected) } : null}
+      picture={selected ? { key: `${selected.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: readable ? shapes(readable) : undefined, items: piecesOf(selected), label: nameOf(selected) } : null}
       name={selected ? nameOf(selected) : ''}
       line={selected ? (selected.status === 'succeeded' ? t('Примерка от {date}', { date: when(selected) }) : [status(selected), selected.error ? t(selected.error) : ''].filter(Boolean).join('. ')) : ''}
       lineAlert={selected ? selected.status === 'failed' || selected.status === 'retry' : false}

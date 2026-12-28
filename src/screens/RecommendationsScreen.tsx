@@ -433,7 +433,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     }
     if (row.kind === 'search') return <View style={[styles.searchRow, { height: SEARCH_ROW }]}>
       <ActivityIndicator size="small" color={c.soft} />
-      <Text style={[font('regular'), styles.body, { color: c.soft }]}>{t('Стилист подбирает образы для «{event}»…', { event: occasionWord })}</Text>
+      <Text style={[font('regular'), styles.body, { color: c.soft }]}>{t('Стилист подбирает образы…')}</Text>
     </View>;
     return <View style={[styles.endRow, { height: END_ROW }]}>
       <Text style={[TYPE.title, display(), { color: c.ink }]}>{t(endKind === 'gaps' ? 'Не хватает вещей' : 'Скрытые образы')}</Text>

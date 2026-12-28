@@ -229,7 +229,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
 
       {/* The opened look, full screen; its sheets and viewers are drawn inside it. */}
       <LookView visible={Boolean(current)} onClose={close}
-        picture={open ? { key: `${open.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: before ? undefined : pictureUri ? shapes(pictureUri) : null, items: openItems, label: lookTitle(open, openItems, t) } : null}
+        picture={open ? { key: `${open.id}${before ? ':before' : ''}`, uri: pictureUri, aspect: openTryOn ? shapes(openTryOn) : null, items: openItems, label: lookTitle(open, openItems, t) } : null}
         name={open ? lookTitle(open, openItems, t) : ''}
         line={open ? (openTryOn && openAt ? t('Примерка от {date}', { date: formatLookDate(openAt, localeFor(lang)) }) : openTryOn ? '' : `${t('Без примерки')}. ${t('Вещей: {count}', { count: openItems.length })}`) : ''}
         download={openTryOn ? { saved: gallery.status === 'saved', busy: gallery.status === 'saving', onPress: () => { void gallery.save(); } } : null}
