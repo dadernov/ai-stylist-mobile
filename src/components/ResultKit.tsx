@@ -65,16 +65,17 @@ export function ResultActions({ gallery, save, onAgain, againDisabled, onUnsave 
   const t = useT();
   const { colors } = useTheme();
   // The same two buttons as the try-on tab's result (52 pt, the primary filled); a narrow phone drops their icons so every word stays whole.
-  const narrow = useWindowDimensions().width < 360;
+  const { width } = useWindowDimensions();
+  const narrow = width < 360, tight = width < 390;
   const message = gallery.message || (save.failed ? t('Не удалось сохранить образ. Проверь интернет и место на устройстве.') : null);
   return (
     <View style={styles.actions}>
       <View style={styles.row}>
         <Button label={t(save.saved ? 'В избранном' : 'В избранное')} accessibilityLabel={t(save.saved ? 'В избранном' : 'В избранное')}
-          icon={narrow ? undefined : Heart} marked={save.saved} busy={save.busy} variant={save.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.cell}
+          icon={narrow ? undefined : Heart} marked={save.saved} busy={save.busy} variant={save.saved ? 'secondary' : 'primary'} compact={tight} style={styles.cell}
           onPress={() => { if (save.saved && onUnsave) onUnsave(); else void save.toggle(); }} />
         <Button variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} accessibilityLabel={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')}
-          icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download} busy={gallery.status === 'saving'} compact={narrow} style={styles.cell}
+          icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download} busy={gallery.status === 'saving'} compact={tight} style={styles.cell}
           onPress={() => { void gallery.save(); }} />
       </View>
       <Button variant="link" label={t('Примерить снова')} disabled={againDisabled} onPress={onAgain} style={styles.again} />
@@ -106,12 +107,12 @@ export function PhotoCompare({ before, onChange }: { before: boolean; onChange: 
   );
 }
 
-/** The controls that stand on every result photo: «До | После» on the left; share, and what else this screen has, on the right. */
-export function ResultPhotoControls({ onShare, compare, children }: { onShare?: () => void; compare?: { before: boolean; onChange: (before: boolean) => void }; children?: ReactNode }) {
+/** The controls in a result photo's top right corner: share, and what else this screen has. «До | После» stands over the caption, off the face. */
+export function ResultPhotoControls({ onShare, children }: { onShare?: () => void; children?: ReactNode }) {
   const t = useT();
   return (
     <View pointerEvents="box-none" style={styles.controls}>
-      {compare ? <PhotoCompare before={compare.before} onChange={compare.onChange} /> : <View />}
+      <View />
       <View style={styles.controlsRight}>
         {children}
         {onShare ? <IconButton onPhoto icon={Share2} label={t('Поделиться')} onPress={onShare} /> : null}

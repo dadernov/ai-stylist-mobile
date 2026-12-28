@@ -57,7 +57,7 @@ import { HistoryRow, HistorySheet } from './tryon/HistorySheet';
 import { SupportLink } from './beta/SupportLink';
 
 /** Short sentences on one line; what is not known is left out. */
-const say = (...parts: Array<string | undefined>) => parts.filter(Boolean).join('. ');
+const say = (...parts: Array<string | undefined>) => parts.filter(Boolean).map(part => part!.replace(/[.。]$/, '')).join('. ');
 
 type Props = {
   items: WardrobeItem[];
@@ -247,6 +247,7 @@ function FittingStart({ items, modelUri, entries, selection, picker, tryOnLabel,
 
   const selectedIds = useMemo(() => selection.map(item => item.id), [selection]);
   const count = selection.length;
+  const short = windowHeight < 700;
   // The app was asked and found nothing to put together: the plain button again, until the choice changes.
   const [nothingFor, setNothingFor] = useState<string | null>(null);
   const choiceKey = selectedIds.join(',');
@@ -274,7 +275,8 @@ function FittingStart({ items, modelUri, entries, selection, picker, tryOnLabel,
       : !count && offer ? { label: t('Подобрать за меня'), onPress: pickForMe, hint: say(t('Отметь вещи или возьми готовый образ на сегодня'), windowHeight < 700 ? '' : left), disabled: false }
       : !count ? { label: t('Примерить'), onPress: onTryOn, hint: say(t('Выбери верх, низ, обувь или сумку'), windowHeight < 700 ? '' : left), disabled: true }
         // On a short phone the grid keeps the room the time would take; what to do is always said.
-        : { label: narrowBar ? t('Примерить {count}', { count }) : tryOnLabel, onPress: onTryOn, hint: say(layersHint ? t('Образ в несколько слоёв считается за две.') : windowHeight < 700 ? '' : t('≈ 1 минута'), left), disabled: false };
+        : { label: narrowBar ? t('Примерить {count}', { count }) : tryOnLabel, onPress: onTryOn, hint: say(layersHint ? t('Образ в несколько слоёв считается за две.') : short ? '' : t('≈ 1 минута'), layersHint && short ? '' : left), disabled: false };
+  const chosenRow = count > 0 && !spent;
   // On a narrow phone two links go under the title, so neither is squeezed; one keeps to the title's line. The «Поддержка»
   // tag takes the row's right end: the links always go under the title then (as «Все вещи» in the wardrobe).
   const narrow = windowWidth < 360;
@@ -305,9 +307,9 @@ function FittingStart({ items, modelUri, entries, selection, picker, tryOnLabel,
         {error ? <View style={styles.errorLine}><AlertCircle size={15} strokeWidth={1.75} color={c.accent} /><Text style={[font('regular'), styles.errorText, { color: c.ink }]} numberOfLines={2}>{error}</Text></View> : null}
         {error ? <SupportLink error={error} screen="tryon-tab" /> : null}
         {/* What is chosen, in one place whatever category is open above; the app completes it or offers another look. */}
-        {count && !spent ? <ChosenRow items={selection} thumbs={windowHeight >= 700} onRemove={onToggle}
+        {chosenRow ? <ChosenRow items={selection} thumbs={!short} note={action.hint} onRemove={onToggle}
           action={offer ? { label: t(offer === 'another' ? 'Другой вариант' : 'Дополнить образ'), onPress: pickForMe } : undefined} /> : null}
-        {action.hint ? <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={2}>{action.hint}</Text> : null}
+        {action.hint && !(chosenRow && short) ? <Text style={[font('regular'), styles.hint, { color: c.soft }]} numberOfLines={2}>{action.hint}</Text> : null}
         <View style={styles.barRow}>
           {count && !(spent && more.status !== 'none') ? <Button variant="secondary" label={t('Сбросить')} onPress={onClear} compact={narrow} style={styles.clear} /> : null}
           <Button label={action.label} onPress={action.onPress} disabled={action.disabled} busy={action.busy} icon={action.icon} compact={narrow}
@@ -465,10 +467,10 @@ function TryOnView({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
             {message ? <SupportLink error={message} screen="tryon-tab" style={styles.bleedStylist} /> : <StylistLine facts={stylistFacts} style={styles.bleedStylist} />}
             <View style={styles.pair}>
               <Button label={t(favorite.saved ? 'В избранном' : 'В избранное')} icon={narrow ? undefined : Heart} marked={favorite.saved} busy={favorite.busy}
-                variant={favorite.saved ? 'secondary' : 'primary'} compact={narrow} style={styles.even}
+                variant={favorite.saved ? 'secondary' : 'primary'} compact={windowWidth < 390} style={styles.even}
                 accessibilityLabel={t(favorite.saved ? 'В избранном' : 'В избранное')} onPress={() => { void favorite.toggle(); }} />
               <Button variant="secondary" label={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} icon={narrow ? undefined : gallery.status === 'saved' ? Check : Download}
-                busy={gallery.status === 'saving'} compact={narrow} style={styles.even}
+                busy={gallery.status === 'saving'} compact={windowWidth < 390} style={styles.even}
                 accessibilityLabel={t(gallery.status === 'saved' ? 'Скачано' : 'Скачать')} onPress={() => { void gallery.save(); }} />
             </View>
             <View style={styles.bleedLinks}>

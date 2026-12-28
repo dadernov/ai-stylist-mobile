@@ -11,7 +11,7 @@ import { TryOnOptions } from './TryOnOptions';
 import { WardrobeItem } from '../data/mock';
 import { GeneratedLook } from '../types/looks';
 import { useSaveLook } from './SaveLook';
-import { coverLines, DoubleTapArea, HeartBurst, ResultActions, ResultPhotoControls, useGallerySave } from './ResultKit';
+import { coverLines, DoubleTapArea, HeartBurst, PhotoCompare, ResultActions, ResultPhotoControls, useGallerySave } from './ResultKit';
 import { PhotoShade } from './kit/PhotoShade';
 import { StylistLine, useResultStylist } from './kit/StylistLine';
 import { SheetGestureContext, useSheetDrag, useSheetScrollLock } from './kit/SheetHandle';
@@ -340,18 +340,19 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
   return (
     <View style={[{ flex: 1 }, styles.gutters]}>
       <GenerationView jobKey={key} busy={busy} label={busyLabel} stage={stage} startedAt={page.startedAt} sourceUri={sourceUri} photoUri={photoUri} resultUri={resultUri} active={active}
-        garments={items.map(item => item.imageUri)} flash showBefore={showBefore} onRevealEnd={() => setStanding(true)} radius={0} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно это около полминуты. Можно свернуть окно: примерка не остановится.')}
+        garments={items.map(item => item.imageUri)} flash showBefore={showBefore} onRevealEnd={() => setStanding(true)} radius={0} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно меньше минуты. Можно свернуть окно: примерка не остановится.')}
         renderResult={fit => <DoubleTapArea enabled={done} onDoubleTap={doubleTap}><ZoomableImage uri={resultUri!} resizeMode={fit} accessibilityLabel={t('Результат')} /></DoubleTapArea>}
         overlay={standing ? <>
           <HeartBurst shot={burst} />
           {/* The name and one line on a soft shade at the photo's foot, as on the stage. */}
           <PhotoShade edge="bottom" color={c.surface} style={styles.shade} />
-          <View pointerEvents="none" style={styles.caption}>
+          <View pointerEvents="box-none" style={styles.caption}>
+            {sourceUri ? <View style={styles.compare}><PhotoCompare before={showBefore} onChange={setShowBefore} /></View> : null}
             <Text style={[TYPE.title, display(), { color: c.ink }]} numberOfLines={2}>{page.title ? coverLines(page.title, items, t('и')).title : ''}</Text>
             {line ? <Text style={[font('regular'), styles.captionLine, { color: c.soft }]} numberOfLines={1}>{line}</Text> : null}
             <StylistLine facts={stylist} style={styles.captionStylist} />
           </View>
-          <ResultPhotoControls onShare={onShare} compare={sourceUri ? { before: showBefore, onChange: setShowBefore } : undefined} />
+          <ResultPhotoControls onShare={onShare} />
         </> : null} />
 
       {!busy && (error || (warning && done)) ? (
@@ -396,6 +397,7 @@ const styles = StyleSheet.create({
   gutters: { paddingHorizontal: 20 },
   shade: { bottom: 0, height: '42%' },
   caption: { position: 'absolute', left: 20, right: 20, bottom: 14, gap: 2 },
+  compare: { alignSelf: 'flex-start', marginBottom: 8 },
   captionLine: { fontSize: 15, lineHeight: 20 },
   captionStylist: { marginTop: 6 },
   status: { paddingTop: 8, gap: 4 },

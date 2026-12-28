@@ -387,7 +387,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const helpRoom = useHelpRoom();
   const allItems = !empty ? <Button variant="link" icon={LayoutGrid} label={t('Все вещи')} onPress={() => setLineupOpen(true)} /> : null;
   const plus = <IconButton icon={Plus} size={40} label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} />;
-  const crowded = Boolean(helpRoom) && width < 360 && !empty;
+  const crowded = Boolean(helpRoom) && width < 390 && !empty;
 
   // The ruler: the list on screen (a section, or the whole collection with its sections' starts as taller ticks); its
   // mark rides the stage's live position, so it follows a swipe on the native side.
@@ -545,7 +545,7 @@ const styles = StyleSheet.create({
   wordList: { marginTop: 10 },
   wordGap: { height: 12 },
   // The stage runs edge to edge; it has a height because it is the one flexible child of a screen of fixed height.
-  stage: { flex: 1, minHeight: 170, marginHorizontal: -GUTTER, overflow: 'hidden' },
+  stage: { flex: 1, minHeight: 120, marginHorizontal: -GUTTER, overflow: 'hidden' },
   plane: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   // The add place after the last garment: a quiet place, «＋ Добавить вещь».
   addPlace: { position: 'absolute', left: '16%', right: '16%', top: '34%', bottom: '18%', borderRadius: RADIUS.card, borderCurve: 'continuous',

@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import { FlatList, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { RADIUS, TYPE } from '../../constants/theme';
 import { ChoiceRow } from '../kit/ChoiceRow';
 import { EmptyState } from '../kit/EmptyState';
@@ -90,9 +90,11 @@ export function Chooser({ entries, selectedIds, onToggle, empty, emptyAction }: 
   }, [entries, query, current, t]);
   const side = width ? chooserCell(width) : 0;
   const total = entries.length;
+  // A short phone keeps the height for the garments: the search comes only with a long wardrobe.
+  const short = useWindowDimensions().height < 700;
   return (
     <View style={styles.chooser}>
-      {total > 6 ? (
+      {total > (short ? 24 : 6) ? (
         <SearchField label={t('Найти вещь')} value={query} onChange={setQuery} style={styles.search} />
       ) : null}
       {sections.length > 1 ? <ChoiceRow options={[ALL, ...sections].map(value => ({ value, label: value === ALL ? t('Все') : t(value || 'Другое') }))} value={current} onChange={setSection} /> : null}
@@ -114,7 +116,7 @@ export function Chooser({ entries, selectedIds, onToggle, empty, emptyAction }: 
 const styles = StyleSheet.create({
   chooser: { flex: 1 },
   search: { marginTop: 8, marginBottom: 8 },
-  listBox: { flex: 1, minHeight: 120 },
+  listBox: { flex: 1, minHeight: 60 },
   list: { paddingTop: 8, paddingBottom: 16, gap: 16 },
   columns: { gap: CHOOSER_GAP },
   frame: { borderWidth: 2, borderRadius: RADIUS.control, borderCurve: 'continuous' },

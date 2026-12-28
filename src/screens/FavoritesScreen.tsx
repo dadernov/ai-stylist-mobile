@@ -217,7 +217,7 @@ export function FavoritesScreen({ looks, items, modelUri: _modelUri, onRemove, o
           active={filter === 'tried' ? t('Только с примеркой') : null} onReset={() => setFilter('all')} />
         {empty ? (
           <View style={styles.empty}>
-            {!looks.length ? <EmptyState icon={Heart} title={t('Здесь будут образы, которые тебе понравились')} hint={t('Нажми на сердце у образа в «Идеях» или у готовой примерки.')}
+            {!looks.length ? <EmptyState icon={Heart} title={t('Здесь будут образы, которые тебе понравились')} hint={t('Нажми на сердце у образа дня или у готовой примерки.')}
               actionLabel={onGoToIdeas ? t('Собрать образ') : undefined} onAction={onGoToIdeas} />
               : <EmptyState icon={PersonStanding} title={t('Пока ничего не примерено')} actionLabel={t('Показать все')} onAction={() => setFilter('all')} />}
           </View>

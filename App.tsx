@@ -47,7 +47,7 @@ import { GeneratedLook } from './src/types/looks';
 import { AppPressable } from './src/components/AppPressable';
 import { Gender, isGender } from './src/types/profile';
 import { TryOnJobsProvider, useTryOnJobs } from './src/components/TryOnJobsContext';
-import { GenerationDockProvider, RUNNING_ROOM, useGenerationDock } from './src/components/GenerationDock';
+import { GenerationDockProvider, useRunningRoom } from './src/components/GenerationDock';
 import { FavoritesProvider } from './src/components/SaveLook';
 import { editFavorite, removeFavorite } from './src/domain/favorites';
 import { OverlayProvider } from './src/components/OverlayHost';
@@ -736,15 +736,13 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
 /** Where the screens stand: over the tab bar, and over the strip of a running try-on while it is up. */
 function ScreenArea({ bottom, children }: { bottom: number; children: ReactNode }) {
   const styles = useThemedStyles(makeStyles);
-  const { stripUp } = useGenerationDock();
-  return <View style={[styles.content, { paddingBottom: bottom + (stripUp ? RUNNING_ROOM : 0) }]}>{children}</View>;
+  return <View style={[styles.content, { paddingBottom: bottom + useRunningRoom() }]}>{children}</View>;
 }
 
 /** The toast's place: over the tab bar, and over a running try-on's strip. */
 function ToastLane({ bottom, children }: { bottom: number; children: ReactNode }) {
   const styles = useThemedStyles(makeStyles);
-  const { stripUp } = useGenerationDock();
-  return <View pointerEvents="none" style={[styles.toastLane, { bottom: bottom + 12 + (stripUp ? RUNNING_ROOM : 0) }]}>{children}</View>;
+  return <View pointerEvents="none" style={[styles.toastLane, { bottom: bottom + 12 + useRunningRoom() }]}>{children}</View>;
 }
 
 /** The five tabs' icons: plain line pictures that read at once. */

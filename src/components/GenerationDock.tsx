@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Image, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ChevronUp, X } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
 import { useT } from '../constants/i18n';
@@ -71,7 +71,7 @@ type DockApi = {
   showingInline: (id: string | null) => void;
   /** A garment taken out of the look on its setup step (its «−»): told to whoever holds a choice of garments. Returns the unsubscribe. */
   onSetupRemove: (listener: (itemId: string) => void) => () => void;
-  /** The strip of a running try-on stands over the tab bar: the screens leave it RUNNING_ROOM. */
+  /** The strip of a running try-on stands over the tab bar: the screens leave it useRunningRoom(). */
   stripUp: boolean;
 };
 const DockContext = createContext<DockApi>({ open: () => {}, prepare: () => {}, viewed: () => {}, windowUp: false, showingInline: () => {}, onSetupRemove: () => () => {}, stripUp: false });
@@ -515,7 +515,17 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
 }
 
 /** The room the strip takes over the tab bar, its gap included: the app keeps it clear while the strip is up (App.tsx). */
-export const RUNNING_ROOM = 72;
+const STRIP_ROOM = 72;
+/** On a short phone the strip is one line: the screens' own buttons need the height more. */
+const STRIP_ROOM_SHORT = 48;
+const SHORT_WINDOW = 700;
+
+/** The room the screens leave over the tab bar for the strip: none while there is none. */
+export function useRunningRoom() {
+  const { stripUp } = useGenerationDock();
+  const { height } = useWindowDimensions();
+  return !stripUp ? 0 : height < SHORT_WINDOW ? STRIP_ROOM_SHORT : STRIP_ROOM;
+}
 
 /**
  * The try-on running while the person is elsewhere: a strip over the tab bar, the whole width, never over a screen's own
@@ -532,6 +542,7 @@ function RunningStrip({ jobs, items, bottom, modelUri, startedAt, onOpen, onDism
   const c = usePalette();
   const reduced = useReducedMotion();
   const covered = useOverlayPlace() !== 'root';
+  const short = useWindowDimensions().height < SHORT_WINDOW;
   const appear = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reduced) appear.setValue(1);
@@ -555,19 +566,19 @@ function RunningStrip({ jobs, items, bottom, modelUri, startedAt, onOpen, onDism
   const line = pending ? `${tryOnLine(job.id, job.progress, t)}, ${percent} %` : result ? t('Нажми, чтобы посмотреть') : t('Нажми, чтобы узнать почему');
   const head = pending ? name : result ? t('Образ готов') : t('Не получилось примерить');
   return (
-    <Animated.View style={[styles.strip, { bottom, backgroundColor: isDark ? c.raised : c.surface, opacity: appear,
+    <Animated.View style={[styles.strip, { bottom, height: (short ? STRIP_ROOM_SHORT : STRIP_ROOM) - 8, backgroundColor: isDark ? c.raised : c.surface, opacity: appear,
       transform: [{ translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }, shadow(isDark, 'lift')]}>
       {/* Clipped by a box of its own: on iOS the strip's shadow would be cut with it. */}
       <View style={styles.stripBox}>
       <AppPressable accessibilityRole="button" accessibilityLabel={`${t('Развернуть примерку: {name}', { name })}. ${line}`} onPress={() => onOpen(job.id)} style={styles.stripPress}>
-        <View style={[styles.thumb, { backgroundColor: c.fill }]}>
+        <View style={[styles.thumb, short && styles.thumbShort, { backgroundColor: c.fill }]}>
           <DevelopingImage key={job.id} surface="mini" revealKey={job.id} photoUri={job.progress?.previewUrl || job.sourceUri || modelUri || null} resultUri={result} developing={pending} isDark={isDark} active>
             {result ? <Image source={{ uri: result }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
           </DevelopingImage>
         </View>
         <View style={styles.stripWords}>
-          <Text style={[font('semibold'), styles.stripName, { color: c.ink }]} numberOfLines={1}>{head}</Text>
-          <Text style={[font('regular'), styles.stripLine, { color: c.soft }]} numberOfLines={1}>{others ? `${line}. ${t('И ещё {count}', { count: others })}` : line}</Text>
+          {short && pending ? null : <Text style={[font('semibold'), styles.stripName, { color: c.ink }]} numberOfLines={1}>{head}</Text>}
+          {short && !pending ? null : <Text style={[font('regular'), styles.stripLine, { color: c.soft }]} numberOfLines={1}>{others ? `${line}. ${t('И ещё {count}', { count: others })}` : line}</Text>}
         </View>
         {pending ? <ChevronUp size={20} strokeWidth={1.75} color={c.soft} /> : null}
       </AppPressable>
@@ -581,10 +592,11 @@ function RunningStrip({ jobs, items, bottom, modelUri, startedAt, onOpen, onDism
 }
 
 const styles = StyleSheet.create({
-  strip: { position: 'absolute', left: 12, right: 12, maxWidth: 560, height: RUNNING_ROOM - 8, borderRadius: RADIUS.control, borderCurve: 'continuous' },
+  strip: { position: 'absolute', left: 12, right: 12, maxWidth: 560, borderRadius: RADIUS.control, borderCurve: 'continuous' },
   stripBox: { flex: 1, borderRadius: RADIUS.control, borderCurve: 'continuous', overflow: 'hidden', flexDirection: 'row', alignItems: 'center' },
   stripPress: { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8, paddingRight: 14 },
   thumb: { width: 38, height: 48, borderRadius: RADIUS.mark, borderCurve: 'continuous', overflow: 'hidden' },
+  thumbShort: { width: 26, height: 32 },
   stripWords: { flex: 1, minWidth: 0 },
   stripName: { fontSize: 15, lineHeight: 20 },
   stripLine: { fontSize: 13, lineHeight: 18, marginTop: 1 },

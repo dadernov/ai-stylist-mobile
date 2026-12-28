@@ -1,4 +1,4 @@
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Shirt } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
 import { useT } from '../../constants/i18n';
@@ -6,22 +6,23 @@ import { RADIUS } from '../../constants/theme';
 import { AppPressable } from '../AppPressable';
 import { Button } from '../kit/Button';
 import { Tile } from '../kit/Tile';
+import { font } from '../kit/text';
 import { usePalette } from '../kit/palette';
 
 const SIDE = 44;
 
 /**
  * What is chosen for the try-on, over the bar's button: small tiles in the order they were tapped, one tap takes a garment
- * out; at the right what the app can do for the choice. On a short phone (`thumbs` off) only the link: the grid needs the room.
+ * out; at the right what the app can do for the choice. On a short phone (`thumbs` off) the bar's
+ * one line (`note`) stands in their place: the grid needs the room.
  */
-export function ChosenRow({ items, thumbs, onRemove, action }: {
-  items: WardrobeItem[]; thumbs: boolean; onRemove: (item: WardrobeItem) => void; action?: { label: string; onPress: () => void };
+export function ChosenRow({ items, thumbs, note, onRemove, action }: {
+  items: WardrobeItem[]; thumbs: boolean; note?: string; onRemove: (item: WardrobeItem) => void; action?: { label: string; onPress: () => void };
 }) {
   const t = useT();
   const c = usePalette();
-  if (!thumbs && !action) return null;
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, thumbs && styles.rowTall]}>
       {thumbs ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.tiles}>
           {items.map(item => (
@@ -32,14 +33,16 @@ export function ChosenRow({ items, thumbs, onRemove, action }: {
             </AppPressable>
           ))}
         </ScrollView>
-      ) : <View style={styles.scroll} />}
+      ) : <Text style={[font('regular'), styles.note, { color: c.soft }]} numberOfLines={2}>{note}</Text>}
       {action ? <Button variant="link" label={action.label} onPress={action.onPress} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: SIDE, marginBottom: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  rowTall: { minHeight: SIDE, marginBottom: 8 },
+  note: { flex: 1, fontSize: 13, lineHeight: 18 },
   scroll: { flex: 1 },
   tiles: { gap: 6 },
   tile: { width: SIDE, height: SIDE, alignItems: 'center', justifyContent: 'center' },
