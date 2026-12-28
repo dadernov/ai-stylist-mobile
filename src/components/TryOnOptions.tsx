@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
-import { Check, Minus } from 'lucide-react-native';
+import { Check, ChevronDown, Minus } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
 import { PRINT, RADIUS, Palette } from '../constants/theme';
 import { useThemedStyles, useTheme } from '../constants/ThemeContext';
@@ -22,9 +22,12 @@ const FASTEN: { value: FastenChoice; label: string; art: Art }[] = [
   { value: 'auto', label: 'Авто', art: 'auto-fasten' }, { value: 'closed', label: 'Застегнуть', art: 'closed' }, { value: 'open', label: 'Расстегнуть', art: 'open' },
 ];
 
+/** Up to this many choices stand open: more of them are folded. */
+const FOLD_FROM = 2;
+
 /** The sizes that keep the whole step on one screen: the more there is to choose, the smaller the pictures. */
 export function setupSizes(windowHeight: number, groups: number, removable = false, rows = 1) {
-  const tight = groups >= 4 || rows > 1;
+  const tight = groups >= 4 || (rows > 1 && groups > 0);
   // With a «−» on each garment the pictures stay big enough to carry it (32 pt) and still be seen.
   const strip = Math.max(removable ? 76 : 0, tight ? 52 : windowHeight < 700 ? 76 : 104);
   // The sheet (94 %) less its handle, header, action row, safe area, strip (its rows) and gaps.
@@ -36,7 +39,8 @@ export function setupSizes(windowHeight: number, groups: number, removable = fal
 /**
  * The step before a try-on: the photo and the garments on top (the photo a small print, each garment on its own paper),
  * then a visual choice for what can be chosen about them. What is offered comes from each garment's own data
- * (wearChoices), never from the item at hand.
+ * (wearChoices), never from the item at hand. More than two choices are folded under one row, «Как надеть: подберём сами»:
+ * most people never need them, and the button is what they came for.
  */
 export function TryOnOptions({ photoUri, items, options, onChange, onRemove, disabled }: {
   photoUri?: string | null; items: WardrobeItem[]; options: GarmentOptions; onChange: (options: GarmentOptions) => void; disabled?: boolean;
@@ -46,7 +50,11 @@ export function TryOnOptions({ photoUri, items, options, onChange, onRemove, dis
   const t = useT();
   const styles = useThemedStyles(makeStyles);
   const { height } = useWindowDimensions();
-  const groups = wearChoices(items);
+  const all = wearChoices(items);
+  const [unfolded, setUnfolded] = useState(false);
+  const chosen = all.some(({ item, kind }) => (options[item.id]?.[kind] || 'auto') !== 'auto');
+  const folded = all.length > FOLD_FROM && !unfolded && !chosen;
+  const groups = folded ? [] : all;
   // The photo and every garment always in view: the strip wraps onto a second row rather than run off the sheet's edge.
   const [rowWidth, setRowWidth] = useState(0);
   const gap = onRemove ? 14 : 6;
@@ -81,7 +89,17 @@ export function TryOnOptions({ photoUri, items, options, onChange, onRemove, dis
           </View>
         ))}
       </View>
-      {!groups.length ? <Text style={styles.muted}>{t('Эти вещи надеваются как есть: заправлять и застёгивать здесь нечего.')}</Text> : null}
+      {folded ? (
+        <AppPressable haptics="selection" accessibilityRole="button" accessibilityState={{ expanded: false }} disabled={disabled} onPress={() => setUnfolded(true)}
+          accessibilityLabel={`${t('Как надеть')}. ${t('Подберём сами: что заправить и застегнуть')}. ${t('Настроить')}`} style={styles.foldRow}>
+          <View style={styles.foldWords}>
+            <Text style={styles.foldTitle}>{t('Как надеть')}</Text>
+            <Text style={styles.muted}>{t('Подберём сами: что заправить и застегнуть')}</Text>
+          </View>
+          <ChevronDown size={20} strokeWidth={1.75} color={stage.ink} />
+        </AppPressable>
+      ) : null}
+      {!all.length ? <Text style={styles.muted}>{t('Эти вещи надеваются как есть: заправлять и застёгивать здесь нечего.')}</Text> : null}
       {groups.map(({ item, kind }) => (
         <View key={`${item.id}-${kind}`} style={styles.group}>
           {/* What is chosen and on which garment: two facts side by side. */}
@@ -181,6 +199,9 @@ const makeStyles = (c: Palette) => StyleSheet.create({
   // A photo with its own ground: a print, whole, on a white border.
   printed: { width: '74%', height: '80%', padding: 2, backgroundColor: PRINT, borderRadius: RADIUS.mark },
   fill: { flex: 1 },
+  foldRow: { minHeight: 64, borderRadius: RADIUS.control, borderCurve: 'continuous', backgroundColor: c.fill, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, marginTop: 4 },
+  foldWords: { flex: 1, gap: 2 },
+  foldTitle: { ...font('medium'), color: c.ink, fontSize: 15, lineHeight: 20 },
   group: { gap: 6 },
   groupLabel: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   groupKind: { ...font('medium'), color: c.ink, fontSize: 13, lineHeight: 18, flexShrink: 0 },

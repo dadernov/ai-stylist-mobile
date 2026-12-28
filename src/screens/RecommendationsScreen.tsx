@@ -19,7 +19,7 @@ import { RADIUS, TYPE } from '../constants/theme';
 import { IconButton } from '../components/kit/IconButton';
 import { LookActionRow, VoteHandler } from '../components/LookVote';
 import { Board } from '../components/board/Board';
-import { useHelpRoom } from '../components/beta/HelpPill';
+import { HEADER_ROOM, useCompactTitle, useHelpRoom } from '../components/beta/HelpPill';
 import { namedPiece } from '../domain/namedPiece';
 import { useLanguage, useT } from '../constants/i18n';
 import { GeneratedLook } from '../types/looks';
@@ -350,7 +350,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   const showNext = (card: FeedCard) => {
     if (cards.length < 2) return;
     const next = (cards.findIndex(other => other.key === card.key) + 1) % cards.length;
-    list.current?.scrollToOffset({ offset: Math.max(0, headerHeight + next * cardHeight - topInset - 8), animated: true });
+    list.current?.scrollToOffset({ offset: Math.max(0, headerHeight + next * cardHeight - topInset - HEADER_ROOM), animated: true });
   };
   // The feed waits for the hero: its cards are laid out once the first frame is up.
   const [feedReady, setFeedReady] = useState(false);
@@ -364,11 +364,12 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
   useEffect(() => {
     if (!feedRequest || feedRequest === scrolledFor.current || !headerHeight || !feedReady || !listHeight) return;
     scrolledFor.current = feedRequest;
-    const timer = setTimeout(() => list.current?.scrollToOffset({ offset: Math.max(0, feedTop.current - topInset - 4), animated: true }), 200);
+    const timer = setTimeout(() => list.current?.scrollToOffset({ offset: Math.max(0, feedTop.current - topInset - HEADER_ROOM + 12), animated: true }), 200);
     return () => clearTimeout(timer);
   }, [feedRequest, headerHeight, topInset, feedReady, listHeight]);
   // Under the status bar the stage closes in as the feed scrolls up (the hero runs under it at the top).
   const scrollY = useRef(new Animated.Value(0)).current;
+  const onCompact = useCompactTitle(t('Образ дня'));
 
   const heroInput: DailyHeroInput = {
     state: emptyWardrobe ? 'empty' : !canDress || daily.state === 'none' ? 'cantDress' : daily.state,
@@ -380,7 +381,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
 
   // Room after the last card, so the feed's heading can always come up to the top (the ways in scroll it there).
   const rowsHeight = (feedReady && !emptyWardrobe && canDress ? rows : []).reduce((sum, row) => sum + rowHeight(row), 0);
-  const footerHeight = Math.max(24, listHeight - (headerHeight - feedTop.current) - rowsHeight - topInset);
+  const footerHeight = Math.max(24, listHeight - (headerHeight - feedTop.current) - rowsHeight - topInset - HEADER_ROOM + 12);
 
   const header = (
     <View onLayout={layout => setHeaderHeight(layout.nativeEvent.layout.height)}>
@@ -457,7 +458,7 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
       initialNumToRender={2} maxToRenderPerBatch={2} windowSize={5} removeClippedSubviews={Platform.OS !== 'web'}
       showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" scrollEventThrottle={16}
       onLayout={layout => setListHeight(layout.nativeEvent.layout.height)}
-      onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })} />
+      onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web', listener: onCompact })} />
     {topInset > 0 ? <Animated.View pointerEvents="none" style={[styles.statusShade, { height: topInset, backgroundColor: c.ground,
       opacity: scrollY.interpolate({ inputRange: [0, Math.max(1, topInset)], outputRange: [0, 1], extrapolate: 'clamp' }) }]} /> : null}
     {/* Weather, precipitation, the style and the piece to build around, from the settings button. */}

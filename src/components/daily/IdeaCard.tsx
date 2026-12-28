@@ -45,7 +45,7 @@ type Props = {
 
 /**
  * One idea of the home's feed, the whole width (B «Живая лента»): its board of equal tiles; its name with
- * «2 из 4» at the right, the occasion and why it works in one calm line; «Примерить», the heart, «Следующий». The board's
+ * «2 из 4» at the right, why it works in one calm line; «Примерить», the heart, «Следующий». The board's
  * pieces and the name open the card, where a piece can be swapped and the look put aside («Не предлагать»).
  */
 export const IdeaCard = memo(function IdeaCard({ width, selection, title, why, occasion, number, count, named, save, onOpen, onTryOn, onSaved, onNext }: Props) {
@@ -53,7 +53,8 @@ export const IdeaCard = memo(function IdeaCard({ width, selection, title, why, o
   const c = usePalette();
   const board = ideaBoardHeight(width);
   const narrow = width < 360;
-  const line = why ? `${occasion}. ${why}` : occasion;
+  // The occasion is chosen right above the feed: said here only when there is nothing better to say.
+  const line = why || occasion;
   // A long name takes two lines and the line one (about half the size a letter at 22 pt); the block's height stays.
   const twoLines = title.length * 11.6 > width - 40 - (count > 1 ? 56 : 0);
   return (

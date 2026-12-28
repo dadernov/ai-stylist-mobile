@@ -110,9 +110,9 @@ const EXTRAS = new Set(['Сумки', 'Аксессуары']);
 const fallbackGarment: Garment = { section: 'Верх', formality: 3, warmth: 2, volume: 2 };
 /** What the table knows of this piece's category; null for one it does not list. */
 const describe = (item: WardrobeItem): Garment => garments[item.category] || fallbackGarment;
-const isOnePiece = (item: WardrobeItem) => Boolean(describe(item).onePiece);
+export const isOnePiece = (item: WardrobeItem) => Boolean(describe(item).onePiece);
 // Trousers, a skirt or shorts: the look's bottom. Tights are worn under one.
-const isBottom = (item: WardrobeItem) => item.section === 'Низ' && !isLegwear(item);
+export const isBottom = (item: WardrobeItem) => item.section === 'Низ' && !isLegwear(item);
 // What tights go with: a skirt or a dress, not trousers or a jumpsuit.
 const SKIRTS = new Set(['Юбка', 'Мини-юбка', 'Миди-юбка', 'Макси-юбка', 'Платье', 'Сарафан']);
 const TIGHTS_BELOW = 15;
@@ -337,10 +337,10 @@ function colorAdvice(items: WardrobeItem[], tips: Tip[], warnings: string[], rea
   if (names.length) reasons.push(t('Палитра: {colors}.', { colors: names.map(color => t(color)).join(', ').toLocaleLowerCase() }));
 
   if (!accents.length && known.length >= 2) {
-    push(tips, 5, t('Образ в нейтральных тонах. Для более выразительного сочетания можно добавить цветной акцент; для спокойного оставить эту палитру.'));
+    push(tips, 5, t('Спокойные нейтральные цвета. Захочешь ярче, добавь одну цветную вещь.'));
   }
   if (accents.length === 1) {
-    push(tips, 4, t('Оставь {item} единственным цветным пятном — остальное лучше держать нейтральным.', { item: named(accents[0].item, t) }));
+    push(tips, 4, t('{item} — единственный яркий акцент, остальное спокойное.', { item: named(accents[0].item, t) }));
   }
   if (accents.length === 2) {
     const distance = hueDistance(accents[0].info.hue, accents[1].info.hue);
@@ -355,7 +355,7 @@ function colorAdvice(items: WardrobeItem[], tips: Tip[], warnings: string[], rea
   }
   const lightness = known.map(entry => entry.info.lightness);
   if (known.length >= 3 && Math.max(...lightness) - Math.min(...lightness) < 0.14) {
-    push(tips, 6, t('Вещи близки по светлоте. Более светлая или тёмная обувь добавит контраста, а текущая палитра сохранит цельный силуэт.'));
+    push(tips, 6, t('Всё почти одного тона. Обувь светлее или темнее добавит контраста.'));
   }
 }
 
@@ -368,7 +368,7 @@ function formalityAdvice(items: WardrobeItem[], context: OutfitContext, tips: Ti
   if (spread >= 3) {
     warnings.push(t('{high} и {low} из разных регистров: одна вещь строгая, другая подчёркнуто простая. Подтяни {low} к остальному образу.', { high: named(highest, t), low: named(lowest, t) }));
   } else if (spread === 2) {
-    push(tips, 3, t('{item} снижает градус образа — это уместно, если хочется мягкой, менее формальной подачи.', { item: named(lowest, t) }));
+    push(tips, 3, t('{item} — расслабленная нота: образ не выглядит слишком строгим.', { item: named(lowest, t) }));
   }
   const target = targetFormality(context);
   const average = wearables.reduce((sum, item) => sum + describe(item).formality, 0) / wearables.length;
@@ -377,7 +377,7 @@ function formalityAdvice(items: WardrobeItem[], context: OutfitContext, tips: Ti
   } else if (context.event && average < target - 1.2) {
     warnings.push(t('Для события «{event}» образ выглядит слишком повседневным. Замени самую простую вещь на более строгую.', { event: t(context.event).toLocaleLowerCase() }));
   } else if (context.event && average > target + 1.2) {
-    push(tips, 3, t('Образ строже, чем требует «{event}». Достаточно сменить обувь на более простую, чтобы снять лишний официоз.', { event: t(context.event).toLocaleLowerCase() }));
+    push(tips, 3, t('Для повода «{event}» образ чуть строгий. Обувь попроще это исправит.', { event: t(context.event).toLocaleLowerCase() }));
   }
 }
 

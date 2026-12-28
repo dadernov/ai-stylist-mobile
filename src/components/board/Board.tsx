@@ -10,7 +10,7 @@ import { font } from '../kit/text';
 import { isCutout } from '../../domain/cutout';
 import { SHAPE_WAIT_MS } from '../studio/Garment';
 import { useAspects } from '../studio/useAspects';
-import { BoardCell, boardGrid, boardPieces, garmentRect, NAMES_MIN_WINDOW, pieceShape, printRect } from './board';
+import { BoardCell, boardGrid, boardPieces, garmentRect, NAME_HEIGHT, NAMES_MIN_WINDOW, pieceShape, printRect } from './board';
 
 export type BoardProps = {
   items: WardrobeItem[];
@@ -81,7 +81,7 @@ function Cell({ cell, item, aspect, hidden, named, mini, colors: c, onPiece }: C
       })() : <Print box={local(cell.box, cell)} uri={uri} aspect={aspect} c={c} mini={mini} />}
       {cell.name ? (
         <View style={[styles.nameRow, { left: cell.name.x - cell.x, top: cell.name.y - cell.y, width: cell.name.w, height: cell.name.h }]}>
-          <Text style={[font(named ? 'medium' : 'regular'), styles.name, { color: named ? c.ink : c.soft }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{item.name}</Text>
+          <Text style={[font(named ? 'medium' : 'regular'), styles.name, cell.name.h > NAME_HEIGHT && styles.nameTwo, { color: named ? c.ink : c.soft }]} {...(cell.name.h > NAME_HEIGHT ? { numberOfLines: 2 } : { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.85 })}>{item.name}</Text>
         </View>
       ) : null}
     </>
@@ -114,5 +114,6 @@ function Print({ box, uri, aspect, c, mini }: { box: { x: number; y: number; w: 
 const styles = StyleSheet.create({
   nameRow: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 5 },
   name: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
+  nameTwo: { fontSize: 12, lineHeight: 16 },
   print: { position: 'absolute', alignItems: 'center', justifyContent: 'center' }
 });

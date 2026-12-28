@@ -9,8 +9,8 @@ import { Button } from '../kit/Button';
 import { IconButton } from '../kit/IconButton';
 import { ScreenTitle } from '../kit/ScreenTitle';
 import { usePalette } from '../kit/palette';
-import { Animated, Easing, Image, PanResponder, Platform, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
-import { Check, Plus } from 'lucide-react-native';
+import { Animated, Easing, Image, PanResponder, Platform, ScrollView, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
+import { Check, LayoutGrid, Plus } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
 import { useLanguage, useT } from '../../constants/i18n';
 import { selectionHaptic } from '../../services/haptics';
@@ -22,6 +22,10 @@ import { categoryWords, collectionBands, collectionBounds, collectionGeometry, c
 import { plural } from '../../domain/plural';
 import { AllItemsSheet } from './AllItemsSheet';
 import { useHelpRoom } from '../beta/HelpPill';
+import { ReadyMade } from '../start/ReadyMade';
+import { useStart } from '../start/StartContext';
+import { useAppDialog } from '../AppDialog';
+import { isSample, samplesDone } from '../../domain/samples';
 
 const NATIVE = Platform.OS !== 'web';
 const TICK_GAP_MS = 40;
@@ -136,6 +140,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const c = usePalette();
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
+  const start = useStart();
   const [section, setSection] = useState('Все');
   const [rail, setRail] = useState<{ id: string | null; center: number }>({ id: null, center: 0 });
   const [lineupOpen, setLineupOpen] = useState(false);
@@ -144,6 +149,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   // The collection in show order.
   const collection = useMemo(() => collectionOrder(items, sections), [items, sections]);
   const total = collection.length;
+  const empty = total === 0;
   const list = useMemo(() => (section === 'Все' ? collection : collection.filter(item => item.section === section)), [collection, section]);
   const entries = useMemo<Entry[]>(() => [...list, ADD_ENTRY], [list]);
   const count = entries.length;
@@ -271,6 +277,12 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const listKey = useMemo(() => entries.map(one => one.id).join('|'), [entries]);
   useLayoutEffect(settle, [listKey]);
   const bringIn = (id: string) => { setSection('Все'); settle(); setRail(current => ({ ...current, id })); };
+  // The first garments of an empty wardrobe: the first of them stands in the light, not the empty place after them.
+  const wasEmpty = useRef(empty);
+  useLayoutEffect(() => {
+    if (wasEmpty.current && !empty) bringIn(collection[0].id);
+    wasEmpty.current = empty;
+  }, [empty]);
   const broughtIn = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!focusItemId || broughtIn.current === focusItemId || !items.some(one => one.id === focusItemId)) return;
@@ -352,12 +364,13 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const places = useMemo(() => collectionWindow(center, index, count).map(at => ({ at, entry: entries[index + at - center] })), [center, index, count, entries]);
 
   // What the screen says about the garment in the light: its name, one plain line, where it is in the list.
-  const empty = total === 0;
   const previous = entries[index - 1];
   const next = entries[index + 1];
   const known = (value?: string) => (value && value !== 'Не определено' && !value.startsWith('#') ? t(value) : '');
   // On a narrow phone the line keeps to one line: what it is and its colour.
-  const facts = item ? factsLine(width < 360 ? [known(item.category), known(item.color)] : [known(item.category), known(item.color), known(item.season)]) : '';
+  // A garment that came with the app says so, in place of its season.
+  const last = item && isSample(item) ? t('Готовая вещь') : known(item?.season);
+  const facts = item ? factsLine(width < 360 ? [known(item.category), isSample(item) ? last : known(item.color)] : [known(item.category), known(item.color), last]) : '';
   const title = item ? item.name : empty ? t('Гардероб ждёт первую вещь') : t('Новая вещь');
   const line = item ? facts : empty ? '' : t('Сфотографируй её или выбери фото из галереи.');
   const tryable = item ? canTryOn(item) : false;
@@ -372,7 +385,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const words = useMemo(() => categoryWords(collection, sections), [collection, sections]);
   // The «Поддержка» tag takes the title row's right end: ＋ stays beside the title, «Все вещи» moves under it, after the count.
   const helpRoom = useHelpRoom();
-  const allItems = !empty ? <Button variant="link" label={t('Все вещи')} onPress={() => setLineupOpen(true)} /> : null;
+  const allItems = !empty ? <Button variant="link" icon={LayoutGrid} label={t('Все вещи')} onPress={() => setLineupOpen(true)} /> : null;
   const plus = <IconButton icon={Plus} size={40} label={t('Добавить вещь')} onPress={onAdd} disabled={addDisabled} />;
   const crowded = Boolean(helpRoom) && width < 360 && !empty;
 
@@ -404,6 +417,8 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
         </View>
       )} />
 
+      {empty ? <EmptyWardrobe onAdd={onAdd} disabled={addDisabled} /> : <>
+      {start && samplesDone(items) ? <SamplesNotice onRemove={start.removeSamples} /> : null}
       {/* The categories. */}
       {words.length > 2 ? <ChoiceRow options={words.map(word => ({ value: word, label: t(word || 'Другое') }))} value={section} onChange={setSection} side={GUTTER} style={styles.wordList} /> : <View style={styles.wordGap} />}
 
@@ -474,6 +489,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
         )}
       </View>
       )}
+      </>}
 
       <AllItemsSheet visible={lineupOpen} collection={collection} sections={sections} onClose={() => setLineupOpen(false)} onPick={pickFromLineup}
         chosenIds={chosenIds} onChoose={onChoose} onClearChoice={onClearChoice}
@@ -483,7 +499,43 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   );
 }
 
+/** No clothes yet: how little it takes to add one, the button that does it, and the ready-made garments to start with. */
+function EmptyWardrobe({ onAdd, disabled }: { onAdd: () => void; disabled?: boolean }) {
+  const t = useT();
+  const c = usePalette();
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.emptyBody} style={styles.emptyScroll}>
+      <Text accessibilityRole="header" style={[TYPE.title, display(), { color: c.ink }]}>{t('Гардероб ждёт первую вещь')}</Text>
+      <Text style={[TYPE.body, styles.emptyText, { color: c.soft }]}>{t('Сними вещь на кровати, на полу или на вешалке. Фон уберём сами, тип и цвет определим. Из галереи можно взять сразу несколько фото.')}</Text>
+      <Button label={t('Добавить вещь')} onPress={onAdd} disabled={disabled} style={styles.emptyButton} />
+      <ReadyMade side={GUTTER} style={styles.emptyReady} />
+    </ScrollView>
+  );
+}
+
+/** One's own clothes are in: the ready-made ones can go, in one tap (asked first: they leave all together). */
+function SamplesNotice({ onRemove }: { onRemove: () => void }) {
+  const t = useT();
+  const c = usePalette();
+  const Alert = useAppDialog();
+  const ask = () => Alert.alert(t('Убрать готовые вещи?'), t('Останутся только твои. Примерки с готовыми вещами сохранятся.'), [
+    { text: t('Отмена'), style: 'cancel' }, { text: t('Убрать'), onPress: onRemove }]);
+  return (
+    <View style={[styles.samples, { backgroundColor: c.fill }]}>
+      <Text style={[font('regular'), styles.samplesText, { color: c.ink }]} numberOfLines={2}>{t('Твоих вещей уже хватает. Готовые можно убрать.')}</Text>
+      <Button variant="link" label={t('Убрать')} accessibilityLabel={t('Убрать готовые вещи')} onPress={ask} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  emptyScroll: { marginHorizontal: -GUTTER, marginTop: 8 },
+  emptyBody: { paddingHorizontal: GUTTER, paddingTop: 12, paddingBottom: 24 },
+  emptyText: { marginTop: 6 },
+  emptyButton: { marginTop: 18 },
+  emptyReady: { marginTop: 32 },
+  samples: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, marginTop: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: RADIUS.control, borderCurve: 'continuous' },
+  samplesText: { flex: 1, fontSize: 14, lineHeight: 19 },
   // 20 pt gutters: the App's 16 and 4 more here.
   screen: { flex: 1, paddingHorizontal: GUTTER - 16 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },

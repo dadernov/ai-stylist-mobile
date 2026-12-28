@@ -10,6 +10,7 @@ import { accountKey } from '../../services/accountStorage';
 import storage from '../../services/keyValueStorage';
 import { appVersion } from '../../services/support';
 import { Plan, planLines } from '../../domain/plan';
+import { plural } from '../../domain/plural';
 import { reminderKind } from '../../domain/moreTryons';
 import { Backdrop } from '../kit/Backdrop';
 import { Button } from '../kit/Button';
@@ -117,6 +118,7 @@ function Reminder({ plan, onDone }: { plan: Plan | null; onDone: () => void }) {
 
 function WelcomeBody({ plan, onDone }: { plan: Plan | null; onDone: () => void }) {
   const t = useT();
+  const { lang } = useLanguage();
   const { isDark } = useTheme();
   const c = usePalette();
   const { width, height } = useWindowDimensions();
@@ -124,8 +126,9 @@ function WelcomeBody({ plan, onDone }: { plan: Plan | null; onDone: () => void }
   const short = height < 700;
   const title = t('Ты в числе первых');
   const size = narrow ? 34 : 40;
-  // The allowance in credits as the server counts them: a look of several layers costs two, so no promise of N try-ons.
-  const allowance = plan ? (plan.kind === 'beta' ? t('Лимит — {count} на месяц', { count: plan.credits }) : t('Лимит — {count} в день', { count: plan.credits })) : '';
+  // The allowance as the server counts it; the line under it says that a look of several layers takes two.
+  const allowance = plan ? t(plural(plan.credits, lang, plan.kind === 'beta' ? { one: '{count} примерка на месяц', few: '{count} примерки на месяц', many: '{count} примерок на месяц' }
+    : { one: '{count} примерка в день', few: '{count} примерки в день', many: '{count} примерок в день' }), { count: plan.credits }) : '';
   const steps = [
     { icon: Shirt, text: t('Пользуйся как обычно: гардероб, идеи, примерки.') },
     { icon: Images, text: t('Что-то сломалось, непонятно или есть идея — напиши нам. Скриншоты очень помогают.') },
@@ -154,7 +157,7 @@ function WelcomeBody({ plan, onDone }: { plan: Plan | null; onDone: () => void }
           {allowance ? (
             <View style={[styles.allowance, { backgroundColor: c.surface }, shadow(c.isDark)]}>
               <Text style={[font('semibold'), styles.allowanceText, { color: c.ink }]}>{allowance}</Text>
-              <Text style={[font('regular'), styles.allowanceNote, { color: c.soft }]}>{t('Обычная примерка списывает 1, образ из нескольких слоёв — 2.')}</Text>
+              <Text style={[font('regular'), styles.allowanceNote, { color: c.soft }]}>{t('Образ в несколько слоёв считается за две.')}</Text>
             </View>
           ) : null}
         </ScrollView>

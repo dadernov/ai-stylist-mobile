@@ -5,7 +5,7 @@ import { ActivityIndicator, Animated, LayoutChangeEvent, Modal, NativeScrollEven
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AlertCircle, PersonStanding, ChevronDown, RefreshCw, X } from 'lucide-react-native';
 import { RADIUS, shadow, TYPE } from '../constants/theme';
-import { useT } from '../constants/i18n';
+import { useLanguage, useT } from '../constants/i18n';
 import { GenerationView } from './studio/GenerationView';
 import { TryOnOptions } from './TryOnOptions';
 import { WardrobeItem } from '../data/mock';
@@ -28,7 +28,7 @@ import { ZoomableImage } from './ui/ZoomableImage';
 import { OverlayOutlet } from './OverlayHost';
 import { FormScrollView } from './ui/FormScrollView';
 import { PhotoVerdict } from '../domain/photoFitness';
-import { Plan, planExhausted } from '../domain/plan';
+import { Plan, planExhausted, planLeft } from '../domain/plan';
 import { usePhotoWords } from './PhotoAdvice';
 import { FailureScreen, FailureScreenProps } from './tryon/FailureScreen';
 import { MoreTryonsAction, useMoreTryons } from './beta/MoreTryons';
@@ -90,7 +90,7 @@ export type StagePage = {
 };
 
 type Props = {
-  /** The try-ons of the dock, the first one first: the window is leafed through like the small one in the corner. */
+  /** The try-ons of the dock, the first one first: the window is leafed through as several run at once. */
   pages: StagePage[];
   /** The page the window opens on. */
   initialPage?: number;
@@ -178,7 +178,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
                   <Text style={[TYPE.title, display(), { color: c.ink }]} numberOfLines={1}>{t('Примерка')}</Text>
                   <Text style={[styles.subtitle, { color: c.soft }]} numberOfLines={2}>{heading}</Text>
                 </View>
-                {/* While the look generates the cross folds the window into the corner. */}
+                {/* While the look generates the cross folds the window into the strip over the tab bar. */}
                 <IconButton icon={busy ? ChevronDown : X} label={t(busy ? 'Свернуть' : 'Закрыть')} onPress={close} />
               </View>
               {!setup && pages.length > 1 ? (
@@ -243,6 +243,7 @@ function PageView({ page, width, active, onDone }: { page: StagePage; width: num
  */
 function SetupGate({ setup }: { setup: StageSetup }) {
   const t = useT();
+  const { lang } = useLanguage();
   const c = usePalette();
   const words = usePhotoWords();
   const { photo, plan, starting } = setup;
@@ -285,7 +286,7 @@ function SetupGate({ setup }: { setup: StageSetup }) {
           <Text style={[font('regular'), styles.gateLine, styles.shrink, { color: tier === 'warning' ? c.ink : c.soft }]} numberOfLines={3}>{photoLine}</Text>
         </View>
       ) : null}
-      {plan && !spent ? <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{t('Осталось {left} из {total}', { left: plan.remaining, total: plan.credits })}</Text> : null}
+      {plan && !spent ? <Text style={[font('regular'), styles.gateLine, { color: c.soft }]}>{planLeft(plan, t, lang)}</Text> : null}
       <View style={styles.setupActions}>
         {spent ? <>
           {asking ? <MoreTryonsAction more={more} /> : <Button label={beta ? t('Лимит на месяц исчерпан') : t('Лимит на сегодня исчерпан')} disabled />}

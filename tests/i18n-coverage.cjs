@@ -42,6 +42,7 @@ for (const file of files) {
 }
 // The first-minute questions are shown through t(question.title).
 for (const literal of fs.readFileSync(path.join(root, 'src/components/onboarding/firstLookLogic.ts'), 'utf8').matchAll(/\btitle: '([^']+)'/g)) keys.add(literal[1]);
+for (const literal of fs.readFileSync(path.join(root, 'src/components/start/StartSteps.tsx'), 'utf8').matchAll(/\b(?:title|hint|action): '([^']+)'/g)) keys.add(literal[1]);
 for (const literal of fs.readFileSync(path.join(root, 'App.tsx'), 'utf8').matchAll(/persist\([^,]+, [^,]+, '([^']+)'\)/g)) keys.add(literal[1]);
 const placeholders = text => new Set([...text.matchAll(/\{\w+\}/g)].map(m => m[0]));
 for (const [name, dictionary] of [['en', en], ['zh', zh]]) {

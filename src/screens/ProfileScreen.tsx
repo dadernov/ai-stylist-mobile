@@ -19,7 +19,7 @@ import { finishedLooks } from '../domain/finishedLooks';
 import { ScreenTitle } from '../components/kit/ScreenTitle';
 import { Segmented } from '../components/kit/Segmented';
 import { usePalette } from '../components/kit/palette';
-import { useHelpRoom } from '../components/beta/HelpPill';
+import { useCompactTitle, useHelpRoom } from '../components/beta/HelpPill';
 import { font } from '../components/kit/text';
 import { Button } from '../components/kit/Button';
 import { useStylistTips } from '../components/kit/StylistLine';
@@ -81,6 +81,7 @@ export function ProfileScreen({
   const c = usePalette();
   const { lang, setLang } = useLanguage();
   const helpRoom = useHelpRoom();
+  const onScroll = useCompactTitle(t('Профиль'));
   const [languageOpen, setLanguageOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -118,13 +119,13 @@ export function ProfileScreen({
       {cropModal}
       <ConsentSheet visible={consentOpen} login={contact} onClose={() => setConsentOpen(false)} />
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32}>
           <ScreenTitle title={t('Профиль')} style={{ paddingRight: helpRoom }} />
           <ProfileCard name={name} photoUri={portrait} tryOns={made} allowance={plan && allowance ? { plan, ...allowance } : null} />
-          {/* The closed beta: the one filled button of the screen, right under the card (the request for more try-ons
-              takes its place once they ran out). */}
+          {/* The closed beta's support window, quiet: the corner button opens it too. The one filled button here is the
+              request for more try-ons, once they ran out. */}
           {asking ? <MoreTryonsAction more={more} /> : null}
-          <Button icon={MessageCircle} variant={asking ? 'secondary' : 'primary'} label={t('Написать в поддержку')} onPress={onSupport}
+          <Button icon={MessageCircle} variant="secondary" label={t('Написать в поддержку')} onPress={onSupport}
             style={asking ? styles.afterRequest : undefined} />
 
           <SettingsPanel>

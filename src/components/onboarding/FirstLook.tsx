@@ -2,7 +2,7 @@ import { createContext, ReactNode, useContext, useEffect, useRef, useState } fro
 import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Camera, ImagePlus, Shirt } from 'lucide-react-native';
+import { Camera, ImagePlus } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
 import { RADIUS, shadow, TYPE } from '../../constants/theme';
 import { useTheme } from '../../constants/ThemeContext';
@@ -46,6 +46,9 @@ import { SaveLookButton } from '../SaveLook';
 import { lookFromJob } from '../../domain/favorites';
 import { canTryOn, firstLookDecision, FirstLookStep, magicView, nextStep, QUESTIONS, QuestionId } from './firstLookLogic';
 import { SupportLink } from '../beta/SupportLink';
+import { SampleShelf } from '../start/SampleShelf';
+import { missingSamples, SampleKey, SAMPLES } from '../../domain/samples';
+import { loadSamples } from '../../services/samples';
 
 export type FirstLookExit = 'wardrobe' | 'recommendations';
 type Source = 'camera' | 'gallery';
@@ -110,7 +113,7 @@ export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, o
   const [flash, setFlash] = useState(0);
   const go = (from: FirstLookStep, hasGarment: boolean) => {
     const next = nextStep(from, { hasPhoto: Boolean(modelUri), hasGarment });
-    if (next === 'app') onDone('wardrobe'); else setStep(next);
+    if (next === 'app') onDone('recommendations'); else setStep(next);
   };
   const { isDark } = useTheme();
   const counter = t('Шаг {step} из {total}', { step: step === 'you' ? 1 : step === 'garment' ? 2 : 3, total: 3 });
@@ -120,11 +123,11 @@ export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, o
         <StepCounter.Provider value={counter}>
           <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {step === 'you' ? <YouStep modelUri={modelUri} onPhoto={onProfilePhoto} onNext={() => go('you', false)} /> : null}
-            {step === 'garment' ? <GarmentStep hasPhoto={Boolean(modelUri)} garment={garment}
-              onAddItem={item => { onAddItem(item); setGarment(item); }} onNext={() => go('garment', true)} onSkip={() => onDone('wardrobe')} /> : null}
+            {step === 'garment' ? <GarmentStep hasPhoto={Boolean(modelUri)} garment={garment} items={items}
+              onAddItem={item => { onAddItem(item); setGarment(item); }} onNext={() => go('garment', true)} onSkip={() => onDone('recommendations')} /> : null}
             {step === 'magic' && garment && modelUri ? <MagicStep login={login} modelUri={modelUri} onPhoto={onProfilePhoto} onSupport={onSupport}
               garment={items.find(item => item.id === garment.id) || garment} onPreference={onPreference} onDone={onDone} onLateJob={onLateJob}
-              onReveal={() => setFlash(value => value + 1)} /> : null}
+              onReveal={() => setFlash(value => value + 1)} onAnother={() => { setGarment(null); setStep('garment'); }} /> : null}
           </ScrollView>
         </StepCounter.Provider>
       </SafeAreaView>
@@ -136,18 +139,25 @@ export function FirstLook({ login, items, modelUri, onProfilePhoto, onAddItem, o
 /** «Шаг 1 из 3», above every step's title. */
 const StepCounter = createContext('');
 
-/** A step on the stage: the heading, what stands in the light, the actions. */
-function Page({ children }: { children: ReactNode }) {
+/**
+ * A step: the heading at the top (always at the same height, its counter level with «Поддержка»), the subject in the
+ * middle of what is left, the actions at the foot. A short phone scrolls.
+ */
+function Page({ heading, actions, children }: { heading: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   const insets = useSafeAreaInsets();
-  return <View style={[styles.page, { paddingBottom: 24 + insets.bottom }]}>{children}</View>;
+  return <View style={[styles.page, { paddingBottom: 16 + insets.bottom }]}>
+    {heading}
+    <View style={styles.middle}>{children}</View>
+    {actions ? <View style={styles.actions}>{actions}</View> : null}
+  </View>;
 }
 
-/** The step: «Шаг 1 из 3» in plain words, its title on one line (Inter Tight 800, sentence case), one line in Golos. */
+/** The step: «Шаг 1 из 3» in plain words, its title on one line, one line in Golos. */
 function Heading({ title, text }: { title: string; text: string }) {
   const counter = useContext(StepCounter);
   const c = usePalette();
   return <View style={styles.heading}>
-    <Text style={[font('regular'), styles.counter, { color: c.soft }]}>{counter}</Text>
+    <View style={styles.counterRow}><Text style={[font('regular'), styles.counter, { color: c.soft }]}>{counter}</Text></View>
     <Text accessibilityRole="header" style={[TYPE.screen, display(title), { color: c.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</Text>
     <Text style={[font('regular'), styles.text, { color: c.soft }]}>{text}</Text>
   </View>;
@@ -160,7 +170,7 @@ function TextAction({ label, onPress, align = 'center' }: { label: string; onPre
 
 function SourceButtons({ onPick, disabled, secondary }: { onPick: (source: Source) => void; disabled: boolean; secondary?: boolean }) {
   const t = useT();
-  return <View style={secondary ? styles.pair : styles.actions}>
+  return <View style={secondary ? styles.pair : styles.stack}>
     <Button variant={secondary ? 'secondary' : 'primary'} icon={Camera} label={t('Снять фото')} disabled={disabled} onPress={() => onPick('camera')}
       compact={secondary} style={secondary ? styles.half : null} />
     <Button variant="secondary" icon={ImagePlus} label={t('Из галереи')} disabled={disabled} onPress={() => onPick('gallery')}
@@ -189,24 +199,16 @@ function YouInLight({ uri }: { uri?: string }) {
   </View>;
 }
 
-/** The first garment standing in the light, its name under it; until it is here, an empty frame with a garment's outline. */
-function FirstGarment({ item }: { item: WardrobeItem | null }) {
-  const t = useT();
+/** The garment just added, standing in the light, its name under it. */
+function FirstGarment({ item }: { item: WardrobeItem }) {
   const c = usePalette();
   const box = useStageBox();
-  const aspect = usePieceAspect(item ?? undefined);
+  const aspect = usePieceAspect(item);
   return <View style={{ width: box.width, alignSelf: 'center' }}>
-    <View style={[styles.subject, { width: box.width, height: box.height + Math.round(box.height * 0.14) }]}
-      accessible={Boolean(item)} accessibilityRole="image" accessibilityLabel={item ? item.name : undefined}>
-      {item?.imageUri ? (aspect === undefined ? null : <Spot uri={item.imageUri} aspect={aspect} width={box.width} height={box.height} style={styles.spotFront} />) : <>
-        <Spot width={box.width} height={box.height} style={styles.spotFront} />
-        <View style={[styles.emptyGarment, { left: (box.width - box.height * 0.62) / 2, top: box.height * 0.18, width: box.height * 0.62, height: box.height * 0.78, backgroundColor: c.fill }]}
-          accessible accessibilityLabel={t('Здесь будет твоя вещь')}>
-          <Shirt size={34} strokeWidth={1.4} color={c.soft} />
-        </View>
-      </>}
+    <View style={[styles.subject, { width: box.width, height: box.height + Math.round(box.height * 0.14) }]} accessible accessibilityRole="image" accessibilityLabel={item.name}>
+      {aspect === undefined ? null : <Spot uri={item.imageUri} aspect={aspect} width={box.width} height={box.height} style={styles.spotFront} />}
     </View>
-    {item ? <Text style={[font('medium'), styles.garmentName, { color: c.ink }]} numberOfLines={2}>{item.name}</Text> : null}
+    <Text style={[font('medium'), styles.garmentName, { color: c.ink }]} numberOfLines={2}>{item.name}</Text>
   </View>;
 }
 
@@ -235,30 +237,33 @@ function YouStep({ modelUri, onPhoto, onNext }: { modelUri?: string; onPhoto: (u
   const { verdict } = usePhotoCheckState(modelUri);
   const blocked = Boolean(modelUri) && verdict.tier === 'blocking';
   const checking = Boolean(modelUri) && adviceAllowed && verdict.tier === 'checking';
-  return <Page>
-    <Heading title={blocked ? t('Это фото не подойдёт') : t('Начнём с тебя')}
+  return <Page
+    heading={<Heading title={blocked ? t('Это фото не подойдёт') : t('Начнём с тебя')}
       text={blocked ? t('Примерка на нём не получится. Нужно фото в полный рост: в кадре только ты, видно лицо и стопы.')
-        : t('Нужно фото в полный рост: на нём ты будешь примерять вещи. Подойдёт и снимок из галереи.')} />
+        : t('Нужно фото в полный рост: на нём ты будешь примерять вещи. Подойдёт и снимок из галереи.')} />}
+    actions={<>
+      {blocked ? <>
+        <Button icon={Camera} label={t('Снять другое фото')} disabled={isPicking || asking} onPress={() => void pick('camera')} />
+        <Button variant="secondary" icon={ImagePlus} label={t('Из галереи')} disabled={isPicking || asking} onPress={() => void pick('gallery')} />
+      </> : <>
+        {modelUri ? <Button label={t('Дальше')} busy={checking} accessibilityHint={checking ? t('Проверяем фото…') : undefined} onPress={onNext} /> : null}
+        <SourceButtons onPick={source => void pick(source)} disabled={isPicking || asking} secondary={Boolean(modelUri)} />
+      </>}
+      {!modelUri ? <TextAction label={t('Пропустить')} onPress={onNext} /> : null}
+    </>}>
     <YouInLight uri={modelUri} />
     {adviceAllowed || blocked ? <PhotoAdvice uri={modelUri} /> : null}
-    {blocked ? <>
-      <Button icon={Camera} label={t('Снять другое фото')} disabled={isPicking || asking} onPress={() => void pick('camera')} />
-      <Button variant="secondary" icon={ImagePlus} label={t('Из галереи')} disabled={isPicking || asking} onPress={() => void pick('gallery')} />
-    </> : <>
-      {modelUri ? <Button label={t('Дальше')} busy={checking} accessibilityHint={checking ? t('Проверяем фото…') : undefined} onPress={onNext} /> : null}
-      <SourceButtons onPick={source => void pick(source)} disabled={isPicking || asking} secondary={Boolean(modelUri)} />
-    </>}
-    {!modelUri ? <TextAction label={t('Пропустить')} onPress={onNext} /> : null}
     {cropModal}
   </Page>;
 }
 
-function GarmentStep({ hasPhoto, garment, onAddItem, onNext, onSkip }: {
-  hasPhoto: boolean; garment: WardrobeItem | null; onAddItem: (item: WardrobeItem) => void; onNext: () => void; onSkip: () => void;
+function GarmentStep({ hasPhoto, garment, items, onAddItem, onNext, onSkip }: {
+  hasPhoto: boolean; garment: WardrobeItem | null; items: WardrobeItem[]; onAddItem: (item: WardrobeItem) => void; onNext: () => void; onSkip: () => void;
 }) {
   const t = useT();
   const aiConsent = useAiConsent();
   const { pickPhoto, cropModal, isPicking } = usePhotoPicker();
+  const c = usePalette();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const request = useRef(0);
@@ -314,23 +319,50 @@ function GarmentStep({ hasPhoto, garment, onAddItem, onNext, onSkip }: {
     }
   };
 
+  // A ready-made garment: no photo to take and nothing to read, so the try-on starts from this one tap.
+  const [taking, setTaking] = useState<SampleKey | null>(null);
+  const offered = missingSamples(items, SAMPLES.map(sample => sample.key));
+  const take = async (key: SampleKey) => {
+    if (taking || busy) return;
+    const id = ++request.current;
+    setNote(''); setTaking(key);
+    try {
+      const [item] = await loadSamples([key], t);
+      if (request.current !== id) return;
+      onAddItem(item);
+      onNext();
+    } catch {
+      if (request.current === id) setNote(t('Не получилось взять вещь. Проверь интернет и попробуй ещё раз.'));
+    } finally { if (request.current === id) setTaking(null); }
+  };
+  const { width, height } = useWindowDimensions();
+  const cell = Math.round(Math.min(width * 0.44, height * 0.2, 190));
+
   const leave = () => { request.current++; onSkip(); };
-  return <Page>
-    <Heading title={t('Теперь одна вещь')} text={hasPhoto ? t('Сфоткай что-нибудь рядом с тобой: футболку, джинсы, кроссовки. Мы вырежем фон и сразу примерим на тебя.')
-      : t('Сфоткай что-нибудь рядом с тобой: футболку, джинсы, кроссовки. Мы вырежем фон и положим вещь в гардероб.')} />
-    <FirstGarment item={garment?.imageUri ? garment : null} />
-    {busy ? <Button variant="secondary" busy label={t('Разглядываем вещь…')} /> : null}
-    {note ? <Notice>{note}</Notice> : null}
-    {note ? <SupportLink error={note} screen="first-look" /> : null}
-    {!busy ? <SourceButtons onPick={source => void add(source)} disabled={isPicking} secondary={Boolean(garment)} /> : null}
-    {/* With a garment that cannot be tried on yet, the way on is the app; with none, a quiet skip. */}
-    {garment ? <Button label={t('В приложение')} onPress={leave} /> : <TextAction label={t('Сейчас нечего снять, пойдём дальше')} onPress={leave} />}
+  const waiting = busy || Boolean(taking);
+  return <Page
+    heading={<Heading title={t('Что примерим?')} text={hasPhoto ? t('Нажми на готовую вещь, и меньше чем через минуту увидишь её на себе. Или сними свою.')
+      : t('Возьми готовую вещь или сними свою: она появится в гардеробе.')} />}
+    actions={<>
+      {note ? <Notice>{note}</Notice> : null}
+      {note ? <SupportLink error={note} screen="first-look" /> : null}
+      {busy ? <Button variant="secondary" busy label={t('Разглядываем вещь…')} /> : <>
+        <Button icon={Camera} variant={garment ? 'secondary' : 'primary'} label={t('Снять свою вещь')} disabled={isPicking || waiting} onPress={() => void add('camera')} />
+        <Button variant="secondary" icon={ImagePlus} label={t('Из галереи')} disabled={isPicking || waiting} onPress={() => void add('gallery')} />
+      </>}
+      {/* With a garment that cannot be tried on yet, the way on is the app; with none, a quiet skip. */}
+      {garment ? <Button label={t('В приложение')} onPress={leave} /> : <TextAction label={t('Пропустить')} onPress={leave} />}
+    </>}>
+    {garment?.imageUri ? <FirstGarment item={garment} /> : offered.length ? <View>
+      <SampleShelf keys={offered} cell={cell} side={24} busy={taking} disabled={waiting} onPick={key => void take(key)} />
+      <Text style={[font('regular'), styles.madeByAi, { color: c.soft }]}>{t('Картинки вещей созданы ИИ.')}</Text>
+    </View> : null}
     {cropModal}
   </Page>;
 }
 
-function MagicStep({ login, modelUri, garment, onPhoto, onSupport, onPreference, onDone, onLateJob, onReveal }: {
-  login: string; modelUri: string; garment: WardrobeItem; onPhoto: (uri: string) => void; onSupport?: OnSupport;
+function MagicStep({ login, modelUri, garment, onPhoto, onSupport, onPreference, onDone, onLateJob, onReveal, onAnother }: {
+  login: string; modelUri: string; garment: WardrobeItem; /** «Примерить ещё одну»: back to choosing a garment. */ onAnother: () => void; onPhoto: (uri: string) => void; onSupport?: OnSupport;
   onPreference: (field: FirstLookPreference, value: string) => void;
   onDone: (exit: FirstLookExit, jobId?: string) => void; onLateJob: (jobId: string) => void; onReveal: () => void;
 }) {
@@ -361,7 +393,9 @@ function MagicStep({ login, modelUri, garment, onPhoto, onSupport, onPreference,
   const words = usePhotoWords();
   const reasonOf = useFailureReason();
   const { pickPhoto, cropModal, isPicking } = usePhotoPicker();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  // As large as leaves the buttons on the screen: the look and what to do with it are seen together.
+  const printWidth = Math.round(Math.max(180, Math.min(Math.min(windowWidth, 480) * 0.82, (windowHeight - insets.top - insets.bottom - 430) * 0.75)));
 
   const start = async () => {
     if (busy.current) return;
@@ -425,53 +459,60 @@ function MagicStep({ login, modelUri, garment, onPhoto, onSupport, onPreference,
     setAsked(index => index + 1);
   };
 
-  if (!job && gate?.state === 'blocked') return <Page>
-    <Heading title={t('Это фото не подойдёт')} text={words.advice(gate.verdict?.issue) || t('Примерка на нём не получится. Нужно фото в полный рост: в кадре только ты, видно лицо и стопы.')} />
+  if (!job && gate?.state === 'blocked') return <Page
+    heading={<Heading title={t('Это фото не подойдёт')} text={words.advice(gate.verdict?.issue) || t('Примерка на нём не получится. Нужно фото в полный рост: в кадре только ты, видно лицо и стопы.')} />}
+    actions={<>
+      <Button icon={Camera} label={t('Снять другое фото')} disabled={isPicking} onPress={() => void replacePhoto('camera')} />
+      <Button variant="secondary" icon={ImagePlus} label={t('Из галереи')} disabled={isPicking} onPress={() => void replacePhoto('gallery')} />
+      <TextAction label={t('В приложение')} onPress={() => onDone('recommendations')} />
+    </>}>
     <YouInLight uri={modelUri} />
-    <Button icon={Camera} label={t('Снять другое фото')} disabled={isPicking} onPress={() => void replacePhoto('camera')} />
-    <Button variant="secondary" icon={ImagePlus} label={t('Из галереи')} disabled={isPicking} onPress={() => void replacePhoto('gallery')} />
-    <TextAction label={t('В приложение')} onPress={() => onDone('wardrobe')} />
     {cropModal}
   </Page>;
-  if (!job && gate?.state === 'unchecked') return <Page>
-    <Heading title={t('Фото не проверено')} text={t('Сейчас не получилось проверить фото. Примерить можно, но если на нём не видно лица или стоп, результат выйдет хуже.')} />
+  if (!job && gate?.state === 'unchecked') return <Page
+    heading={<Heading title={t('Фото не проверено')} text={t('Сейчас не получилось проверить фото. Примерить можно, но если на нём не видно лица или стоп, результат выйдет хуже.')} />}
+    actions={<>
+      <Button label={t('Примерить')} busy={starting} onPress={() => { confirmed.current = true; void start(); }} />
+      <Button variant="secondary" label={t('В приложение')} onPress={() => onDone('recommendations')} />
+    </>}>
     <YouInLight uri={modelUri} />
-    <Button label={t('Примерить')} busy={starting} onPress={() => { confirmed.current = true; void start(); }} />
-    <Button variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
   </Page>;
-  if (!job && gate?.state === 'checking') return <Page>
-    <Heading title={t('Примеряем на тебя')} text={t('Сначала проверим фото: это пара секунд.')} />
+  if (!job && gate?.state === 'checking') return <Page
+    heading={<Heading title={t('Примеряем на тебя')} text={t('Сначала проверим фото: это пара секунд.')} />}
+    actions={<Button variant="secondary" busy label={t('Проверяем фото…')} />}>
     <YouInLight uri={modelUri} />
-    <Button variant="secondary" busy label={t('Проверяем фото…')} />
   </Page>;
-  if (view === 'declined') return <Page>
-    <Heading title={t('Нужно твоё согласие')} text={t('Для примерки фото уходят в нейросеть, поэтому без согласия мы их не отправим. Вещь уже в гардеробе.')} />
-    <Button label={t('Спросить ещё раз')} disabled={starting} onPress={() => void start()} />
-    <Button variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
+  if (view === 'declined') return <Page
+    heading={<Heading title={t('Нужно твоё согласие')} text={t('Для примерки фото уходят в нейросеть, поэтому без согласия мы их не отправим. Вещь уже в гардеробе.')} />}
+    actions={<>
+      <Button label={t('Спросить ещё раз')} disabled={starting} onPress={() => void start()} />
+      <Button variant="secondary" label={t('В приложение')} onPress={() => onDone('recommendations')} />
+    </>}>
+    <YouInLight uri={modelUri} />
   </Page>;
   if (view === 'failed') {
     // The first try-on did not finish: the same screens as in the app (tryon/FailureScreen), and the way into the app.
     const error = job?.error ? t(String(job.error)) : startError;
     const kind = failureKind({ status: job?.status || 'retry', error, plan });
     const reason = reasonOf(kind, error, modelUri, plan);
-    return <View style={[styles.page, styles.failedPage, { paddingBottom: 24 + insets.bottom }]}>
+    return <View style={[styles.page, styles.gaps, { paddingBottom: 16 + insets.bottom }]}>
       <View style={{ height: Math.max(340, Math.min(540, windowHeight - insets.top - insets.bottom - 120)) }}>
         <FailureScreen kind={kind} jobKey={jobId || 'first-look'} photoUri={modelUri} plan={plan} reason={reason} retrying={starting}
           onRetry={kind === 'server' || kind === 'busy' || kind === 'offline' ? () => void start() : undefined}
           onReplacePhoto={kind === 'photo' ? () => { setJobId(undefined); setStartError(''); setGate({ state: 'blocked' }); } : undefined}
           onSupport={support ? () => support({ screen: 'first-look', error }) : undefined} />
       </View>
-      <Button variant="secondary" label={t('В приложение')} onPress={() => onDone('wardrobe')} />
+      <Button variant="secondary" label={t('В приложение')} onPress={() => onDone('recommendations')} />
       {cropModal}
     </View>;
   }
   const ready = view === 'ready';
   // The first exit: the try-on develops in a print standing in the light (the generation's own view, untouched); the
   // questions wait under it while it runs, and the ways on come once it is revealed.
-  return <View style={[styles.page, styles.magic, { paddingBottom: 24 + insets.bottom }]}>
-    <Heading title={ready ? t('Вот и ты!') : t('Примеряем на тебя')} text={ready ? t('Твоя первая примерка готова. Дальше будет только интереснее.') : t('Это займёт около полминуты. А пока расскажи немного о себе.')} />
+  return <View style={[styles.page, styles.gaps, { paddingBottom: 16 + insets.bottom }]}>
+    <Heading title={ready ? t('Вот и ты!') : t('Примеряем на тебя')} text={ready ? t('Так можно примерить любую вещь: свою или готовую.') : t('Обычно это меньше минуты. А пока расскажи немного о себе.')} />
     <View>
-      <View style={[styles.print, { backgroundColor: c.raised }, shadow(c.isDark, 'lift')]} accessible accessibilityLabel={ready ? t('Готовая примерка') : t('Примерка готовится')}>
+      <View style={[styles.print, { width: printWidth, backgroundColor: c.raised }, shadow(c.isDark, 'lift')]} accessible accessibilityLabel={ready ? t('Готовая примерка') : t('Примерка готовится')}>
         <GenerationView jobKey={jobId} busy={!ready} label={tryOnLine(jobId, job?.progress, t)} stage={job?.progress?.stage} startedAt={job?.createdAt} sourceUri={modelUri}
           photoUri={modelUri} resultUri={resultUri} garments={[garment.imageUri]} radius={RADIUS.card} frameStyle={styles.frame}
           renderResult={fit => <Image source={{ uri: resultUri! }} resizeMode={fit} style={StyleSheet.absoluteFill} />} />
@@ -486,12 +527,14 @@ function MagicStep({ login, modelUri, garment, onPhoto, onSupport, onPreference,
         <TextAction align="left" label={t('Пропустить вопрос')} onPress={() => setAsked(index => index + 1)} />
       </> : <Text style={[font('medium'), styles.thanks, { color: c.ink }]}>{t('Спасибо! Осталось чуть-чуть.')}</Text>}
     </View> : null}
-    {!ready ? <Button variant="secondary" label={t('Подождать в приложении')} onPress={() => { waiting.current = true; onDone('wardrobe', jobId); }} /> : null}
+    {!ready ? <Button variant="secondary" label={t('Подождать в приложении')} onPress={() => { waiting.current = true; onDone('recommendations', jobId); }} /> : null}
     {ready && job?.result?.warning ? <Notice>{String(job.result.warning).split(' · ').map(part => t(part)).join('\n')}</Notice> : null}
     {ready && revealed ? <>
-      {job?.result ? <SaveLookButton look={lookFromJob(job)} /> : null}
-      <Button label={t('Добавить ещё вещи')} onPress={() => onDone('wardrobe')} />
-      <Button variant="secondary" label={t('Смотреть идеи')} onPress={() => onDone('recommendations')} />
+      <View style={styles.stack}>
+        <Button label={t('Примерить ещё одну')} onPress={onAnother} />
+        {job?.result ? <SaveLookButton look={lookFromJob(job)} /> : null}
+        <TextAction label={t('В приложение')} onPress={() => onDone('recommendations')} />
+      </View>
     </> : null}
   </View>;
 }
@@ -499,15 +542,18 @@ function MagicStep({ login, modelUri, garment, onPhoto, onSupport, onPreference,
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { flexGrow: 1 },
-  page: { flexGrow: 1, justifyContent: 'center', gap: 16, paddingHorizontal: 24, paddingTop: 20, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  magic: { justifyContent: 'flex-start' },
-  failedPage: { justifyContent: 'flex-start' },
-  heading: { gap: 6, marginBottom: 4 },
+  // The top padding is the app's own: the counter's row stands level with «Поддержка».
+  page: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 12, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  gaps: { gap: 16 },
+  middle: { flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 16 },
+  heading: { gap: 6 },
+  counterRow: { minHeight: 40, justifyContent: 'center' },
   counter: { fontSize: 15, lineHeight: 20 },
   garmentName: { fontSize: 16, lineHeight: 21, textAlign: 'center', marginTop: 2 },
-  emptyGarment: { position: 'absolute', borderRadius: RADIUS.card, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  madeByAi: { fontSize: 13, lineHeight: 18, marginTop: 12 },
   text: { fontSize: 15, lineHeight: 22 },
   actions: { gap: 10 },
+  stack: { gap: 10 },
   pair: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
   textAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 12 },
@@ -515,7 +561,7 @@ const styles = StyleSheet.create({
   subject: { alignSelf: 'center', alignItems: 'center' },
   guide: { position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center' },
   spotFront: { position: 'absolute', left: 0, top: 0 },
-  print: { alignSelf: 'center', width: '82%', borderRadius: RADIUS.card, borderCurve: 'continuous' },
+  print: { alignSelf: 'center', borderRadius: RADIUS.card, borderCurve: 'continuous' },
   frame: { width: '100%', aspectRatio: 3 / 4, alignSelf: 'center' },
   questions: { gap: 12 },
   question: { fontSize: 18, lineHeight: 24 },

@@ -4,6 +4,8 @@
 // beta: a manual grant (25 try-ons for 30 days to start), renewed in full when the period ends;
 // free: the old daily default, renewed every day.
 
+import { plural } from './plural';
+
 export type PlanKind = 'beta' | 'free';
 export type Plan = {
   kind: PlanKind;
@@ -49,8 +51,12 @@ export function renewDate(at: number, locale: string, now = Date.now()) {
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
+/** «Осталось 23 примерки из 25»: what is left, said as try-ons, in the plural the count takes. */
+export const planLeft = (plan: Pick<Plan, 'remaining' | 'credits'>, t: T, lang: string) => t(plural(plan.remaining, lang, {
+  one: 'Осталась {left} примерка из {total}', few: 'Осталось {left} примерки из {total}', many: 'Осталось {left} примерок из {total}' }), { left: plan.remaining, total: plan.credits });
+
 /**
- * The two lines Profile shows: the headline («Осталось 23 из 25») and when it renews («до 12 января»; for the daily
+ * The two lines Profile shows: the headline («Осталось 23 примерки из 25») and when it renews («до 12 января»; for the daily
  * default «на сегодня»). When none is left the headline says so and the second line says when they come back.
  */
 export function planLines(plan: Plan, t: T, locale: string, now = Date.now()): { headline: string; detail: string } {
@@ -62,8 +68,8 @@ export function planLines(plan: Plan, t: T, locale: string, now = Date.now()): {
     };
   }
   return {
-    headline: t('Осталось {left} из {total}', { left: plan.remaining, total: plan.credits }),
-    // Credits, not try-ons one to one (a look of several layers costs 2): the server's numbers as they are.
+    // The server's numbers as they are; that a look of several layers takes two is said where the limit is explained.
+    headline: planLeft(plan, t, locale.slice(0, 2)),
     detail: plan.kind === 'free' ? t('на сегодня') : date ? t('до {date}', { date }) : t('на месяц'),
   };
 }

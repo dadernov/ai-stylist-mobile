@@ -1,7 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, Image, NativeScrollEvent, NativeSyntheticEvent, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlertCircle, Check, X } from 'lucide-react-native';
+import { Animated, AppState, Image, StyleSheet, Text, View } from 'react-native';
+import { ChevronUp, X } from 'lucide-react-native';
 import { WardrobeItem } from '../data/mock';
 import { useT } from '../constants/i18n';
 import { useTheme } from '../constants/ThemeContext';
@@ -21,10 +20,13 @@ import { FavoritesProvider, useFavorites } from './SaveLook';
 import { lookFromJob } from '../domain/favorites';
 import { accessorySlot, tryOnPiece, tryOnSection } from '../domain/accessories';
 import { ReadyBanner } from './ReadyBanner';
+import { coverLines } from './ResultKit';
 import { useOverlay, useOverlayPlace } from './OverlayHost';
 import { DevelopingImage } from './studio/DevelopingImage';
 import { revealLedger } from './studio/generationReveal';
-import { paletteFor } from './kit/palette';
+import { progressLedger, progressTarget, progressText } from './studio/generationProgress';
+import { usePalette } from './kit/palette';
+import { IconButton } from './kit/IconButton';
 import { font } from './kit/text';
 import { useReducedMotion, SHEET_CLOSE_MS } from './kit/motion';
 import { tryOnLine } from './tryon/statusLine';
@@ -44,7 +46,7 @@ import { failureKind } from '../domain/tryOnFailure';
 type TryOnSetup = { items: WardrobeItem[]; context: string | null; fresh: boolean; options: GarmentOptions; name: string; missing?: boolean } & LookPlace;
 /**
  * Where a try-on is shown once it starts. `inline`: on the screen that asked (the home's look of the day): the window does
- * not open over it, the try-on joins the dock (the screen keeps the corner window off it with showingInline). `auto`: asked
+ * not open over it, the try-on joins the dock (the screen keeps the strip off it with showingInline). `auto`: asked
  * for without a tap (the look of the day, beta): nothing is asked on the way (no consent window, no setup step, the wear
  * choices as they are by default) and if anything would need asking, nothing is sent. `onJob`: the try-on's id once it exists.
  */
@@ -61,22 +63,22 @@ type DockApi = {
    * setup step when they can be worn more than one way (or something stands in the way), else the try-on itself, started by that tap.
    */
   prepare: (items: WardrobeItem[], preset?: TryOnPreset) => void;
-  /** A finished look was looked at elsewhere (the recent try-ons): it leaves the small window. */
+  /** A finished look was looked at elsewhere (the recent try-ons): it leaves the strip. */
   viewed: (jobId: string) => void;
   /** The big window is up: what is under it is out of sight, its sweep pauses and its reveal waits. */
   windowUp: boolean;
-  /** The look shown in full on the screen itself: the corner window and the «ready» banner leave it alone. */
+  /** The look shown in full on the screen itself: the strip and the «ready» banner leave it alone. */
   showingInline: (id: string | null) => void;
   /** A garment taken out of the look on its setup step (its «−»): told to whoever holds a choice of garments. Returns the unsubscribe. */
   onSetupRemove: (listener: (itemId: string) => void) => () => void;
+  /** The strip of a running try-on stands over the tab bar: the screens leave it RUNNING_ROOM. */
+  stripUp: boolean;
 };
-const DockContext = createContext<DockApi>({ open: () => {}, prepare: () => {}, viewed: () => {}, windowUp: false, showingInline: () => {}, onSetupRemove: () => () => {} });
+const DockContext = createContext<DockApi>({ open: () => {}, prepare: () => {}, viewed: () => {}, windowUp: false, showingInline: () => {}, onSetupRemove: () => () => {}, stripUp: false });
 
 /** Opens a try-on in the big generation window, or a new one at its setup step; closing leaves a running try-on in the dock. */
 export const useGenerationDock = () => useContext(DockContext);
 
-const MINI_WIDTH = 112;
-const MINI_HEIGHT = 168;
 // A garment the try-on can put on: with a photo, of a section it dresses, an accessory only where it has a place.
 const fits = (item: WardrobeItem) => Boolean(item.imageUri) && tryOnSection(item) && (item.section !== 'Аксессуары' || Boolean(accessorySlot(item)));
 const resultOf = (job?: TryOnJob) => job?.status === 'succeeded' && job.result ? reanchorTryOnUri(job.result.imageUri) || job.result.imageUri : null;
@@ -85,9 +87,9 @@ const titleOf = (job: TryOnJob) => job.name || garmentsName(job.garments || []);
 
 /**
  * Try-ons live above every screen: "Try on" opens the big window, the cross
- * folds it into a small one in the corner while the look keeps generating,
- * and several looks can run at once and be leafed through, in the small
- * window and in the big one alike, the first look first. The moment a look
+ * folds it into a strip over the tab bar while the look keeps generating,
+ * and several looks can run at once and be leafed through in the big window,
+ * the first look first. The moment a look
  * is ready a green banner says so, wherever the user is.
  */
 export function GenerationDockProvider({ items, modelUri, bottom, initialDocked, onModelChange, onSupport, children }: {
@@ -217,10 +219,11 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     removeListeners.current.add(listener);
     return () => { removeListeners.current.delete(listener); };
   }, []);
-  const api = useMemo(() => ({ open, prepare, viewed, windowUp, showingInline, onSetupRemove }), [open, prepare, viewed, windowUp, showingInline, onSetupRemove]);
   const byId = new Map(jobs.map(job => [job.id, job]));
   const dockJobs = docked.map(id => byId.get(id)).filter(Boolean) as TryOnJob[];
-  // A page asked for by its look (the small window, "Open the generation") becomes a number once the look is docked.
+  const stripUp = dockJobs.some(job => job.id !== inlineId);
+  const api = useMemo(() => ({ open, prepare, viewed, windowUp, showingInline, onSetupRemove, stripUp }), [open, prepare, viewed, windowUp, showingInline, onSetupRemove, stripUp]);
+  // A page asked for by its look (the strip, "Open the generation") becomes a number once the look is docked.
   const firstPage = initialPage >= 0 ? initialPage : Math.max(0, dockJobs.findIndex(job => job.id === visibleId));
   // The page on screen: named by a swipe or a look, else the first the window opened on.
   const shownId = visibleId || dockJobs[firstPage]?.id || null;
@@ -284,7 +287,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     const base = look.items.find(item => item.section === 'Верх' && item.imageUri);
     const tuckMode: TuckMode = (base && look.options[base.id]?.tuck) || 'auto';
     store.start({ modelUri, items: look.items, context: look.context, tuckMode, quality: 'quality', fresh: look.fresh,
-      options: look.options, name: look.name.trim() || undefined, onJob: id => {
+      options: look.options, name: look.name.trim() || undefined, home: look.inline, onJob: id => {
         look.onJob?.(id);
         // Shown in place by the screen that asked: the step closes, the window stays shut, the dock keeps it.
         if (look.inline) { dock(id); setSetup(null); } else started(id);
@@ -490,11 +493,10 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     /></FavoritesProvider>
   ) : null;
   const inline = useOverlay('generation-stage', stage);
-  // The folded window floats over whatever is on top too: drawn under the
-  // try-on sheet it could be neither seen nor reached until the sheet closed.
+  // The folded window: a strip over the tab bar, on every screen but the one that shows the try-on itself.
   const miniJobs = dockJobs.filter(job => job.id !== inlineId);
   const mini = miniJobs.length > 0 && !stage ? (
-    <GenerationMini jobs={miniJobs} items={items} bottom={bottom} modelUri={modelUri} startedAt={startedAt.current} onOpen={id => open(id)} onDismiss={dismiss} />
+    <RunningStrip jobs={miniJobs} items={items} bottom={bottom} modelUri={modelUri} startedAt={startedAt.current} onOpen={id => open(id)} onDismiss={dismiss} />
   ) : null;
   const miniInline = useOverlay('generation-mini', mini);
   // Over the screens the banner comes through the overlay host too; over the window, inside it.
@@ -512,94 +514,81 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   );
 }
 
-function GenerationMini({ jobs, items, bottom, modelUri, startedAt, onOpen, onDismiss }: {
+/** The room the strip takes over the tab bar, its gap included: the app keeps it clear while the strip is up (App.tsx). */
+export const RUNNING_ROOM = 72;
+
+/**
+ * The try-on running while the person is elsewhere: a strip over the tab bar, the whole width, never over a screen's own
+ * buttons (the app gives it its own room). The person's photo (the look once it is in), what is happening in the same words
+ * as everywhere, how far it is; a tap opens the window. Several at once: the one still running leads, the count beside it.
+ * Over a sheet it is not drawn: a sheet's buttons stand where it would, and «Образ готов» comes up over the sheet anyway.
+ */
+function RunningStrip({ jobs, items, bottom, modelUri, startedAt, onOpen, onDismiss }: {
   jobs: TryOnJob[]; items: WardrobeItem[]; bottom: number; modelUri?: string; startedAt: Record<string, number>;
   onOpen: (id: string) => void; onDismiss: (id: string) => void;
 }) {
+  const t = useT();
   const { isDark } = useTheme();
+  const c = usePalette();
   const reduced = useReducedMotion();
-  const insets = useSafeAreaInsets();
-  // Over the screens it sits above the tab bar; over a sheet, at the sheet's own bottom.
-  const offset = useOverlayPlace() === 'root' ? bottom : insets.bottom + 24;
-  const [page, setPage] = useState(0);
+  const covered = useOverlayPlace() !== 'root';
   const appear = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reduced) appear.setValue(1);
-    else Animated.spring(appear, { toValue: 1, damping: 16, stiffness: 190, mass: 0.8, useNativeDriver: true }).start();
+    else Animated.spring(appear, { toValue: 1, damping: 18, stiffness: 190, mass: 0.8, useNativeDriver: true }).start();
   }, [appear, reduced]);
-  useEffect(() => { if (page > jobs.length - 1) setPage(Math.max(0, jobs.length - 1)); }, [jobs.length, page]);
-  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) =>
-    setPage(Math.round(event.nativeEvent.contentOffset.x / MINI_WIDTH));
-  return (
-    <Animated.View style={[styles.mini, { bottom: offset, backgroundColor: paletteFor(isDark).surface, opacity: appear,
-      transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }, shadow(isDark, 'lift')]}>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32}>
-        {jobs.map((job, index) => <MiniPage key={job.id} job={job} items={items} visible={index === page} modelUri={modelUri} startedAt={startedAt[job.id]} onOpen={onOpen} onDismiss={onDismiss} />)}
-      </ScrollView>
-      {jobs.length > 1 ? (
-        <View style={styles.dots} pointerEvents="none">
-          {jobs.map((job, index) => <View key={job.id} style={[styles.dot, index === page && styles.dotActive]} />)}
-        </View>
-      ) : null}
-    </Animated.View>
-  );
-}
-
-/** The small window: the same placeholder and the same reveal, with the status cut down to its clock. */
-function MiniPage({ job, items, visible, modelUri, startedAt, onOpen, onDismiss }: {
-  job: TryOnJob; items: WardrobeItem[]; visible: boolean; modelUri?: string; startedAt?: number; onOpen: (id: string) => void; onDismiss: (id: string) => void;
-}) {
-  const t = useT();
-  const { isDark } = useTheme();
+  const job = jobs.find(one => one.status === 'pending') || jobs[jobs.length - 1];
   const pending = job.status === 'pending';
   const result = resultOf(job);
-  const failed = !pending && !result;
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!pending) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [pending]);
-  const elapsed = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
-  const clock = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`;
-  const label = pending
-    ? job.progress?.stage === 'queue' ? t('Очередь: {position}', { position: job.progress.position || 1 })
-      : job.progress?.stage === 'upload' ? t('Отправка…') : clock
-    : result ? t('Готово') : t('Не вышло');
-  const photo = job.progress?.previewUrl || modelUri || null;
+  if (covered) return null;
+  const elapsed = Math.max(0, (now - (startedAt[job.id] || job.createdAt)) / 1000);
+  // The same number as on the big window's picture: one ledger for the try-on, it never goes back.
+  const percent = pending ? progressText(progressLedger.advance(job.id, progressTarget(elapsed, job.progress?.stage), now), false) : 100;
+  const name = coverLines(job.name, items.filter(item => job.itemIds.includes(item.id)), t('и'), job.garments).title || titleOf(job);
+  const others = jobs.length - 1;
+  const line = pending ? `${tryOnLine(job.id, job.progress, t)}, ${percent} %` : result ? t('Нажми, чтобы посмотреть') : t('Нажми, чтобы узнать почему');
+  const head = pending ? name : result ? t('Образ готов') : t('Не получилось примерить');
   return (
-    <AppPressable accessibilityRole="button" accessibilityLabel={t('Развернуть примерку: {name}', { name: job.name })}
-      onPress={() => onOpen(job.id)} style={styles.page}>
-      <DevelopingImage surface="mini" revealKey={job.id} photoUri={photo} resultUri={result} developing={pending} isDark={isDark} active={visible}>
-        {result ? <Image source={{ uri: result }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
-      </DevelopingImage>
-      <View style={styles.footer} pointerEvents="none">
-        {pending ? <ActivityIndicator size={12} color={ON_PHOTO.ink} />
-          : result ? <Check size={14} color={ON_PHOTO.ink} /> : <AlertCircle size={14} color={ON_PHOTO.ink} />}
-        <Text style={styles.footerText} numberOfLines={1}>{label}</Text>
+    <Animated.View style={[styles.strip, { bottom, backgroundColor: isDark ? c.raised : c.surface, opacity: appear,
+      transform: [{ translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }, shadow(isDark, 'lift')]}>
+      {/* Clipped by a box of its own: on iOS the strip's shadow would be cut with it. */}
+      <View style={styles.stripBox}>
+      <AppPressable accessibilityRole="button" accessibilityLabel={`${t('Развернуть примерку: {name}', { name })}. ${line}`} onPress={() => onOpen(job.id)} style={styles.stripPress}>
+        <View style={[styles.thumb, { backgroundColor: c.fill }]}>
+          <DevelopingImage key={job.id} surface="mini" revealKey={job.id} photoUri={job.progress?.previewUrl || job.sourceUri || modelUri || null} resultUri={result} developing={pending} isDark={isDark} active>
+            {result ? <Image source={{ uri: result }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
+          </DevelopingImage>
+        </View>
+        <View style={styles.stripWords}>
+          <Text style={[font('semibold'), styles.stripName, { color: c.ink }]} numberOfLines={1}>{head}</Text>
+          <Text style={[font('regular'), styles.stripLine, { color: c.soft }]} numberOfLines={1}>{others ? `${line}. ${t('И ещё {count}', { count: others })}` : line}</Text>
+        </View>
+        {pending ? <ChevronUp size={20} strokeWidth={1.75} color={c.soft} /> : null}
+      </AppPressable>
+      {!pending ? <IconButton icon={X} size={36} label={t('Убрать из списка')} onPress={() => onDismiss(job.id)} style={styles.stripClose} /> : null}
+      {pending ? <View pointerEvents="none" style={[styles.track, { backgroundColor: c.line }]}>
+        <View style={[styles.trackFill, { width: `${percent}%`, backgroundColor: c.accent }]} />
+      </View> : null}
       </View>
-      {!pending ? (
-        <AppPressable accessibilityRole="button" accessibilityLabel={t('Убрать из списка')} hitSlop={8}
-          onPress={() => onDismiss(job.id)} style={[styles.dismiss, failed && styles.dismissFailed]}>
-          <X size={12} color={ON_PHOTO.ink} />
-        </AppPressable>
-      ) : null}
-    </AppPressable>
+    </Animated.View>
   );
 }
 
-/** What lies on the small window's photograph is the same in both themes. */
-const ON_PHOTO = paletteFor(true);
-
 const styles = StyleSheet.create({
-  mini: { position: 'absolute', right: 16, width: MINI_WIDTH, height: MINI_HEIGHT, borderRadius: RADIUS.card, borderCurve: 'continuous', overflow: 'hidden' },
-  page: { width: MINI_WIDTH, height: MINI_HEIGHT, overflow: 'hidden' },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 10, paddingTop: 9, paddingBottom: 10, backgroundColor: ON_PHOTO.veil },
-  footerText: { ...font('semibold'), color: ON_PHOTO.ink, fontSize: 13, lineHeight: 17, flexShrink: 1 },
-  dismiss: { position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: ON_PHOTO.veil },
-  dismissFailed: { backgroundColor: ON_PHOTO.accent },
-  dots: { position: 'absolute', top: 8, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 4 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ON_PHOTO.faint },
-  dotActive: { backgroundColor: ON_PHOTO.ink, width: 12 },
+  strip: { position: 'absolute', left: 12, right: 12, maxWidth: 560, height: RUNNING_ROOM - 8, borderRadius: RADIUS.control, borderCurve: 'continuous' },
+  stripBox: { flex: 1, borderRadius: RADIUS.control, borderCurve: 'continuous', overflow: 'hidden', flexDirection: 'row', alignItems: 'center' },
+  stripPress: { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8, paddingRight: 14 },
+  thumb: { width: 38, height: 48, borderRadius: RADIUS.mark, borderCurve: 'continuous', overflow: 'hidden' },
+  stripWords: { flex: 1, minWidth: 0 },
+  stripName: { fontSize: 15, lineHeight: 20 },
+  stripLine: { fontSize: 13, lineHeight: 18, marginTop: 1 },
+  stripClose: { marginRight: 10 },
+  track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3 },
+  trackFill: { height: 3 },
 });

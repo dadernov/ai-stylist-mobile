@@ -1,11 +1,16 @@
 import { WardrobeItem } from '../data/mock';
 import { isLegwear } from './legwear';
 
-/** A look named by its pieces, top first: «Свитшот с вышивкой и голубые джинсы». Empty when it has no such pieces. */
+/**
+ * A look named by its pieces, top first: «Свитшот с вышивкой и голубые джинсы», three or more as a list («Рубашка, жилет и
+ * брюки»). Empty when it has no such pieces.
+ */
 export function lookName(selection: WardrobeItem[], and: string) {
   // A dress of the old «Платья» section names a look as any dress does.
   const named = selection.filter(item => ['Верх', 'Низ', 'Платья'].includes(item.section) && !isLegwear(item)).map(item => item.name.trim()).filter(Boolean);
-  return named.map((name, i) => i ? name.charAt(0).toLocaleLowerCase() + name.slice(1) : name).join(` ${and} `);
+  const words = named.map((name, i) => i ? name.charAt(0).toLocaleLowerCase() + name.slice(1) : name);
+  if (words.length < 3) return words.join(` ${and} `);
+  return `${words.slice(0, -1).join(and === '和' ? '、' : ', ')} ${and} ${words[words.length - 1]}`;
 }
 
 /**

@@ -19,6 +19,8 @@ export type TryOnJob = { id: string; context: string; itemIds: string[]; garment
   quality?: TryOnQualityMode;
   // How each garment was worn (tucked, buttoned), by item id: "another variant" keeps it.
   options?: GarmentOptions;
+  // Asked for by the look of the day in place (by itself or by its button): it is shown there, the try-on tab leaves it alone.
+  home?: boolean;
   // The photo this try-on started from: before/after shows it, even after the profile photo changes.
   sourceUri?: string;
   status: 'pending' | 'succeeded' | 'failed' | 'retry'; result?: TryOnHistoryItem; error?: string;
@@ -33,7 +35,9 @@ type Inputs = { modelUri: string; items: WardrobeItem[]; context: string; tuckMo
   // How each garment is worn, by item id ('auto' choices are left out).
   options?: GarmentOptions;
   // The name given to the look; without one, its garments name it.
-  name?: string };
+  name?: string;
+  // The look of the day's own try-on.
+  home?: boolean };
 // Preparing the photos and every try at sending them (services/submit) fit in this;
 // past it the job says so instead of spinning with no request on the server.
 export const SUBMIT_TIMEOUT_MS = 230000;
@@ -172,7 +176,7 @@ export class TryOnJobStore {
     const job: TryOnJob = retry ? { ...retry, sourceUri: input.modelUri, name: input.name || retry.name } : { id: Crypto.randomUUID(), sourceUri: input.modelUri, context: input.context, itemIds: input.items.map(i => i.id),
       garments: input.items.map(i => ({ id: i.id, name: i.name })),
       name: input.name || input.items.map(i => i.name).join(' + '), createdAt: Date.now(), status: 'pending', tuckMode: input.tuckMode, quality: input.quality,
-      options: effectiveOptions(input.items, input.options) };
+      options: effectiveOptions(input.items, input.options), ...(input.home ? { home: true } : {}) };
     request.onJob?.(job.id);
     if (this.working.has(job.id)) return;
     this.working.add(job.id);

@@ -5,7 +5,7 @@ import { localeFor, useLanguage, useT } from '../../constants/i18n';
 import { FailureKind, autoRetrySeconds, humanReason, photoReason, refusedProblems } from '../../domain/tryOnFailure';
 import { mainIssue } from '../../domain/photoFitness';
 import { knownPhotoIssues, usePhotoWords } from '../PhotoAdvice';
-import { Plan } from '../../domain/plan';
+import { Plan, planLeft } from '../../domain/plan';
 import { RADIUS } from '../../constants/theme';
 import { useImageAspect } from '../studio/useImageAspect';
 import { display, font, titleBox } from '../kit/text';
@@ -163,6 +163,7 @@ function Hero({ kind, width, height, photoUri, plan, left, counting, c }: {
   kind: FailureKind; width: number; height: number; photoUri?: string | null; plan?: Plan; left: number; counting: boolean; c: AppPalette;
 }) {
   const t = useT();
+  const { lang } = useLanguage();
   const aspect = useImageAspect(kind === 'server' || kind === 'photo' ? photoUri || undefined : undefined);
   if (kind === 'offline') {
     const size = Math.round(Math.min(128, height * 0.62));
@@ -179,7 +180,7 @@ function Hero({ kind, width, height, photoUri, plan, left, counting, c }: {
   if (kind === 'limit') {
     if (!plan) return null;
     const size = Math.round(Math.min(120, height * 0.6));
-    return <View style={styles.center} accessible accessibilityLabel={t('Осталось {left} из {total}', { left: plan.remaining, total: plan.credits })}>
+    return <View style={styles.center} accessible accessibilityLabel={planLeft(plan, t, lang)}>
       <View style={styles.countRow}>
         <Text style={[display('0'), { fontSize: size, lineHeight: Math.round(size * 1.02), paddingTop: Math.ceil(size * 0.1), color: c.ink, letterSpacing: -size * 0.04 }]}>{String(plan.remaining)}</Text>
         <Text style={[display('0'), { fontSize: Math.round(size * 0.34), lineHeight: Math.round(size * 0.42), color: c.faint, marginLeft: 10, marginBottom: Math.round(size * 0.12) }]}>/{plan.credits}</Text>

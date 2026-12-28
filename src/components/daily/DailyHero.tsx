@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { AlertCircle, CloudSun, EyeOff, Heart, Share2, Shirt } from 'lucide-react-native';
+import { AlertCircle, CloudSun, EyeOff, Heart, Share2 } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
 import { useT } from '../../constants/i18n';
 import { useTheme } from '../../constants/ThemeContext';
@@ -31,6 +31,7 @@ import { DevelopingImage } from '../studio/DevelopingImage';
 import { useImageAspect } from '../studio/useImageAspect';
 import { DailyHeroInput } from './heroInput';
 import { useDailyTryOn } from './useDailyTryOn';
+import { StartSteps } from '../start/StartSteps';
 
 const NATIVE = Platform.OS !== 'web';
 /** The title block over the hero: «Образ дня» and the weather line under it. */
@@ -105,29 +106,28 @@ export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroI
     <View style={[styles.titleBlock, { top: titleTop, paddingRight: 20 + input.helpRoom }]} pointerEvents="box-none">
       <Text accessibilityRole="header" allowFontScaling={false} style={[TYPE.screen, display(t('Образ дня')), width < 360 && styles.titleNarrow, { color: c.ink }]}
         {...fitLines(t('Образ дня'), 1, 0.8)}>{t('Образ дня')}</Text>
-      {input.weatherLine ? (
+      {input.state === 'empty' || input.state === 'cantDress' ? null : input.weatherLine ? (
         <AppPressable accessibilityRole="button" accessibilityLabel={`${t('Погода и стиль')}: ${input.weatherLine}`} hitSlop={10} onPress={input.onWeather} style={styles.subPress}>
           <Text style={[font('regular'), styles.sub, { color: phase === 'photo' ? c.ink : c.soft }]} numberOfLines={1}>{input.weatherLine}</Text>
         </AppPressable>
       ) : input.weatherLoading ? (
         <Text style={[font('regular'), styles.sub, { color: c.soft }]} numberOfLines={1}>{t('Определяем погоду…')}</Text>
-      ) : input.state !== 'empty' ? (
+      ) : (
         <AppPressable accessibilityRole="button" hitSlop={10} onPress={input.onEnableWeather} style={styles.subPress}>
           <Text style={[font('medium'), styles.sub, styles.link, { color: c.ink }]} numberOfLines={1}>{t('Включить погоду')}</Text>
         </AppPressable>
-      ) : null}
+      )}
     </View>
   );
 
-  // No clothes, or nothing to dress in: the calm stage and the one way on.
+  // No clothes, or nothing to dress in.
   if (input.state === 'empty' || input.state === 'cantDress') {
-    return frame(input.viewport, <>
+    // Not a dead end: what is still missing, each step a tap away, and the ready-made garments for whoever has nothing at hand.
+    return <View style={{ minHeight: input.viewport, paddingTop: titleTop + 38 + 6, paddingHorizontal: 20, paddingBottom: 24 }}>
       {title}
-      <View style={[styles.calm, { top: stageTop }]}>
-        <EmptyState icon={Shirt} title={input.state === 'empty' ? t('Добавь вещи в гардероб, чтобы подобрать сочетания.') : t('Чтобы собрать образ, добавь верх и низ — или платье.')}
-          actionLabel={t('К гардеробу')} onAction={input.onWardrobe} />
-      </View>
-    </>);
+      <Text style={[font('regular'), styles.startText, { color: c.soft }]}>{t('Каждый день здесь будет готовый образ из твоих вещей, сразу на тебе. Для этого нужно немного:')}</Text>
+      <StartSteps items={items} modelUri={modelUri} />
+    </View>;
   }
   // Nothing fits well enough today, or every look of the day put aside: said calmly, with the one thing that helps.
   if (input.state === 'miss' || input.state === 'exhausted') {
@@ -218,12 +218,14 @@ function HeroPhoto({ uri, width, height, topInset, onOpen }: { uri: string; widt
   const c = usePalette();
   const aspect = useImageAspect(uri);
   // Covers the box without distortion: the picture's own shape scaled up, the head kept (the crop falls mostly to the feet).
+  // It starts under the status bar, so the head is never behind the island; the page's colour runs into its top edge.
   const rect = useMemo(() => {
     const shape = aspect || 3 / 4;
-    const scale = Math.max(width / shape, height);
+    const room = height - topInset;
+    const scale = Math.max(width / shape, room);
     const w = scale * shape, h = scale;
-    return { left: (width - w) / 2, top: -(h - height) * 0.18, width: w, height: h };
-  }, [aspect, width, height]);
+    return { left: (width - w) / 2, top: topInset - Math.min(topInset, (h - room) * 0.18), width: w, height: h };
+  }, [aspect, width, height, topInset]);
   const clear = alpha(c.ground, 0);
   const veil = alpha(c.ground, 0.8);
   return (
@@ -231,6 +233,7 @@ function HeroPhoto({ uri, width, height, topInset, onOpen }: { uri: string; widt
       <AppPressable feedback={false} accessibilityRole="imagebutton" accessibilityLabel={t('Открыть примерку')} onPress={onOpen} style={StyleSheet.absoluteFill}>
         {aspect !== undefined ? <Image source={{ uri }} resizeMode="stretch" fadeDuration={0} style={{ position: 'absolute', ...rect }} /> : null}
       </AppPressable>
+      {rect.top > 0 ? <LinearGradient pointerEvents="none" colors={[c.ground, clear]} style={[styles.shadeTop, { top: rect.top, height: 36 }]} /> : null}
       <LinearGradient pointerEvents="none" colors={[veil, clear]} style={[styles.shadeTop, { height: topInset + 120 }]} />
       <LinearGradient pointerEvents="none" colors={[clear, c.ground]} locations={[0, 0.92]} style={[styles.shadeBottom, { height: Math.round(height * 0.42) }]} />
     </View>
@@ -261,6 +264,7 @@ const styles = StyleSheet.create({
   sub: { fontSize: 15, lineHeight: 21 },
   link: { textDecorationLine: 'underline' },
   calm: { position: 'absolute', left: 20, right: 20 },
+  startText: { fontSize: 15, lineHeight: 21, marginBottom: 14 },
   stage: { position: 'absolute', left: 20, right: 20, borderRadius: RADIUS.card, borderCurve: 'continuous', overflow: 'hidden' },
   below: { position: 'absolute', left: 20, right: 20 },
   lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 4 },

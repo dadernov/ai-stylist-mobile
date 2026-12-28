@@ -41,7 +41,10 @@ export function Button({ label, onPress, variant = 'primary', icon: Icon, marked
   if (variant === 'link') {
     return (
       <AppPressable haptics="selection" {...press} hitSlop={12} style={[disabled ? styles.off : null, style]}>
-        <Text style={[font('medium'), styles.link, { color: danger ? c.accent : c.ink }]} numberOfLines={1}>{label}</Text>
+        {Icon ? <View style={styles.linkRow}>
+          <Icon size={17} strokeWidth={1.75} color={danger ? c.accent : c.ink} />
+          <Text style={[font('medium'), styles.link, { color: danger ? c.accent : c.ink }]} numberOfLines={1}>{label}</Text>
+        </View> : <Text style={[font('medium'), styles.link, { color: danger ? c.accent : c.ink }]} numberOfLines={1}>{label}</Text>}
       </AppPressable>
     );
   }
@@ -59,6 +62,7 @@ export function Button({ label, onPress, variant = 'primary', icon: Icon, marked
 }
 
 const styles = StyleSheet.create({
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   press: { borderRadius: RADIUS.control },
   off: { opacity: 0.4 },
   // Grows with the row it is stretched by, so a pair of buttons stays one height.

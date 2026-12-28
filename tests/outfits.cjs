@@ -51,7 +51,7 @@ const far = advise([item('t2', 'Футболка', 'Верх', { color: '#b9383e
 assert.ok(!far.warnings.some(x => x.includes('близки по тону')));
 
 // Полностью нейтральный образ получает совет про акцент, а не предупреждение.
-assert.ok(all(advise([shirt, jeans, shoes], {})).includes('нейтральных тонах'));
+assert.ok(all(advise([shirt, jeans, shoes], {})).includes('нейтральные цвета'));
 
 // Два объёмных слоя сразу — совет по пропорции.
 const bulky = advise([item('hood', 'Худи', 'Верх'), item('jog', 'Джоггеры', 'Низ'), sneakers], {});

@@ -25,7 +25,7 @@ import { checkCredentials, CredentialField } from '../domain/credentials';
 import { ForgotPasswordSheet, SignedOutHelp } from '../components/auth/ForgotPassword';
 
 // A few garments as the wardrobe shows them (made by AI for the app), so the first screen says what it is about.
-const SAMPLE = [require('../../assets/sample/blazer-butter.webp'), require('../../assets/sample/jeans-blue.webp'), require('../../assets/sample/heels-black.webp')];
+const SAMPLE = [require('../../assets/sample/wardrobe/sweater.png'), require('../../assets/sample/wardrobe/skirt.png'), require('../../assets/sample/wardrobe/boots.png')];
 
 type Mode = 'signIn' | 'register';
 type Field = 'login' | 'password';

@@ -1,5 +1,5 @@
-import { ReactNode, useState } from 'react';
-import { NativeScrollEvent, NativeSyntheticEvent, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { ReactNode, RefObject, useState } from 'react';
+import { NativeScrollEvent, NativeSyntheticEvent, ScrollView, ScrollViewInstance, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { alpha, usePalette } from './palette';
 
@@ -10,7 +10,9 @@ const FADE = 56;
  * words fade into the page there instead of being cut mid-word by it. Each fade shows only while there is more that
  * way. The row's own style (height, margins) goes in `style`, its padding and gaps in `contentContainerStyle`.
  */
-export function FadeRow({ children, style, contentContainerStyle }: {
+export function FadeRow({ children, style, contentContainerStyle, scroller }: {
+  /** The row's own scroll, for a row that brings something into view. */
+  scroller?: RefObject<ScrollViewInstance | null>;
   children: ReactNode; style?: StyleProp<ViewStyle>; contentContainerStyle?: StyleProp<ViewStyle>;
 }) {
   const c = usePalette();
@@ -23,7 +25,7 @@ export function FadeRow({ children, style, contentContainerStyle }: {
   const clear = alpha(c.ground, 0);
   return (
     <View style={style} onLayout={event => { const next = Math.round(event.nativeEvent.layout.width); setBox(value => (value === next ? value : next)); }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={contentContainerStyle} onScroll={onScroll} scrollEventThrottle={32}
+      <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={contentContainerStyle} onScroll={onScroll} scrollEventThrottle={32}
         onContentSizeChange={width => setContent(Math.round(width))} style={styles.fill}>
         {children}
       </ScrollView>

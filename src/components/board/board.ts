@@ -14,6 +14,9 @@ export const BOARD_WEIGHT = 0.42;
 export const ASSUMED_FILL = 0.55;
 /** The height kept under a cell's garment for its name (Golos 12, one line). */
 export const NAME_HEIGHT = 20;
+/** …and in a narrow cell (three to a row), where «Кожаная куртка» needs a second line. */
+export const NAME_HEIGHT_TWO = 34;
+export const NAME_TWO_LINES_BELOW = 136;
 /** Names show only on a phone this wide and in cells at least this big: at 320 pt the pictures need the room. */
 export const NAMES_MIN_WINDOW = 360;
 const NAMES_MIN_CELL = 92;
@@ -62,7 +65,7 @@ export function boardGrid(count: number, width: number, height: number, { names 
   const cellW = Math.max(0, (width - gap * (columns - 1)) / columns), cellH = Math.max(0, (height - gap * (rows - 1)) / rows);
   const named = names && cellW >= NAMES_MIN_CELL && cellH >= NAMES_MIN_CELL + NAME_HEIGHT;
   const pad = Math.round(Math.max(2, Math.min(14, Math.min(cellW, cellH) * 0.07)));
-  const label = named ? NAME_HEIGHT : 0;
+  const label = named ? (cellW < NAME_TWO_LINES_BELOW ? NAME_HEIGHT_TWO : NAME_HEIGHT) : 0;
   // The name keeps clear of the tile's round corners.
   const nameInset = Math.min(pad, 10);
   const cells: BoardCell[] = [];

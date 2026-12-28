@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Linking, Platform, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 // Each face from its own file, so only the weights in use are bundled.
 import { useFonts } from '@expo-google-fonts/golos-text/useFonts';
@@ -47,7 +47,7 @@ import { GeneratedLook } from './src/types/looks';
 import { AppPressable } from './src/components/AppPressable';
 import { Gender, isGender } from './src/types/profile';
 import { TryOnJobsProvider, useTryOnJobs } from './src/components/TryOnJobsContext';
-import { GenerationDockProvider } from './src/components/GenerationDock';
+import { GenerationDockProvider, RUNNING_ROOM, useGenerationDock } from './src/components/GenerationDock';
 import { FavoritesProvider } from './src/components/SaveLook';
 import { editFavorite, removeFavorite } from './src/domain/favorites';
 import { OverlayProvider } from './src/components/OverlayHost';
@@ -62,6 +62,7 @@ import { PlanProvider, usePlan } from './src/components/beta/PlanContext';
 import { SupportProvider, useSupport, useSupportScreen } from './src/components/beta/Support';
 import { BetaWelcome, useBetaWelcome } from './src/components/beta/BetaWelcome';
 import { HelpPill, HelpProvider } from './src/components/beta/HelpPill';
+import { StartProvider } from './src/components/start/StartContext';
 import { SignedOutHelp } from './src/components/auth/ForgotPassword';
 // The closed beta's support window, for every screen: `useSupport()` gives onSupport({ screen, error? }) (see Support.tsx).
 export type { OnSupport, SupportContext } from './src/components/beta/Support';
@@ -236,6 +237,8 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
   const onSupport = useSupport();
   useSupportScreen(activeTab);
   const { plan } = usePlan();
+  // «Добавить вещь» asked for from an empty place elsewhere: the wardrobe opens with it.
+  const [addRequest, setAddRequest] = useState<number | undefined>();
   // The first try-on the user chose to wait for in the app: the small window takes it over.
   const [firstLookJob, setFirstLookJob] = useState<string | undefined>();
   // A garment card asks the ideas to be built around that garment.
@@ -564,6 +567,11 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
     });
   };
 
+  const changeModel = (uri: string) => {
+    setModelUri(uri);
+    storeProfilePhoto(uri, stored => setModelUri(current => (current === uri ? stored : current)));
+  };
+
   // Decided on what this account already has, before the flow adds anything of its own.
   const firstLook = useFirstLookGate({
     pending: firstLookPending, ready: isReady && jobsReady, session, onRemember: onFirstLookDone,
@@ -586,6 +594,7 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
     const tryOnModelUri = modelUri || avatarUri;
     if (activeTab === 'wardrobe') {
       return <WardrobeScreen items={items} onItemsChange={handleItemsChange} initialDetailId={wardrobeDetailId} addQueue={addQueue} login={session.login}
+        addRequest={addRequest} onAddHandled={() => setAddRequest(undefined)}
         onOpenHistory={item => openLooksHistory(item.id)}
         onStyleWith={item => { setIdeasAnchor({ id: item.id, at: Date.now() }); openIdeas(); }} />;
     }
@@ -595,13 +604,11 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
         <FittingScreen
           items={items}
           onSupport={onSupport}
+          gender={gender}
           modelUri={tryOnModelUri}
           onOpenHistory={openLooksHistory}
           onProfile={() => setActiveTab('profile')}
-          onModelChange={uri => {
-            setModelUri(uri);
-            storeProfilePhoto(uri, stored => setModelUri(current => (current === uri ? stored : current)));
-          }}
+          onModelChange={changeModel}
           onWardrobe={() => { setWardrobeDetailId(undefined); setActiveTab('wardrobe'); }}
         />
       );
@@ -642,10 +649,7 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
         morning={morning}
         onGenderChange={setGender}
         onBeautyChange={setBeautyAdvice}
-        onModelChange={(uri) => {
-          setModelUri(uri);
-          storeProfilePhoto(uri, (stored) => setModelUri((current) => (current === uri ? stored : current)));
-        }}
+        onModelChange={changeModel}
         onLogout={onLogout}
         onOpenPrivacy={() => { void Linking.openURL(privacyUrl()).catch(() => {}); }}
         onSupport={() => onSupport({ screen: 'profile' })}
@@ -691,16 +695,19 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
     <Backdrop>
     <HelpProvider>
     <SafeAreaView style={[styles.container, { paddingTop: insets.top }]} edges={['left', 'right']}>
-      {/* Try-ons run above every screen; the folded window sits over the fitting room's own button. */}
+      {/* Try-ons run above every screen; one folded away is a strip over the tab bar, and the screens end above it. */}
       <FavoritesProvider value={favoritesApi}>
-      <GenerationDockProvider items={items} modelUri={modelUri || avatarUri} bottom={tabBarSpace + 76} initialDocked={firstLookJob}
-        onModelChange={uri => { setModelUri(uri); storeProfilePhoto(uri, stored => setModelUri(current => (current === uri ? stored : current))); }}
+      <StartProvider items={items} gender={gender} onItems={handleItemsChange} onPhoto={changeModel}
+        onAdd={() => { setWardrobeDetailId(undefined); setAddRequest(Date.now()); setActiveTab('wardrobe'); }}
+        onFailed={() => showToast('Не получилось взять готовые вещи. Проверь интернет и попробуй ещё раз.')}>
+      <GenerationDockProvider items={items} modelUri={modelUri || avatarUri} bottom={tabBarSpace + 8} initialDocked={firstLookJob}
+        onModelChange={changeModel}
         onSupport={onSupport}>
       {accountError ? <View style={styles.accountError}>
         <Text accessibilityRole="alert" style={[TYPE.body, { color: colors.accent, flexShrink: 1 }]}>{accountError}</Text>
         <Button variant="link" label={t('Написать в поддержку')} onPress={() => onSupport({ screen: activeTab, error: accountError })} />
       </View> : null}
-      <View style={[styles.content, { paddingBottom: tabBarSpace }]}><FadeInView key={activeTab} dy={6} duration={240} style={styles.screen}>{screen}</FadeInView></View>
+      <ScreenArea bottom={tabBarSpace}><FadeInView key={activeTab} dy={6} duration={240} style={styles.screen}>{screen}</FadeInView></ScreenArea>
 
       <TabBar active={activeTab} bottom={tabBottom}
         onSelect={key => { setLooksPart('favorites'); setLooksItemId(undefined); setWardrobeDetailId(undefined); setActiveTab(key); }} />
@@ -711,11 +718,12 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
 
       {toastMessage ? (
         // The lane spans the screen 24 pt in from each edge and centres the slip: on a phone it fills the lane, on a wide screen it stops at 480 in the middle.
-        <View pointerEvents="none" style={[styles.toastLane, { bottom: tabBarSpace + 12 }]}>
-          <Toast message={toastMessage} tone={/не удал|не читается|ошибк/i.test(toastMessage) ? 'error' : 'info'} progress={toastAnim} />
-        </View>
+        <ToastLane bottom={tabBarSpace}>
+          <Toast message={toastMessage} tone={/не удал|не получ|не читается|ошибк/i.test(toastMessage) ? 'error' : 'info'} progress={toastAnim} />
+        </ToastLane>
       ) : null}
       </GenerationDockProvider>
+      </StartProvider>
       </FavoritesProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       {lightsUp ? <ScreenReveal key={lightsUp} /> : null}
@@ -723,6 +731,20 @@ function AppContent({ session, lightsUp = 0, firstLookPending, onFirstLookDone, 
     </HelpProvider>
     </Backdrop>
   );
+}
+
+/** Where the screens stand: over the tab bar, and over the strip of a running try-on while it is up. */
+function ScreenArea({ bottom, children }: { bottom: number; children: ReactNode }) {
+  const styles = useThemedStyles(makeStyles);
+  const { stripUp } = useGenerationDock();
+  return <View style={[styles.content, { paddingBottom: bottom + (stripUp ? RUNNING_ROOM : 0) }]}>{children}</View>;
+}
+
+/** The toast's place: over the tab bar, and over a running try-on's strip. */
+function ToastLane({ bottom, children }: { bottom: number; children: ReactNode }) {
+  const styles = useThemedStyles(makeStyles);
+  const { stripUp } = useGenerationDock();
+  return <View pointerEvents="none" style={[styles.toastLane, { bottom: bottom + 12 + (stripUp ? RUNNING_ROOM : 0) }]}>{children}</View>;
 }
 
 /** The five tabs' icons: plain line pictures that read at once. */

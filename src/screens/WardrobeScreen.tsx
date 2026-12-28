@@ -80,6 +80,9 @@ type WardrobeScreenProps = {
   // Opens the ideas built around this garment.
   onStyleWith?: (item: WardrobeItem) => void;
   initialDetailId?: string;
+  /** Asked for from an empty place elsewhere: the screen opens with «Добавить вещь» up, once. */
+  addRequest?: number;
+  onAddHandled?: () => void;
 };
 
 // The collection's own sections, in its show order (one list for the whole app).
@@ -261,7 +264,7 @@ export const FLAT_SECTIONS = ['Верх', 'Низ', 'Верхняя одежда
 // What the photo source card was opened for: a new piece (into the queue), the draft's photo, or a piece in the wardrobe.
 type PhotoFor = { kind: 'add' } | { kind: 'draft' } | { kind: 'existing'; id: string };
 
-export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook, onStyleWith, initialDetailId, addQueue, login }: WardrobeScreenProps) {
+export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook, onStyleWith, initialDetailId, addQueue, login, addRequest, onAddHandled }: WardrobeScreenProps) {
   const Alert = useAppDialog();
   const aiConsent = useAiConsent();
   const styles = useThemedStyles(makeStyles);
@@ -424,6 +427,16 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
   const adding = useRef(false);
   const [isAdding, setAdding] = useState(false);
   const openPhotoSources = (target: PhotoFor = { kind: 'add' }) => { if (!isPicking && !adding.current) { Keyboard.dismiss(); photoFor.current = target; setPhotoSourceOpen(true); } };
+
+  // The tab has faded in first: a window opened with the screen itself would be dropped on iOS. Only leaving the screen
+  // calls it off (the request itself is taken back at once, so that a later visit opens on the showcase).
+  const addTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    if (!addRequest) return;
+    addTimer.current = setTimeout(() => openPhotoSources(), 260);
+    onAddHandled?.();
+  }, [addRequest]);
+  useEffect(() => () => { if (addTimer.current) clearTimeout(addTimer.current); }, []);
 
   // A new piece, from the camera or one or more from the gallery: the consent first, nothing is uploaded without it; then the
   // queue above the screens reads each photo, puts it in the wardrobe and makes its flat picture once (useAddQueue).
