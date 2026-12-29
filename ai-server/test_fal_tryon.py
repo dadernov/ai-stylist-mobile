@@ -5,7 +5,6 @@ The fal queue is faked with httpx.MockTransport; in the endpoint tests the
 call itself is faked and everything around it — budget, job, identity lock
 hand-off — is the real code.
 """
-import hashlib
 import json
 import os
 import tempfile
@@ -838,10 +837,10 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         await self.drifting_look([None])
         self.assertEqual(self.generate.await_count, 1)
 
-    async def look_with_a_stand_in(self, answers, request='request_000000000001'):
+    async def look_with_a_stand_in(self, answers, request='request_000000000001', **look):
         self.generate.side_effect = answers
         with patch.dict(os.environ, {'TRYON_FAL_MODEL': 'nano-banana-3', 'TRYON_FAL_FALLBACK_MODEL': 'seedream-5-flash'}):
-            return await self.look(request=request)
+            return await self.look(request=request, **look)
 
     async def test_when_the_editor_fails_another_makes_the_look_for_the_same_charge(self):
         made = dict(self.generate.return_value)
@@ -866,7 +865,6 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(access.spent_today('masha'), 0)
 
     async def test_a_photo_one_editor_refused_is_judged_by_the_other_with_its_own_filter(self):
-        # 2026-12-29: Google's filter refused an ordinary photo at home, and the person was told to take another one.
         made = dict(self.generate.return_value)
         refused = {'error': 'fal result failed (422)', 'blocked': True, 'reason': 'content_policy_violation [model_moderated]'}
         with patch('builtins.print') as printed:
@@ -889,8 +887,8 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((result['status'], result['error']), ('failed', fal_tryon.BLOCKED_ERROR))
         self.assertEqual(self.generate.await_count, 1)
 
-    async def test_a_photo_refused_once_goes_straight_to_the_other_editor(self):
-        # The refusal comes after 15 s of the editor's work: they are lost once, not on every look with this photo.
+    async def test_a_look_refused_once_goes_straight_to_the_other_editor(self):
+        # The refusal comes after 15 s of the editor's work: they are lost once, not each time this very look is made again.
         made = dict(self.generate.return_value)
         refused = {'error': 'no', 'blocked': True}
         editors = lambda: [call.args[1].key for call in self.generate.await_args_list]
@@ -899,7 +897,7 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         result = await self.look_with_a_stand_in([made], request='request_000000000032')
         self.assertEqual((result['status'], result['modelUsed'], editors()), ('succeeded', 'fal:seedream-5-flash', ['seedream-5-flash']))
         self.assertEqual(access.spent_today('masha'), 2)
-        # When the stand-in fails, the look is not lost; refused by it too, the photo is not sent round again.
+        # When the stand-in fails, the look is not lost; refused by it too, the look is not sent round again.
         self.generate.reset_mock()
         result = await self.look_with_a_stand_in([{'error': 'down'}, made], request='request_000000000033')
         self.assertEqual((result['modelUsed'], editors()), ('fal:nano-banana-3', ['seedream-5-flash', 'nano-banana-3']))
@@ -907,34 +905,47 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
         result = await self.look_with_a_stand_in([refused], request='request_000000000035')
         self.assertEqual((result['error'], editors()), (fal_tryon.BLOCKED_ERROR, ['seedream-5-flash']))
 
-    @staticmethod
-    def white_photo():
-        return hashlib.sha256(photo('white').file.read()).hexdigest()
+    async def test_a_refused_garment_does_not_count_against_the_photo(self):
+        # 2026-12-29: a swastika on one garment was refused, and the photo itself was kept from the editor for a week.
+        made = dict(self.generate.return_value)
+        await self.look_with_a_stand_in([{'error': 'no', 'blocked': True}, made], request='request_000000000036')
+        self.generate.reset_mock()
+        result = await self.look_with_a_stand_in([made], request='request_000000000037', outer=False)
+        self.assertEqual((result['modelUsed'], self.generate.await_count), ('fal:nano-banana-3', 1))
 
-    async def test_a_refusal_is_remembered_for_its_own_photo_owner_and_editor_only(self):
-        key = self.white_photo()
-        app.jobs.remember_refusal('masha', key, 'nano-banana-3')
-        self.assertTrue(app.jobs.was_refused('masha', key, 'nano-banana-3'))
-        for owner, picture, editor in (('petya', key, 'nano-banana-3'), ('masha', 'other', 'nano-banana-3'), ('masha', key, 'seedream-5-lite')):
-            self.assertFalse(app.jobs.was_refused(owner, picture, editor), (owner, picture, editor))
-        # An editor that failed for another reason has refused nothing.
-        await self.look_with_a_stand_in([dict(self.generate.return_value)], request='request_000000000041')
+    def test_a_look_is_its_photo_and_every_garment_in_its_place(self):
+        look = {'top': (b'shirt', 'image/png'), 'bottom': (b'jeans', 'image/png')}
+        key = app._refusal_key(b'photo', look)
+        self.assertEqual(key, app._refusal_key(b'photo', dict(reversed(list(look.items())))), 'the order they came in says nothing')
+        for person, garments in ((b'other', look), (b'photo', {'top': look['top']}), (b'photo', {**look, 'top': (b'coat', 'image/png')}),
+                                 (b'photo', {'top2': look['top'], 'bottom': look['bottom']})):
+            self.assertNotEqual(key, app._refusal_key(person, garments), (person, garments))
+
+    async def test_a_refusal_is_remembered_for_its_own_look_owner_and_editor_only(self):
+        app.jobs.remember_refusal('masha', 'look', 'nano-banana-3')
+        self.assertTrue(app.jobs.was_refused('masha', 'look', 'nano-banana-3'))
+        for owner, look, editor in (('petya', 'look', 'nano-banana-3'), ('masha', 'other', 'nano-banana-3'), ('masha', 'look', 'seedream-5-lite')):
+            self.assertFalse(app.jobs.was_refused(owner, look, editor), (owner, look, editor))
         app.jobs.purge_owner('masha')
-        self.assertFalse(app.jobs.was_refused('masha', key, 'nano-banana-3'), 'gone with the account')
-        await self.look_with_a_stand_in([{'error': 'down'}, dict(self.generate.return_value)], request='request_000000000042')
-        self.assertFalse(app.jobs.was_refused('masha', key, 'nano-banana-3'))
+        self.assertFalse(app.jobs.was_refused('masha', 'look', 'nano-banana-3'), 'gone with the account')
 
-    async def test_a_refused_photo_gets_another_chance_after_a_week(self):
-        key, now = self.white_photo(), time.time()
-        app.jobs.remember_refusal('masha', key, 'nano-banana-3')
-        self.assertTrue(app.jobs.was_refused('masha', key, 'nano-banana-3', now + 6 * 86400))
-        self.assertFalse(app.jobs.was_refused('masha', key, 'nano-banana-3', now + 8 * 86400))
+    async def test_an_editor_that_failed_for_another_reason_has_refused_nothing(self):
+        made = dict(self.generate.return_value)
+        await self.look_with_a_stand_in([{'error': 'down'}, made], request='request_000000000042')
+        self.generate.reset_mock()
+        await self.look_with_a_stand_in([made], request='request_000000000043')
+        self.assertEqual(self.generate.await_args.args[1].key, 'nano-banana-3')
+
+    async def test_a_refused_look_gets_another_chance_after_a_week(self):
+        now = time.time()
+        app.jobs.remember_refusal('masha', 'look', 'nano-banana-3')
+        self.assertTrue(app.jobs.was_refused('masha', 'look', 'nano-banana-3', now + 6 * 86400))
+        self.assertFalse(app.jobs.was_refused('masha', 'look', 'nano-banana-3', now + 8 * 86400))
         app.jobs.expire(now + 8 * 86400)
-        self.assertFalse(app.jobs.was_refused('masha', key, 'nano-banana-3'), 'and the note is deleted')
+        self.assertFalse(app.jobs.was_refused('masha', 'look', 'nano-banana-3'), 'and the note is deleted')
 
     async def test_with_the_other_filter_off_a_remembered_refusal_changes_nothing(self):
-        app.jobs.remember_refusal('masha', self.white_photo(), 'nano-banana-3')
-        with patch.dict(os.environ, {'TRYON_FAL_SAFETY': 'off'}):
+        with patch.dict(os.environ, {'TRYON_FAL_SAFETY': 'off'}), patch.object(app.jobs, 'was_refused', return_value=True):
             await self.look_with_a_stand_in([dict(self.generate.return_value)])
         self.assertEqual(self.generate.await_args.args[1].key, 'nano-banana-3')
 

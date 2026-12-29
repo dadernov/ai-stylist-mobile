@@ -833,6 +833,18 @@ FAL_GARMENT_SIDE = 1024
 FAL_JPEG_QUALITY = 92
 
 
+def _refusal_key(person_content, garments):
+    """One look for jobs.was_refused: its photo and every garment in its place.
+
+    The filter does not say what it refused, and it may be a garment (a swastika on one, 2026-12-29):
+    the same photo in other clothes is another look, and the main editor is asked again.
+    """
+    digest = hashlib.sha256(hashlib.sha256(person_content).digest())
+    for slot in sorted(garments):
+        digest.update(slot.encode() + b'|' + hashlib.sha256(garments[slot][0]).digest())
+    return digest.hexdigest()
+
+
 async def _run_fal_look(client, model, person_content, garments, top_category, outer_category, tuck, seed, categories=None, options=None,
                         traits=None, before_submit=None, race=None, deadline=None):
     """One call for the whole look: the photo first, then each garment (`race`: fal_tryon.generate).
@@ -2321,10 +2333,10 @@ async def tryon_generate_look(
                 step_started = time.monotonic()
                 worn = {slot: value for slot, value in garments.items() if slot not in upper}
                 stand_in = fal_tryon.fallback_model(fal_model, len(garments))
-                photo_key = hashlib.sha256(person_content).hexdigest()
-                # A photo the main editor's filter refused before starts at the stand-in: the refusal takes as long as a look.
+                look_key = _refusal_key(person_content, garments)
+                # This very look, refused by the main editor's filter before, starts at the stand-in: a refusal takes as long as a look.
                 refused_before = stand_in is not None and fal_tryon.safety_checker() \
-                    and await asyncio.to_thread(jobs.was_refused, device, photo_key, fal_model.key)
+                    and await asyncio.to_thread(jobs.was_refused, device, look_key, fal_model.key)
                 if refused_before:
                     editor, stand_in = stand_in, fal_model
                     look_used = f'fal:{editor.key}'
@@ -2333,8 +2345,8 @@ async def tryon_generate_look(
                                                  tuck_mode_normalized, seed, slot_categories, slot_options, garment_traits,
                                                  before_submit=start_identity, deadline=fal_tryon.fallback_seconds() if stand_in else None)
                     if stand_in and result.get('blocked') and not refused_before:
-                        await asyncio.to_thread(jobs.remember_refusal, device, photo_key, editor.key)
-                    # Refused by both editors, the photo is not sent round again.
+                        await asyncio.to_thread(jobs.remember_refusal, device, look_key, editor.key)
+                    # Refused by both editors, the look is not sent round again.
                     if stand_in and fal_tryon.may_stand_in(result) and not (refused_before and result.get('blocked')):
                         print(f'Try-on stand-in: model={editor.key}; seconds={time.monotonic() - step_started:.1f}; '
                               f'error={result.get("error")}; reason={result.get("reason") or "-"}; now={stand_in.key}', flush=True)

@@ -142,8 +142,7 @@ def drift_retry_model(model, garment_count):
 def fallback_model(model, garment_count):
     """The editor that makes the look when `model` could not (TRYON_FAL_FALLBACK_MODEL, off unless named), or None.
 
-    One provider's bad hour does not close the fitting room, and neither does its filter: Google's refused an ordinary
-    photo taken in a kitchen (2026-12-29). Never the same editor, and it must take every garment.
+    One provider's bad hour does not close the fitting room. Never the same editor, and it must take every garment.
     """
     stand_in = MODELS.get(os.getenv('TRYON_FAL_FALLBACK_MODEL', '').strip().lower())
     if stand_in is None or stand_in.key == model.key or garment_count > stand_in.max_garments:

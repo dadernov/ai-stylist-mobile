@@ -77,9 +77,11 @@ def _database():
             PRIMARY KEY(owner, id))""")
         # Pose retries the service paid for itself, per day (app._retry_if_drifted).
         db.execute("CREATE TABLE IF NOT EXISTS drift_retries (day TEXT PRIMARY KEY, count INTEGER NOT NULL)")
-        # Photos an editor's own filter refused, by their hash: the next look with one starts at the other editor (app._dress).
-        db.execute("""CREATE TABLE IF NOT EXISTS refused_photos (
-            owner TEXT NOT NULL, photo TEXT NOT NULL, editor TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY(owner, photo, editor))""")
+        # Looks an editor's own filter refused, by the hash of the photo with its garments: the same look again starts at
+        # the other editor (app._refusal_key). refused_photos blamed the photo alone; it lived for an hour on 2026-12-29.
+        db.execute("DROP TABLE IF EXISTS refused_photos")
+        db.execute("""CREATE TABLE IF NOT EXISTS refused_looks (
+            owner TEXT NOT NULL, look TEXT NOT NULL, editor TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY(owner, look, editor))""")
         grants.ensure(db)
         db.commit()
         _schema_connection = db
@@ -197,19 +199,19 @@ def drift_retries_today():
     return row[0] if row else 0
 
 
-def remember_refusal(owner, photo, editor):
-    """`editor`'s filter refused this photo (its hash). A refusal comes after the editor's whole work, 15 s on 2026-12-29."""
+def remember_refusal(owner, look, editor):
+    """`editor`'s filter refused this look (app._refusal_key). A refusal comes after the editor's whole work, 15 s on 2026-12-29."""
     with access._DB_LOCK:
         db = _database()
         with db:
-            db.execute('INSERT OR REPLACE INTO refused_photos(owner,photo,editor,at) VALUES(?,?,?,?)', (owner, photo, editor, time.time()))
+            db.execute('INSERT OR REPLACE INTO refused_looks(owner,look,editor,at) VALUES(?,?,?,?)', (owner, look, editor, time.time()))
 
 
-def was_refused(owner, photo, editor, now=None):
-    """Whether `editor` refused this photo in the last REFUSAL_TTL_SECONDS; after that it is asked again."""
+def was_refused(owner, look, editor, now=None):
+    """Whether `editor` refused this look in the last REFUSAL_TTL_SECONDS; after that it is asked again."""
     now = time.time() if now is None else now
     with access._DB_LOCK:
-        row = _database().execute('SELECT at FROM refused_photos WHERE owner=? AND photo=? AND editor=?', (owner, photo, editor)).fetchone()
+        row = _database().execute('SELECT at FROM refused_looks WHERE owner=? AND look=? AND editor=?', (owner, look, editor)).fetchone()
     return row is not None and row[0] > now - REFUSAL_TTL_SECONDS
 
 
@@ -263,7 +265,7 @@ def expire(now=None):
                                     (now - TOMBSTONE_TTL_SECONDS,)).rowcount
             db.execute("DELETE FROM usage WHERE day<?", (time.strftime('%Y-%m-%d', time.gmtime(now - TOMBSTONE_TTL_SECONDS)),))
             db.execute("DELETE FROM drift_retries WHERE day<?", (time.strftime('%Y-%m-%d', time.gmtime(now - TOMBSTONE_TTL_SECONDS)),))
-            db.execute("DELETE FROM refused_photos WHERE at<?", (now - REFUSAL_TTL_SECONDS,))
+            db.execute("DELETE FROM refused_looks WHERE at<?", (now - REFUSAL_TTL_SECONDS,))
     return images, tombstones
 
 
@@ -275,7 +277,7 @@ def purge_owner(owner):
             db.execute("DELETE FROM tryon_jobs WHERE owner=?", (owner,))
             db.execute("DELETE FROM usage WHERE device=?", (owner,))
             db.execute("DELETE FROM grants WHERE login=?", (owner,))
-            db.execute("DELETE FROM refused_photos WHERE owner=?", (owner,))
+            db.execute("DELETE FROM refused_looks WHERE owner=?", (owner,))
 
 
 def recover_interrupted():
