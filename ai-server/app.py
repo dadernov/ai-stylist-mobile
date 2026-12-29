@@ -2325,10 +2325,9 @@ async def tryon_generate_look(
                     result = await _run_fal_look(client, fal_model, person_content, worn, top_category.strip(), outer_category.strip(),
                                                  tuck_mode_normalized, seed, slot_categories, slot_options, garment_traits,
                                                  before_submit=start_identity, deadline=fal_tryon.fallback_seconds() if stand_in else None)
-                    # An empty balance is the same for every editor, and a photo one of them refused is not taken to another.
-                    if stand_in and not result.get('outputUrl') and not result.get('balance') and not result.get('blocked'):
+                    if stand_in and fal_tryon.may_stand_in(result):
                         print(f'Try-on stand-in: model={fal_model.key}; seconds={time.monotonic() - step_started:.1f}; '
-                              f'error={result.get("error")}; now={stand_in.key}', flush=True)
+                              f'error={result.get("error")}; reason={result.get("reason") or "-"}; now={stand_in.key}', flush=True)
                         editor, look_used = stand_in, f'fal:{stand_in.key}'
                         result = await _run_fal_look(client, stand_in, person_content, worn, top_category.strip(), outer_category.strip(),
                                                      tuck_mode_normalized, seed, slot_categories, slot_options, garment_traits)
@@ -2340,7 +2339,7 @@ async def tryon_generate_look(
                 steps.append({'step': 'outfit', 'result': result, 'durationSeconds': elapsed})
                 print(f'Try-on timing: stage=outfit; model={editor.key}; seconds={elapsed}; '
                       f'fal_queue={result.get("queueSeconds")}; fal_run={result.get("runSeconds")}; raced={result.get("raced", 1)}; '
-                      f'usd={result.get("costUsd")}; error={result.get("error")}; '
+                      f'usd={result.get("costUsd")}; error={result.get("error")}; reason={result.get("reason") or "-"}; '
                       f'layers={",".join(f"{slot}:{slot_categories.get(slot) or slot}" for slot in fal_tryon.LOOK_ORDER if slot in garments)}; '
                       f'options={json.dumps(slot_options, ensure_ascii=False, sort_keys=True) if slot_options else "-"}', flush=True)
                 if result.get('error') or not result.get('outputUrl'):

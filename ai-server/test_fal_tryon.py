@@ -202,6 +202,22 @@ class FalClient(unittest.IsolatedAsyncioTestCase):
         client, _ = queue([{'status': 'COMPLETED', 'error': 'refused', 'error_type': 'content_policy_violation'}])
         self.assertTrue((await self.run_look(client, model='nano-banana-3')).get('blocked'))
 
+    async def test_the_reason_of_a_refusal_is_kept_for_the_log_without_the_photo(self):
+        refusal = {'detail': [{'loc': ['body', 'image_urls', 0], 'msg': 'Flagged by a content checker.', 'type': 'content_policy_violation',
+                               'input': 'data:image/jpeg;base64,person', 'categories': ['sexual', 'model_moderated']}]}
+        client, _ = queue([{'status': 'COMPLETED'}], refusal, result_status=422)
+        reason = (await self.run_look(client, model='nano-banana-3'))['reason']
+        self.assertEqual(reason, 'content_policy_violation [sexual,model_moderated] at body.image_urls.0: Flagged by a content checker.')
+        # The photo comes first and is long: the type after it is still read.
+        refusal = {'detail': [{'input': 'data:image/jpeg;base64,' + 'A' * 5000, 'type': 'content_policy_violation', 'msg': 'no\nway'}]}
+        client, _ = queue([{'status': 'COMPLETED'}], refusal, result_status=422)
+        result = await self.run_look(client, model='nano-banana-3')
+        self.assertEqual((result.get('blocked'), result['reason']), (True, 'content_policy_violation: no way'))
+        client, _ = queue([{'status': 'COMPLETED', 'error': 'refused', 'error_type': 'content_policy_violation'}])
+        self.assertEqual((await self.run_look(client, model='nano-banana-3'))['reason'], 'content_policy_violation: refused')
+        client, _ = queue([{'status': 'COMPLETED'}], ['not', 'an', 'object'], result_status=422)
+        self.assertEqual((await self.run_look(client, model='nano-banana-3')).get('reason', ''), '')
+
     async def test_a_deadline_holds_in_the_queue_too(self):
         client, calls = queue([{'status': 'IN_QUEUE'}])
         with patch.object(fal_tryon, '_now', side_effect=[0, 61]):
@@ -842,14 +858,35 @@ class Endpoint(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result['creditsCharged'], 1)
                 self.assertEqual(access.spent_today('masha'), number)
 
-    async def test_an_empty_balance_or_a_refused_photo_goes_to_no_other_editor(self):
-        for number, (flag, message) in enumerate((('balance', fal_tryon.BALANCE_ERROR), ('blocked', fal_tryon.BLOCKED_ERROR)), start=1):
-            with self.subTest(flag=flag):
-                self.generate.reset_mock()
-                result = await self.look_with_a_stand_in([{'error': 'no', flag: True}], request=f'request_00000000002{number}')
-                self.assertEqual((result['status'], result['error']), ('failed', message))
-                self.assertEqual(self.generate.await_count, 1)
-                self.assertEqual(access.spent_today('masha'), 0)
+    async def test_an_empty_balance_goes_to_no_other_editor(self):
+        result = await self.look_with_a_stand_in([{'error': 'no', 'balance': True}])
+        self.assertEqual((result['status'], result['error']), ('failed', fal_tryon.BALANCE_ERROR))
+        self.assertEqual(self.generate.await_count, 1)
+        self.assertEqual(access.spent_today('masha'), 0)
+
+    async def test_a_photo_one_editor_refused_is_judged_by_the_other_with_its_own_filter(self):
+        # 2026-12-29: Google's filter refused an ordinary photo at home, and the person was told to take another one.
+        made = dict(self.generate.return_value)
+        refused = {'error': 'fal result failed (422)', 'blocked': True, 'reason': 'content_policy_violation [model_moderated]'}
+        with patch('builtins.print') as printed:
+            result = await self.look_with_a_stand_in([refused, made])
+        self.assertEqual(result['status'], 'succeeded', result)
+        self.assertEqual([call.args[1].key for call in self.generate.await_args_list], ['nano-banana-3', 'seedream-5-flash'])
+        self.assertEqual((result['creditsCharged'], access.spent_today('masha')), (1, 1))
+        lines = [str(call.args[0]) for call in printed.call_args_list if call.args]
+        self.assertTrue(any('Try-on stand-in' in line and 'model_moderated' in line for line in lines), lines)
+
+    async def test_a_photo_both_editors_refuse_is_refused_and_costs_nothing(self):
+        result = await self.look_with_a_stand_in([{'error': 'no', 'blocked': True}, {'error': 'no', 'blocked': True}])
+        self.assertEqual((result['status'], result['error']), ('failed', fal_tryon.BLOCKED_ERROR))
+        self.assertEqual(self.generate.await_count, 2)
+        self.assertEqual(access.spent_today('masha'), 0)
+
+    async def test_a_refused_photo_never_goes_to_an_editor_whose_filter_is_off(self):
+        with patch.dict(os.environ, {'TRYON_FAL_SAFETY': 'off'}):
+            result = await self.look_with_a_stand_in([{'error': 'no', 'blocked': True}])
+        self.assertEqual((result['status'], result['error']), ('failed', fal_tryon.BLOCKED_ERROR))
+        self.assertEqual(self.generate.await_count, 1)
 
     async def test_when_both_editors_fail_the_look_costs_nothing(self):
         result = await self.look_with_a_stand_in([{'error': 'down'}, {'error': 'down too'}])

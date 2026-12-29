@@ -22,6 +22,7 @@ import contextlib
 import json
 import math
 import os
+import re
 import time
 from typing import NamedTuple
 
@@ -110,6 +111,17 @@ def model_for(profile_name, garment_count):
     return model
 
 
+def may_stand_in(result):
+    """Whether a failed look may go to the stand-in editor.
+
+    Not with an empty balance, the same for every editor. A photo one filter refused may, as the
+    stand-in judges it with its own filter; with that one switched off the refusal is final.
+    """
+    if result.get('outputUrl') or result.get('balance'):
+        return False
+    return not result.get('blocked') or safety_checker()
+
+
 def drift_retry_model(model, garment_count):
     """The editor a look goes to once more when `model` moved or resized the person, or None.
 
@@ -130,7 +142,8 @@ def drift_retry_model(model, garment_count):
 def fallback_model(model, garment_count):
     """The editor that makes the look when `model` could not (TRYON_FAL_FALLBACK_MODEL, off unless named), or None.
 
-    One provider's bad hour does not close the fitting room. Never the same editor, and it must take every garment.
+    One provider's bad hour does not close the fitting room, and neither does its filter: Google's refused an ordinary
+    photo taken in a kitchen (2026-12-29). Never the same editor, and it must take every garment.
     """
     stand_in = MODELS.get(os.getenv('TRYON_FAL_FALLBACK_MODEL', '').strip().lower())
     if stand_in is None or stand_in.key == model.key or garment_count > stand_in.max_garments:
@@ -247,8 +260,12 @@ def estimate_usd(model, garment_count):
     return round(model.usd_per_mp * megapixels, 4)
 
 
+def safety_checker():
+    """Whether fal's own content filter stands before the editors that let us switch it (TRYON_FAL_SAFETY, on)."""
+    return os.getenv('TRYON_FAL_SAFETY', 'true').strip().lower() not in ('0', 'false', 'no', 'off')
+
+
 def payload(model, person_url, garment_urls, prompt, seed, frame_size=None):
-    safety = os.getenv('TRYON_FAL_SAFETY', 'true').strip().lower() not in ('0', 'false', 'no', 'off')
     if model.family == 'bria':
         # Bria has its own try-on instruction; ours is appended to it.
         body = {'person_image_url': person_url, 'garment_image_urls': list(garment_urls), 'seed': seed}
@@ -264,7 +281,7 @@ def payload(model, person_url, garment_urls, prompt, seed, frame_size=None):
             body['sync_mode'] = True
         return body
     body = {'prompt': prompt, 'image_urls': [person_url, *garment_urls], 'num_images': 1,
-            'enable_safety_checker': safety}
+            'enable_safety_checker': safety_checker()}
     if model.seeded:
         body['seed'] = seed
     size = output_size(model, frame_size)
@@ -313,10 +330,37 @@ def _image_url(output):
 REFUSED = 'content_policy_violation'
 
 
+def _reason(response):
+    """Why fal refused, for the log: its error type, the filter's categories, the field and the message.
+
+    Only these named fields are read: the error also echoes the request, and that is the user's photo.
+    """
+    try:
+        details = response.json().get('detail')
+    except (ValueError, AttributeError):
+        return ''
+    said = []
+    for item in details if isinstance(details, list) else []:
+        if not isinstance(item, dict) or not item.get('type'):
+            continue
+        categories = item.get('categories')
+        where = '.'.join(str(part) for part in item['loc']) if isinstance(item.get('loc'), list) else ''
+        said.append(str(item['type']) + (f' [{",".join(map(str, categories))}]' if isinstance(categories, list) and categories else '')
+                    + (f' at {where}' if where else '') + (f': {item["msg"]}' if item.get('msg') else ''))
+    return _one_line('; '.join(said))
+
+
+def _one_line(text):
+    return ' '.join(re.sub(r'data:\S+', '<file>', str(text)).split())[:300]
+
+
 def _failure(response, stage):
     text = response.text[:400]
-    lowered = text.lower()
+    reason = _reason(response)
+    lowered = f'{text} {reason}'.lower()
     result = {'error': f'fal {stage} failed ({response.status_code})', 'detail': text}
+    if reason:
+        result['reason'] = reason
     if response.status_code in (402, 403) and ('balance' in lowered or 'locked' in lowered):
         result['balance'] = True
     if REFUSED in lowered:
@@ -561,6 +605,7 @@ async def _generate_one(client, model, person_url, garment_urls, prompt, seed, m
             final = state
     if final.get('error'):
         return {'error': f'fal {final.get("error_type") or "model"} error', 'detail': str(final['error'])[:400],
+                'reason': _one_line(f'{final.get("error_type") or "model"}: {final["error"]}'),
                 **({'blocked': True} if final.get('error_type') == REFUSED else {})}
     # The image is paid for by now: a dropped connection or a fal 5xx is asked once more.
     for attempt in range(2):
