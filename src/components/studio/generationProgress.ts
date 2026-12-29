@@ -46,9 +46,3 @@ export function createProgressLedger() {
   };
 }
 export const progressLedger = createProgressLedger();
-
-/** The caption's clock, split for its wording. */
-export const elapsedParts = (startedAt: number, now: number) => {
-  const total = Math.max(0, Math.floor((now - startedAt) / 1000));
-  return { total, minutes: Math.floor(total / 60), seconds: total % 60 };
-};

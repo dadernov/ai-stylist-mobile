@@ -32,7 +32,8 @@ import { usePhotoCheckState, usePhotoWords } from './PhotoAdvice';
 import { Plan, planExhausted, planLeft } from '../domain/plan';
 import { failureKind } from '../domain/tryOnFailure';
 import { DevelopingImage } from './studio/DevelopingImage';
-import { GenerationStatus } from './studio/GenerationView';
+import { DressingStage } from './studio/DressingStage';
+import { lineSeed } from './studio/generationLines';
 import { useFrameAspect } from './studio/useImageAspect';
 import { fitRect } from './studio/imageFit';
 import { revealLedger } from './studio/generationReveal';
@@ -485,9 +486,6 @@ function TryOnView({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
         <IconButton icon={X} label={t('К примерке')} onPress={onBack} />
       </View>
 
-      {/* The one generation status, over the picture while it runs and while its reveal plays, so the frame stays still. */}
-      {phase === 'busy' ? <GenerationStatus label={tryOnLine(current.id, current.progress, t)} stage={current.progress?.stage} startedAt={current.createdAt} active={visible && !dock.windowUp} /> : null}
-
       {kind ? <View style={styles.failure}>
         <FailureScreen kind={kind} jobKey={current.id} photoUri={current.sourceUri || modelUri} plan={plan} reason={failureReason} active={visible && !dock.windowUp}
           retrying={retrying} onRetry={kind === 'server' || kind === 'busy' || kind === 'offline' ? retry : undefined}
@@ -501,12 +499,13 @@ function TryOnView({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
       }}>
         {photo ? (
           <View style={{ position: 'absolute', left: photo.x, top: photoTop, width: photo.width, height: photo.height, overflow: 'hidden', borderRadius: RADIUS.card, borderCurve: 'continuous' }}>
-            {modelUri ? <Image source={{ uri: modelUri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')}
+            {/* Not under the scene: its edge would show round the corners. */}
+            {modelUri && !(current && (busy || fieldOwed)) ? <Image source={{ uri: modelUri }} resizeMode="contain" accessibilityLabel={t('Фото для примерки')}
               style={{ position: 'absolute', left: 0, top: 0, width: photo.width, height: photo.height }} /> : null}
             {/* The one generation picture, while it runs and until its reveal has played; then the frame's own layers, identical under it. */}
             {current && (busy || fieldOwed) ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               <DevelopingImage key={current.id} revealKey={current.id} photoUri={current.progress?.previewUrl || modelUri || null} resultUri={result?.imageUri || null} developing={busy} isDark={isDark} startedAt={current.createdAt} stage={current.progress?.stage}
-                garments={pieces.map(item => item.imageUri)} active={visible && !dock.windowUp} flashCut
+                stageless active={visible && !dock.windowUp} flashCut
                 // The result decoded: the flash goes off and the look comes up under it (DevelopingImage holds until then).
                 onRevealStart={() => { revealing.current = current.id; setRevealingId(current.id); setFlashShot(shot => shot + 1); successHaptic(); }}
                 onRevealEnd={() => {
@@ -518,11 +517,14 @@ function TryOnView({ job, jobs, items, modelUri, visible, plan, onBack, onMore, 
             </View> : null}
           </View>
         ) : null}
+        {/* The scene runs to the screen's edges over the photo's frame, until the look stands revealed in it. */}
+        {current && (busy || fieldOwed) && box ? <DressingStage width={box.width} height={box.height} isDark={isDark} garments={pieces} label={tryOnLine(current.id, current.progress, t)}
+          stage={current.progress?.stage} startedAt={current.createdAt} jobKey={current.id} finished={!busy} running={visible && !dock.windowUp} reduced={reduced} seed={lineSeed(current.id)} gutter={EDGE} /> : null}
       </View>
 
-      {/* While it runs: only the look's name. */}
+      {/* While it runs: only the look's name, quiet: the stylist's phrase over it is the one headline. */}
       <View style={styles.caption} accessible accessibilityLabel={title}>
-        <Text style={[TYPE.title, display(title), styles.title, narrow && styles.titleNarrow, { color: c.ink }]} numberOfLines={2}>{title}</Text>
+        <Text style={[font('regular'), styles.bleedLine, { color: c.soft }]} numberOfLines={1}>{title}</Text>
       </View>
 
       {phase === 'busy' ? <Button variant="secondary" label={t('Открыть примерку')} onPress={() => dock.open(current.id)} style={styles.action} /> : null}
@@ -560,7 +562,6 @@ const styles = StyleSheet.create({
   errorText: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
   exitHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
   caption: { flexDirection: 'row', marginTop: 0 },
-  title: { flexShrink: 1, paddingTop: 8 },
   titleNarrow: { fontSize: 20, lineHeight: 25 },
   action: { marginTop: 12 },
   pair: { flexDirection: 'row', gap: 10 },

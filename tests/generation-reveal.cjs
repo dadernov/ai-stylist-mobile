@@ -39,7 +39,7 @@ assert.equal(ledger.owes('a', 'full'), false);
 const read = file => fs.readFileSync(`${__dirname}/../src/components/${file}`, 'utf8');
 for (const file of ['GenerationStage.tsx', 'onboarding/FirstLook.tsx']) assert.match(read(file), /<GenerationView/, file);
 for (const file of ['GenerationDock.tsx', 'FittingRoom.tsx']) assert.match(read(file), /<DevelopingImage[^>]*revealKey=/, file);
-assert.match(read('FittingRoom.tsx'), /<GenerationStatus/);
+assert.match(read('FittingRoom.tsx'), /<DressingStage[^>]*label=\{tryOnLine\(/, 'what is happening is said in the scene');
 assert.ok(!/BusyVeil/.test(read('FittingRoom.tsx')), 'no veil of its own');
 assert.ok(!/blurRadius/.test(read('GenerationDock.tsx')), 'no blur of its own in the corner');
 console.log('PASS: generation view — reveal time, owed reveals, nothing cropped, one view in every window');

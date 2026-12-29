@@ -7,11 +7,13 @@ import { AlertCircle, PersonStanding, ChevronDown, RefreshCw, X } from 'lucide-r
 import { RADIUS, shadow, TYPE } from '../constants/theme';
 import { useLanguage, useT } from '../constants/i18n';
 import { GenerationView } from './studio/GenerationView';
+import { revealLedger } from './studio/generationReveal';
 import { TryOnOptions } from './TryOnOptions';
 import { WardrobeItem } from '../data/mock';
 import { GeneratedLook } from '../types/looks';
 import { useSaveLook } from './SaveLook';
 import { coverLines, DoubleTapArea, HeartBurst, PhotoCompare, ResultActions, ResultPhotoControls, useGallerySave } from './ResultKit';
+import { Flash } from './kit/Flash';
 import { PhotoShade } from './kit/PhotoShade';
 import { StylistLine, useResultStylist } from './kit/StylistLine';
 import { SheetGestureContext, useSheetDrag, useSheetScrollLock } from './kit/SheetHandle';
@@ -152,6 +154,14 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
     if (next !== page && next >= 0 && next < pages.length) setPage(next);
   };
   const busy = Boolean(current?.busy);
+  // While the scene is up (until the look stands revealed) the window is the scene's: its ground, and no words over it.
+  const [standing, setStanding] = useState<string[]>([]);
+  const watched = useRef(new Set<string>()).current;
+  if (current && (current.busy || (current.resultUri && revealLedger.owes(current.key, 'full')))) watched.add(current.key);
+  const quiet = Boolean(current && (current.busy || (current.resultUri && watched.has(current.key) && !standing.includes(current.key))));
+  const onStanding = (key: string, up: boolean) => setStanding(keys => (keys.includes(key) === up ? keys : up ? [...keys, key] : keys.filter(other => other !== key)));
+  // The camera's flash fills the whole window, its header too: under it the scene's room becomes the look's.
+  const [flash, setFlash] = useState(0);
   // The look's name in words, never a long chain of garment names cut mid-word («… + Ту…»): «Рубашка и джинсы», a dress by
   // its own name; a name the look was given stands. Two lines at most.
   const heading = setup ? coverLines(setup.title, setup.items, t('и')).title : current ? coverLines(current.title, current.items, t('и')).title : '';
@@ -166,7 +176,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
             { opacity: slide.interpolate({ inputRange: [0, height], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.dim }]} />
           </Animated.View>
-          <Animated.View onLayout={drag.onLayout} {...drag.panHandlers} style={[styles.sheet, { backgroundColor: c.surface, transform: [{ translateY: slide }] }, shadow(c.isDark, 'lift')]}>
+          <Animated.View onLayout={drag.onLayout} {...drag.panHandlers} style={[styles.sheet, { backgroundColor: quiet ? c.ground : c.surface, transform: [{ translateY: slide }] }, shadow(c.isDark, 'lift')]}>
             <View {...drag.grabHandlers} style={styles.grab} accessible accessibilityRole="button"
               accessibilityLabel={t(busy ? 'Свернуть' : 'Закрыть')} accessibilityHint={t('Смахни вниз, чтобы закрыть')} onAccessibilityTap={close}>
               <View style={[styles.handle, { backgroundColor: c.edge }]} />
@@ -174,7 +184,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
             <SheetGestureContext.Provider value={drag.hub}>
             <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
               <View style={styles.header}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={[styles.heading, quiet && styles.waiting]} accessibilityElementsHidden={quiet} importantForAccessibility={quiet ? 'no-hide-descendants' : 'auto'}>
                   <Text style={[TYPE.title, display(), { color: c.ink }]} numberOfLines={1}>{t('Примерка')}</Text>
                   <Text style={[styles.subtitle, { color: c.soft }]} numberOfLines={2}>{heading}</Text>
                 </View>
@@ -205,7 +215,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
                       onScroll={onScroll} scrollEventThrottle={32} contentOffset={{ x: page * size.width, y: 0 }}>
                       {pages.map((item, index) => (
                         <View key={item.key} style={{ width: size.width, height: size.height }}>
-                          <PageView page={item} width={size.width} active={index === page} onDone={close} />
+                          <PageView page={item} width={size.width} active={index === page} onDone={close} onStanding={onStanding} onFlash={() => setFlash(shot => shot + 1)} />
                         </View>
                       ))}
                     </Pager>
@@ -214,6 +224,7 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
               )}
             </SafeAreaView>
             </SheetGestureContext.Provider>
+            <Flash fire={flash} />
           </Animated.View>
           {banner}
         </View>
@@ -230,10 +241,12 @@ const Pager = forwardRef<ScrollViewInstance, ScrollViewProps>(function Pager(pro
   return <ScrollView ref={ref} horizontal scrollEnabled={!locked} {...props} />;
 });
 
-/** One try-on: the look developing out of a soft blur, then the look, its status and actions. */
-function PageView({ page, width, active, onDone }: { page: StagePage; width: number; active: boolean; onDone: () => void }) {
+type PageProps = { page: StagePage; width: number; active: boolean; onDone: () => void; onStanding: (key: string, up: boolean) => void; onFlash: () => void };
+
+/** One try-on: the scene while it is made, then the look and its actions. */
+function PageView({ page, width, active, onDone, onStanding, onFlash }: PageProps) {
   if (page.failure && !page.busy && !page.resultUri) return <View style={[styles.failure, styles.gutters]}><FailureScreen jobKey={page.key} active={active} {...page.failure} /></View>;
-  return <PageBody page={page} width={width} active={active} onDone={onDone} />;
+  return <PageBody page={page} width={width} active={active} onDone={onDone} onStanding={onStanding} onFlash={onFlash} />;
 }
 
 /**
@@ -306,7 +319,7 @@ function SetupGate({ setup }: { setup: StageSetup }) {
   );
 }
 
-function PageBody({ page, width, active, onDone }: { page: StagePage; width: number; active: boolean; onDone: () => void }) {
+function PageBody({ page, width, active, onDone, onStanding, onFlash }: PageProps) {
   const t = useT();
   const { key, busy, busyLabel, stage, items, sourceUri, photoUri, resultUri, error, warning, onShare, onRegenerate, onCheck } = page;
   const done = Boolean(resultUri) && !busy;
@@ -320,6 +333,7 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
   // holds until the picture is decoded and nothing but the result ever stands under «В избранное», «Скачать».
   const [standing, setStanding] = useState(false);
   useEffect(() => { if (!done) setStanding(false); }, [done]);
+  useEffect(() => { onStanding(key, standing); }, [key, standing]);
   // The photo answers only to a double tap: it saves the look, and a second one changes nothing.
   const [burst, setBurst] = useState(0);
   const doubleTap = () => {
@@ -340,7 +354,7 @@ function PageBody({ page, width, active, onDone }: { page: StagePage; width: num
   return (
     <View style={[{ flex: 1 }, styles.gutters]}>
       <GenerationView jobKey={key} busy={busy} label={busyLabel} stage={stage} startedAt={page.startedAt} sourceUri={sourceUri} photoUri={photoUri} resultUri={resultUri} active={active}
-        garments={items.map(item => item.imageUri)} flash showBefore={showBefore} onRevealEnd={() => setStanding(true)} radius={0} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Обычно меньше минуты. Можно свернуть окно: примерка не остановится.')}
+        garments={items} immersive flash onFlash={onFlash} showBefore={showBefore} onRevealEnd={() => setStanding(true)} radius={0} frameStyle={[styles.frame, { width: frameWidth }]} note={t('Можно свернуть: примерка не остановится')}
         renderResult={fit => <DoubleTapArea enabled={done} onDoubleTap={doubleTap}><ZoomableImage uri={resultUri!} resizeMode={fit} accessibilityLabel={t('Результат')} /></DoubleTapArea>}
         overlay={standing ? <>
           <HeartBurst shot={burst} />
@@ -387,6 +401,7 @@ const styles = StyleSheet.create({
   grab: { alignSelf: 'stretch', paddingTop: 10, paddingBottom: 14 },
   handle: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+  heading: { flex: 1, minWidth: 0 },
   subtitle: { ...font('regular'), fontSize: 13, lineHeight: 18, marginTop: 2 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: -4, marginBottom: 10 },
   dot: { width: 6, height: 6, borderRadius: 3 },

@@ -514,7 +514,7 @@ function MagicStep({ login, modelUri, garment, onPhoto, onSupport, onPreference,
     <View>
       <View style={[styles.print, { width: printWidth, backgroundColor: c.raised }, shadow(c.isDark, 'lift')]} accessible accessibilityLabel={ready ? t('Готовая примерка') : t('Примерка готовится')}>
         <GenerationView jobKey={jobId} busy={!ready} label={tryOnLine(jobId, job?.progress, t)} stage={job?.progress?.stage} startedAt={job?.createdAt} sourceUri={modelUri}
-          photoUri={modelUri} resultUri={resultUri} garments={[garment.imageUri]} radius={RADIUS.card} frameStyle={styles.frame}
+          photoUri={modelUri} resultUri={resultUri} garments={[garment]} radius={RADIUS.card} frameStyle={styles.frame}
           renderResult={fit => <Image source={{ uri: resultUri! }} resizeMode={fit} style={StyleSheet.absoluteFill} />} />
       </View>
     </View>

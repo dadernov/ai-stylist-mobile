@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
-import { RADIUS } from '../../constants/theme';
+import { Animated, Easing, Image, LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
+import { WardrobeItem } from '../../data/mock';
 import { paletteFor } from '../kit/palette';
-import { font } from '../kit/text';
 import { useReducedMotion } from '../kit/motion';
-import { DressingLine, DressingStage } from './DressingStage';
+import { DressingStage } from './DressingStage';
 import { lineSeed } from './generationLines';
-import { progressLedger, progressTarget, progressText } from './generationProgress';
 import { DECODE_LIMIT_MS, FLASH_PEAK_MS, REVEAL_TOTAL_MS, REVEAL_WATCHDOG_MS, RevealSurface, revealLedger } from './generationReveal';
 
 type Props = {
-  /** The photo being dressed: dim on the stage while it runs, whole and still where nothing runs (a failed try-on, one waiting for a retry). */
+  /** The photo being dressed: whole and still where nothing runs (a failed try-on, one waiting for a retry), dim in the small window; the scene does not show it. */
   photoUri: string | null;
   /** The finished look; when it arrives the try-on tab's light gives way to it. */
   resultUri: string | null;
@@ -30,13 +28,19 @@ type Props = {
   onRevealEnd?: () => void;
   /** The try-on's id: its reveal played once per surface wherever it finished. */
   revealKey?: string;
-  /** 'mini': the small window, the same photo and spot and reveal without the garments, the line and the percent. */
+  /** 'mini': the small window, the person's photo dim until the look comes. */
   surface?: RevealSurface;
   /** When the try-on began and its server stage, for the percent. */
   startedAt?: number;
   stage?: string | null;
-  /** The chosen garments' pictures: they go onto the figure while the look is put on. */
-  garments?: (string | undefined | null)[];
+  /** The look's garments: the scene is made of them. */
+  garments?: (WardrobeItem | undefined | null)[];
+  /** What the try-on is doing, said in the scene with its percent; without it the screen around says it. */
+  label?: string;
+  /** The scene is drawn by the caller over a larger place (GenerationView, the try-on tab): here only the look and its reveal. */
+  stageless?: boolean;
+  /** The look settles into its frame as it is revealed: only where this view stays after the reveal. */
+  settle?: boolean;
   /**
    * The screen fires a camera flash as the reveal starts: the stage then leaves at once at the flash's peak, and the look
    * appears as the flash fades (without it the stage fades off the look over REVEAL_TOTAL_MS).
@@ -44,17 +48,15 @@ type Props = {
   flashCut?: boolean;
 };
 
-const PERCENT_TICK_MS = 250;
+const NATIVE = Platform.OS !== 'web';
 
 /**
- * The one picture of a try-on being made, in every window: the stage (DressingStage), the photo dim under a follow spot,
- * the garments going onto the figure, the server's real stage setting the light; one line under it changes every few
- * seconds. The stage holds until the finished picture has been decoded (nothing else ever stands in its place: not the
- * person's own photo), then the light gives way to the look (under the screen's flash: at once, at its peak). The source
- * photo is shown only when the user asks for it (`showBefore`), never on its own.
- * With reduced motion the stage stands still and the line keeps to what is happening.
+ * The one picture of a try-on being made, in every window: the scene (DressingStage), the look's garments in the light.
+ * It holds until the finished picture has been decoded (nothing else ever stands in its place: not the person's own
+ * photo), then gives way to the look (under the screen's flash: at once, at its peak). The source photo is shown only
+ * when the user asks for it (`showBefore`), never on its own. With reduced motion the scene stands still.
  */
-export function DevelopingImage({ photoUri, resultUri, developing, isDark, children, active = true, beforeUri, showBefore = false, onRevealStart, onRevealEnd, revealKey, surface = 'full', startedAt, stage, garments, flashCut = false }: Props) {
+export function DevelopingImage({ photoUri, resultUri, developing, isDark, children, active = true, beforeUri, showBefore = false, onRevealStart, onRevealEnd, revealKey, surface = 'full', startedAt, stage, garments, label, stageless = false, settle = false, flashCut = false }: Props) {
   const reduced = useReducedMotion();
   const done = Boolean(resultUri) && !developing;
   // Seen running: its reveal is owed here, even if it finishes while nobody is looking.
@@ -62,6 +64,7 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
   const owedAtMount = useRef(done && Boolean(revealKey) && revealLedger.owes(revealKey!, surface)).current;
   const haze = useRef(new Animated.Value(0)).current;
   const wipe = useRef(new Animated.Value(showBefore ? 1 : 0)).current;
+  const near = useRef(new Animated.Value(0)).current;
   const [tall, setTall] = useState(0);
   const [wide, setWide] = useState(0);
   const revealStart = useRef(onRevealStart);
@@ -90,6 +93,10 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
     if (revealKey) revealLedger.settle(revealKey, surface);
     revealStart.current?.();
     playing.current = true;
+    if (settle && !reduced) {
+      near.setValue(1);
+      Animated.timing(near, { toValue: 0, duration: 1500, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+    }
     // Once begun the reveal plays on even if the screen is left.
     if (flashCut && !reduced) { setTimeout(() => { haze.stopAnimation(); haze.setValue(1); setRevealed(true); }, FLASH_PEAK_MS); return; }
     // The house light gives way: the stage fades off the look lying sharp under it.
@@ -128,18 +135,18 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
 
   return (
     <View style={StyleSheet.absoluteFill} onLayout={measure}>
-      {done ? <View pointerEvents={revealed ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>{children}</View> : null}
+      {done ? <Animated.View pointerEvents={revealed ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, settle
+        ? { transform: [{ scale: near.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] } : null]}>{children}</Animated.View> : null}
       {/* The probe: the finished picture decoded off screen, so the reveal never shows a frame still loading. */}
       {done && resultUri && !decoded && !revealed ? <Image key={resultUri} source={{ uri: resultUri }} fadeDuration={0} style={styles.probe}
         onLoad={() => markDecoded(resultUri)} onError={() => markDecoded(resultUri)} accessibilityElementsHidden importantForAccessibility="no" /> : null}
       {!inPlaceholder && photoUri ? <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
-      {inPlaceholder && !revealed ? (
-        // One layer for the whole stage: the reveal fades it off the look as a whole.
+      {inPlaceholder && !revealed && !stageless ? (
+        // One layer for the whole scene: the reveal fades it off the look as a whole.
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: haze.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
-          <DressingStage width={wide} height={tall} isDark={isDark} photoUri={photoUri} garments={garments} stage={stage} startedAt={startedAt} surface={surface}
-            running={active && !reduced && developing} reduced={reduced} seed={seed} />
-          {surface === 'full' && tall >= 160 ? <DressingLine stage={stage} startedAt={startedAt} isDark={isDark} running={active && developing} reduced={reduced} seed={seed} /> : null}
-          {surface === 'full' ? <PercentPill jobKey={revealKey} startedAt={startedAt} stage={stage} finished={done} active={active} isDark={isDark} /> : null}
+          {surface === 'mini' ? <MiniWait photoUri={photoUri} isDark={isDark} running={active && !reduced && developing} />
+            : <DressingStage width={wide} height={tall} isDark={isDark} garments={garments} label={label} stage={stage} startedAt={startedAt} jobKey={revealKey}
+              finished={done} running={active && developing} reduced={reduced} seed={seed} framed />}
         </Animated.View>
       ) : null}
       {/* Before/after: the source photo slides over the look from the left edge, its edge a thin bright line. */}
@@ -159,30 +166,27 @@ export function DevelopingImage({ photoUri, resultUri, developing, isDark, child
   );
 }
 
-/** The estimate on the picture, its top right corner: it ticks on its own, so the stage never re-renders for it. */
-function PercentPill({ jobKey, startedAt, stage, finished, active, isDark }: { jobKey?: string; startedAt?: number; stage?: string | null; finished: boolean; active: boolean; isDark: boolean }) {
-  const began = useRef(startedAt ?? Date.now());
-  if (startedAt) began.current = startedAt;
-  const own = useRef(`pill-${Math.random()}`).current;
-  const read = () => progressLedger.advance(jobKey || own, progressTarget((Date.now() - began.current) / 1000, stage), Date.now());
-  const [shown, setShown] = useState(read);
+/** The small window while it runs: the person's photo, dim and slowly breathing. Too small for the garments. */
+function MiniWait({ photoUri, isDark, running }: { photoUri: string | null; isDark: boolean; running: boolean }) {
+  const level = useRef(new Animated.Value(0.5)).current;
   useEffect(() => {
-    if (!active || finished) return;
-    setShown(read());
-    const timer = setInterval(() => setShown(read()), PERCENT_TICK_MS);
-    return () => clearInterval(timer);
-  }, [active, finished, stage, jobKey]);
-  const percent = progressText(shown, finished);
+    if (!running) { level.stopAnimation(); level.setValue(0.5); return; }
+    const ease = Easing.inOut(Easing.sin);
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(level, { toValue: 0.8, duration: 1300, easing: ease, useNativeDriver: NATIVE }),
+      Animated.timing(level, { toValue: 0.45, duration: 1300, easing: ease, useNativeDriver: NATIVE })
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [running]);
   return (
-    <View pointerEvents="none" accessibilityLabel={`${percent} %`} style={[styles.percent, { backgroundColor: paletteFor(isDark).veil }]}>
-      <Text maxFontSizeMultiplier={1.2} style={[font('medium'), styles.percentText, { color: paletteFor(isDark).ink }]}>{percent} %</Text>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: paletteFor(isDark).raised }]}>
+      {photoUri ? <Animated.Image source={{ uri: photoUri }} resizeMode="contain" fadeDuration={0} style={[StyleSheet.absoluteFill, { opacity: level }]} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  percent: { position: 'absolute', right: 10, top: 10, height: 28, minWidth: 54, paddingHorizontal: 8, borderRadius: RADIUS.mark + 3, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
-  percentText: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   before: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
   probe: { position: 'absolute', left: 0, top: 0, width: 2, height: 2, opacity: 0 },
   wipeEdge: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: paletteFor(false).surface },

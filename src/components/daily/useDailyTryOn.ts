@@ -60,7 +60,9 @@ export function useDailyTryOn({ login, items, outfit, modelUri }: { login: strin
   // The look on the home: the corner window and the «ready» banner leave it alone; once it stands, it is seen.
   const inlineId = phase === 'board' ? null : job?.id ?? null;
   useEffect(() => { dock.showingInline(inlineId); return () => dock.showingInline(null); }, [inlineId, dock.showingInline]);
-  useEffect(() => { if (phase === 'photo' && job) dock.viewed(job.id); }, [phase, job?.id, dock.viewed]);
+  // Under an open window nothing is seen here: the window plays the reveal and keeps its page until it is closed.
+  useEffect(() => { if (phase === 'photo' && job && !dock.windowUp) dock.viewed(job.id); }, [phase, job?.id, dock.viewed, dock.windowUp]);
+  useEffect(() => { if (dock.windowUp && revealing) setHeld(null); }, [dock.windowUp, revealing?.id]);
   const onRevealed = () => setHeld(null);
 
   // --- The automatic try-on. ---

@@ -171,7 +171,7 @@ export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroI
       </Animated.View> : null}
       {running && job ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]}>
         <DevelopingImage key={job.id} revealKey={job.id} photoUri={job.progress?.previewUrl || job.sourceUri || modelUri || null} resultUri={job.status === 'succeeded' ? job.result?.imageUri || null : null}
-          developing={job.status === 'pending'} isDark={isDark} startedAt={job.createdAt} stage={job.progress?.stage} garments={input.selection!.map(item => item.imageUri)} flashCut
+          developing={job.status === 'pending'} isDark={isDark} startedAt={job.createdAt} stage={job.progress?.stage} garments={input.selection!} active={!dock.windowUp} flashCut
           // The picture decoded: the flash goes off and the photo takes the hero under it.
           onRevealStart={() => { setFlashShot(shot => shot + 1); successHaptic(); }} onRevealEnd={tryon.onRevealed}>
           {job.result ? <Image source={{ uri: job.result.imageUri }} resizeMode="contain" style={StyleSheet.absoluteFill} /> : null}

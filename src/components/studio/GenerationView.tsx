@@ -1,79 +1,17 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { useT } from '../../constants/i18n';
+import { LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { WardrobeItem } from '../../data/mock';
 import { selectionHaptic, successHaptic } from '../../services/haptics';
 import { FittedFrame } from '../ui/FittedFrame';
 import { Flash } from '../kit/Flash';
 import { usePalette } from '../kit/palette';
-import { font } from '../kit/text';
 import { useReducedMotion } from '../kit/motion';
 import { DevelopingImage } from './DevelopingImage';
-import { elapsedParts } from './generationProgress';
+import { DressingStage } from './DressingStage';
+import { lineSeed } from './generationLines';
+import { revealLedger } from './generationReveal';
 import { useFrameAspect } from './useImageAspect';
 import { RESULT_RADIUS } from './resultLayout';
-
-type StatusProps = {
-  /** What the try-on is doing, in words (tryon/statusLine: one line, forward only). */
-  label: string;
-  /** The running try-on's stage: a new one is felt as well as read. */
-  stage?: string | null;
-  /** When it began: the caption counts from here. */
-  startedAt?: number;
-  active?: boolean;
-};
-
-/**
- * Over the picture in every window: one line, what it is doing (tryon/statusLine: forward only, plain words) with the
- * time it has been working at its end, and a hairline under it. Nothing else: the stylist's remarks stay in the picture.
- */
-export function GenerationStatus({ label, stage, startedAt, active = true }: StatusProps) {
-  const t = useT();
-  const c = usePalette();
-  const reduced = useReducedMotion();
-  // The status line changes calmly: the old words fade out, the new ones in.
-  const [shown, setShown] = useState(label);
-  const fade = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (label === shown) return;
-    if (reduced) { setShown(label); return; }
-    Animated.timing(fade, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => {
-      setShown(label);
-      Animated.timing(fade, { toValue: 1, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    });
-  }, [label]);
-
-  // Each new stage of the try-on on screen is a small tick under the thumb.
-  const lastStage = useRef(stage);
-  useEffect(() => {
-    if (stage === lastStage.current) return;
-    lastStage.current = stage;
-    if (stage && active) selectionHaptic();
-  }, [stage, active]);
-
-  const began = useRef(startedAt ?? Date.now());
-  if (startedAt) began.current = startedAt;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  const { minutes, seconds, total } = elapsedParts(began.current, now);
-
-  return (
-    <View style={styles.status}>
-      <View style={styles.statusRow}>
-        <Animated.Text accessibilityLiveRegion="polite" numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.statusText, { color: c.ink, opacity: fade }]}>{shown}</Animated.Text>
-        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.clock, { color: c.soft }]}
-          accessibilityLabel={total < 60 ? t('Работает уже {n} с', { n: total }) : t('Работает уже {m} мин {s} с', { m: minutes, s: seconds })}>
-          {`${minutes}:${String(seconds).padStart(2, '0')}`}
-        </Text>
-      </View>
-      <View style={[styles.hairline, { backgroundColor: c.line }]} />
-    </View>
-  );
-}
 
 type Props = {
   /** The try-on's id: its reveal owed once, wherever it finished. */
@@ -86,10 +24,17 @@ type Props = {
   /** The photo being dressed, or the intermediate frame once there is one. */
   photoUri: string | null;
   resultUri: string | null;
-  /** The chosen garments' pictures, for the stage: they go onto the figure while the look is put on. */
-  garments?: (string | undefined | null)[];
+  /** The look's garments: the scene is made of them. */
+  garments?: (WardrobeItem | undefined | null)[];
+  /**
+   * The scene takes the whole place this view stands in, edge to edge, not only the picture's frame (the try-on window);
+   * the look's own frame waits under it, laid out, so nothing moves when the look comes.
+   */
+  immersive?: boolean;
   /** The camera flash over the frame as the reveal starts: the look appears under it (a screen with a flash of its own leaves it out). */
   flash?: boolean;
+  /** The caller draws that flash itself, over a larger place than this view. */
+  onFlash?: () => void;
   active?: boolean;
   radius?: number;
   frameStyle?: StyleProp<ViewStyle>;
@@ -107,54 +52,42 @@ type Props = {
 
 /**
  * THE generation view: every window a try-on is watched in shows this, big or small, staying or coming back.
- * The status over it and the stage in the picture's shape while it runs (DevelopingImage), giving way to the look when
- * it comes, and the camera flash once that reveal has played here.
+ * The scene (DressingStage) while it runs, giving way to the look when it comes, with the camera's flash as it does.
  */
-export function GenerationView({ jobKey, busy, label, stage, sourceUri, photoUri, resultUri, garments, flash = false, active = true, radius = RESULT_RADIUS, frameStyle, showBefore = false, renderResult, startedAt, overlay, note, onRevealStart, onRevealEnd }: Props) {
+export function GenerationView({ jobKey, busy, label, stage, sourceUri, photoUri, resultUri, garments, immersive = false, flash = false, onFlash, active = true, radius = RESULT_RADIUS, frameStyle, showBefore = false, renderResult, startedAt, overlay, note, onRevealStart, onRevealEnd }: Props) {
   const c = usePalette();
+  const reduced = useReducedMotion();
   const done = Boolean(resultUri) && !busy;
   // The frame is the picture's own rect: in the source photo's shape from the start, the result's once it is known.
   const { aspect, settling, fit } = useFrameAspect(sourceUri || photoUri, resultUri, busy);
-  // The status stays while the dots open, so the frame does not move under the reveal; then the picture takes the room in one calm move.
-  const [statusUp, setStatusUp] = useState(busy);
-  useEffect(() => { if (busy) setStatusUp(true); }, [busy]);
-  const showNote = useNoteTime(busy && Boolean(note));
+  // The scene stands until the look is revealed here, a look that finished while nobody watched included.
+  const [sceneUp, setSceneUp] = useState(() => busy || (done && Boolean(jobKey) && revealLedger.owes(jobKey!, 'full')));
+  useEffect(() => { if (busy) setSceneUp(true); else if (!resultUri) setSceneUp(false); }, [busy, resultUri]);
   // The flash: once, when a reveal seen here starts (not on a look reopened later); the look appears as it fades.
   const [flashShot, setFlashShot] = useState(0);
+  const [place, setPlace] = useState({ width: 0, height: 0 });
+  const measure = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setPlace(current => (current.width === width && current.height === height ? current : { width, height }));
+  };
+  const flashLayer = flash && !onFlash ? <Flash fire={flashShot} /> : null;
   return (
     <>
-      {busy || statusUp ? <GenerationStatus label={label} stage={stage} startedAt={startedAt} active={active && busy} /> : null}
       <FittedFrame aspect={aspect} radius={radius} holdHeight={!done || settling} style={frameStyle}>
         <DevelopingImage photoUri={photoUri} resultUri={resultUri} developing={busy || settling} isDark={c.isDark} active={active} beforeUri={sourceUri} showBefore={showBefore}
-          revealKey={jobKey} startedAt={startedAt} stage={stage} garments={garments} flashCut={flash}
-          onRevealStart={() => { if (flash) setFlashShot(shot => shot + 1); successHaptic(); onRevealStart?.(); }}
-          onRevealEnd={() => { setStatusUp(false); onRevealEnd?.(); }}>
+          revealKey={jobKey} startedAt={startedAt} stage={stage} garments={garments} label={label} stageless={immersive} settle flashCut={flash}
+          onRevealStart={() => { if (flash) { if (onFlash) onFlash(); else setFlashShot(shot => shot + 1); } successHaptic(); onRevealStart?.(); }}
+          onRevealEnd={() => { setSceneUp(false); onRevealEnd?.(); }}>
           {resultUri ? renderResult(fit) : null}
         </DevelopingImage>
         {overlay}
-        {flash ? <Flash fire={flashShot} /> : null}
+        {immersive ? null : flashLayer}
       </FittedFrame>
-      {busy && note && showNote ? <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={[styles.note, { color: c.soft }]}>{note}</Text> : null}
+      {immersive ? <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={measure}>
+        {sceneUp ? <DressingStage width={place.width} height={place.height} isDark={c.isDark} garments={garments} label={label} note={note} stage={stage} startedAt={startedAt} jobKey={jobKey}
+          finished={done} running={active && (busy || settling)} reduced={reduced} seed={lineSeed(jobKey)} /> : null}
+        {flashLayer}
+      </View> : null}
     </>
   );
 }
-
-/** The note says it once and leaves the room to the picture. */
-function useNoteTime(wanted: boolean) {
-  const [up, setUp] = useState(true);
-  useEffect(() => {
-    if (!wanted) return;
-    const timer = setTimeout(() => setUp(false), 7000);
-    return () => clearTimeout(timer);
-  }, [wanted]);
-  return up;
-}
-
-const styles = StyleSheet.create({
-  status: { paddingBottom: 14 },
-  statusRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingBottom: 10 },
-  clock: { ...font('regular'), fontSize: 15, lineHeight: 22, fontVariant: ['tabular-nums'] },
-  hairline: { height: StyleSheet.hairlineWidth * 2 },
-  statusText: { ...font('medium'), fontSize: 15, lineHeight: 20, flex: 1, minWidth: 0 },
-  note: { ...font('regular'), fontSize: 13, lineHeight: 18, paddingTop: 10, textAlign: 'center' },
-});

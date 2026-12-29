@@ -90,6 +90,11 @@ console.log('PASS: the look of the day on the person — the matcher (bags and a
   const hero = read('src/components/daily/DailyHero.tsx');
   assert.ok(!/dock\.prepare|store\.start/.test(hero), 'the hero\'s «Примерить» goes through the ideas\' own tap (input.onTryOn)');
   assert.match(hero, /<Button label=\{t\('Примерить'\)\} onPress=\{input\.onTryOn\} \/>/);
+  // The window opened from the home keeps the finished look: the home under it neither plays the reveal nor marks it seen.
+  assert.match(hero, /active=\{!dock\.windowUp\}/);
+  const daily = fs.readFileSync(`${__dirname}/../src/components/daily/useDailyTryOn.ts`, 'utf8');
+  assert.match(daily, /phase === 'photo' && job && !dock\.windowUp\) dock\.viewed/);
+  assert.match(daily, /if \(dock\.windowUp && revealing\) setHeld\(null\)/);
   assert.match(hero, /<DevelopingImage key=\{job\.id\} revealKey=\{job\.id\}[\s\S]*flashCut[\s\S]*onRevealEnd=\{tryon\.onRevealed\}/, 'the reveal holds, then the flash');
   assert.match(read('src/screens/RecommendationsScreen.tsx'), /const tryOnDaily = \(pieces: WardrobeItem\[\]\) => \{ if \(pieces\.length\) dock\.prepare\(pieces, \{ inline: true \}\); \};/);
   console.log('PASS: the auto try-on is recorded first, goes through the dock in place, and the hero has no way of its own to pay');

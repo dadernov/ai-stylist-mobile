@@ -1,160 +1,296 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, Platform, StyleSheet, View } from 'react-native';
-import { PRINT, RADIUS } from '../../constants/theme';
-import { paletteFor } from '../kit/palette';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { PRINT, RADIUS, shadow } from '../../constants/theme';
+import { WardrobeItem } from '../../data/mock';
 import { useT } from '../../constants/i18n';
-import { font } from '../kit/text';
-import { progressTarget } from './generationProgress';
-import { arrivalPulse, isStageStep, LINE_MS, lineAt, lineGroup, loopMs, NO_STAGE_DRESSING_AT, nextStageStep, DressingPhase, dressingPhase, thumbLayout, travelRange, VEIL } from './generationLines';
+import { isCutout } from '../../domain/cutout';
+import { boardPieces, garmentFit, garmentRect, pieceShape, printRect } from '../board/board';
+import { STAGE_IMAGES } from '../kit/images';
+import { selectionHaptic } from '../../services/haptics';
+import { alpha, paletteFor } from '../kit/palette';
+import { display, font } from '../kit/text';
+import { DressingPhase, dressingPhase, lineAt, NO_STAGE_DRESSING_AT } from './generationLines';
+import { progressLedger, progressTarget, progressText } from './generationProgress';
+import { BEAT_MS, depthOf, frontAt, LIGHT_WEIGHT, lightBox, ringTable, standGrid, TURN_MS } from './showcase';
+import { useAspects } from './useAspects';
 
 const NATIVE = Platform.OS !== 'web';
-// The veil is three frames tall with the follow spot's hole at its middle; the floor shade lies under the line.
-// Both are shapes of light in alpha, drawn in the page's own colour.
-const VEIL_IMAGE = require('../../../assets/light/veil.png');
-const FLOOR_IMAGE = require('../../../assets/light/floor.png');
-/** The room the line takes at the bottom of the picture: two short lines at most. */
-export const LINE_BLOCK = 60;
-/** Where the figure's middle is, as a share of the picture's height: the spot rests there, the garments go there. */
-const FIGURE_Y = 0.42;
-/** The light opening as each garment reaches the figure, as an interpolation of the dressing clock. */
-const pulseRange = (count: number) => { const pulse = arrivalPulse(count); return { inputRange: pulse.input, outputRange: pulse.output }; };
+const PERCENT_TICK_MS = 250;
+/** Two lines of the phrase and the air under them. */
+const PHRASE = { large: 78, small: 58 };
+const SMOOTH = Easing.bezier(0.6, 0, 0.16, 1);
 
 type Props = {
   width: number;
   height: number;
   isDark: boolean;
-  /** The photo being dressed: it stands dim in the frame while the light works over it. */
-  photoUri: string | null;
-  /** The chosen garments' pictures: they wait lit under the figure and go onto it. */
-  garments?: (string | undefined | null)[];
+  /** The look's garments: the scene is made of them. */
+  garments?: (WardrobeItem | undefined | null)[];
+  /** What the try-on is doing, in words (tryon/statusLine). Without it the scene says nothing: the screen around it does. */
+  label?: string;
+  /** The one thing worth knowing while it runs, under the status for its first seconds. */
+  note?: string;
   stage?: string | null;
   startedAt?: number;
-  /** Moving; otherwise one still frame (reduced motion, a page or screen out of sight). */
+  /** The try-on's id: every window shows the same percent. */
+  jobKey?: string;
+  finished?: boolean;
+  /** On screen and at work: the percent goes on. A page or a screen out of sight stands still. */
   running: boolean;
+  /** Reduced motion: one still frame of the whole look, only the hairline and the words go on. */
   reduced: boolean;
-  /** 'mini': the small window, only the photo and the spot. */
-  surface: 'full' | 'mini';
   seed: number;
+  /** Standing in a frame narrower than the screen: the light and the neighbours melt into the page at its sides, never cut. */
+  framed?: boolean;
+  /** The page's own gutter, for a scene that runs to the screen's edges. */
+  gutter?: number;
 };
 
 /**
- * The picture's place while a try-on is made, as a show: the photo dim in the frame, a hard spot sweeping it while the
- * garments are read, the garments travelling onto the figure while they are put on, the light breathing while the picture
- * develops. Its phase is the server's real stage. Every motion is a native-driver loop: no JS per frame.
+ * The picture's place while a try-on is made: the look's own garments in a studio's light. They stand as one even grid
+ * while the photo is on its way, then turn through the light one at a time while the look is put on, and gather again for
+ * the last touches (the server's real stage). The person is not here: they come with the finished picture. Under them one
+ * large phrase of the stylist's, a hairline that fills, and one line: what is happening and how far.
  */
-export function DressingStage({ width, height, isDark, photoUri, garments = [], stage, startedAt, running, reduced, surface, seed }: Props) {
+export function DressingStage({ width, height, isDark, garments = [], label, note, stage, startedAt, jobKey, finished = false, running, reduced, seed, framed = false, gutter: pageGutter }: Props) {
+  const c = paletteFor(isDark);
   const late = useNoStageLate(stage, startedAt, running);
   const phase = dressingPhase(stage, late ? NO_STAGE_DRESSING_AT : 0);
-  const full = surface === 'full';
-  const ground = paletteFor(isDark).ground;
-  const pictures = useMemo(() => garments.filter((uri): uri is string => Boolean(uri)), [garments.join('|')]);
+  const pieces = useMemo(() => boardPieces(garments.filter((item): item is WardrobeItem => Boolean(item?.imageUri))), [garments.map(item => item?.id).join('|')]);
   const moving = running && !reduced;
-
-  // The spot: its middle on the frame (px), its size, and how much the veil around it hides.
-  const spotY = useRef(new Animated.Value(height * FIGURE_Y)).current;
-  const spotScale = useRef(new Animated.Value(1)).current;
-  const level = useRef(new Animated.Value(VEIL[phase])).current;
-  // One clock for the garments (a loop from 0 to 1).
-  const clock = useRef(new Animated.Value(0)).current;
-
+  // One beat for the whole scene: the next garment and the next phrase come together.
+  const [beat, setBeat] = useState(0);
   useEffect(() => {
-    if (!height) return;
-    const centre = height * (phase === 'finishing' ? FIGURE_Y - 0.06 : FIGURE_Y);
-    const scale = phase === 'finishing' ? 1.45 : phase === 'dressing' ? 1.15 : 1;
-    if (!moving) {
-      spotY.stopAnimation(); spotScale.stopAnimation(); level.stopAnimation(); clock.stopAnimation();
-      spotY.setValue(centre); spotScale.setValue(scale); level.setValue(VEIL[phase]); clock.setValue(phase === 'dressing' ? 0.45 : 0.5);
-      return;
-    }
-    const ease = Easing.inOut(Easing.sin);
-    const sweep = phase === 'reading'
-      // Down over the photo and back up, the garments read meanwhile.
-      ? Animated.loop(Animated.sequence([
-        Animated.timing(spotY, { toValue: height * 0.72, duration: 2600, easing: ease, useNativeDriver: NATIVE }),
-        Animated.timing(spotY, { toValue: height * 0.14, duration: 2600, easing: ease, useNativeDriver: NATIVE }),
-      ]))
-      : Animated.timing(spotY, { toValue: centre, duration: 900, easing: ease, useNativeDriver: NATIVE });
-    const grow = Animated.timing(spotScale, { toValue: scale, duration: 900, easing: ease, useNativeDriver: NATIVE });
-    const light = phase === 'finishing'
-      // The picture develops: the light breathes.
-      ? Animated.sequence([
-        Animated.timing(level, { toValue: VEIL.finishing, duration: 700, useNativeDriver: NATIVE }),
-        Animated.loop(Animated.sequence([
-          Animated.timing(level, { toValue: VEIL.finishing - 0.14, duration: 1200, easing: ease, useNativeDriver: NATIVE }),
-          Animated.timing(level, { toValue: VEIL.finishing + 0.06, duration: 1200, easing: ease, useNativeDriver: NATIVE }),
-        ])),
-      ])
-      : Animated.timing(level, { toValue: VEIL[phase], duration: 900, useNativeDriver: NATIVE });
-    clock.setValue(0);
-    const tick = Animated.loop(Animated.timing(clock, { toValue: 1, duration: loopMs(phase, pictures.length), easing: Easing.linear, useNativeDriver: NATIVE }));
-    const all = [sweep, grow, light, ...(full && pictures.length ? [tick] : [])];
-    all.forEach(animation => animation.start());
-    return () => all.forEach(animation => animation.stop());
-  }, [phase, moving, height, full, pictures.length]);
+    if (!moving) return;
+    const timer = setInterval(() => setBeat(value => value + 1), BEAT_MS);
+    return () => clearInterval(timer);
+  }, [moving]);
 
+  const words = Boolean(label);
+  const wide = width >= 330;
+  const gutter = pageGutter ?? (wide ? 20 : 14);
+  const phrase = words && height >= 380 && width >= 220;
+  const foot = words ? (phrase ? (wide ? PHRASE.large : PHRASE.small) : 0) + 46 + (note ? 26 : 0) : 0;
+  const room = height - foot;
+  if (!width || !height) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.ground }]} />;
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, { backgroundColor: ground }]}
-      accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {photoUri ? <Image source={{ uri: photoUri }} resizeMode="contain" fadeDuration={0} style={StyleSheet.absoluteFill} /> : null}
-      {height ? (
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: phase === 'dressing' && full && pictures.length && moving
-          // Each garment reaching the figure opens the light a little.
-          ? Animated.multiply(level, clock.interpolate(pulseRange(Math.min(5, pictures.length)))) : level }]}>
-          <Animated.Image source={VEIL_IMAGE} resizeMode="stretch" fadeDuration={0}
-            style={{ position: 'absolute', left: 0, top: 0, width, height: height * 3, tintColor: ground,
-              transform: [{ translateY: Animated.add(spotY, -height * 1.5) }, { scale: spotScale }] }} />
-        </Animated.View>
-      ) : null}
-      {full && width && height ? <>
-        {/* The floor the line stands on: a soft fall into the ground, then the ground itself under the words, whatever the spot lights. */}
-        <Image source={FLOOR_IMAGE} resizeMode="stretch" fadeDuration={0}
-          style={{ position: 'absolute', left: 0, bottom: LINE_BLOCK, width, tintColor: ground, height: Math.min(height * 0.3, 96) }} />
-        <View style={[styles.floor, { backgroundColor: ground }]} />
-        {pictures.length ? <Garments pictures={pictures} width={width} height={height} phase={phase} clock={clock} /> : null}
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, { backgroundColor: c.ground }]}>
+      <Light width={width} height={room} framed={framed} isDark={isDark} phase={phase} moving={moving} />
+      <View style={{ width, height: room }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Turntable pieces={pieces} width={width} height={room} isDark={isDark} phase={phase} beat={beat} moving={moving} />
+      </View>
+      {framed ? <>
+        <LinearGradient colors={[c.ground, alpha(c.ground, 0)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.side, { left: 0 }]} />
+        <LinearGradient colors={[alpha(c.ground, 0), c.ground]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.side, { right: 0 }]} />
       </> : null}
+      {words ? (
+        <View style={[styles.foot, { left: gutter, right: gutter, height: foot }]}>
+          {phrase ? <Phrase text={lineAt(beat, seed)} moving={moving} large={wide} color={c.ink} /> : null}
+          <Progress label={label!} width={width - gutter * 2} isDark={isDark} jobKey={jobKey} stage={stage} startedAt={startedAt} finished={finished} running={running} />
+          {note ? <Note text={note} color={c.soft} /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
 
-/** The chosen garments as small lit cards in a line under the figure: lit in turn while read, going onto the figure while put on. */
-const Garments = memo(function Garments({ pictures, width, height, phase, clock }: { pictures: string[]; width: number; height: number; phase: DressingPhase; clock: Animated.Value }) {
-  const layout = thumbLayout(width, pictures.length);
-  const top = height - LINE_BLOCK - layout.height - 6;
-  const shown = pictures.slice(0, layout.shown);
-  if (top < height * 0.45) return null;
+/** A pool of light on the studio's paper: black clothes and white ones both stand out in it. It breathes, and opens for the last touches. */
+const Light = memo(function Light({ width, height, framed, isDark, phase, moving }: { width: number; height: number; framed: boolean; isDark: boolean; phase: DressingPhase; moving: boolean }) {
+  const c = paletteFor(isDark);
+  const id = `light${useId().replace(/[^a-z0-9]/gi, '')}`;
+  const breath = useRef(new Animated.Value(0)).current;
+  const open = useRef(new Animated.Value(phase === 'finishing' ? 1 : 0)).current;
+  useEffect(() => {
+    if (!moving) { breath.stopAnimation(); breath.setValue(0.5); return; }
+    const ease = Easing.inOut(Easing.sin);
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(breath, { toValue: 1, duration: 3600, easing: ease, useNativeDriver: NATIVE }),
+      Animated.timing(breath, { toValue: 0, duration: 3600, easing: ease, useNativeDriver: NATIVE })
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [moving]);
+  useEffect(() => {
+    Animated.timing(open, { toValue: phase === 'finishing' ? 1 : 0, duration: moving ? 1600 : 0, easing: SMOOTH, useNativeDriver: NATIVE }).start();
+  }, [phase, moving]);
+  // Past the screen's sides (inside a frame's), and gone before the top and the words: its edge is never seen, whatever the scale.
+  const side = width * (framed ? 0.94 : 1.6), tall = Math.min(height * 0.84, width * 1.7);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { opacity: phase === 'finishing' ? 0 : 1 }]}>
-      {shown.map((uri, index) => {
-        const x = layout.left + index * (layout.size + layout.gap);
-        const toX = width / 2 - (x + layout.size / 2);
-        const toY = height * FIGURE_Y - (top + layout.height / 2);
-        let style;
-        if (phase === 'dressing') {
-          const range = travelRange(index, shown.length);
-          const move = clock.interpolate({ inputRange: range.input, outputRange: range.move });
-          style = {
-            opacity: clock.interpolate({ inputRange: range.input, outputRange: range.opacity }),
-            transform: [
-              { translateX: Animated.multiply(move, toX) },
-              { translateY: Animated.multiply(move, toY) },
-              { scale: move.interpolate({ inputRange: [0, 1], outputRange: [1, 0.4] }) },
-            ],
-          };
-        } else {
-          // Read in turn: each card comes up into the light, then waits a little dimmer.
-          const a = 0.05 + (0.9 * index) / shown.length;
-          const step = 0.9 / shown.length;
-          style = { opacity: clock.interpolate({ inputRange: [0, a, a + step / 2, a + step, 1], outputRange: [0.5, 0.5, 1, 0.5, 0.5] }) };
-        }
+    <Animated.View style={{ position: 'absolute', left: (width - side) / 2, top: (height - tall) / 2, width: side, height: tall,
+      opacity: breath.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }),
+      transform: [{ scale: Animated.add(breath.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.02] }), open.interpolate({ inputRange: [0, 1], outputRange: [0, 0.16] })) }] }}>
+      <Svg width={side} height={tall}>
+        <Defs>
+          <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={c.tile[0]} stopOpacity={1} />
+            <Stop offset="0.34" stopColor={isDark ? c.tile[1] : c.tile[0]} stopOpacity={isDark ? 0.86 : 0.9} />
+            <Stop offset="0.7" stopColor={isDark ? c.tile[1] : c.tile[0]} stopOpacity={isDark ? 0.24 : 0.36} />
+            <Stop offset="1" stopColor={isDark ? c.tile[1] : c.tile[0]} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width={side} height={tall} fill={`url(#${id})`} />
+      </Svg>
+    </Animated.View>
+  );
+});
+
+/** The garments: the even grid before and after, the turntable between. The turn is one native timing a beat; nothing runs per frame in JS. */
+const Turntable = memo(function Turntable({ pieces, width, height, isDark, phase, beat, moving }: { pieces: WardrobeItem[]; width: number; height: number; isDark: boolean; phase: DressingPhase; beat: number; moving: boolean }) {
+  const count = pieces.length;
+  const aspects = useAspects(pieces);
+  const turning = phase === 'dressing' && count > 1;
+  const clock = useRef(new Animated.Value(0)).current;
+  const grid = useRef(new Animated.Value(turning && moving ? 0 : 1)).current;
+  const enter = useRef(new Animated.Value(moving ? 0 : 1)).current;
+  const float = useRef(new Animated.Value(0.5)).current;
+  const [front, setFront] = useState(0);
+  const at = useRef(0);
+
+  useEffect(() => {
+    if (!moving) { enter.stopAnimation(); enter.setValue(1); float.stopAnimation(); float.setValue(0.5); return; }
+    Animated.timing(enter, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+    const ease = Easing.inOut(Easing.sin);
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(float, { toValue: 1, duration: 2600, easing: ease, useNativeDriver: NATIVE }),
+      Animated.timing(float, { toValue: 0, duration: 2600, easing: ease, useNativeDriver: NATIVE })
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [moving]);
+
+  // The grid gives way to the turntable and comes back; standing still, the look is shown whole.
+  useEffect(() => {
+    const to = turning && moving ? 0 : 1;
+    if (!moving) { grid.stopAnimation(); grid.setValue(1); return; }
+    Animated.timing(grid, { toValue: to, duration: 1500, easing: SMOOTH, useNativeDriver: NATIVE }).start();
+  }, [turning, moving]);
+
+  // Each beat turns the table by one garment.
+  const lastBeat = useRef(beat);
+  useEffect(() => {
+    if (beat === lastBeat.current) return;
+    lastBeat.current = beat;
+    if (!turning || !moving) return;
+    const from = at.current;
+    at.current = frontAt(from + 1, count);
+    clock.setValue(from);
+    Animated.timing(clock, { toValue: from + 1, duration: TURN_MS, easing: SMOOTH, useNativeDriver: NATIVE }).start();
+    // Half way round the next one is the nearer: it comes over the one that leaves.
+    const swap = setTimeout(() => setFront(at.current), TURN_MS * 0.46);
+    return () => clearTimeout(swap);
+  }, [beat, turning, moving, count]);
+
+  const box = lightBox(width, height);
+  const { cells, top } = useMemo(() => standGrid(count, width, height), [count, width, height]);
+  const away = grid.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity: enter, transform: [{ translateY: Animated.add(
+      enter.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }), float.interpolate({ inputRange: [0, 1], outputRange: [4, -4] })) }] }]}>
+      {pieces.map((item, index) => {
+        const uri = item.imageUri!;
+        const cutout = isCutout(uri) || Boolean(item.cutoutMeta);
+        const shape = pieceShape(item.cutoutMeta, aspects[item.id]);
+        const cell = cells[index];
+        const inLight = cutout ? garmentFit(shape.aspect, shape.fill, box.width, box.height, LIGHT_WEIGHT)
+          : printRect({ x: 0, y: 0, w: box.width, h: box.height }, aspects[item.id]);
+        const inCell = cutout ? garmentRect(cell.box, shape.aspect, shape.fill) : printRect(cell.box, aspects[item.id]);
+        const ring = ringTable(index, count, width * 0.46);
+        const turn = (values: number[]) => clock.interpolate({ inputRange: ring.input, outputRange: values });
+        const mix = (values: number[], still: number) => count < 2 ? still : Animated.add(Animated.multiply(turn(values), away), grid.interpolate({ inputRange: [0, 1], outputRange: [0, still] }));
+        const alone = count < 2;
+        const gridX = alone ? 0 : 20 + inCell.x + inCell.w / 2 - width / 2;
+        const gridY = alone ? 0 : top + inCell.y + inCell.h / 2 - height / 2;
+        const gridScale = alone ? 1 : inCell.h / Math.max(1, inLight.h);
         return (
-          <Animated.View key={`${uri}-${index}`} style={[styles.card, { left: x, top, width: layout.size, height: layout.height }, style]}>
-            <Image source={{ uri }} resizeMode="contain" fadeDuration={0} style={[styles.cardPicture, { width: layout.size - 6, height: layout.height - 6 }]} />
+          <Animated.View key={item.id} style={{ position: 'absolute', left: (width - inLight.w) / 2, top: (height - inLight.h) / 2, width: inLight.w, height: inLight.h,
+            zIndex: depthOf(index, front, count), opacity: shape.known || !cutout ? mix(ring.opacity, 1) : 0,
+            transform: [{ translateX: mix(ring.x, gridX) }, { translateY: mix(ring.y, gridY) }, { scale: mix(ring.scale, gridScale) }] }}>
+            {cutout ? <Image source={STAGE_IMAGES.contactShadow.source} resizeMode="stretch" fadeDuration={0}
+              style={{ position: 'absolute', left: inLight.w * 0.06, bottom: -26, width: inLight.w * 0.88, height: 26, opacity: isDark ? 0.9 : 0.5 }} /> : null}
+            <View style={cutout ? null : [styles.print, shadow(isDark, 'lift')]}>
+              <Image source={{ uri }} resizeMode="contain" resizeMethod="resize" fadeDuration={0} style={{ width: inLight.w, height: inLight.h, borderRadius: cutout ? 0 : RADIUS.tile }} />
+            </View>
           </Animated.View>
         );
       })}
     </Animated.View>
   );
 });
+
+/** The stylist's phrase, large: the old one leaves upwards, the new one rises into its place. */
+const Phrase = memo(function Phrase({ text, moving, large, color }: { text: string; moving: boolean; large: boolean; color: string }) {
+  const t = useT();
+  const [shown, setShown] = useState(text);
+  const place = useRef(new Animated.Value(moving ? -1 : 0)).current;
+  useEffect(() => {
+    if (!moving) { place.stopAnimation(); place.setValue(0); setShown(text); return; }
+    const rise = () => { place.setValue(-1); Animated.timing(place, { toValue: 0, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start(); };
+    if (text === shown) { rise(); return; }
+    Animated.timing(place, { toValue: 1, duration: 300, easing: Easing.in(Easing.quad), useNativeDriver: NATIVE }).start(({ finished }) => {
+      if (!finished) return;
+      setShown(text); rise();
+    });
+  }, [text, moving]);
+  const line = t(shown);
+  return (
+    <View style={[styles.phraseBox, { height: large ? PHRASE.large : PHRASE.small }]}>
+      <Animated.Text numberOfLines={2} maxFontSizeMultiplier={1.05} style={[display(line), large ? styles.phrase : styles.phraseSmall, { color,
+        opacity: place.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
+        transform: [{ translateY: place.interpolate({ inputRange: [-1, 0, 1], outputRange: [30, 0, -14] }) }] }]}>{line}</Animated.Text>
+    </View>
+  );
+});
+
+/** What is happening and how far: a hairline that fills smoothly, the words under it. It ticks on its own, so the scene never re-renders for it. */
+function Progress({ label, width, isDark, jobKey, stage, startedAt, finished, running }: { label: string; width: number; isDark: boolean; jobKey?: string; stage?: string | null; startedAt?: number; finished: boolean; running: boolean }) {
+  const c = paletteFor(isDark);
+  const began = useRef(startedAt ?? Date.now());
+  if (startedAt) began.current = startedAt;
+  const own = useRef(`scene-${Math.random()}`).current;
+  const read = () => progressLedger.advance(jobKey || own, progressTarget((Date.now() - began.current) / 1000, stage), Date.now());
+  const [shown, setShown] = useState(read);
+  useEffect(() => {
+    if (!running || finished) return;
+    setShown(read());
+    const timer = setInterval(() => setShown(read()), PERCENT_TICK_MS);
+    return () => clearInterval(timer);
+  }, [running, finished, stage, jobKey]);
+  // Each new stage of the try-on on screen is a small tick under the thumb.
+  const lastStage = useRef(stage);
+  useEffect(() => {
+    if (stage === lastStage.current) return;
+    lastStage.current = stage;
+    if (stage && running) selectionHaptic();
+  }, [stage, running]);
+  const percent = progressText(shown, finished);
+  const fill = useRef(new Animated.Value(shown / 100)).current;
+  useEffect(() => {
+    Animated.timing(fill, { toValue: finished ? 1 : shown / 100, duration: finished ? 240 : PERCENT_TICK_MS + 60, easing: Easing.linear, useNativeDriver: NATIVE }).start();
+  }, [shown, finished]);
+  return (
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={`${label}, ${percent} %`} accessibilityLiveRegion="polite" style={styles.progress}>
+      <View style={[styles.track, { backgroundColor: c.edge }]}>
+        <Animated.View style={{ width, height: 2, backgroundColor: c.ink, transform: [{ translateX: fill.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }] }} />
+      </View>
+      <View style={styles.statusRow}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.status, { color: c.ink }]}>{label}</Text>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.percent, { color: c.soft }]}>{`${percent} %`}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Said once, then it leaves the scene to the clothes; its place stays, so nothing moves. */
+function Note({ text, color }: { text: string; color: string }) {
+  const seen = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const timer = setTimeout(() => Animated.timing(seen, { toValue: 0, duration: 600, useNativeDriver: NATIVE }).start(), 7000);
+    return () => clearTimeout(timer);
+  }, []);
+  return <Animated.Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={[styles.note, { color, opacity: seen }]}>{text}</Animated.Text>;
+}
 
 /** A try-on with no stage yet: past a few seconds the estimate says the look is going on. One timer, no ticking. */
 function useNoStageLate(stage: string | null | undefined, startedAt: number | undefined, running: boolean) {
@@ -172,59 +308,19 @@ function useNoStageLate(stage: string | null | undefined, startedAt: number | un
   return late;
 }
 
-/**
- * The one line under the picture: what is happening, then two of the stylist's remarks, every few seconds with a soft
- * cross-fade; a new stage is said at once. Still under reduced motion: only what is happening.
- */
-export function DressingLine({ stage, startedAt, isDark, running, reduced, seed }: { stage?: string | null; startedAt?: number; isDark: boolean; running: boolean; reduced: boolean; seed: number }) {
-  const t = useT();
-  const late = useNoStageLate(stage, startedAt, running);
-  const group = lineGroup(stage, late ? NO_STAGE_DRESSING_AT : 0);
-  const [step, setStep] = useState(0);
-  const [shownStep, setShownStep] = useState(0);
-  const [shownGroup, setShownGroup] = useState(group);
-  const fade = useRef(new Animated.Value(1)).current;
-  const cycling = running && !reduced;
-
-  // A new stage: its line next, at once.
-  const lastGroup = useRef(group);
-  useEffect(() => {
-    if (group === lastGroup.current) return;
-    lastGroup.current = group;
-    setStep(value => nextStageStep(value));
-  }, [group]);
-  useEffect(() => {
-    if (!cycling) return;
-    const timer = setInterval(() => setStep(value => value + 1), LINE_MS);
-    return () => clearInterval(timer);
-  }, [cycling]);
-  // The words change calmly: out, then the new ones in. Under reduced motion only the stage's own line, without a fade.
-  useEffect(() => {
-    if (!cycling) { fade.stopAnimation(); fade.setValue(1); setShownStep(isStageStep(step) ? step : nextStageStep(step)); setShownGroup(group); return; }
-    if (step === shownStep && group === shownGroup) return;
-    const run = Animated.timing(fade, { toValue: 0, duration: 260, easing: Easing.in(Easing.quad), useNativeDriver: NATIVE });
-    run.start(({ finished }) => {
-      if (!finished) return;
-      setShownStep(step); setShownGroup(group);
-      Animated.timing(fade, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start();
-    });
-    return () => run.stop();
-  }, [step, group, cycling]);
-
-  const line = t(lineAt(shownStep, shownGroup, seed));
-  return (
-    <View pointerEvents="none" style={styles.lineBox}>
-      <Animated.Text accessibilityLiveRegion="polite" numberOfLines={2} maxFontSizeMultiplier={1.2}
-        style={[styles.line, { color: paletteFor(isDark).ink, opacity: fade }]}>{line}</Animated.Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
-  floor: { position: 'absolute', left: 0, right: 0, bottom: 0, height: LINE_BLOCK, opacity: 0.86 },
-  card: { position: 'absolute', borderRadius: RADIUS.mark, borderCurve: 'continuous', backgroundColor: PRINT, overflow: 'hidden' },
-  cardPicture: { position: 'absolute', left: 3, top: 3 },
-  lineBox: { position: 'absolute', left: 16, right: 16, bottom: 0, height: LINE_BLOCK, justifyContent: 'center' },
-  line: { ...font('medium'), fontSize: 15, lineHeight: 20, textAlign: 'center' },
+  side: { position: 'absolute', top: 0, bottom: 0, width: 36 },
+  foot: { position: 'absolute', bottom: 0, justifyContent: 'flex-start' },
+  // Its own window: the new phrase comes up from behind the hairline, never over it.
+  phraseBox: { justifyContent: 'flex-end', paddingBottom: 10, overflow: 'hidden' },
+  phrase: { fontSize: 26, lineHeight: 33, letterSpacing: -0.5 },
+  phraseSmall: { fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
+  progress: { height: 46 },
+  track: { height: 2, borderRadius: 1, overflow: 'hidden' },
+  statusRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingTop: 10 },
+  status: { ...font('medium'), fontSize: 15, lineHeight: 20, flex: 1, minWidth: 0 },
+  percent: { ...font('regular'), fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  note: { ...font('regular'), fontSize: 13, lineHeight: 18, height: 26 },
+  print: { backgroundColor: PRINT, borderRadius: RADIUS.tile }
 });
