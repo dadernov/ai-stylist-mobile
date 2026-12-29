@@ -17,7 +17,9 @@ export type DailyLookRecord = { day: string; lookId: string; itemIds: string[]; 
 /** Which ideas the look of the day is chosen among: the occasion and style on the Ideas screen. */
 export type DailyScope = { event: string; style: string;
   /** Whether a look still fits now (its score ≥ DAILY_MIN_PERCENT under today's weather); a look that no longer does is chosen again. */
-  fits?: (itemIds: string[]) => boolean };
+  fits?: (itemIds: string[]) => boolean;
+  /** Whether today's look was already made on the person (or is being made): it stays the look of the day, whatever else changes. */
+  keep?: (itemIds: string[]) => boolean };
 export const scopeOf = (record: DailyLookRecord | null | undefined) => ({ event: record?.event || DAILY_EVENT, style: record?.style || DAILY_STYLE });
 export type DayPart = 'morning' | 'day' | 'evening' | 'night';
 type Candidate = { id: string; itemIds: string[]; temperature?: number | null };
@@ -41,7 +43,8 @@ export function decodeDailyLook(value: unknown): DailyLookRecord | null {
 
 /**
  * Today's record: yesterday's choice never carries over, today's holds while it is for the same occasion and style, its
- * pieces are all still in the wardrobe and it still fits (scope.fits). A new one comes from the best few looks, varied by the
+ * pieces are all still in the wardrobe and it still fits (scope.fits); one already made on the person today (scope.keep)
+ * holds for another occasion and weather too, until it is put aside. A new one comes from the best few looks, varied by the
  * date, so that the same weather does not mean the same outfit every morning. The candidates are the ideas' own looks,
  * already scored and kept only from DAILY_MIN_PERCENT up (qualifyingLooks). One piece is no outfit: such looks are not
  * offered. lookId is empty when nothing is left to offer.
@@ -51,7 +54,9 @@ export function pickDailyLook(candidates: Candidate[], items: WardrobeItem[], re
   const today = record?.day === day ? record : null;
   const wanted = scope ? { event: scope.event, style: scope.style } : scopeOf(today);
   const sameScope = Boolean(today) && scopeOf(today).event === wanted.event && scopeOf(today).style === wanted.style;
-  if (today?.lookId && sameScope && today.itemIds.length && today.itemIds.every(id => known.has(id)) && (!scope?.fits || scope.fits(today.itemIds))) return today;
+  const whole = Boolean(today?.lookId && today.itemIds.length && today.itemIds.every(id => known.has(id)));
+  if (today && whole && scope?.keep?.(today.itemIds)) return today;
+  if (today && whole && sameScope && (!scope?.fits || scope.fits(today.itemIds))) return today;
   const skipped = today?.skipped || [];
   const stamp = scope ? wanted : {};
   const coreOf = (look: Candidate) => lookCore(look.itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[]);

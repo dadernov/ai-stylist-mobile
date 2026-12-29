@@ -24,7 +24,6 @@ import { EmptyState } from '../kit/EmptyState';
 import { IconButton } from '../kit/IconButton';
 import { RADIUS, TYPE } from '../../constants/theme';
 import { alpha, usePalette } from '../kit/palette';
-import { PieceStrip, STRIP_H } from '../kit/PieceStrip';
 import { display, fitLines, font } from '../kit/text';
 import { useReducedMotion } from '../kit/motion';
 import { DevelopingImage } from '../studio/DevelopingImage';
@@ -45,8 +44,6 @@ const BELOW_BOARD = 14 + TEXT_H + 14 + 52 + 14;
 /** Under the photo: the name (one or two lines) and one line sit over the photo's faded foot, then the buttons. */
 const BELOW_PHOTO = 56 + 4 + 21 + 16 + 52 + 14;
 const OVERLAP = 30;
-/** The strip of the look's pieces laid over the photo's foot, on a phone with the room for it. */
-const STRIP_FROM = 460;
 /** A name that will not fit one line at 22 pt (Golos semibold runs about half its size a letter): it takes two. */
 const nameLines = (title: string, width: number) => (title.length * 11.6 > width ? 2 : 1);
 
@@ -55,8 +52,8 @@ const nameLines = (title: string, width: number) => (title.length * 11.6 > width
  * heading peeks under it.
  *
  * - photo: a finished try-on of exactly today's outfit (today or earlier, bags and accessories aside): the person in it,
- *   edge to edge and under the status bar, a soft shade into the stage at its foot, the look's pieces in a strip over it,
- *   its name and one plain line, «В избранное» and share. A tap on the photo opens the try-on (До | После, Скачать).
+ *   edge to edge and under the status bar, a soft shade into the stage at its foot, nothing laid over it (the pieces are in
+ *   the look's card), its name and one plain line, «В избранное» and share. A tap on the photo opens the try-on (До | После, Скачать).
  * - board: the look as its board (equal cells), its name and why it works, one primary «Примерить» (and the heart). The
  *   tap starts the try-on through the dock in place: the board cross-fades into the running try-on (DevelopingImage, the
  *   honest status line under it), which holds until the picture is decoded, then the flash and the photo.
@@ -145,7 +142,6 @@ export function DailyHero({ input, login, items, modelUri }: { input: DailyHeroI
   if (phase === 'photo' && job?.result) {
     return frame(heroHeight, <>
       <HeroPhoto uri={job.result.imageUri} width={width} height={photoHeight} topInset={input.topInset} onOpen={() => dock.open(job.id)} />
-      {photoHeight >= STRIP_FROM ? <PieceStrip items={input.selection!} width={width - 40} style={[styles.strip, { top: photoTextTop - 14 - STRIP_H }]} /> : null}
       {title}
       <View style={[styles.below, { top: photoTextTop }]}>
         <AppPressable accessibilityRole="button" feedback={false} accessibilityLabel={`${input.title}. ${input.line}`} accessibilityHint={t('Открыть образ')} onPress={input.onOpen}>
@@ -276,6 +272,5 @@ const styles = StyleSheet.create({
   photo: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
   shadeTop: { position: 'absolute', left: 0, right: 0, top: 0 },
   shadeBottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  strip: { position: 'absolute', left: 20 },
   textBlock: { height: TEXT_H },
 });

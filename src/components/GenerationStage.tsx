@@ -97,7 +97,7 @@ type Props = {
   /** The page the window opens on. */
   initialPage?: number;
   /** Changing it leafs over to that page (the "look is ready" banner). */
-  scrollTo?: { page: number; at: number } | null;
+  scrollTo?: { key: string; at: number } | null;
   onPageChange?: (page: number) => void;
   onClose: () => void;
   /** Set while a look is being prepared: the window asks how to wear it, then turns into the try-on. */
@@ -110,7 +110,7 @@ type Props = {
  * The window try-ons happen in: it slides up when the user taps "Try on",
  * shows the one generation view (GenerationView): the stage in the picture's shape
  * under one calm line of status, giving way to the look when it comes. With several try-ons the window leafs
- * through them, the first one first. Closing it early keeps them running.
+ * through them, open on the one it was opened for. Closing it early keeps them running.
  */
 export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange, onClose, setup, banner }: Props) {
   const t = useT();
@@ -128,17 +128,22 @@ export function GenerationStage({ pages, initialPage = 0, scrollTo, onPageChange
     else Animated.spring(slide, { toValue: 0, damping: 22, stiffness: 180, mass: 0.9, useNativeDriver: true }).start();
   }, [slide, reduced]);
   useEffect(() => { onPageChange?.(page); }, [page]);
-  // The setup step turns into the try-ons on the page asked for: the first look, the new one a swipe away.
+  // The setup step turns into the try-ons on the page asked for: the one just started.
   useEffect(() => { if (!setup) setPage(Math.min(initialPage, Math.max(0, pages.length - 1))); }, [Boolean(setup)]);
   // A look that left the dock takes its page with it.
   useEffect(() => { if (page > pages.length - 1) setPage(Math.max(0, pages.length - 1)); }, [pages.length, page]);
   // Opened on its page straight away, without a visible scroll from the first.
   useEffect(() => { if (size.width) pager.current?.scrollTo({ x: page * size.width, animated: false }); }, [size.width]);
+  // A try-on asked for while the window is open (the «Образ готов» banner, one just started from it): it may join the pages
+  // a moment after it was asked for, and is leafed to once.
+  const leafed = useRef(0);
+  const wanted = scrollTo ? pages.findIndex(page => page.key === scrollTo.key) : -1;
   useEffect(() => {
-    if (!scrollTo || !size.width) return;
-    pager.current?.scrollTo({ x: scrollTo.page * size.width, animated: true });
-    setPage(scrollTo.page);
-  }, [scrollTo?.at]);
+    if (!scrollTo || wanted < 0 || leafed.current === scrollTo.at) return;
+    leafed.current = scrollTo.at;
+    setPage(wanted);
+    if (size.width) pager.current?.scrollTo({ x: wanted * size.width, animated: true });
+  }, [scrollTo?.at, wanted]);
 
   // The whole window drags, like any sheet: pulled down far or fast enough it folds (busy) or closes, the same as the button;
   // onClose decides which. A second close while it slides away (double tap, tap + drag) never calls onClose twice.

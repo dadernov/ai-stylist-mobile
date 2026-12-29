@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, Keyboard, Linking, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Image, Keyboard, Linking, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { AlertCircle, ArrowRightLeft, ChevronDown, ChevronUp, CloudSun, EyeOff, MapPin, SlidersHorizontal, X } from 'lucide-react-native';
 import { useFavorites } from '../components/SaveLook';
 import { SheetStrip } from '../components/ui/FormScrollView';
@@ -7,6 +7,7 @@ import { useFavoriteColors } from '../components/useFavoriteColors';
 import { OptionPicker } from '../components/ui/OptionPicker';
 import { AppPressable } from '../components/AppPressable';
 import { GarmentImage } from '../components/studio/Garment';
+import { useImageAspect } from '../components/studio/useImageAspect';
 import { Sheet } from '../components/kit/Sheet';
 import { display, fitLines, font } from '../components/kit/text';
 import { SHEET_CLOSE_MS } from '../components/kit/motion';
@@ -39,6 +40,7 @@ import { formatDegrees } from '../domain/degrees';
 import { lookName } from '../domain/lookName';
 import { buildTaste, LookVote, lookExact, stylistAvoid } from '../domain/lookTaste';
 import { useGenerationDock } from '../components/GenerationDock';
+import { useTryOnJobs } from '../components/TryOnJobsContext';
 
 type Props = {
   items: WardrobeItem[]; gender: Gender; beautyAdvice: boolean;
@@ -215,9 +217,10 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
     setHidden(previous => [...previous, ...same]);
     onDismiss?.(core);
   };
+  const journal = useTryOnJobs();
   const daily = useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dismissed: dismissedAtStart, login, event, style, temperature, t,
     precipitation, wind: manualTemperature === null ? live?.wind ?? null : null,
-    weatherSettled: Boolean((live && !weatherLoading) || weatherError || manualTemperature !== null), about: dailyAbout,
+    weatherSettled: Boolean((live && !weatherLoading) || weatherError || manualTemperature !== null), about: dailyAbout, journal,
     onTryOn: heroIds => tryOnDaily(heroIds.map(id => items.find(item => item.id === id)).filter(Boolean) as WardrobeItem[]), taste, votes, onVote: onVote || (() => {}), onSkip: skipDaily });
   const heroExact = daily.selection ? lookExact(daily.selection) : '';
   // Kept stable between renders: the feed redraws its cards only when they change. The look of the day is the best of
@@ -511,14 +514,15 @@ export function RecommendationsScreen({ items, gender, beautyAdvice, onWardrobe,
         well it fits in one line, and the rest of the advice folded under «Советы». */}
     <Sheet visible={cardOpen} title={cardDaily ? t('Образ дня') : look ? t(look.event || event) : ''} onClose={close}>
       {look && about && toSave ? <>
-        <CardBoard items={about.selection} height={cardFigure} named={namedOf(look, about.selection, (cardDaily ? look.itemIds : ids).join(',') === look.itemIds.join(','), t)}
-          onPiece={cardDaily ? undefined : item => { if (item.id !== anchor?.id) setReplaceId(current => current === item.id ? null : item.id); }} />
+        {/* The look of the day made on the person: the photo, its garments are in the row below. */}
+        {cardDaily && daily.photo ? <CardPhoto uri={daily.photo} height={cardFigure} label={about.title} /> : <CardBoard items={about.selection} height={cardFigure} named={namedOf(look, about.selection, (cardDaily ? look.itemIds : ids).join(',') === look.itemIds.join(','), t)}
+          onPiece={cardDaily ? undefined : item => { if (item.id !== anchor?.id) setReplaceId(current => current === item.id ? null : item.id); }} />}
         <View style={styles.cardHead}>
           <Text accessibilityRole="header" style={[TYPE.title, display(about.title), styles.cardTitle, { color: c.ink }]} {...fitLines(about.title, 2)}>{about.title}</Text>
           {why ? <Text style={[font('regular'), styles.cardWhy, { color: c.soft }]} numberOfLines={expanded ? undefined : 3}>{why}</Text> : null}
         </View>
         <LookActionRow look={toSave} onAdded={saved}>
-          <Button label={t('Примерить')} onPress={tryOnIdea} />
+          <Button label={t(cardDaily && daily.photo ? 'Примерить снова' : 'Примерить')} onPress={tryOnIdea} />
         </LookActionRow>
         {/* Hides this look for good (it sinks in the ideas from now on); «Следующий» on the stage only moves on. */}
         <AppPressable haptics="selection" accessibilityRole="button" accessibilityHint={t('Этот образ больше не будет в идеях')} hitSlop={12} onPress={hide} style={styles.never}>
@@ -606,6 +610,13 @@ function CardBoard({ items, height, named, onPiece }: { items: WardrobeItem[]; h
   );
 }
 
+
+/** The look as made: the person in it, whole, in the photo's own shape. */
+function CardPhoto({ uri, height, label }: { uri: string; height: number; label: string }) {
+  const aspect = useImageAspect(uri) || 3 / 4;
+  return <Image source={{ uri }} accessibilityLabel={label} resizeMode="contain" resizeMethod="resize" fadeDuration={0}
+    style={{ alignSelf: 'center', height, width: Math.round(height * aspect), borderRadius: RADIUS.card }} />;
+}
 
 /** A piece in the card: the garment whole on its tile; chosen, framed in the ink. */
 function Piece({ item, selected }: { item: WardrobeItem; selected?: boolean }) {

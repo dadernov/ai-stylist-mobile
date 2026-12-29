@@ -37,7 +37,8 @@ import { useAiConsent } from '../components/AiConsentContext';
 import { OverlayOutlet } from '../components/OverlayHost';
 import { PALETTES, Palette, PRINT, RADIUS, shadow, TYPE } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../constants/ThemeContext';
-import { useT } from '../constants/i18n';
+import { useLanguage, useT } from '../constants/i18n';
+import { plural } from '../domain/plural';
 import { WardrobeItem } from '../data/mock';
 import { analyzeImage, AiResult, FlatAnalysis, FlatGarment, flattenGarment, prepareGarmentPhoto, sendCategoryFeedback } from '../services/ai';
 import { categoryFitsSection, mergeFlatReading, readingColourName } from '../domain/flatReading';
@@ -266,6 +267,7 @@ type PhotoFor = { kind: 'add' } | { kind: 'draft' } | { kind: 'existing'; id: st
 
 export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook, onStyleWith, initialDetailId, addQueue, login, addRequest, onAddHandled }: WardrobeScreenProps) {
   const Alert = useAppDialog();
+  const { lang } = useLanguage();
   const aiConsent = useAiConsent();
   const styles = useThemedStyles(makeStyles);
   const t = useT();
@@ -784,18 +786,30 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
     if (id) setTimeout(() => setDetailId(id), SHEET_CLOSE_MS);
   };
 
-  const handleDeleteItem = useCallback(
-    (id: string) => {
-      Alert.alert(t('Удалить вещь?'), t('Вернуть её не получится.'), [
-        { text: t('Отмена'), style: 'cancel' },
-        {
-          text: t('Удалить'),
-          style: 'destructive',
-          onPress: () => { forgetFlat(id); onItemsChange((latest) => latest.filter((item) => item.id !== id)); setDetailId(null); }
-        }
-      ]);
+  // One way to delete, from the garment in the light, its card and «Все вещи» (several at once): always asked first, by name
+  // when it is one. `after`: only once they are gone.
+  const askDelete = useCallback(
+    (ids: string[], after?: () => void) => {
+      const count = ids.length;
+      const only = count === 1 ? itemsRef.current.find(item => item.id === ids[0]) : undefined;
+      if (!count) return;
+      Alert.alert(only ? t('Удалить «{name}»?', { name: only.name }) : t(plural(count, lang, { one: 'Удалить {count} вещь?', few: 'Удалить {count} вещи?', many: 'Удалить {count} вещей?' }), { count }),
+        t(count === 1 ? 'Вернуть вещь не получится. Готовые примерки останутся.' : 'Вернуть вещи не получится. Готовые примерки останутся.'), [
+          { text: t('Отмена'), style: 'cancel' },
+          {
+            text: t('Удалить'),
+            style: 'destructive',
+            onPress: () => {
+              const gone = new Set(ids);
+              ids.forEach(forgetFlat);
+              onItemsChange(latest => latest.filter(item => !gone.has(item.id)));
+              setDetailId(current => (current && gone.has(current) ? null : current));
+              after?.();
+            }
+          }
+        ]);
     },
-    [onItemsChange, t]
+    [onItemsChange, t, lang]
   );
 
   const handleRetakeExisting = async (id: string, source: PhotoSource) => {
@@ -883,7 +897,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
       {/* The wardrobe as the collection on the stage; empty, an empty spot of light and the way to the first piece. */}
       <Collection items={items} sections={sectionOptions} onOpen={item => setDetailId(item.id)} onAdd={() => openPhotoSources()} paused={Boolean(detailId)}
         addDisabled={isPicking || photoSourceOpen || isAdding} onTryOn={item => dock.prepare([item])} onStyleWith={onStyleWith} focusItemId={arrivedId}
-        chosenIds={chosenIds} onChoose={choose} onClearChoice={() => setChosenIds([])} onTryOnChoice={tryOnChoice} />
+        chosenIds={chosenIds} onChoose={choose} onClearChoice={() => setChosenIds([])} onTryOnChoice={tryOnChoice} onDelete={askDelete} />
 
       {/* The item's card, a stage sheet: the piece in the light with its exit number, its name, what can be done with it, its label. */}
       <Sheet visible={Boolean(detail)} onClose={closeDetail} height="92%">
@@ -937,7 +951,7 @@ export function WardrobeScreen({ items, onItemsChange, onOpenHistory, onOpenLook
             <Text style={[font('regular'), styles.historyCount]}>{historyCount}</Text>
             <ChevronRight size={18} color={soft} />
           </AppPressable>
-          <Button variant="secondary" danger label={t('Удалить вещь')} accessibilityLabel={t('Удалить')} onPress={() => handleDeleteItem(detail.id)} style={styles.deleteButton} />
+          <Button variant="secondary" danger label={t('Удалить вещь')} accessibilityLabel={t('Удалить')} onPress={() => askDelete([detail.id])} style={styles.deleteButton} />
         </> : null}
       </Sheet>
 

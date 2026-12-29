@@ -90,6 +90,12 @@ console.log('PASS: the look of the day on the person — the matcher (bags and a
   const hero = read('src/components/daily/DailyHero.tsx');
   assert.ok(!/dock\.prepare|store\.start/.test(hero), 'the hero\'s «Примерить» goes through the ideas\' own tap (input.onTryOn)');
   assert.match(hero, /<Button label=\{t\('Примерить'\)\} onPress=\{input\.onTryOn\} \/>/);
+  // The look made: the person in it, no garments laid over the photo, and the same photo on the look's card.
+  assert.ok(!/PieceStrip/.test(hero), 'nothing over the photo but its words');
+  const day = read('src/components/DailyLookHero.tsx');
+  assert.match(day, /keep: made/);
+  assert.match(day, /!jobsReady/, 'nothing is picked before the try-ons are read');
+  assert.match(read('src/screens/RecommendationsScreen.tsx'), /cardDaily && daily\.photo \? <CardPhoto/);
   // The window opened from the home keeps the finished look: the home under it neither plays the reveal nor marks it seen.
   assert.match(hero, /active=\{!dock\.windowUp\}/);
   const daily = fs.readFileSync(`${__dirname}/../src/components/daily/useDailyTryOn.ts`, 'utf8');

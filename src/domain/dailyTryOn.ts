@@ -25,7 +25,8 @@ export function outfitKey(itemIds: readonly string[], items: readonly Pick<Wardr
   return [...new Set(itemIds)].filter(id => !carried(known.get(id))).sort().join('|');
 }
 
-type JournalJob = { id: string; itemIds: string[]; status: 'pending' | 'succeeded' | 'failed' | 'retry'; createdAt: number; result?: { imageUri: string } | null };
+/** What is read of a try-on in the journal: enough to know which outfit it was and how it ended. */
+export type JournalJob = { id: string; itemIds: string[]; status: 'pending' | 'succeeded' | 'failed' | 'retry'; createdAt: number; result?: { imageUri: string } | null };
 
 /**
  * The try-ons of exactly this outfit (bags and accessories aside), as the hero needs them: the one running (newest),

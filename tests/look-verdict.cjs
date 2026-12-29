@@ -97,6 +97,12 @@ assert.ok(verdicts.size >= 3, `the 30 outfits span the scale: ${[...verdicts]}`)
   assert.equal(walk.event, 'Прогулка', 'another occasion: its own look of the day');
   const colder = pickDailyLook([looks[1]], items, { ...work, lookId: 'A', itemIds: ['a', 'j', 's'] }, day, [], { event: 'Работа', style: 'Офисный', fits: ids => ids[0] !== 'a' });
   assert.equal(colder.lookId, 'B', 'today\'s look stopped fitting: another one');
+  // A look of the day already made on the person today stays the look of the day («пусть показывается он, а не вещи из него»).
+  const made = { event: 'Прогулка', style: 'Кэжуал', fits: () => false, keep: ids => ids.join() === work.itemIds.join() };
+  assert.equal(pickDailyLook(qualifyingLooks(looks), items, work, day, [], made), work, 'another occasion or weather does not take the made look away');
+  assert.notEqual(pickDailyLook(qualifyingLooks(looks), items, work, '2026-12-23', [], made).day, day, 'a new day has a look of its own');
+  assert.notDeepEqual(pickDailyLook(qualifyingLooks(looks), items.filter(item => item.id !== work.itemIds[0]), work, day, [], made).itemIds, work.itemIds, 'a garment of it deleted: another look');
+  assert.notEqual(pickDailyLook(qualifyingLooks(looks), items, skipDailyLook(work, 'x'), day, [], made).event, 'Работа', 'put aside, it is not kept');
   const none = pickDailyLook([], items, null, day, [], { event: 'Работа', style: 'Офисный' });
   assert.equal(none.lookId, '', 'nothing fits: no look of the day');
   // An old record (before the occasion was kept) reads as the old fixed occasion.

@@ -10,7 +10,7 @@ import { IconButton } from '../kit/IconButton';
 import { ScreenTitle } from '../kit/ScreenTitle';
 import { usePalette } from '../kit/palette';
 import { Animated, Easing, Image, PanResponder, Platform, ScrollView, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
-import { Check, LayoutGrid, Plus } from 'lucide-react-native';
+import { Check, LayoutGrid, Plus, Trash2 } from 'lucide-react-native';
 import { WardrobeItem } from '../../data/mock';
 import { useLanguage, useT } from '../../constants/i18n';
 import { selectionHaptic } from '../../services/haptics';
@@ -89,7 +89,8 @@ const Place = memo(function Place({ at, entry, geometry, position, dim, reduced,
         {!item && addLabel ? (
           <View style={[styles.addPlace, { backgroundColor: c.fill }]}>
             <Plus size={30} strokeWidth={1.75} color={c.ink} />
-            <Text style={[font('medium'), styles.addText, { color: c.ink }]} numberOfLines={2}>{addLabel}</Text>
+            {/* On a small phone the place is too narrow for the words: the button under the stage says them. */}
+            {subjectWidth >= 180 ? <Text style={[font('medium'), styles.addText, { color: c.ink }]} numberOfLines={2}>{addLabel}</Text> : null}
           </View>
         ) : null}
       </Animated.View>
@@ -121,6 +122,8 @@ type Props = {
   onClearChoice?: () => void;
   /** «Примерить N вещи»: the choice goes to the try-on sheet. */
   onTryOnChoice?: () => void;
+  /** Deleting garments, asked first by the screen; `after` runs once they are gone. */
+  onDelete: (ids: string[], after?: () => void) => void;
 };
 
 /**
@@ -128,13 +131,13 @@ type Props = {
  * garment large in the light (no number behind it any more), the neighbours dimmed at both edges; a
  * horizontal swipe moves along the collection with inertia and snaps (it has ends: after the last garment comes the
  * place «＋ Добавить вещь»). Under it three things: the name, one plain line with «1 из 6», «Примерить» and «С чем
- * носить». Between the stage and the name, the ruler (the owner's «крутилка»): the current list as thin ticks, a drag or a
+ * носить», and beside the name the bin (asked first). Between the stage and the name, the ruler (the owner's «крутилка»): the current list as thin ticks, a drag or a
  * tap along it brings that garment into the light at once, and the mark follows a swipe live. «Все вещи» opens the grid; ＋ adds.
  *
  * The stage's position is one number in places on the native side; `rail.center` is the whole place nearest to it, moved
  * on only when another garment becomes nearest: that and nothing else re-renders this screen in motion.
  */
-export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWith, addDisabled, paused, focusItemId, chosenIds = [], onChoose, onClearChoice, onTryOnChoice }: Props) {
+export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWith, addDisabled, paused, focusItemId, chosenIds = [], onChoose, onClearChoice, onTryOnChoice, onDelete }: Props) {
   const t = useT();
   const { lang } = useLanguage();
   const c = usePalette();
@@ -154,10 +157,10 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
   const entries = useMemo<Entry[]>(() => [...list, ADD_ENTRY], [list]);
   const count = entries.length;
   const center = rail.center;
-  // The focused piece gone from the same list: its neighbour steps in.
+  // The focused piece gone from the same list: its neighbour steps in (a garment, while there is one: not the add place).
   const place = useRef({ section, index: 0 });
   const focused = entries.findIndex(entry => entry.id === rail.id);
-  const index = focused >= 0 ? focused : place.current.section === section ? neighbourIndex(place.current.index, count) : 0;
+  const index = focused >= 0 ? focused : place.current.section === section ? neighbourIndex(place.current.index, list.length || count) : 0;
   place.current = { section, index };
   const entry = entries[index];
   const item = entry && !isAdd(entry) ? entry : undefined;
@@ -463,7 +466,10 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
 
       {/* Under the stage, three things: the name, one plain line with «1 из 6», the buttons. */}
       <Animated.View style={[styles.info, { opacity: textFade }]}>
-        <Text style={[TYPE.title, display(title), narrow && styles.nameNarrow, { color: c.ink }]} {...fitLines(title, 2, 0.8)}>{title}</Text>
+        <View style={styles.nameRow}>
+          <Text style={[TYPE.title, display(title), styles.name, narrow && styles.nameNarrow, { color: c.ink }]} {...fitLines(title, 2, 0.8)}>{title}</Text>
+          {item ? <IconButton icon={Trash2} label={t('Удалить: {name}', { name: item.name })} onPress={() => onDelete([item.id])} /> : null}
+        </View>
         {line || placeText ? (
           <View style={styles.lineRow}>
             <Text style={[font('regular'), styles.line, { color: c.soft }]} numberOfLines={2}>{line}</Text>
@@ -493,7 +499,7 @@ export function Collection({ items, sections, onOpen, onAdd, onTryOn, onStyleWit
       </>}
 
       <AllItemsSheet visible={lineupOpen} collection={collection} sections={sections} onClose={() => setLineupOpen(false)} onPick={pickFromLineup}
-        chosenIds={chosenIds} onChoose={onChoose} onClearChoice={onClearChoice}
+        chosenIds={chosenIds} onChoose={onChoose} onClearChoice={onClearChoice} onDelete={onDelete}
         // The sheet slides away first: the try-on window opens once it has gone (iOS drops one opened meanwhile).
         onTryOnChoice={onTryOnChoice ? () => { setLineupOpen(false); setTimeout(onTryOnChoice, SHEET_CLOSE_MS); } : undefined} />
     </View>
@@ -555,6 +561,8 @@ const styles = StyleSheet.create({
   // The ruler runs in the gutters; 44 pt to touch.
   ruler: { alignSelf: 'center', marginTop: 2 },
   info: { marginTop: 4, minHeight: 52 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40 },
+  name: { flex: 1, minWidth: 0 },
   nameNarrow: { fontSize: 20, lineHeight: 25 },
   lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 4 },
   line: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 20 },

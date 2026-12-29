@@ -115,13 +115,12 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   const photo = usePhotoCheckState(modelUri).verdict;
   const photoRef = useRef(photo);
   photoRef.current = photo;
-  // Try-ons in the dock, the first started first; a finished one stays until it is seen.
+  // Try-ons in the dock in the order they were started; a finished one stays until it is seen.
   const [docked, setDocked] = useState<string[]>(() => initialDocked ? [initialDocked] : []);
-  // The big window: leafing through the docked try-ons, on `initialPage` when it opens.
+  // The big window: leafing through the docked try-ons, on the one it was opened for (`visibleId`).
   const [windowOpen, setWindowOpen] = useState(false);
-  const [initialPage, setInitialPage] = useState(0);
   const [visibleId, setVisibleId] = useState<string | null>(null);
-  const [scrollTo, setScrollTo] = useState<{ page: number; at: number } | null>(null);
+  const [scrollTo, setScrollTo] = useState<{ key: string; at: number } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   // The look being prepared in the window, before its try-on exists.
   const [setup, setSetup] = useState<TryOnSetup | null>(null);
@@ -147,11 +146,11 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   const seen = useRef(new Set<string>());
 
   const dock = useCallback((id: string) => setDocked(previous => previous.includes(id) ? previous : [...previous, id]), []);
-  const openWindow = useCallback((page: number | string) => {
+  const openWindow = useCallback((id: string) => {
     setSetup(null);
     setActionError(null);
-    setInitialPage(typeof page === 'number' ? page : -1);
-    setVisibleId(typeof page === 'string' ? page : null);
+    setVisibleId(id);
+    setScrollTo(null);
     setWindowOpen(true);
   }, []);
   // The same try-on when its id came only after the app had opened.
@@ -161,10 +160,12 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
     dock(id);
     openWindow(id);
   }, [dock, openWindow]);
-  // A try-on that just started joins the dock at the end; the window shows the first look, the new one a swipe away.
+  // A try-on that just started is the one its owner wants to see: the window opens on it (or, open already, leafs to it),
+  // the others running beside it a swipe away.
   const started = useCallback((id: string) => {
     dock(id);
-    openWindow(0);
+    openWindow(id);
+    setScrollTo({ key: id, at: Date.now() });
   }, [dock, openWindow]);
   // A tap still on its way (the consent, the look's fingerprint): a second one is dropped rather than sending the look twice.
   // Once the job exists, the journal answers a repeat with the running try-on.
@@ -226,8 +227,8 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   const dockJobs = docked.map(id => byId.get(id)).filter(Boolean) as TryOnJob[];
   const stripUp = dockJobs.some(job => job.id !== inlineId);
   const api = useMemo(() => ({ open, prepare, viewed, windowUp, showingInline, onSetupRemove, stripUp }), [open, prepare, viewed, windowUp, showingInline, onSetupRemove, stripUp]);
-  // A page asked for by its look (the strip, "Open the generation") becomes a number once the look is docked.
-  const firstPage = initialPage >= 0 ? initialPage : Math.max(0, dockJobs.findIndex(job => job.id === visibleId));
+  // A page asked for by its look (the strip, "Open the generation", a try-on just started) becomes a number once it is docked.
+  const firstPage = Math.max(0, dockJobs.findIndex(job => job.id === visibleId));
   // The page on screen: named by a swipe or a look, else the first the window opened on.
   const shownId = visibleId || dockJobs[firstPage]?.id || null;
   const visibleJob = shownId ? byId.get(shownId) : undefined;
@@ -264,7 +265,7 @@ export function GenerationDockProvider({ items, modelUri, bottom, initialDocked,
   const dismiss = (id: string) => setDocked(previous => previous.filter(current => current !== id));
   const focus = (id: string) => {
     const page = dockJobs.findIndex(job => job.id === id);
-    if (windowOpen && page >= 0) setScrollTo({ page, at: Date.now() });
+    if (windowOpen && page >= 0) setScrollTo({ key: id, at: Date.now() });
     // Over the setup step the finished look opens in its place (the setup's choices are not lost: «Ещё вариант» brings
     // them back); only while a try-on is being started from it does the tap wait for that one.
     else if (!starting) open(id);
@@ -533,7 +534,7 @@ export function useRunningRoom() {
 /**
  * The try-on running while the person is elsewhere: a strip over the tab bar, the whole width, never over a screen's own
  * buttons (the app gives it its own room). The person's photo (the look once it is in), what is happening in the same words
- * as everywhere, how far it is; a tap opens the window. Several at once: the one still running leads, the count beside it.
+ * as everywhere, how far it is; a tap opens the window. Several at once: the last one started leads, the count beside it.
  * Over a sheet it is not drawn: a sheet's buttons stand where it would, and «Образ готов» comes up over the sheet anyway.
  */
 function RunningStrip({ jobs, items, bottom, modelUri, startedAt, onOpen, onDismiss }: {
@@ -551,7 +552,7 @@ function RunningStrip({ jobs, items, bottom, modelUri, startedAt, onOpen, onDism
     if (reduced) appear.setValue(1);
     else Animated.spring(appear, { toValue: 1, damping: 18, stiffness: 190, mass: 0.8, useNativeDriver: true }).start();
   }, [appear, reduced]);
-  const job = jobs.find(one => one.status === 'pending') || jobs[jobs.length - 1];
+  const job = [...jobs].reverse().find(one => one.status === 'pending') || jobs[jobs.length - 1];
   const pending = job.status === 'pending';
   const result = resultOf(job);
   const [now, setNow] = useState(Date.now());

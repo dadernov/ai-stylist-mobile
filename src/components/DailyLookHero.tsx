@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { WardrobeItem } from '../data/mock';
+import { JournalJob, outfitTryOns } from '../domain/dailyTryOn';
 import { DAILY_MIN_PERCENT, DailyLookRecord, decodeDailyLook, localDay, pickDailyLook, qualifyingLooks, restoreDailyLooks, scopeOf, skipDailyLook } from '../domain/dailyLook';
 import { assessLook, buildLooks, closestFix, lookCore, Precipitation, wardrobeCanDress, wardrobeFix } from '../domain/outfits';
 import { accountKey } from '../services/accountStorage';
@@ -28,6 +29,8 @@ type Options = {
   t: (source: string, vars?: Record<string, string | number>) => string;
   about: (look: GeneratedLook) => DailyAbout;
   onTryOn: (ids: string[]) => void;
+  /** The try-ons as the journal has them, to read only: a look already made on the person stays the look of the day. */
+  journal: { ready: boolean; jobs: readonly JournalJob[] };
   /** `taste` as it was when the screen opened orders the picks; `votes` are live, and the heart adds a like to them. */
   taste?: LookTaste; votes: LookVote[]; onVote: VoteHandler;
   /** ✕: goes to the same «not now» store as the ✕ of the other exits. */
@@ -46,7 +49,7 @@ type Options = {
  * 'exhausted' (every fitting look of the day put aside: `restore` brings them back), 'ready' (the look, its words, and what
  * its buttons do).
  */
-export function useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dismissed, login, event, style, temperature, precipitation, wind, weatherSettled, t, about, onTryOn, taste, votes, onVote, onSkip }: Options) {
+export function useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dismissed, login, event, style, temperature, precipitation, wind, weatherSettled, t, about, onTryOn, journal, taste, votes, onVote, onSkip }: Options) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') setNow(new Date()); });
@@ -76,18 +79,27 @@ export function useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dis
   const candidates = useMemo(() => qualifyingLooks(ideas), [ideas]);
   const known = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
   const fits = useMemo(() => (itemIds: string[]) => assessLook(itemIds.map(id => known.get(id)).filter(Boolean) as WardrobeItem[], context).percent >= DAILY_MIN_PERCENT, [known, context]);
+  // Made on the person today, or being made: it stays the look of the day, so the home shows the person in it and not the
+  // garments of another one because the occasion or the weather moved.
+  const { jobs, ready: jobsReady } = journal;
+  const made = useMemo(() => {
+    const morning = new Date(now).setHours(0, 0, 0, 0);
+    const today = jobs.filter(job => job.createdAt >= morning);
+    return (itemIds: string[]) => { const tried = outfitTryOns(today, itemIds, items); return Boolean(tried.running || tried.finished); };
+  }, [jobs, items, day]);
   // Picked once the weather is known or given up on, so the day's look is not locked in on no weather.
   useEffect(() => {
     // The colour answer counts too: the day's look is not locked in before it is read.
-    if (record === undefined || !settled || favoriteColors === undefined) return;
-    const next = pickDailyLook(candidates, items, record, day, dismissed, { event, style, fits });
+    if (record === undefined || !settled || favoriteColors === undefined || !jobsReady) return;
+    const next = pickDailyLook(candidates, items, record, day, dismissed, { event, style, fits, keep: made });
     if (next !== record) remember(next);
-  }, [record, settled, favoriteColors, candidates, items, day, dismissed, event, style, fits]);
+  }, [record, settled, favoriteColors, candidates, items, day, dismissed, event, style, fits, made, jobsReady]);
 
   // Today's look for this occasion: a record of another occasion (switched a moment ago) is not shown while the new one is picked.
-  const current = record?.day === day && record.lookId && scopeOf(record).event === event && scopeOf(record).style === style ? record : null;
+  const scope = record ? scopeOf(record) : null;
+  const current = record?.day === day && record.lookId && scope && ((scope.event === event && scope.style === style) || made(record.itemIds)) ? record : null;
   const look: GeneratedLook | null = useMemo(() => current ? { id: current.lookId, title: '', itemIds: current.itemIds, weather: temperature === null ? '' : `${temperature}°C`,
-    temperature, style, event, makeup: '', hair: '' } : null, [current?.lookId, current?.itemIds.join(','), temperature, style, event]);
+    temperature, style: scope!.style, event: scope!.event, makeup: '', hair: '' } : null, [current?.lookId, current?.itemIds.join(','), temperature, scope?.style, scope?.event]);
   const info = useMemo(() => (look ? about(look) : null), [look, about]);
   const selection = info?.selection;
 
@@ -130,5 +142,7 @@ export function useDailyLook({ items, gender, beautyAdvice, favoriteItemIds, dis
   /** The fix is a piece to add (the card offers «Добавить»), not another occasion. */
   const fixAdds = Boolean(piece);
   const restore = () => { if (record) remember(restoreDailyLooks(record)); };
-  return { state, now, settled, look, info, selection: shown, tryOn, saved, skip, fix, fixAdds, restore };
+  /** The person in it, once it has been made (today or earlier): the look's card shows this and not the garments. */
+  const photo = useMemo(() => (current ? outfitTryOns(jobs, current.itemIds, items).finished?.result?.imageUri ?? null : null), [jobs, current?.itemIds.join(','), items]);
+  return { state, now, settled, look, info, photo, selection: shown, tryOn, saved, skip, fix, fixAdds, restore };
 }
