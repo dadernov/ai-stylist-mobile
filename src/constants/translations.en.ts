@@ -477,7 +477,7 @@ export const en: Record<string, string> = {
   'Новое фото': 'New photo',
   'Не удалось определить, где ты. Включи геолокацию или попробуй позже.': 'Couldn\'t tell where you are. Turn on location services or try later.',
   'Верхние слои не удалось надеть, показан базовый образ. Попробуй перегенерировать.': 'The upper layers didn\'t go on, so the base look is shown. Try regenerating.',
-  'Генератор отклонил фото. Попробуй другое фото или другие вещи.': 'The generator rejected the photo. Try another photo or other items.',
+  'Образ не прошёл проверку контента. Посмотри, нет ли на вещах запрещённых символов или надписей, или возьми другое фото.': 'The look didn’t pass the content check. See if any item has banned symbols or lettering, or use another photo.',
   'Генерация заняла слишком много времени. Попробуй ещё раз.': 'Generation took too long. Please try again.',
   'Не удалось совместить результат с исходным фото. Исходное фото сохранено.': 'Couldn\'t align the result with the original photo. Your original photo is kept.',
   'Не удалось совместить силуэты человека.': 'Couldn\'t align the person\'s silhouettes.',
